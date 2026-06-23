@@ -1,5 +1,6 @@
 package com.mervyn.vaelith;
 
+import com.mervyn.vaelith.platform.NeoForgeRegistryHelper;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 
@@ -7,5 +8,6 @@ import net.neoforged.fml.common.Mod;
 public class VaelithNeoForge {
     public VaelithNeoForge(IEventBus eventBus) {
         Vaelith.init();
+        NeoForgeRegistryHelper.register(eventBus);
     }
 }
