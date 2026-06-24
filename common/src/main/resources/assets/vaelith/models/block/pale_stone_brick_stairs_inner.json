@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "vaelith:block/pale_stone_bricks",
+    "side": "vaelith:block/pale_stone_bricks",
+    "top": "vaelith:block/pale_stone_bricks"
+  }
+}

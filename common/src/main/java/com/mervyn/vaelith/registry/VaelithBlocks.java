@@ -2,28 +2,155 @@ package com.mervyn.vaelith.registry;
 
 import com.mervyn.vaelith.block.VaelithStairBlock;
 import com.mervyn.vaelith.platform.Services;
-import net.minecraft.world.item.*;
-import net.minecraft.world.level.block.*;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import java.util.*;
+import net.minecraft.world.level.material.PushReaction;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Supplier;
 
 public class VaelithBlocks {
+
     private static final List<Supplier<? extends Item>> BLOCK_ITEMS = new ArrayList<>();
+
+    public static final Supplier<Block> ANCIENT_STONE = register("ancient_stone", () -> new Block(ancientStoneBaseProps()));
+    public static final Supplier<Block> ANCIENT_STONE_BRICKS = register("ancient_stone_bricks", () -> new Block(ancientStoneProps()));
+    public static final Supplier<Block> CRACKED_ANCIENT_STONE_BRICKS = register("cracked_ancient_stone_bricks", () -> new Block(ancientStoneProps()));
+    public static final Supplier<Block> MOSSY_ANCIENT_STONE_BRICKS = register("mossy_ancient_stone_bricks", () -> new Block(ancientStoneProps()));
+    public static final Supplier<Block> ANCIENT_STONE_TILES = register("ancient_stone_tiles", () -> new Block(ancientStoneProps()));
+    public static final Supplier<Block> ANCIENT_STONE_PILLAR = register("ancient_stone_pillar", () -> new RotatedPillarBlock(ancientStoneProps()));
+    public static final Supplier<Block> ANCIENT_STONE_BRICK_STAIRS = register(
+            "ancient_stone_brick_stairs",
+            () -> new VaelithStairBlock(ANCIENT_STONE_BRICKS.get().defaultBlockState(), ancientStoneProps())
+    );
+    public static final Supplier<Block> ANCIENT_STONE_BRICK_SLAB = register("ancient_stone_brick_slab", () -> new SlabBlock(ancientStoneProps()));
+    public static final Supplier<Block> ANCIENT_STONE_BRICK_WALL = register("ancient_stone_brick_wall", () -> new WallBlock(ancientStoneProps()));
+
+    public static final Supplier<Block> DARK_MARBLE = register("dark_marble", () -> new Block(darkMarbleProps()));
+    public static final Supplier<Block> DARK_MARBLE_BRICKS = register("dark_marble_bricks", () -> new Block(darkMarbleProps()));
+    public static final Supplier<Block> CRACKED_DARK_MARBLE_BRICKS = register("cracked_dark_marble_bricks", () -> new Block(darkMarbleProps()));
+    public static final Supplier<Block> MOSSY_DARK_MARBLE_BRICKS = register("mossy_dark_marble_bricks", () -> new Block(darkMarbleProps()));
+    public static final Supplier<Block> DARK_MARBLE_TILES = register("dark_marble_tiles", () -> new Block(darkMarbleProps()));
+    public static final Supplier<Block> DARK_MARBLE_PILLAR = register("dark_marble_pillar", () -> new RotatedPillarBlock(darkMarbleProps()));
+    public static final Supplier<Block> DARK_MARBLE_BRICK_STAIRS = register(
+            "dark_marble_brick_stairs",
+            () -> new VaelithStairBlock(DARK_MARBLE_BRICKS.get().defaultBlockState(), darkMarbleProps())
+    );
+    public static final Supplier<Block> DARK_MARBLE_BRICK_SLAB = register("dark_marble_brick_slab", () -> new SlabBlock(darkMarbleProps()));
+    public static final Supplier<Block> DARK_MARBLE_BRICK_WALL = register("dark_marble_brick_wall", () -> new WallBlock(darkMarbleProps()));
+
+    public static final Supplier<Block> ANCIENT_METAL_BLOCK = register("ancient_metal_block", () -> new Block(ancientMetalProps()));
+    public static final Supplier<Block> ANCIENT_METAL_BRICKS = register("ancient_metal_bricks", () -> new Block(ancientMetalProps()));
+    public static final Supplier<Block> TARNISHED_ANCIENT_METAL_BRICKS = register("tarnished_ancient_metal_bricks", () -> new Block(ancientMetalProps()));
+    public static final Supplier<Block> ANCIENT_METAL_TILES = register("ancient_metal_tiles", () -> new Block(ancientMetalProps()));
+    public static final Supplier<Block> ANCIENT_METAL_PILLAR = register("ancient_metal_pillar", () -> new RotatedPillarBlock(ancientMetalProps()));
+    public static final Supplier<Block> ANCIENT_METAL_BRICK_STAIRS = register(
+            "ancient_metal_brick_stairs",
+            () -> new VaelithStairBlock(ANCIENT_METAL_BRICKS.get().defaultBlockState(), ancientMetalProps())
+    );
+    public static final Supplier<Block> ANCIENT_METAL_BRICK_SLAB = register("ancient_metal_brick_slab", () -> new SlabBlock(ancientMetalProps()));
+    public static final Supplier<Block> ANCIENT_METAL_BRICK_WALL = register("ancient_metal_brick_wall", () -> new WallBlock(ancientMetalProps()));
+    public static final Supplier<Block> ANCIENT_METAL_LAMP = register(
+            "ancient_metal_lamp",
+            () -> new Block(ancientMetalProps().sound(SoundType.LANTERN).lightLevel(state -> 12))
+    );
+    public static final Supplier<Block> ANCIENT_METAL_LANTERN = register(
+            "ancient_metal_lantern",
+            () -> new LanternBlock(BlockBehaviour.Properties.of()
+                    .requiresCorrectToolForDrops()
+                    .strength(3.5f)
+                    .sound(SoundType.LANTERN)
+                    .lightLevel(state -> 15)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.DESTROY))
+    );
+
+    public static final Supplier<Block> PALE_STONE = register("pale_stone", () -> new Block(paleStoneProps()));
+    public static final Supplier<Block> PALE_STONE_BRICKS = register("pale_stone_bricks", () -> new Block(paleStoneProps()));
+    public static final Supplier<Block> CRACKED_PALE_STONE_BRICKS = register("cracked_pale_stone_bricks", () -> new Block(paleStoneProps()));
+    public static final Supplier<Block> MOSSY_PALE_STONE_BRICKS = register("mossy_pale_stone_bricks", () -> new Block(paleStoneProps()));
+    public static final Supplier<Block> PALE_STONE_TILES = register("pale_stone_tiles", () -> new Block(paleStoneProps()));
+    public static final Supplier<Block> PALE_STONE_PILLAR = register("pale_stone_pillar", () -> new RotatedPillarBlock(paleStoneProps()));
+    public static final Supplier<Block> PALE_STONE_BRICK_STAIRS = register(
+            "pale_stone_brick_stairs",
+            () -> new VaelithStairBlock(PALE_STONE_BRICKS.get().defaultBlockState(), paleStoneProps())
+    );
+    public static final Supplier<Block> PALE_STONE_BRICK_SLAB = register("pale_stone_brick_slab", () -> new SlabBlock(paleStoneProps()));
+    public static final Supplier<Block> PALE_STONE_BRICK_WALL = register("pale_stone_brick_wall", () -> new WallBlock(paleStoneProps()));
+    public static final Supplier<Block> PALE_STONE_LAMP = register(
+            "pale_stone_lamp",
+            () -> new Block(paleStoneProps().sound(SoundType.LANTERN).lightLevel(state -> 11))
+    );
+    public static final Supplier<Block> PALE_STONE_LANTERN = register(
+            "pale_stone_lantern",
+            () -> new LanternBlock(BlockBehaviour.Properties.of()
+                    .requiresCorrectToolForDrops()
+                    .strength(2.5f)
+                    .sound(SoundType.LANTERN)
+                    .lightLevel(state -> 14)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.DESTROY))
+    );
+
     public static final Supplier<Block> PLACEHOLDER_WALL = register("placeholder_wall", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_WALL_ALT = register("placeholder_wall_alt", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_FLOOR = register("placeholder_floor", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_TRIM = register("placeholder_trim", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_PILLAR = register("placeholder_pillar", () -> new RotatedPillarBlock(placeholderProps()));
-    public static final Supplier<Block> PLACEHOLDER_STAIRS = register("placeholder_stairs", () -> new VaelithStairBlock(PLACEHOLDER_WALL.get().defaultBlockState(), placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_STAIRS = register(
+            "placeholder_stairs",
+            () -> new VaelithStairBlock(PLACEHOLDER_WALL.get().defaultBlockState(), placeholderProps())
+    );
     public static final Supplier<Block> PLACEHOLDER_SLAB = register("placeholder_slab", () -> new SlabBlock(placeholderProps()));
-    public static final Supplier<Block> PLACEHOLDER_LIGHT = register("placeholder_light", () -> new Block(placeholderProps().lightLevel(s -> 12)));
-    private static BlockBehaviour.Properties placeholderProps() { return BlockBehaviour.Properties.of().strength(1.5f, 6.0f).sound(SoundType.STONE); }
+    public static final Supplier<Block> PLACEHOLDER_LIGHT = register(
+            "placeholder_light",
+            () -> new Block(placeholderProps().lightLevel(state -> 12))
+    );
+
+    private static BlockBehaviour.Properties ancientStoneBaseProps() {
+        return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.5f, 6.0f).sound(SoundType.DEEPSLATE);
+    }
+
+    private static BlockBehaviour.Properties ancientStoneProps() {
+        return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.5f, 6.0f).sound(SoundType.DEEPSLATE_BRICKS);
+    }
+
+    private static BlockBehaviour.Properties darkMarbleProps() {
+        return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(3.0f, 7.0f).sound(SoundType.DEEPSLATE_TILES);
+    }
+
+    private static BlockBehaviour.Properties ancientMetalProps() {
+        return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(3.5f, 8.0f).sound(SoundType.METAL);
+    }
+
+    private static BlockBehaviour.Properties paleStoneProps() {
+        return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.0f, 6.0f).sound(SoundType.STONE);
+    }
+
+    private static BlockBehaviour.Properties placeholderProps() {
+        return BlockBehaviour.Properties.of().strength(1.5f, 6.0f).sound(SoundType.STONE);
+    }
+
     private static <T extends Block> Supplier<T> register(String name, Supplier<T> factory) {
         Supplier<T> block = Services.REGISTRY.registerBlock(name, factory);
-        BLOCK_ITEMS.add(Services.REGISTRY.registerItem(name, () -> new BlockItem(block.get(), new Item.Properties())));
+        Supplier<Item> item = Services.REGISTRY.registerItem(name, () -> new BlockItem(block.get(), new Item.Properties()));
+        BLOCK_ITEMS.add(item);
         return block;
     }
-    public static List<Supplier<? extends Item>> allItems() { return Collections.unmodifiableList(BLOCK_ITEMS); }
-    public static void init() {}
+
+    public static List<Supplier<? extends Item>> allItems() {
+        return Collections.unmodifiableList(BLOCK_ITEMS);
+    }
+
+    public static void init() {
+    }
 }

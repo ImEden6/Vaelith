@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column_horizontal",
+  "textures": {
+    "end": "vaelith:block/dark_marble_pillar_top",
+    "side": "vaelith:block/dark_marble_pillar"
+  }
+}

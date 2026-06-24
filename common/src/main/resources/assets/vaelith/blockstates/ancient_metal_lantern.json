@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "vaelith:block/ancient_metal_lantern"
+    },
+    "hanging=true": {
+      "model": "vaelith:block/ancient_metal_lantern_hanging"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "vaelith:ancient_stone_brick_wall",
+    "vaelith:dark_marble_brick_wall",
+    "vaelith:pale_stone_brick_wall",
+    "vaelith:ancient_metal_brick_wall"
+  ]
+}

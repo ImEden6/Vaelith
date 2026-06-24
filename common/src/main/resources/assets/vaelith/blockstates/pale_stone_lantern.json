@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "vaelith:block/pale_stone_lantern"
+    },
+    "hanging=true": {
+      "model": "vaelith:block/pale_stone_lantern_hanging"
+    }
+  }
+}

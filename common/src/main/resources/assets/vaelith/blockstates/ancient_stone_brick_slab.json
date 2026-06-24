@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "vaelith:block/ancient_stone_brick_slab"
+    },
+    "type=double": {
+      "model": "vaelith:block/ancient_stone_bricks"
+    },
+    "type=top": {
+      "model": "vaelith:block/ancient_stone_brick_slab_top"
+    }
+  }
+}

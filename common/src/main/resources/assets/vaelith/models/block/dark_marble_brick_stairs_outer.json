@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "vaelith:block/dark_marble_bricks",
+    "side": "vaelith:block/dark_marble_bricks",
+    "top": "vaelith:block/dark_marble_bricks"
+  }
+}

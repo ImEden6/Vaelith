@@ -1,0 +1,22 @@
+{
+  "replace": false,
+  "values": [
+    "vaelith:dark_marble",
+    "vaelith:dark_marble_bricks",
+    "vaelith:dark_marble_tiles",
+    "vaelith:dark_marble_pillar",
+    "vaelith:dark_marble_brick_stairs",
+    "vaelith:dark_marble_brick_slab",
+    "vaelith:dark_marble_brick_wall",
+    "vaelith:ancient_metal_block",
+    "vaelith:ancient_metal_bricks",
+    "vaelith:tarnished_ancient_metal_bricks",
+    "vaelith:ancient_metal_tiles",
+    "vaelith:ancient_metal_lamp",
+    "vaelith:ancient_metal_lantern",
+    "vaelith:ancient_metal_pillar",
+    "vaelith:ancient_metal_brick_stairs",
+    "vaelith:ancient_metal_brick_slab",
+    "vaelith:ancient_metal_brick_wall"
+  ]
+}
