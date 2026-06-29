@@ -15,7 +15,7 @@
       "absolute": -44
     }
   },
-  "start_pool": "vaelith:shrine/start",
+  "start_pool": "vaelith:shrine/celestial_start",
   "step": "underground_structures",
   "terrain_adaptation": "encapsulate",
   "use_expansion_hack": false

@@ -4,7 +4,7 @@
       "element": {
         "element_type": "minecraft:single_pool_element",
         "location": "vaelith:shrine/tier1_shrine",
-        "processors": "minecraft:empty",
+        "processors": "vaelith:palette/celestial",
         "projection": "rigid"
       },
       "weight": 1

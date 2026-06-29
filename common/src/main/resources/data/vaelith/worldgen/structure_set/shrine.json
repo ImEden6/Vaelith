@@ -7,7 +7,11 @@
   },
   "structures": [
     {
-      "structure": "vaelith:shrine",
+      "structure": "vaelith:dominion_shrine",
+      "weight": 3
+    },
+    {
+      "structure": "vaelith:celestial_shrine",
       "weight": 1
     }
   ]
