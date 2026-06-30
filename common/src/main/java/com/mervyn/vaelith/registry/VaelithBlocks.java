@@ -111,6 +111,7 @@ public class VaelithBlocks {
             () -> new VaelithStairBlock(PLACEHOLDER_WALL.get().defaultBlockState(), placeholderProps())
     );
     public static final Supplier<Block> PLACEHOLDER_SLAB = register("placeholder_slab", () -> new SlabBlock(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_PARAPET = register("placeholder_parapet", () -> new WallBlock(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_LIGHT = register(
             "placeholder_light",
             () -> new Block(placeholderProps().lightLevel(state -> 12))
