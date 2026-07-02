@@ -1,447 +1,188 @@
 {
   "processors": [
     {
-      "processor_type": "minecraft:rule",
+      "processor_type": "vaelith:palette_swap",
       "rules": [
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:random_block_match",
-            "block": "vaelith:placeholder_wall",
-            "probability": 0.2
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:cracked_pale_stone_bricks"
-          }
+          "from": "vaelith:placeholder_wall",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_bricks",
+              "weight": 56
+            },
+            {
+              "block": "vaelith:cracked_pale_stone_bricks",
+              "weight": 18
+            },
+            {
+              "block": "vaelith:mossy_pale_stone_bricks",
+              "weight": 12
+            },
+            {
+              "block": "vaelith:pale_stone",
+              "weight": 14
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:random_block_match",
-            "block": "vaelith:placeholder_wall",
-            "probability": 0.14
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:mossy_pale_stone_bricks"
-          }
+          "from": "vaelith:placeholder_wall_alt",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_bricks",
+              "weight": 68
+            },
+            {
+              "block": "vaelith:ancient_stone",
+              "weight": 32
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:random_block_match",
-            "block": "vaelith:placeholder_wall",
-            "probability": 0.15
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone"
-          }
+          "from": "vaelith:placeholder_floor",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_tiles",
+              "weight": 84
+            },
+            {
+              "block": "vaelith:ancient_stone_tiles",
+              "weight": 16
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:block_match",
-            "block": "vaelith:placeholder_wall"
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_bricks"
-          }
+          "from": "vaelith:placeholder_trim",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_bricks",
+              "weight": 82
+            },
+            {
+              "block": "vaelith:cracked_dark_marble_bricks",
+              "weight": 18
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:random_block_match",
-            "block": "vaelith:placeholder_wall_alt",
-            "probability": 0.25
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:dark_marble_bricks"
-          }
+          "from": "vaelith:placeholder_trim_stairs",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_stairs",
+              "weight": 1
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:block_match",
-            "block": "vaelith:placeholder_wall_alt"
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone"
-          }
+          "from": "vaelith:placeholder_trim_slab",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_slab",
+              "weight": 1
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:random_block_match",
-            "block": "vaelith:placeholder_floor",
-            "probability": 0.2
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:dark_marble_tiles"
-          }
+          "from": "vaelith:placeholder_roof",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_bricks",
+              "weight": 80
+            },
+            {
+              "block": "vaelith:dark_marble",
+              "weight": 20
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:block_match",
-            "block": "vaelith:placeholder_floor"
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_tiles"
-          }
+          "from": "vaelith:placeholder_roof_stairs",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_stairs",
+              "weight": 1
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:random_block_match",
-            "block": "vaelith:placeholder_trim",
-            "probability": 0.15
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:cracked_dark_marble_bricks"
-          }
+          "from": "vaelith:placeholder_roof_slab",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_slab",
+              "weight": 1
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:block_match",
-            "block": "vaelith:placeholder_trim"
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:dark_marble_bricks"
-          }
+          "from": "vaelith:placeholder_pillar",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_pillar",
+              "weight": 1
+            }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_pillar",
-              "Properties": {
-                "axis": "y"
-              }
+          "from": "vaelith:placeholder_stairs",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_brick_stairs",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_pillar",
-            "Properties": {
-              "axis": "y"
-            }
-          }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "west",
-                "half": "bottom",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
+          "from": "vaelith:placeholder_slab",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_brick_slab",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "west",
-              "half": "bottom",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "west",
-                "half": "top",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
+          "from": "vaelith:placeholder_parapet",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_brick_wall",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "west",
-              "half": "top",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "east",
-                "half": "top",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
+          "from": "vaelith:placeholder_light",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_lamp",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "east",
-              "half": "top",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "south",
-                "half": "bottom",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
+          "from": "vaelith:placeholder_lantern",
+          "to": [
+            {
+              "block": "vaelith:pale_stone_lantern",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "south",
-              "half": "bottom",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "north",
-                "half": "bottom",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
+          "from": "vaelith:placeholder_glass",
+          "to": [
+            {
+              "block": "vaelith:celestial_leaded_glass",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "north",
-              "half": "bottom",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
+          ]
         },
         {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "south",
-                "half": "top",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
+          "from": "vaelith:placeholder_glass_pane",
+          "to": [
+            {
+              "block": "vaelith:celestial_leaded_glass_pane",
+              "weight": 1
             }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "south",
-              "half": "top",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
-        },
-        {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "east",
-                "half": "bottom",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
-            }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "east",
-              "half": "bottom",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
-        },
-        {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_stairs",
-              "Properties": {
-                "facing": "north",
-                "half": "top",
-                "shape": "straight",
-                "waterlogged": "false"
-              }
-            }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_stairs",
-            "Properties": {
-              "facing": "north",
-              "half": "top",
-              "shape": "straight",
-              "waterlogged": "false"
-            }
-          }
-        },
-        {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_slab",
-              "Properties": {
-                "type": "bottom",
-                "waterlogged": "false"
-              }
-            }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_slab",
-            "Properties": {
-              "type": "bottom",
-              "waterlogged": "false"
-            }
-          }
-        },
-        {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_slab",
-              "Properties": {
-                "type": "top",
-                "waterlogged": "false"
-              }
-            }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_slab",
-            "Properties": {
-              "type": "top",
-              "waterlogged": "false"
-            }
-          }
-        },
-        {
-          "input_predicate": {
-            "predicate_type": "minecraft:blockstate_match",
-            "block_state": {
-              "Name": "vaelith:placeholder_parapet",
-              "Properties": {
-                "east": "none",
-                "north": "none",
-                "south": "none",
-                "up": "true",
-                "waterlogged": "false",
-                "west": "none"
-              }
-            }
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_brick_wall",
-            "Properties": {
-              "east": "none",
-              "north": "none",
-              "south": "none",
-              "up": "true",
-              "waterlogged": "false",
-              "west": "none"
-            }
-          }
-        },
-        {
-          "input_predicate": {
-            "predicate_type": "minecraft:block_match",
-            "block": "vaelith:placeholder_light"
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "vaelith:pale_stone_lamp"
-          }
+          ]
         }
       ]
     }

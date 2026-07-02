@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "vaelith:block/placeholder_trim_slab"
+    },
+    "type=double": {
+      "model": "vaelith:block/placeholder_trim"
+    },
+    "type=top": {
+      "model": "vaelith:block/placeholder_trim_slab_top"
+    }
+  }
+}

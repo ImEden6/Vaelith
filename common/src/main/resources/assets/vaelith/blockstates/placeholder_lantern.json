@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "vaelith:block/placeholder_lantern"
+    },
+    "hanging=true": {
+      "model": "vaelith:block/placeholder_lantern_hanging"
+    }
+  }
+}

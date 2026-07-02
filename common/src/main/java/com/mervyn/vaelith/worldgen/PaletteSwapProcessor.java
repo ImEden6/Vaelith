@@ -1,0 +1,98 @@
+package com.mervyn.vaelith.worldgen;
+
+import com.mervyn.vaelith.registry.VaelithProcessors;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class PaletteSwapProcessor extends StructureProcessor {
+
+    public record Entry(Block block, int weight) {
+        public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                BuiltInRegistries.BLOCK.byNameCodec().fieldOf("block").forGetter(Entry::block),
+                Codec.INT.optionalFieldOf("weight", 1).forGetter(Entry::weight)
+        ).apply(instance, Entry::new));
+    }
+
+    public record Rule(Block from, List<Entry> to) {
+        public static final Codec<Rule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                BuiltInRegistries.BLOCK.byNameCodec().fieldOf("from").forGetter(Rule::from),
+                Entry.CODEC.listOf().fieldOf("to").forGetter(Rule::to)
+        ).apply(instance, Rule::new));
+    }
+
+    public static final MapCodec<PaletteSwapProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Rule.CODEC.listOf().fieldOf("rules").forGetter(p -> p.rules)
+    ).apply(instance, PaletteSwapProcessor::new));
+
+    private final List<Rule> rules;
+    private final Map<Block, WeightedPool> lookup;
+
+    public PaletteSwapProcessor(List<Rule> rules) {
+        this.rules = rules;
+        this.lookup = new HashMap<>(rules.size() * 2);
+        for (Rule rule : rules) {
+            int total = 0;
+            for (Entry entry : rule.to()) {
+                total += Math.max(1, entry.weight());
+            }
+            if (total > 0) {
+                this.lookup.put(rule.from(), new WeightedPool(rule.to(), total));
+            }
+        }
+    }
+
+    @Override
+    public StructureTemplate.StructureBlockInfo processBlock(
+            LevelReader level,
+            BlockPos offset,
+            BlockPos pos,
+            StructureTemplate.StructureBlockInfo original,
+            StructureTemplate.StructureBlockInfo current,
+            StructurePlaceSettings settings
+    ) {
+        WeightedPool pool = lookup.get(current.state().getBlock());
+        if (pool == null) {
+            return current;
+        }
+        Block chosen = pool.pick(settings.getRandom(current.pos()));
+        BlockState swapped = chosen.withPropertiesOf(current.state());
+        return new StructureTemplate.StructureBlockInfo(current.pos(), swapped, current.nbt());
+    }
+
+    @Override
+    protected StructureProcessorType<?> getType() {
+        return VaelithProcessors.PALETTE_SWAP.get();
+    }
+
+    private record WeightedPool(List<Entry> entries, int totalWeight) {
+        Block pick(RandomSource random) {
+            if (entries.size() == 1) {
+                return entries.getFirst().block();
+            }
+            int roll = random.nextInt(totalWeight);
+            int acc = 0;
+            for (Entry entry : entries) {
+                acc += Math.max(1, entry.weight());
+                if (roll < acc) {
+                    return entry.block();
+                }
+            }
+            return entries.getLast().block();
+        }
+    }
+}

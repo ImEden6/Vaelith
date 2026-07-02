@@ -3,12 +3,15 @@ package com.mervyn.vaelith.registry;
 import com.mervyn.vaelith.block.VaelithStairBlock;
 import com.mervyn.vaelith.platform.Services;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.StainedGlassBlock;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
@@ -101,6 +104,31 @@ public class VaelithBlocks {
                     .pushReaction(PushReaction.DESTROY))
     );
 
+    public static final Supplier<Block> AMBER_LEADED_GLASS = register(
+            "amber_leaded_glass",
+            () -> new StainedGlassBlock(DyeColor.ORANGE, leadedGlassProps())
+    );
+    public static final Supplier<Block> AMBER_LEADED_GLASS_PANE = register(
+            "amber_leaded_glass_pane",
+            () -> new StainedGlassPaneBlock(DyeColor.ORANGE, leadedGlassProps())
+    );
+    public static final Supplier<Block> CELESTIAL_LEADED_GLASS = register(
+            "celestial_leaded_glass",
+            () -> new StainedGlassBlock(DyeColor.LIGHT_BLUE, leadedGlassProps())
+    );
+    public static final Supplier<Block> CELESTIAL_LEADED_GLASS_PANE = register(
+            "celestial_leaded_glass_pane",
+            () -> new StainedGlassPaneBlock(DyeColor.LIGHT_BLUE, leadedGlassProps())
+    );
+    public static final Supplier<Block> SMOKED_LEADED_GLASS = register(
+            "smoked_leaded_glass",
+            () -> new StainedGlassBlock(DyeColor.GRAY, leadedGlassProps())
+    );
+    public static final Supplier<Block> SMOKED_LEADED_GLASS_PANE = register(
+            "smoked_leaded_glass_pane",
+            () -> new StainedGlassPaneBlock(DyeColor.GRAY, leadedGlassProps())
+    );
+
     public static final Supplier<Block> PLACEHOLDER_WALL = register("placeholder_wall", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_WALL_ALT = register("placeholder_wall_alt", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_FLOOR = register("placeholder_floor", () -> new Block(placeholderProps()));
@@ -115,6 +143,34 @@ public class VaelithBlocks {
     public static final Supplier<Block> PLACEHOLDER_LIGHT = register(
             "placeholder_light",
             () -> new Block(placeholderProps().lightLevel(state -> 12))
+    );
+    public static final Supplier<Block> PLACEHOLDER_ROOF = register("placeholder_roof", () -> new Block(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_ROOF_STAIRS = register(
+            "placeholder_roof_stairs",
+            () -> new VaelithStairBlock(PLACEHOLDER_ROOF.get().defaultBlockState(), placeholderProps())
+    );
+    public static final Supplier<Block> PLACEHOLDER_ROOF_SLAB = register("placeholder_roof_slab", () -> new SlabBlock(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_TRIM_STAIRS = register(
+            "placeholder_trim_stairs",
+            () -> new VaelithStairBlock(PLACEHOLDER_TRIM.get().defaultBlockState(), placeholderProps())
+    );
+    public static final Supplier<Block> PLACEHOLDER_TRIM_SLAB = register("placeholder_trim_slab", () -> new SlabBlock(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_LANTERN = register(
+            "placeholder_lantern",
+            () -> new LanternBlock(BlockBehaviour.Properties.of()
+                    .strength(1.5f, 6.0f)
+                    .sound(SoundType.LANTERN)
+                    .lightLevel(state -> 14)
+                    .noOcclusion()
+                    .pushReaction(PushReaction.DESTROY))
+    );
+    public static final Supplier<Block> PLACEHOLDER_GLASS = register(
+            "placeholder_glass",
+            () -> new StainedGlassBlock(DyeColor.CYAN, leadedGlassProps())
+    );
+    public static final Supplier<Block> PLACEHOLDER_GLASS_PANE = register(
+            "placeholder_glass_pane",
+            () -> new StainedGlassPaneBlock(DyeColor.CYAN, leadedGlassProps())
     );
 
     private static BlockBehaviour.Properties ancientStoneBaseProps() {
@@ -135,6 +191,17 @@ public class VaelithBlocks {
 
     private static BlockBehaviour.Properties paleStoneProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.0f, 6.0f).sound(SoundType.STONE);
+    }
+
+    private static BlockBehaviour.Properties leadedGlassProps() {
+        return BlockBehaviour.Properties.of()
+                .strength(1.2f, 4.0f)
+                .sound(SoundType.GLASS)
+                .noOcclusion()
+                .isValidSpawn((state, level, pos, entityType) -> false)
+                .isRedstoneConductor((state, level, pos) -> false)
+                .isSuffocating((state, level, pos) -> false)
+                .isViewBlocking((state, level, pos) -> false);
     }
 
     private static BlockBehaviour.Properties placeholderProps() {

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "vaelith:block/placeholder_roof",
+    "side": "vaelith:block/placeholder_roof",
+    "top": "vaelith:block/placeholder_roof"
+  }
+}

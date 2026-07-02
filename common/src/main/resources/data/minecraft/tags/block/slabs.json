@@ -5,6 +5,8 @@
     "vaelith:dark_marble_brick_slab",
     "vaelith:pale_stone_brick_slab",
     "vaelith:ancient_metal_brick_slab",
-    "vaelith:placeholder_slab"
+    "vaelith:placeholder_slab",
+    "vaelith:placeholder_roof_slab",
+    "vaelith:placeholder_trim_slab"
   ]
 }

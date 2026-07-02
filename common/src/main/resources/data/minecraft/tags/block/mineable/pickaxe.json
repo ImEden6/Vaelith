@@ -40,6 +40,12 @@
     "vaelith:ancient_metal_brick_stairs",
     "vaelith:ancient_metal_brick_slab",
     "vaelith:ancient_metal_brick_wall",
+    "vaelith:amber_leaded_glass",
+    "vaelith:amber_leaded_glass_pane",
+    "vaelith:celestial_leaded_glass",
+    "vaelith:celestial_leaded_glass_pane",
+    "vaelith:smoked_leaded_glass",
+    "vaelith:smoked_leaded_glass_pane",
     "vaelith:placeholder_wall",
     "vaelith:placeholder_wall_alt",
     "vaelith:placeholder_floor",
@@ -48,6 +54,14 @@
     "vaelith:placeholder_stairs",
     "vaelith:placeholder_slab",
     "vaelith:placeholder_parapet",
-    "vaelith:placeholder_light"
+    "vaelith:placeholder_light",
+    "vaelith:placeholder_roof",
+    "vaelith:placeholder_roof_stairs",
+    "vaelith:placeholder_roof_slab",
+    "vaelith:placeholder_trim_stairs",
+    "vaelith:placeholder_trim_slab",
+    "vaelith:placeholder_lantern",
+    "vaelith:placeholder_glass",
+    "vaelith:placeholder_glass_pane"
   ]
 }

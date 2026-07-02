@@ -11,6 +11,8 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
 import java.util.function.Supplier;
 
@@ -52,6 +54,19 @@ public class FabricRegistryHelper implements IRegistryHelper {
                 BuiltInRegistries.CREATIVE_MODE_TAB,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 tab
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public <P extends StructureProcessor> Supplier<StructureProcessorType<P>> registerStructureProcessor(
+            String name,
+            Supplier<StructureProcessorType<P>> type
+    ) {
+        StructureProcessorType<P> registered = Registry.register(
+                BuiltInRegistries.STRUCTURE_PROCESSOR,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                type.get()
         );
         return () -> registered;
     }
