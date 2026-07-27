@@ -1,0 +1,18 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 83910427,
+    "separation": 18,
+    "spacing": 40
+  },
+  "structures": [
+    {
+      "structure": "vaelith:dominion_catacomb",
+      "weight": 3
+    },
+    {
+      "structure": "vaelith:celestial_catacomb",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/corridor_straight",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/corridor_corner",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/junction_t",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 2
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/junction_cross",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 1
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/room_ossuary",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/room_reliquary",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/room_treasury",
+        "processors": "vaelith:palette/dominion",
+        "projection": "rigid"
+      },
+      "weight": 2
+    }
+  ],
+  "fallback": "vaelith:catacomb/dominion/terminators"
+}

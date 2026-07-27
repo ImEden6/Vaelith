@@ -1,0 +1,41 @@
+{
+  "elements": [
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/corridor_straight",
+        "processors": "vaelith:palette/celestial",
+        "projection": "rigid"
+      },
+      "weight": 4
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/corridor_corner",
+        "processors": "vaelith:palette/celestial",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/junction_t",
+        "processors": "vaelith:palette/celestial",
+        "projection": "rigid"
+      },
+      "weight": 3
+    },
+    {
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "vaelith:catacomb/junction_cross",
+        "processors": "vaelith:palette/celestial",
+        "projection": "rigid"
+      },
+      "weight": 2
+    }
+  ],
+  "fallback": "vaelith:catacomb/celestial/terminators"
+}
