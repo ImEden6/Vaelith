@@ -1,0 +1,157 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Input;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import net.minecraft.util.RandomSource;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class KingdomPlannerTest {
+
+    static final List<String> NAMES = List.of(
+            "landmark_citadel", "burial_chamber", "shrine", "outpost", "sealed_vault", "dwelling_row", "dwelling_tower"
+    );
+    static final Template LANDMARK = new Template(0, 1, 35, 44, 35);
+    static final Template BURIAL = new Template(1, 3, 19, 13, 23);
+    static final Template SHRINE = new Template(2, 2, 21, 23, 21);
+    static final Template OUTPOST = new Template(3, 3, 21, 19, 19);
+    static final Template VAULT = new Template(4, 2, 19, 17, 21);
+    static final Template ROW = new Template(5, 4, 13, 15, 15);
+    static final Template TOWER = new Template(6, 3, 11, 24, 14);
+    static final List<DistrictSpec> DISTRICTS = List.of(
+            new DistrictSpec("necropolis", 2, List.of(BURIAL, SHRINE)),
+            new DistrictSpec("garrison", 2, List.of(OUTPOST, VAULT)),
+            new DistrictSpec("residential", 3, List.of(ROW, TOWER, new Template(2, 1, 21, 23, 21)))
+    );
+
+    static Input input(long seed) {
+        RandomSource r = RandomSource.create(seed * 31 + 7);
+        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS);
+    }
+
+    static KingdomLayout plan(long seed) {
+        return KingdomPlanner.plan(RandomSource.create(seed), input(seed));
+    }
+
+    @Test
+    void samePlanForSameSeed() {
+        for (long seed = 0; seed < 20; seed++) {
+            assertEquals(plan(seed), plan(seed), "seed " + seed);
+        }
+    }
+
+    @Test
+    void differentSeedsGiveDifferentLayouts() {
+        Set<List<Lot>> seen = new HashSet<>();
+        for (long seed = 0; seed < 40; seed++) {
+            seen.add(plan(seed).lots());
+        }
+        assertEquals(40, seen.size());
+        assertNotEquals(plan(1).cavern(), plan(2).cavern());
+    }
+
+    @Test
+    void layoutInvariantsHoldAcrossSeeds() {
+        for (long seed = 0; seed < 300; seed++) {
+            Input in = input(seed);
+            KingdomLayout layout = KingdomPlanner.plan(RandomSource.create(seed), in);
+            String ctx = "seed " + seed;
+            KingdomCavern cavern = layout.cavern();
+
+            assertTrue(cavern.extent() <= KingdomPlanner.MAX_EXTENT, ctx + " extent " + cavern.extent());
+            assertTrue(cavern.extent() * 2 >= 180, ctx + " too small " + cavern.extent());
+            assertEquals(Math.max(2, Math.min(4, in.districtCount())), layout.districts().size(), ctx);
+            int mask = 0;
+            for (KingdomLayout.District d : layout.districts()) {
+                assertEquals(0, mask & d.quadrants(), ctx + " quadrant owned twice");
+                mask |= d.quadrants();
+            }
+            assertEquals(0b1111, mask, ctx + " quadrant left unowned");
+
+            assertTrue(layout.lots().size() <= in.budget(), ctx);
+            assertTrue(layout.lots().size() >= Math.min(in.budget(), 12), ctx + " only " + layout.lots().size() + " lots");
+            assertEquals(4, layout.roads().stream().filter(r -> r.kind() == RoadKind.AVENUE).count(), ctx);
+
+            for (KingdomLayout.District d : layout.districts()) {
+                assertTrue(layout.lots().stream().anyMatch(l -> l.district() == d.index()), ctx + " empty district " + d.label());
+            }
+
+            List<Lot> all = new java.util.ArrayList<>(layout.lots());
+            all.add(layout.landmark());
+            for (int i = 0; i < all.size(); i++) {
+                Lot a = all.get(i);
+                checkInsideAndClear(cavern, a, ctx);
+                for (int j = i + 1; j < all.size(); j++) {
+                    assertFalse(a.rect().inflate(1).intersects(all.get(j).rect()), ctx + " lots touch " + i + " " + j);
+                }
+                if (a.district() >= 0) {
+                    for (Road r : layout.roads()) {
+                        assertFalse(a.rect().intersects(r.rect()), ctx + " lot on road " + r.label());
+                    }
+                    assertDoorFacesRoad(layout, a, ctx);
+                }
+            }
+            for (Road r : layout.roads()) {
+                for (KingdomLayout.Point p : r.lamps()) {
+                    assertTrue(r.rect().contains(p.x(), p.z()), ctx + " lamp off road");
+                }
+                assertTrue(cavern.depth(r.rect().minX(), r.rect().minZ()) < 1.0, ctx + " road outside cavern");
+                assertTrue(cavern.depth(r.rect().maxX(), r.rect().maxZ()) < 1.0, ctx + " road outside cavern");
+            }
+            assertTrue(layout.landmark().sizeY() + KingdomPlanner.CLEARANCE <= cavern.ceiling(0, 0), ctx + " landmark hits ceiling");
+        }
+    }
+
+    private static void checkInsideAndClear(KingdomCavern cavern, Lot lot, String ctx) {
+        Rect r = lot.rect();
+        for (int x = r.minX(); x <= r.maxX(); x++) {
+            for (int z = r.minZ(); z <= r.maxZ(); z++) {
+                assertTrue(cavern.depth(x, z) < 1.0, ctx + " lot outside cavern");
+                assertEquals(0, cavern.floor(x, z), ctx + " lot on talus");
+                if (lot.district() >= 0) {
+                    assertTrue(cavern.ceiling(x, z) >= lot.sizeY() + 2, ctx + " lot hits ceiling at " + x + "," + z);
+                }
+            }
+        }
+    }
+
+    private static void assertDoorFacesRoad(KingdomLayout layout, Lot lot, String ctx) {
+        Road road = layout.roads().stream().filter(r -> r.id() == lot.road()).findFirst().orElseThrow();
+        Rect a = lot.rect();
+        Rect b = road.rect();
+        int gap = switch (lot.doorFacing()) {
+            case 'N' -> a.minZ() - b.maxZ();
+            case 'S' -> b.minZ() - a.maxZ();
+            case 'W' -> a.minX() - b.maxX();
+            default -> b.minX() - a.maxX();
+        };
+        assertTrue(gap >= 2 && gap <= 3, ctx + " door " + lot.doorFacing() + " gap " + gap + " to " + road.label());
+    }
+
+    @Test
+    void writePreviewPlans() throws IOException {
+        Path dir = Path.of("build", "kingdom-plans");
+        Files.createDirectories(dir);
+        for (long seed = 1; seed <= 8; seed++) {
+            KingdomLayout layout = plan(seed);
+            KingdomLayoutRenderer.write(layout, NAMES, 8, 8, dir.resolve("seed_" + seed + ".png"));
+            Files.writeString(dir.resolve("seed_" + seed + ".txt"), layout.describe(NAMES));
+        }
+    }
+}
