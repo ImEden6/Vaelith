@@ -11,6 +11,9 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
@@ -65,6 +68,26 @@ public class FabricRegistryHelper implements IRegistryHelper {
     ) {
         StructureProcessorType<P> registered = Registry.register(
                 BuiltInRegistries.STRUCTURE_PROCESSOR,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                type.get()
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public <S extends Structure> Supplier<StructureType<S>> registerStructureType(String name, Supplier<StructureType<S>> type) {
+        StructureType<S> registered = Registry.register(
+                BuiltInRegistries.STRUCTURE_TYPE,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                type.get()
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public Supplier<StructurePieceType> registerStructurePiece(String name, Supplier<StructurePieceType> type) {
+        StructurePieceType registered = Registry.register(
+                BuiltInRegistries.STRUCTURE_PIECE,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 type.get()
         );
