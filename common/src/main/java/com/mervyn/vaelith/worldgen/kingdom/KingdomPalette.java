@@ -1,0 +1,42 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+
+import java.util.List;
+
+record KingdomPalette(List<StructureProcessor> processors) {
+
+    private static final StructurePlaceSettings SETTINGS = new StructurePlaceSettings();
+
+    static ResourceKey<StructureProcessorList> key(String id) {
+        return ResourceKey.create(Registries.PROCESSOR_LIST, ResourceLocation.parse(id));
+    }
+
+    static KingdomPalette resolve(RegistryAccess access, String id) {
+        return new KingdomPalette(access.registryOrThrow(Registries.PROCESSOR_LIST)
+                .getHolder(key(id))
+                .map(h -> h.value().list())
+                .orElse(List.of()));
+    }
+
+    void place(WorldGenLevel level, BlockPos pos, BlockState placeholder) {
+        StructureTemplate.StructureBlockInfo info = new StructureTemplate.StructureBlockInfo(pos, placeholder, null);
+        for (StructureProcessor p : processors) {
+            info = p.processBlock(level, pos, pos, info, info, SETTINGS);
+            if (info == null) {
+                return;
+            }
+        }
+        level.setBlock(pos, info.state(), 2);
+    }
+}

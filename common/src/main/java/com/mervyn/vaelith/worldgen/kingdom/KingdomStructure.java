@@ -1,0 +1,255 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Pillar;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public class KingdomStructure extends Structure {
+
+    public static final int MIN_FLOOR = -40;
+    public static final int SURFACE_MARGIN = 12;
+
+    public record BuildingEntry(ResourceLocation template, int weight) {
+        public static final Codec<BuildingEntry> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("template").forGetter(BuildingEntry::template),
+                Codec.intRange(1, 1000).optionalFieldOf("weight", 1).forGetter(BuildingEntry::weight)
+        ).apply(i, BuildingEntry::new));
+    }
+
+    public record DistrictEntry(String name, int weight, List<BuildingEntry> buildings) {
+        public static final Codec<DistrictEntry> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("name").forGetter(DistrictEntry::name),
+                Codec.intRange(1, 1000).optionalFieldOf("weight", 1).forGetter(DistrictEntry::weight),
+                ExtraCodecs.nonEmptyList(BuildingEntry.CODEC.listOf()).fieldOf("buildings").forGetter(DistrictEntry::buildings)
+        ).apply(i, DistrictEntry::new));
+    }
+
+    public static final MapCodec<KingdomStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            settingsCodec(i),
+            StructureProcessorType.LIST_CODEC.fieldOf("palette").forGetter(s -> s.palette),
+            HeightProvider.CODEC.fieldOf("floor_height").forGetter(s -> s.floorHeight),
+            IntProvider.codec(KingdomPlanner.MIN_RADIUS, KingdomPlanner.MAX_RADIUS).fieldOf("radius").forGetter(s -> s.radius),
+            IntProvider.codec(1, 96).fieldOf("building_budget").forGetter(s -> s.buildingBudget),
+            IntProvider.codec(2, 4).fieldOf("district_count").forGetter(s -> s.districtCount),
+            ResourceLocation.CODEC.fieldOf("landmark").forGetter(s -> s.landmark),
+            ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(s -> s.districts)
+    ).apply(i, KingdomStructure::new));
+
+    private final Holder<StructureProcessorList> palette;
+    private final HeightProvider floorHeight;
+    private final IntProvider radius;
+    private final IntProvider buildingBudget;
+    private final IntProvider districtCount;
+    private final ResourceLocation landmark;
+    private final List<DistrictEntry> districts;
+
+    public KingdomStructure(
+            StructureSettings settings,
+            Holder<StructureProcessorList> palette,
+            HeightProvider floorHeight,
+            IntProvider radius,
+            IntProvider buildingBudget,
+            IntProvider districtCount,
+            ResourceLocation landmark,
+            List<DistrictEntry> districts
+    ) {
+        super(settings);
+        this.palette = palette;
+        this.floorHeight = floorHeight;
+        this.radius = radius;
+        this.buildingBudget = buildingBudget;
+        this.districtCount = districtCount;
+        this.landmark = landmark;
+        this.districts = districts;
+    }
+
+    public record Plan(KingdomLayout layout, List<ResourceLocation> templates, BlockPos center) {
+
+        public List<String> templateNames() {
+            return templates.stream().map(ResourceLocation::toString).toList();
+        }
+    }
+
+    @Override
+    protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+        return plan(context).map(plan -> new GenerationStub(plan.center(), builder -> addPieces(builder, context, plan)));
+    }
+
+    public Optional<Plan> plan(GenerationContext context) {
+        long started = System.nanoTime();
+        ChunkPos chunk = context.chunkPos();
+        RandomSource random = context.random();
+        int floorY = floorHeight.sample(random, new WorldGenerationContext(context.chunkGenerator(), context.heightAccessor()));
+
+        List<ResourceLocation> templates = new ArrayList<>();
+        Template landmarkTemplate = template(context.structureTemplateManager(), templates, landmark, 1);
+        if (landmarkTemplate == null) {
+            return Optional.empty();
+        }
+        List<DistrictSpec> specs = new ArrayList<>();
+        for (DistrictEntry d : districts) {
+            List<Template> pool = new ArrayList<>();
+            for (BuildingEntry b : d.buildings()) {
+                Template t = template(context.structureTemplateManager(), templates, b.template(), b.weight());
+                if (t != null) {
+                    pool.add(t);
+                }
+            }
+            if (!pool.isEmpty()) {
+                specs.add(new DistrictSpec(d.name(), d.weight(), pool));
+            }
+        }
+        if (specs.isEmpty()) {
+            return Optional.empty();
+        }
+        KingdomLayout layout = KingdomPlanner.plan(random, new KingdomPlanner.Input(
+                radius.sample(random), buildingBudget.sample(random), districtCount.sample(random), landmarkTemplate, specs
+        ));
+
+        int cx = chunk.getMiddleBlockX();
+        int cz = chunk.getMiddleBlockZ();
+        KingdomCavern cavern = layout.cavern();
+        int sx = (int) (cavern.radiusX() * 0.8);
+        int sz = (int) (cavern.radiusZ() * 0.8);
+        int surface = Integer.MAX_VALUE;
+        for (int ix = -1; ix <= 1; ix++) {
+            for (int iz = -1; iz <= 1; iz++) {
+                surface = Math.min(surface, context.chunkGenerator().getFirstOccupiedHeight(
+                        cx + ix * sx, cz + iz * sz, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState()));
+            }
+        }
+        int top = cavern.domeHeight() + 3 + KingdomCavern.SHELL;
+        if (floorY + top + SURFACE_MARGIN > surface) {
+            floorY = surface - SURFACE_MARGIN - top;
+        }
+        if (floorY < Math.max(MIN_FLOOR, context.heightAccessor().getMinBuildHeight() + 8)) {
+            return Optional.empty();
+        }
+        int biomeY = QuartPos.fromBlock(floorY + 8);
+        for (int ix = -1; ix <= 1; ix++) {
+            for (int iz = -1; iz <= 1; iz++) {
+                var biome = context.biomeSource().getNoiseBiome(
+                        QuartPos.fromBlock(cx + ix * sx), biomeY, QuartPos.fromBlock(cz + iz * sz), context.randomState().sampler());
+                if (!context.validBiome().test(biome)) {
+                    return Optional.empty();
+                }
+            }
+        }
+        Constants.LOG.debug("kingdom planned at {} in {}us, {} buildings",
+                chunk, (System.nanoTime() - started) / 1000, layout.buildingCount());
+        return Optional.of(new Plan(layout, List.copyOf(templates), new BlockPos(cx, floorY, cz)));
+    }
+
+    private static Template template(StructureTemplateManager manager, List<ResourceLocation> ids, ResourceLocation id, int weight) {
+        Vec3i size = manager.getOrCreate(id).getSize();
+        if (size.getX() <= 0 || size.getZ() <= 0) {
+            Constants.LOG.warn("kingdom template {} is missing or empty", id);
+            return null;
+        }
+        int index = ids.indexOf(id);
+        if (index < 0) {
+            index = ids.size();
+            ids.add(id);
+        }
+        return new Template(index, weight, size.getX(), size.getY(), size.getZ());
+    }
+
+    private void addPieces(StructurePiecesBuilder builder, GenerationContext context, Plan plan) {
+        KingdomLayout layout = plan.layout();
+        BlockPos c = plan.center();
+        String paletteId = palette.unwrapKey().orElseThrow(() -> new IllegalStateException("kingdom palette must be a registered processor list")).location().toString();
+
+        int[] pillars = new int[layout.pillars().size() * 3];
+        for (int i = 0; i < layout.pillars().size(); i++) {
+            Pillar p = layout.pillars().get(i);
+            pillars[i * 3] = p.x();
+            pillars[i * 3 + 1] = p.z();
+            pillars[i * 3 + 2] = p.radius();
+        }
+        int[] lamps = new int[layout.ceilingLamps().size() * 2];
+        for (int i = 0; i < layout.ceilingLamps().size(); i++) {
+            lamps[i * 2] = layout.ceilingLamps().get(i).x();
+            lamps[i * 2 + 1] = layout.ceilingLamps().get(i).z();
+        }
+        builder.addPiece(new KingdomCavernPiece(c.getX(), c.getY(), c.getZ(), layout.cavern(), pillars, lamps, paletteId));
+
+        for (Road r : layout.roads()) {
+            Rect rect = r.rect();
+            int[] roadLamps = new int[r.lamps().size() * 2];
+            for (int i = 0; i < r.lamps().size(); i++) {
+                Point p = r.lamps().get(i);
+                roadLamps[i * 2] = c.getX() + p.x();
+                roadLamps[i * 2 + 1] = c.getZ() + p.z();
+            }
+            BoundingBox box = new BoundingBox(
+                    c.getX() + rect.minX(), c.getY() - 1, c.getZ() + rect.minZ(),
+                    c.getX() + rect.maxX(), c.getY() + 3, c.getZ() + rect.maxZ()
+            );
+            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), box, c.getY(), roadLamps, paletteId));
+        }
+
+        StructureTemplateManager manager = context.structureTemplateManager();
+        addBuilding(builder, context, plan, layout.landmark(), "landmark", paletteId, manager);
+        for (Lot lot : layout.lots()) {
+            addBuilding(builder, context, plan, lot, layout.districts().get(lot.district()).label(), paletteId, manager);
+        }
+    }
+
+    private static void addBuilding(
+            StructurePiecesBuilder builder, GenerationContext context, Plan plan, Lot lot,
+            String district, String paletteId, StructureTemplateManager manager
+    ) {
+        ResourceLocation id = plan.templates().get(lot.template());
+        Rotation rotation = rotation(lot.turns());
+        BlockPos c = plan.center();
+        BlockPos pos = KingdomBuildingPiece.anchor(manager, id, rotation, c.getX() + lot.rect().minX(), c.getY(), c.getZ() + lot.rect().minZ());
+        builder.addPiece(new KingdomBuildingPiece(manager, context.registryAccess(), id, pos, rotation, paletteId, district));
+    }
+
+    static Rotation rotation(int turns) {
+        return switch (turns & 3) {
+            case 1 -> Rotation.CLOCKWISE_90;
+            case 2 -> Rotation.CLOCKWISE_180;
+            case 3 -> Rotation.COUNTERCLOCKWISE_90;
+            default -> Rotation.NONE;
+        };
+    }
+
+    @Override
+    public StructureType<?> type() {
+        return VaelithStructures.KINGDOM.get();
+    }
+}

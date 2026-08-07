@@ -1,0 +1,119 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+
+public class KingdomRoadPiece extends StructurePiece {
+
+    private final RoadKind kind;
+    private final boolean alongX;
+    private final int floorY;
+    private final int[] lamps;
+    private final String palette;
+
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette) {
+        super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
+        this.kind = kind;
+        this.alongX = alongX;
+        this.floorY = floorY;
+        this.lamps = lamps;
+        this.palette = palette;
+    }
+
+    public KingdomRoadPiece(CompoundTag tag) {
+        super(VaelithStructures.KINGDOM_ROAD.get(), tag);
+        this.kind = RoadKind.values()[Math.floorMod(tag.getInt("Kind"), RoadKind.values().length)];
+        this.alongX = tag.getBoolean("AlongX");
+        this.floorY = tag.getInt("FY");
+        this.lamps = tag.getIntArray("Lamps");
+        this.palette = tag.getString("Palette");
+    }
+
+    public RoadKind kind() {
+        return kind;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+        tag.putInt("Kind", kind.ordinal());
+        tag.putBoolean("AlongX", alongX);
+        tag.putInt("FY", floorY);
+        tag.putIntArray("Lamps", lamps);
+        tag.putString("Palette", palette);
+    }
+
+    @Override
+    public void postProcess(
+            WorldGenLevel level,
+            StructureManager structureManager,
+            ChunkGenerator generator,
+            RandomSource random,
+            BoundingBox box,
+            ChunkPos chunkPos,
+            BlockPos pivot
+    ) {
+        KingdomPalette paint = KingdomPalette.resolve(level.registryAccess(), palette);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int x0 = Math.max(box.minX(), boundingBox.minX());
+        int x1 = Math.min(box.maxX(), boundingBox.maxX());
+        int z0 = Math.max(box.minZ(), boundingBox.minZ());
+        int z1 = Math.min(box.maxZ(), boundingBox.maxZ());
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                paint.place(level, new BlockPos(x, floorY - 1, z), paving(x, z).defaultBlockState());
+                for (int y = floorY; y <= floorY + 2; y++) {
+                    if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
+                        level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i + 1 < lamps.length; i += 2) {
+            int x = lamps[i];
+            int z = lamps[i + 1];
+            if (x < x0 || x > x1 || z < z0 || z > z1) {
+                continue;
+            }
+            paint.place(level, new BlockPos(x, floorY, z), VaelithBlocks.PLACEHOLDER_WALL_ALT.get().defaultBlockState());
+            paint.place(level, new BlockPos(x, floorY + 1, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
+            paint.place(level, new BlockPos(x, floorY + 2, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
+            paint.place(level, new BlockPos(x, floorY + 3, z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState());
+        }
+    }
+
+    private Block paving(int x, int z) {
+        int across = alongX ? z - boundingBox.minZ() : x - boundingBox.minX();
+        int width = alongX ? boundingBox.getZSpan() : boundingBox.getXSpan();
+        boolean edge = across == 0 || across == width - 1;
+        return switch (kind) {
+            case PLAZA -> {
+                int lx = x - boundingBox.minX();
+                int lz = z - boundingBox.minZ();
+                int sx = boundingBox.getXSpan();
+                int sz = boundingBox.getZSpan();
+                if (lx < 2 || lz < 2 || lx >= sx - 2 || lz >= sz - 2) {
+                    yield VaelithBlocks.PLACEHOLDER_TRIM.get();
+                }
+                int cx = lx - sx / 2;
+                int cz = lz - sz / 2;
+                yield cx % 6 == 0 || cz % 6 == 0 ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
+            }
+            case AVENUE -> edge ? VaelithBlocks.PLACEHOLDER_TRIM.get()
+                    : across == width / 2 ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
+            case STREET -> edge ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
+        };
+    }
+}
