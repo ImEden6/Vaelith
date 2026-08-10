@@ -1,6 +1,10 @@
 {
   "placement": {
     "type": "minecraft:random_spread",
+    "exclusion_zone": {
+      "other_set": "vaelith:kingdom",
+      "chunk_count": 9
+    },
     "salt": 83910427,
     "separation": 18,
     "spacing": 40
