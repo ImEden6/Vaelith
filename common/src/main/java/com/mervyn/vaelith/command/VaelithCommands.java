@@ -1,0 +1,100 @@
+package com.mervyn.vaelith.command;
+
+import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayoutRenderer;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public class VaelithCommands {
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("vaelith")
+                .requires(s -> s.hasPermission(2))
+                .then(Commands.literal("kingdom")
+                        .then(Commands.literal("dump").executes(VaelithCommands::dumpKingdom))));
+    }
+
+    private static int dumpKingdom(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        ServerLevel level = source.getLevel();
+        BlockPos pos = BlockPos.containing(source.getPosition());
+        StructureStart start = findKingdom(level, pos);
+        if (start == null) {
+            source.sendFailure(Component.literal("no kingdom references this chunk"));
+            return 0;
+        }
+        try {
+            Dump dump = dump(level, start);
+            source.sendSuccess(() -> Component.literal(dump.summary()), false);
+            return 1;
+        } catch (IOException e) {
+            source.sendFailure(Component.literal("dump failed: " + e.getMessage()));
+            return 0;
+        }
+    }
+
+    public static StructureStart findKingdom(ServerLevel level, BlockPos pos) {
+        List<StructureStart> found = new ArrayList<>();
+        level.structureManager().getAllStructuresAt(pos).forEach((structure, refs) -> {
+            if (structure.type() == VaelithStructures.KINGDOM.get()) {
+                level.structureManager().fillStartsForStructure(structure, refs, found::add);
+            }
+        });
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    public record Dump(String summary, Path text, Path image, boolean matches) {
+    }
+
+    public static Dump dump(ServerLevel level, StructureStart start) throws IOException {
+        KingdomStructure structure = (KingdomStructure) start.getStructure();
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        Structure.GenerationContext context = new Structure.GenerationContext(
+                level.registryAccess(), generator, generator.getBiomeSource(), level.getChunkSource().randomState(),
+                level.getStructureManager(), level.getSeed(), start.getChunkPos(), level, b -> true
+        );
+        Optional<KingdomStructure.Plan> replanned = structure.plan(context);
+        if (replanned.isEmpty()) {
+            throw new IOException("planner refused the start chunk " + start.getChunkPos());
+        }
+        KingdomStructure.Plan plan = replanned.get();
+        List<StructurePiece> pieces = start.getPieces();
+        int expected = 1 + plan.layout().roads().size() + plan.layout().buildingCount();
+        int floor = pieces.getFirst() instanceof KingdomCavernPiece cavern ? cavern.floorY() : Integer.MIN_VALUE;
+        boolean matches = expected == pieces.size() && floor == plan.center().getY();
+
+        BlockPos c = plan.center();
+        String stem = "kingdom_" + c.getX() + "_" + c.getZ();
+        Path dir = level.getServer().getServerDirectory().resolve("vaelith_debug");
+        Files.createDirectories(dir);
+        Path text = dir.resolve(stem + ".txt");
+        Path image = dir.resolve(stem + ".png");
+        String header = "start chunk " + start.getChunkPos() + " center " + c.toShortString()
+                + " pieces " + pieces.size() + " replan_pieces " + expected + " deterministic " + matches + "\n"
+                + "box " + start.getBoundingBox() + "\n";
+        Files.writeString(text, header + plan.layout().describe(plan.templateNames()));
+        KingdomLayoutRenderer.write(plan.layout(), plan.templateNames(), Math.floorMod(c.getX(), 16), Math.floorMod(c.getZ(), 16), image);
+        String summary = "kingdom at " + c.toShortString() + ": " + plan.layout().districts().size() + " districts, "
+                + plan.layout().buildingCount() + " buildings, " + pieces.size() + " pieces, replan "
+                + (matches ? "matches" : "DIFFERS") + " -> " + text.toAbsolutePath();
+        return new Dump(summary, text, image, matches);
+    }
+}
