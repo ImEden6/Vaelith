@@ -2,7 +2,7 @@
   "type": "vaelith:kingdom",
   "biomes": "#vaelith:has_structure/kingdom",
   "spawn_overrides": {},
-  "step": "surface_structures",
+  "step": "top_layer_modification",
   "terrain_adaptation": "none",
   "palette": "vaelith:palette/dominion",
   "floor_height": {
