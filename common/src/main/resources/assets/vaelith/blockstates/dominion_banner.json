@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,tail=false": {
+      "model": "vaelith:block/dominion_banner"
+    },
+    "facing=north,tail=true": {
+      "model": "vaelith:block/dominion_banner_tail"
+    },
+    "facing=east,tail=false": {
+      "model": "vaelith:block/dominion_banner",
+      "y": 90
+    },
+    "facing=east,tail=true": {
+      "model": "vaelith:block/dominion_banner_tail",
+      "y": 90
+    },
+    "facing=south,tail=false": {
+      "model": "vaelith:block/dominion_banner",
+      "y": 180
+    },
+    "facing=south,tail=true": {
+      "model": "vaelith:block/dominion_banner_tail",
+      "y": 180
+    },
+    "facing=west,tail=false": {
+      "model": "vaelith:block/dominion_banner",
+      "y": 270
+    },
+    "facing=west,tail=true": {
+      "model": "vaelith:block/dominion_banner_tail",
+      "y": 270
+    }
+  }
+}

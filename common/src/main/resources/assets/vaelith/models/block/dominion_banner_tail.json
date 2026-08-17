@@ -1,0 +1,7 @@
+{
+  "parent": "vaelith:block/template_tapestry",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "cloth": "vaelith:block/dominion_banner_tail"
+  }
+}

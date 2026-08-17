@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "vaelith:block/dominion_relief",
+    "side": "vaelith:block/dark_marble_bricks",
+    "top": "vaelith:block/dark_marble_bricks"
+  }
+}

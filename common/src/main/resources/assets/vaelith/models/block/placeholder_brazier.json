@@ -1,0 +1,9 @@
+{
+  "parent": "vaelith:block/template_brazier",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "side": "vaelith:block/placeholder_brazier",
+    "top": "vaelith:block/placeholder_brazier_top",
+    "flame": "minecraft:block/fire_0"
+  }
+}

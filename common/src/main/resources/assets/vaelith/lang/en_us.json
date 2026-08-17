@@ -61,5 +61,19 @@
   "block.vaelith.placeholder_trim_slab": "Placeholder Trim Slab",
   "block.vaelith.placeholder_lantern": "Placeholder Lantern",
   "block.vaelith.placeholder_glass": "Placeholder Glass",
-  "block.vaelith.placeholder_glass_pane": "Placeholder Glass Pane"
+  "block.vaelith.placeholder_glass_pane": "Placeholder Glass Pane",
+  "block.vaelith.ancient_stone_statue": "Ancient Stone Statue",
+  "block.vaelith.pale_stone_statue": "Pale Stone Statue",
+  "block.vaelith.dominion_relief": "Dominion Relief",
+  "block.vaelith.pale_stone_relief": "Pale Stone Relief",
+  "block.vaelith.inscribed_tablet": "Inscribed Tablet",
+  "block.vaelith.ancient_metal_brazier": "Ancient Metal Brazier",
+  "block.vaelith.pale_stone_brazier": "Pale Stone Brazier",
+  "block.vaelith.placeholder_statue": "Placeholder Statue",
+  "block.vaelith.placeholder_relief": "Placeholder Relief",
+  "block.vaelith.placeholder_tablet": "Placeholder Tablet",
+  "block.vaelith.placeholder_brazier": "Placeholder Brazier",
+  "block.vaelith.placeholder_banner": "Placeholder Banner",
+  "block.vaelith.dominion_banner": "Dominion Banner",
+  "block.vaelith.celestial_banner": "Celestial Banner"
 }

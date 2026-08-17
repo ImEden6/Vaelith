@@ -1,6 +1,12 @@
 package com.mervyn.vaelith.registry;
 
+import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.InscribedTabletBlock;
+import com.mervyn.vaelith.block.ReliefBlock;
+import com.mervyn.vaelith.block.StatueBlock;
+import com.mervyn.vaelith.block.TapestryBlock;
 import com.mervyn.vaelith.block.VaelithStairBlock;
+import net.minecraft.core.particles.ParticleTypes;
 import com.mervyn.vaelith.platform.Services;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
@@ -129,6 +135,22 @@ public class VaelithBlocks {
             () -> new StainedGlassPaneBlock(DyeColor.GRAY, leadedGlassProps())
     );
 
+    public static final Supplier<Block> ANCIENT_STONE_STATUE = register("ancient_stone_statue", () -> new StatueBlock(ancientStoneProps().noOcclusion()));
+    public static final Supplier<Block> PALE_STONE_STATUE = register("pale_stone_statue", () -> new StatueBlock(paleStoneProps().noOcclusion()));
+    public static final Supplier<Block> DOMINION_RELIEF = register("dominion_relief", () -> new ReliefBlock(darkMarbleProps()));
+    public static final Supplier<Block> PALE_STONE_RELIEF = register("pale_stone_relief", () -> new ReliefBlock(paleStoneProps()));
+    public static final Supplier<Block> INSCRIBED_TABLET = register("inscribed_tablet", () -> new InscribedTabletBlock(ancientStoneProps()));
+    public static final Supplier<Block> DOMINION_BANNER = register("dominion_banner", () -> new TapestryBlock(bannerProps()));
+    public static final Supplier<Block> CELESTIAL_BANNER = register("celestial_banner", () -> new TapestryBlock(bannerProps()));
+    public static final Supplier<Block> ANCIENT_METAL_BRAZIER = register(
+            "ancient_metal_brazier",
+            () -> new BrazierBlock(ParticleTypes.FLAME, ancientMetalProps().noOcclusion().lightLevel(state -> 15))
+    );
+    public static final Supplier<Block> PALE_STONE_BRAZIER = register(
+            "pale_stone_brazier",
+            () -> new BrazierBlock(ParticleTypes.SOUL_FIRE_FLAME, paleStoneProps().noOcclusion().lightLevel(state -> 13))
+    );
+
     public static final Supplier<Block> PLACEHOLDER_WALL = register("placeholder_wall", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_WALL_ALT = register("placeholder_wall_alt", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_FLOOR = register("placeholder_floor", () -> new Block(placeholderProps()));
@@ -173,6 +195,15 @@ public class VaelithBlocks {
             () -> new StainedGlassPaneBlock(DyeColor.CYAN, leadedGlassProps())
     );
 
+    public static final Supplier<Block> PLACEHOLDER_STATUE = register("placeholder_statue", () -> new StatueBlock(placeholderProps().noOcclusion()));
+    public static final Supplier<Block> PLACEHOLDER_RELIEF = register("placeholder_relief", () -> new ReliefBlock(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_TABLET = register("placeholder_tablet", () -> new InscribedTabletBlock(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_BANNER = register("placeholder_banner", () -> new TapestryBlock(bannerProps()));
+    public static final Supplier<Block> PLACEHOLDER_BRAZIER = register(
+            "placeholder_brazier",
+            () -> new BrazierBlock(ParticleTypes.FLAME, placeholderProps().noOcclusion().lightLevel(state -> 15))
+    );
+
     private static BlockBehaviour.Properties ancientStoneBaseProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.5f, 6.0f).sound(SoundType.DEEPSLATE);
     }
@@ -202,6 +233,15 @@ public class VaelithBlocks {
                 .isRedstoneConductor((state, level, pos) -> false)
                 .isSuffocating((state, level, pos) -> false)
                 .isViewBlocking((state, level, pos) -> false);
+    }
+
+    private static BlockBehaviour.Properties bannerProps() {
+        return BlockBehaviour.Properties.of()
+                .strength(0.8f)
+                .sound(SoundType.WOOL)
+                .noCollission()
+                .ignitedByLava()
+                .pushReaction(PushReaction.DESTROY);
     }
 
     private static BlockBehaviour.Properties placeholderProps() {

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "vaelith:block/dominion_relief"
+    },
+    "facing=east": {
+      "model": "vaelith:block/dominion_relief",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "vaelith:block/dominion_relief",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "vaelith:block/dominion_relief",
+      "y": 270
+    }
+  }
+}

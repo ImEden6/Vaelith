@@ -1,0 +1,11 @@
+{
+  "parent": "vaelith:block/template_statue_lower",
+  "textures": {
+    "robe": "vaelith:block/pale_stone_statue_robe",
+    "hood": "vaelith:block/pale_stone_statue_hood",
+    "face": "vaelith:block/pale_stone_statue_face",
+    "plinth": "vaelith:block/pale_stone_statue_plinth",
+    "plinth_top": "vaelith:block/pale_stone_tiles",
+    "lamp": "vaelith:block/pale_stone_lamp"
+  }
+}

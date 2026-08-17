@@ -1,0 +1,188 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#robe"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        5
+      ],
+      "to": [
+        12,
+        5,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#robe"
+        },
+        "east": {
+          "texture": "#robe"
+        },
+        "south": {
+          "texture": "#robe"
+        },
+        "west": {
+          "texture": "#robe"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        5,
+        4
+      ],
+      "to": [
+        13,
+        9,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hood"
+        },
+        "east": {
+          "texture": "#hood"
+        },
+        "south": {
+          "texture": "#hood"
+        },
+        "west": {
+          "texture": "#hood"
+        },
+        "up": {
+          "texture": "#hood"
+        },
+        "down": {
+          "texture": "#hood"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        9,
+        5
+      ],
+      "to": [
+        11,
+        15,
+        11
+      ],
+      "faces": {
+        "east": {
+          "texture": "#hood"
+        },
+        "south": {
+          "texture": "#hood"
+        },
+        "west": {
+          "texture": "#hood"
+        },
+        "up": {
+          "texture": "#hood"
+        },
+        "north": {
+          "texture": "#face"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        15,
+        6
+      ],
+      "to": [
+        10,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#hood"
+        },
+        "east": {
+          "texture": "#hood"
+        },
+        "south": {
+          "texture": "#hood"
+        },
+        "west": {
+          "texture": "#hood"
+        },
+        "up": {
+          "texture": "#hood"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        3,
+        2
+      ],
+      "to": [
+        11,
+        5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#robe"
+        },
+        "east": {
+          "texture": "#robe"
+        },
+        "south": {
+          "texture": "#robe"
+        },
+        "west": {
+          "texture": "#robe"
+        },
+        "up": {
+          "texture": "#robe"
+        },
+        "down": {
+          "texture": "#robe"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        0,
+        1
+      ],
+      "to": [
+        10,
+        3,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lamp"
+        },
+        "east": {
+          "texture": "#lamp"
+        },
+        "south": {
+          "texture": "#lamp"
+        },
+        "west": {
+          "texture": "#lamp"
+        },
+        "down": {
+          "texture": "#lamp"
+        },
+        "up": {
+          "texture": "#plinth_top"
+        }
+      }
+    }
+  ]
+}

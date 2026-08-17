@@ -46,6 +46,13 @@
     "vaelith:celestial_leaded_glass_pane",
     "vaelith:smoked_leaded_glass",
     "vaelith:smoked_leaded_glass_pane",
+    "vaelith:ancient_stone_statue",
+    "vaelith:pale_stone_statue",
+    "vaelith:dominion_relief",
+    "vaelith:pale_stone_relief",
+    "vaelith:inscribed_tablet",
+    "vaelith:ancient_metal_brazier",
+    "vaelith:pale_stone_brazier",
     "vaelith:placeholder_wall",
     "vaelith:placeholder_wall_alt",
     "vaelith:placeholder_floor",
@@ -62,6 +69,10 @@
     "vaelith:placeholder_trim_slab",
     "vaelith:placeholder_lantern",
     "vaelith:placeholder_glass",
-    "vaelith:placeholder_glass_pane"
+    "vaelith:placeholder_glass_pane",
+    "vaelith:placeholder_statue",
+    "vaelith:placeholder_relief",
+    "vaelith:placeholder_tablet",
+    "vaelith:placeholder_brazier"
   ]
 }
