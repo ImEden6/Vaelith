@@ -195,6 +195,51 @@
               "weight": 1
             }
           ]
+        },
+        {
+          "from": "vaelith:placeholder_statue",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_statue",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_relief",
+          "to": [
+            {
+              "block": "vaelith:dominion_relief",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_tablet",
+          "to": [
+            {
+              "block": "vaelith:inscribed_tablet",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_banner",
+          "to": [
+            {
+              "block": "vaelith:dominion_banner",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_brazier",
+          "to": [
+            {
+              "block": "vaelith:ancient_metal_brazier",
+              "weight": 1
+            }
+          ]
         }
       ]
     }
