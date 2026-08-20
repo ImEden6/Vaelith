@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "Last Entry",
+              "author": "a lamp-keeper",
+              "generation": 3
+            },
+            {
+              "function": "minecraft:set_written_book_pages",
+              "mode": "replace_all",
+              "pages": [
+                {
+                  "translate": "book.vaelith.last_entry.1"
+                },
+                {
+                  "translate": "book.vaelith.last_entry.2"
+                },
+                {
+                  "translate": "book.vaelith.last_entry.3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

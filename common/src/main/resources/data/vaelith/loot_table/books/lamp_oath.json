@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:generic",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:written_book",
+          "functions": [
+            {
+              "function": "minecraft:set_book_cover",
+              "title": "On the Lamp-Oath",
+              "author": "Hald",
+              "generation": 2
+            },
+            {
+              "function": "minecraft:set_written_book_pages",
+              "mode": "replace_all",
+              "pages": [
+                {
+                  "translate": "book.vaelith.lamp_oath.1"
+                },
+                {
+                  "translate": "book.vaelith.lamp_oath.2"
+                },
+                {
+                  "translate": "book.vaelith.lamp_oath.3"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
