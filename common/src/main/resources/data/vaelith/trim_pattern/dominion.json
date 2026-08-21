@@ -1,0 +1,8 @@
+{
+  "asset_id": "vaelith:dominion",
+  "decal": false,
+  "description": {
+    "translate": "trim_pattern.vaelith.dominion"
+  },
+  "template_item": "vaelith:dominion_armor_trim_smithing_template"
+}

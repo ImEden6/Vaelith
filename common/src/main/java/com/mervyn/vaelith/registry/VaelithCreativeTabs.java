@@ -13,7 +13,10 @@ public class VaelithCreativeTabs {
             "vaelith",
             Component.translatable("itemGroup.vaelith"),
             () -> new ItemStack(VaelithBlocks.ANCIENT_STONE_BRICKS.get()),
-            (params, output) -> VaelithBlocks.allItems().forEach(item -> output.accept(item.get()))
+            (params, output) -> {
+                VaelithBlocks.allItems().forEach(item -> output.accept(item.get()));
+                output.accept(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
+            }
     );
 
     public static void init() {
