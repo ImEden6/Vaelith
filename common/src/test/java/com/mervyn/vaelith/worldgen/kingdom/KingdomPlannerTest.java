@@ -25,17 +25,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class KingdomPlannerTest {
 
     static final List<String> NAMES = List.of(
-            "landmark_citadel", "burial_chamber", "shrine", "outpost", "sealed_vault", "dwelling_row", "dwelling_tower"
+            "palace", "burial_chamber", "shrine", "outpost", "sealed_vault", "dwelling_row", "dwelling_tower",
+            "sanctuary", "mausoleum", "archive", "scriptorium"
     );
-    static final Template LANDMARK = new Template(0, 1, 35, 44, 35);
+    static final Template LANDMARK = new Template(0, 1, 35, 48, 45);
     static final Template BURIAL = new Template(1, 3, 19, 13, 23);
     static final Template SHRINE = new Template(2, 2, 21, 23, 21);
     static final Template OUTPOST = new Template(3, 3, 21, 19, 19);
     static final Template VAULT = new Template(4, 2, 19, 17, 21);
     static final Template ROW = new Template(5, 4, 13, 15, 15);
     static final Template TOWER = new Template(6, 3, 11, 24, 14);
+    static final Template SANCTUARY = new Template(7, 1, 27, 36, 34);
+    static final Template MAUSOLEUM = new Template(8, 3, 13, 14, 16);
+    static final Template ARCHIVE = new Template(9, 1, 25, 32, 33);
+    static final Template SCRIPTORIUM = new Template(10, 3, 15, 18, 19);
     static final List<DistrictSpec> DISTRICTS = List.of(
-            new DistrictSpec("necropolis", 2, List.of(BURIAL, SHRINE)),
+            new DistrictSpec("necropolis", 2, List.of(MAUSOLEUM, BURIAL, new Template(2, 1, 21, 23, 21)), SANCTUARY, true),
+            new DistrictSpec("scholars", 2, List.of(SCRIPTORIUM, ROW, TOWER), ARCHIVE, true),
             new DistrictSpec("garrison", 2, List.of(OUTPOST, VAULT)),
             new DistrictSpec("residential", 3, List.of(ROW, TOWER, new Template(2, 1, 21, 23, 21)))
     );
@@ -116,6 +122,33 @@ class KingdomPlannerTest {
             }
             assertTrue(layout.landmark().sizeY() + KingdomPlanner.CLEARANCE <= cavern.ceiling(0, 0), ctx + " landmark hits ceiling");
         }
+    }
+
+    @Test
+    void requiredDistrictsGetTheirHero() {
+        int placed = 0;
+        int wanted = 0;
+        for (long seed = 0; seed < 300; seed++) {
+            KingdomLayout layout = plan(seed);
+            String ctx = "seed " + seed;
+            for (int spec = 0; spec < 2; spec++) {
+                int s = spec;
+                KingdomLayout.District d = layout.districts().stream().filter(x -> x.spec() == s).findFirst().orElse(null);
+                assertTrue(d != null, ctx + " required district " + DISTRICTS.get(spec).name() + " missing");
+                Template hero = DISTRICTS.get(spec).hero();
+                List<Lot> heroes = layout.lots().stream().filter(l -> l.template() == hero.id()).toList();
+                assertTrue(heroes.size() <= 1, ctx + " two heroes");
+                wanted++;
+                if (!heroes.isEmpty()) {
+                    placed++;
+                    Lot h = heroes.getFirst();
+                    assertEquals(d.index(), h.district(), ctx + " hero in wrong district");
+                    Road road = layout.roads().stream().filter(r -> r.id() == h.road()).findFirst().orElseThrow();
+                    assertNotEquals(RoadKind.STREET, road.kind(), ctx + " hero on a side street");
+                }
+            }
+        }
+        assertTrue(placed * 100 >= wanted * 95, "heroes placed " + placed + "/" + wanted);
     }
 
     private static void checkInsideAndClear(KingdomCavern cavern, Lot lot, String ctx) {

@@ -28,7 +28,11 @@ public final class KingdomPlanner {
     public record Template(int id, int weight, int sizeX, int sizeY, int sizeZ) {
     }
 
-    public record DistrictSpec(String name, int weight, List<Template> buildings) {
+    public record DistrictSpec(String name, int weight, List<Template> buildings, Template hero, boolean required) {
+
+        public DistrictSpec(String name, int weight, List<Template> buildings) {
+            this(name, weight, buildings, null, false);
+        }
     }
 
     public record Input(int radius, int budget, int districtCount, Template landmark, List<DistrictSpec> districts) {
@@ -159,6 +163,12 @@ public final class KingdomPlanner {
             pool.add(i);
         }
         List<Integer> picked = new ArrayList<>();
+        for (int i = 0; i < input.districts().size() && picked.size() < count; i++) {
+            if (input.districts().get(i).required()) {
+                picked.add(i);
+                pool.remove(Integer.valueOf(i));
+            }
+        }
         while (picked.size() < count) {
             if (pool.isEmpty()) {
                 for (int i = 0; i < input.districts().size(); i++) {
@@ -183,6 +193,7 @@ public final class KingdomPlanner {
 
     private void layStreets(int half) {
         int[] spacing = new int[districts.size()];
+        int[] first = new int[districts.size()];
         for (District d : districts) {
             List<Template> pool = input.districts().get(d.spec()).buildings();
             int depth = 0;
@@ -193,16 +204,21 @@ public final class KingdomPlanner {
             }
             int mean = weight == 0 ? 16 : depth / weight;
             spacing[d.index()] = 2 * mean + 8 + random.nextInt(6);
+            first[d.index()] = AVENUE_HALF + spacing[d.index()];
+            Template hero = input.districts().get(d.spec()).hero();
+            if (hero != null) {
+                first[d.index()] = Math.max(first[d.index()], half + Math.max(hero.sizeX(), hero.sizeZ()) + 6);
+            }
         }
         for (int q = 0; q < 4; q++) {
             int d = owner[q];
             int qx = QUADRANT_SIGNS[q][0];
             int qz = QUADRANT_SIGNS[q][1];
             int gap = spacing[d];
-            for (int c = AVENUE_HALF + gap; c < cavern.radiusX() * ROAD_LIMIT; c += gap) {
+            for (int c = first[d]; c < cavern.radiusX() * ROAD_LIMIT; c += gap) {
                 addStreet(d, false, qx * c, qz, c - STREET_HALF <= plaza.maxX() ? half + 1 : AVENUE_HALF + 1);
             }
-            for (int c = AVENUE_HALF + gap; c < cavern.radiusZ() * ROAD_LIMIT; c += gap) {
+            for (int c = first[d]; c < cavern.radiusZ() * ROAD_LIMIT; c += gap) {
                 addStreet(d, true, qz * c, qx, c - STREET_HALF <= plaza.maxZ() ? half + 1 : AVENUE_HALF + 1);
             }
         }
@@ -339,8 +355,14 @@ public final class KingdomPlanner {
         );
         for (Cursor c : cursors) {
             c.refresh();
-            queue.add(c);
         }
+        for (District d : districts) {
+            Template hero = input.districts().get(d.spec()).hero();
+            if (hero != null) {
+                placeHero(d.index(), hero, cursors, landmark);
+            }
+        }
+        queue.addAll(cursors);
         int budget = Math.max(0, input.budget());
         while (!queue.isEmpty() && lots.size() < budget) {
             Cursor c = queue.poll();
@@ -362,25 +384,49 @@ public final class KingdomPlanner {
         if (t == null) {
             return 3;
         }
-        int turns;
-        if (c.alongX) {
-            turns = c.side > 0 ? 2 : 0;
-        } else {
-            turns = c.side > 0 ? 1 : 3;
-        }
-        int along = t.sizeX();
-        int depth = t.sizeZ();
-        int setback = 1 + random.nextInt(2);
-        int a0 = c.dir > 0 ? c.t : c.t - along + 1;
-        int a1 = a0 + along - 1;
-        int f0 = c.side > 0 ? c.front() + 1 + setback : c.front() - setback - depth;
-        int f1 = f0 + depth - 1;
-        Rect rect = c.alongX ? new Rect(a0, f0, a1, f1) : new Rect(f0, a0, f1, a1);
+        Rect rect = frontage(c, c.t, t, 1 + random.nextInt(2));
         if (!fits(rect, t.sizeY(), landmark)) {
             return 3;
         }
-        lots.add(new Lot(district, t.id(), rect, turns, t.sizeY(), c.road.id()));
-        return along + 2 + random.nextInt(3);
+        lots.add(new Lot(district, t.id(), rect, turns(c), t.sizeY(), c.road.id()));
+        return t.sizeX() + 2 + random.nextInt(3);
+    }
+
+    private void placeHero(int district, Template hero, List<Cursor> cursors, Lot landmark) {
+        List<Cursor> fronts = new ArrayList<>();
+        for (Cursor c : cursors) {
+            if (c.road.kind() != RoadKind.STREET) {
+                fronts.add(c);
+            }
+        }
+        fronts.sort(Comparator.<Cursor>comparingDouble(c -> c.priority).thenComparingInt(c -> c.order));
+        for (Cursor c : fronts) {
+            for (int t = c.t; c.dir > 0 ? t <= c.end : t >= c.end; t += c.dir * 2) {
+                Rect rect = frontage(c, t, hero, 1);
+                int q = KingdomLayout.quadrant((rect.minX() + rect.maxX()) / 2, (rect.minZ() + rect.maxZ()) / 2);
+                if (owner[q] == district && fits(rect, hero.sizeY(), landmark)) {
+                    lots.add(new Lot(district, hero.id(), rect, turns(c), hero.sizeY(), c.road.id()));
+                    return;
+                }
+            }
+        }
+    }
+
+    private static Rect frontage(Cursor c, int t, Template tpl, int setback) {
+        int along = tpl.sizeX();
+        int depth = tpl.sizeZ();
+        int a0 = c.dir > 0 ? t : t - along + 1;
+        int a1 = a0 + along - 1;
+        int f0 = c.side > 0 ? c.front() + 1 + setback : c.front() - setback - depth;
+        int f1 = f0 + depth - 1;
+        return c.alongX ? new Rect(a0, f0, a1, f1) : new Rect(f0, a0, f1, a1);
+    }
+
+    private static int turns(Cursor c) {
+        if (c.alongX) {
+            return c.side > 0 ? 2 : 0;
+        }
+        return c.side > 0 ? 1 : 3;
     }
 
     private Template pickTemplate(List<Template> pool) {

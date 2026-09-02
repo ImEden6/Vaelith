@@ -49,11 +49,13 @@ public class KingdomStructure extends Structure {
         ).apply(i, BuildingEntry::new));
     }
 
-    public record DistrictEntry(String name, int weight, List<BuildingEntry> buildings) {
+    public record DistrictEntry(String name, int weight, List<BuildingEntry> buildings, Optional<ResourceLocation> hero, boolean required) {
         public static final Codec<DistrictEntry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("name").forGetter(DistrictEntry::name),
                 Codec.intRange(1, 1000).optionalFieldOf("weight", 1).forGetter(DistrictEntry::weight),
-                ExtraCodecs.nonEmptyList(BuildingEntry.CODEC.listOf()).fieldOf("buildings").forGetter(DistrictEntry::buildings)
+                ExtraCodecs.nonEmptyList(BuildingEntry.CODEC.listOf()).fieldOf("buildings").forGetter(DistrictEntry::buildings),
+                ResourceLocation.CODEC.optionalFieldOf("hero").forGetter(DistrictEntry::hero),
+                Codec.BOOL.optionalFieldOf("required", false).forGetter(DistrictEntry::required)
         ).apply(i, DistrictEntry::new));
     }
 
@@ -129,7 +131,8 @@ public class KingdomStructure extends Structure {
                 }
             }
             if (!pool.isEmpty()) {
-                specs.add(new DistrictSpec(d.name(), d.weight(), pool));
+                Template hero = d.hero().map(id -> template(context.structureTemplateManager(), templates, id, 1)).orElse(null);
+                specs.add(new DistrictSpec(d.name(), d.weight(), pool, hero, d.required()));
             }
         }
         if (specs.isEmpty()) {
