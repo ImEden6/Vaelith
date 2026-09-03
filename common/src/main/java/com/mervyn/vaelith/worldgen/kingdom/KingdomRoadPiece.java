@@ -3,7 +3,9 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
+import com.mervyn.vaelith.block.StatueBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -11,6 +13,8 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -92,6 +96,35 @@ public class KingdomRoadPiece extends StructurePiece {
             paint.place(level, new BlockPos(x, floorY + 2, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
             paint.place(level, new BlockPos(x, floorY + 3, z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState());
         }
+        if (kind == RoadKind.PLAZA) {
+            int minX = boundingBox.minX() + 2;
+            int maxX = boundingBox.maxX() - 2;
+            int minZ = boundingBox.minZ() + 2;
+            int maxZ = boundingBox.maxZ() - 2;
+            int cx = (boundingBox.minX() + boundingBox.maxX()) / 2;
+            int cz = (boundingBox.minZ() + boundingBox.maxZ()) / 2;
+            int mouth = KingdomPlanner.AVENUE_HALF + 2;
+            statue(level, paint, box, minX, minZ, Direction.SOUTH);
+            statue(level, paint, box, maxX, minZ, Direction.SOUTH);
+            statue(level, paint, box, minX, maxZ, Direction.NORTH);
+            statue(level, paint, box, maxX, maxZ, Direction.NORTH);
+            for (int side = -1; side <= 1; side += 2) {
+                statue(level, paint, box, cx + side * mouth, minZ, Direction.NORTH);
+                statue(level, paint, box, cx + side * mouth, maxZ, Direction.SOUTH);
+                statue(level, paint, box, minX, cz + side * mouth, Direction.WEST);
+                statue(level, paint, box, maxX, cz + side * mouth, Direction.EAST);
+            }
+        }
+    }
+
+    private void statue(WorldGenLevel level, KingdomPalette paint, BoundingBox box, int x, int z, Direction facing) {
+        if (!box.isInside(x, floorY, z)) {
+            return;
+        }
+        BlockState lower = VaelithBlocks.PLACEHOLDER_STATUE.get().defaultBlockState().setValue(StatueBlock.FACING, facing);
+        paint.place(level, new BlockPos(x, floorY, z), VaelithBlocks.PLACEHOLDER_WALL_ALT.get().defaultBlockState());
+        paint.place(level, new BlockPos(x, floorY + 1, z), lower);
+        paint.place(level, new BlockPos(x, floorY + 2, z), lower.setValue(StatueBlock.HALF, DoubleBlockHalf.UPPER));
     }
 
     private Block paving(int x, int z) {
