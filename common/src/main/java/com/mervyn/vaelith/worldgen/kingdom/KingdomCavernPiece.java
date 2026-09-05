@@ -3,6 +3,8 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -11,6 +13,8 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -19,8 +23,10 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 
 public class KingdomCavernPiece extends StructurePiece {
 
+    private static final int SPILL = 8;
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState();
+    private static final BlockState LICHEN = Blocks.GLOW_LICHEN.defaultBlockState().setValue(MultifaceBlock.getFaceProperty(Direction.UP), true);
 
     private final int centerX;
     private final int centerZ;
@@ -120,12 +126,49 @@ public class KingdomCavernPiece extends StructurePiece {
                 } else if (cavern.outsideDistance(dx, dz) <= KingdomCavern.SHELL) {
                     int top = floorY + cavern.rimHeight() + 10;
                     for (int y = bottom; y <= top; y++) {
-                        seal(level, pos.set(x, y, z));
+                        plug(level, pos.set(x, y, z));
                     }
                 }
             }
         }
+        sweepSpill(level, pos, chunkPos, bottom);
         hangLamps(level, box, pos);
+    }
+
+    private void sweepSpill(WorldGenLevel level, BlockPos.MutableBlockPos pos, ChunkPos chunk, int bottom) {
+        int x0 = Math.max(chunk.getMinBlockX() - SPILL, boundingBox.minX());
+        int x1 = Math.min(chunk.getMaxBlockX() + SPILL, boundingBox.maxX());
+        int z0 = Math.max(chunk.getMinBlockZ() - SPILL, boundingBox.minZ());
+        int z1 = Math.min(chunk.getMaxBlockZ() + SPILL, boundingBox.maxZ());
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (chunk.x == SectionPos.blockToSectionCoord(x) && chunk.z == SectionPos.blockToSectionCoord(z)) {
+                    continue;
+                }
+                int dx = x - centerX;
+                int dz = z - centerZ;
+                if (cavern.inside(dx, dz)) {
+                    int ground = floorY + cavern.floor(dx, dz);
+                    int top = floorY + cavern.ceiling(dx, dz);
+                    for (int y = bottom; y <= top + KingdomCavern.SHELL; y++) {
+                        BlockState state = level.getBlockState(pos.set(x, y, z));
+                        boolean open = y >= ground && y < top;
+                        if (state.getBlock() instanceof LiquidBlock) {
+                            level.setBlock(pos, open ? Blocks.CAVE_AIR.defaultBlockState() : rock(y), 2);
+                        } else if (open && (state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK))) {
+                            level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
+                        }
+                    }
+                } else if (cavern.outsideDistance(dx, dz) <= KingdomCavern.SHELL) {
+                    int top = floorY + cavern.rimHeight() + 10;
+                    for (int y = bottom; y <= top; y++) {
+                        if (level.getBlockState(pos.set(x, y, z)).getBlock() instanceof LiquidBlock) {
+                            level.setBlock(pos, rock(y), 2);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private void carveColumn(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int dx, int dz, int bottom) {
@@ -134,7 +177,7 @@ public class KingdomCavernPiece extends StructurePiece {
         int top = floorY + ceiling;
         for (int y = bottom; y < ground; y++) {
             BlockState state = level.getBlockState(pos.set(x, y, z));
-            if (state.canBeReplaced() || state.getBlock() instanceof FallingBlock) {
+            if (y == ground - 1 || !state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock) {
                 level.setBlock(pos, rock(y), 2);
             }
         }
@@ -148,7 +191,40 @@ public class KingdomCavernPiece extends StructurePiece {
             }
         }
         for (int y = top; y <= top + KingdomCavern.SHELL; y++) {
-            seal(level, pos.set(x, y, z));
+            plug(level, pos.set(x, y, z));
+        }
+        if (pillar < 0) {
+            dress(level, pos, x, z, dx, dz, ground, top);
+        }
+    }
+
+    private void dress(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int dx, int dz, int ground, int top) {
+        long seed = cavern.seed();
+        double depth = cavern.depth(dx, dz);
+        double moss = KingdomCavern.noise(seed + 11, dx, dz, 6) + (depth - 0.85) * 4.0;
+        if (depth > 0.8 && moss > 0.35) {
+            level.setBlock(pos.set(x, ground - 1, z), Blocks.MOSS_BLOCK.defaultBlockState(), 2);
+            if (moss > 0.7 && KingdomCavern.hash01(seed + 12, dx, dz) < 0.6) {
+                level.setBlock(pos.set(x, ground, z), Blocks.MOSS_CARPET.defaultBlockState(), 2);
+            }
+        }
+        if (top - ground < 8) {
+            return;
+        }
+        double roll = KingdomCavern.hash01(seed + 13, dx, dz);
+        double patch = KingdomCavern.noise(seed + 14, dx, dz, 9);
+        pos.set(x, top - 1, z);
+        if (patch > 0.2 && roll < 0.18) {
+            level.setBlock(pos, LICHEN, 2);
+        } else if (patch < -0.3 && roll < 0.08) {
+            level.setBlock(pos, Blocks.HANGING_ROOTS.defaultBlockState(), 2);
+        }
+    }
+
+    private void plug(WorldGenLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock) {
+            level.setBlock(pos, rock(pos.getY()), 2);
         }
     }
 
@@ -170,13 +246,6 @@ public class KingdomCavernPiece extends StructurePiece {
         double high = Math.max(0.0, 1.0 - (ceiling - h) / 7.0);
         double wobble = 0.6 * KingdomCavern.noise(cavern.seed() + i, dx + h, dz - h, 3);
         return dist <= pillars[i + 2] + 3.0 * (low * low + high * high) + wobble;
-    }
-
-    private void seal(WorldGenLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (!state.getFluidState().isEmpty() || state.getBlock() instanceof FallingBlock) {
-            level.setBlock(pos, rock(pos.getY()), 2);
-        }
     }
 
     private void hangLamps(WorldGenLevel level, BoundingBox box, BlockPos.MutableBlockPos pos) {
