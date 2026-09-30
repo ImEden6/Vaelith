@@ -139,7 +139,7 @@ public class VaelithBlocks {
     public static final Supplier<Block> PALE_STONE_STATUE = register("pale_stone_statue", () -> new StatueBlock(paleStoneProps().noOcclusion()));
     public static final Supplier<Block> DOMINION_RELIEF = register("dominion_relief", () -> new ReliefBlock(darkMarbleProps()));
     public static final Supplier<Block> PALE_STONE_RELIEF = register("pale_stone_relief", () -> new ReliefBlock(paleStoneProps()));
-    public static final Supplier<Block> INSCRIBED_TABLET = register("inscribed_tablet", () -> new InscribedTabletBlock(ancientStoneProps()));
+    public static final Supplier<Block> INSCRIBED_TABLET = register("inscribed_tablet", () -> new InscribedTabletBlock(ancientStoneProps().noOcclusion()));
     public static final Supplier<Block> DOMINION_BANNER = register("dominion_banner", () -> new TapestryBlock(bannerProps()));
     public static final Supplier<Block> CELESTIAL_BANNER = register("celestial_banner", () -> new TapestryBlock(bannerProps()));
     public static final Supplier<Block> ANCIENT_METAL_BRAZIER = register(
@@ -197,7 +197,7 @@ public class VaelithBlocks {
 
     public static final Supplier<Block> PLACEHOLDER_STATUE = register("placeholder_statue", () -> new StatueBlock(placeholderProps().noOcclusion()));
     public static final Supplier<Block> PLACEHOLDER_RELIEF = register("placeholder_relief", () -> new ReliefBlock(placeholderProps()));
-    public static final Supplier<Block> PLACEHOLDER_TABLET = register("placeholder_tablet", () -> new InscribedTabletBlock(placeholderProps()));
+    public static final Supplier<Block> PLACEHOLDER_TABLET = register("placeholder_tablet", () -> new InscribedTabletBlock(placeholderProps().noOcclusion()));
     public static final Supplier<Block> PLACEHOLDER_BANNER = register("placeholder_banner", () -> new TapestryBlock(bannerProps()));
     public static final Supplier<Block> PLACEHOLDER_BRAZIER = register(
             "placeholder_brazier",

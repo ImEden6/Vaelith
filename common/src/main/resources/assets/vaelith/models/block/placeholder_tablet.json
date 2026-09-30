@@ -1,8 +1,6 @@
 {
-  "parent": "minecraft:block/orientable",
+  "parent": "vaelith:block/template_plaque",
   "textures": {
-    "front": "vaelith:block/placeholder_tablet",
-    "side": "vaelith:block/placeholder_wall",
-    "top": "vaelith:block/placeholder_wall"
+    "front": "vaelith:block/placeholder_tablet"
   }
 }
