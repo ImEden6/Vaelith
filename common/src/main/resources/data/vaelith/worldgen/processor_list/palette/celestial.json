@@ -8,18 +8,14 @@
           "to": [
             {
               "block": "vaelith:pale_stone_bricks",
-              "weight": 56
+              "weight": 65
             },
             {
               "block": "vaelith:cracked_pale_stone_bricks",
-              "weight": 18
+              "weight": 21
             },
             {
               "block": "vaelith:mossy_pale_stone_bricks",
-              "weight": 12
-            },
-            {
-              "block": "vaelith:pale_stone",
               "weight": 14
             }
           ]
@@ -29,11 +25,11 @@
           "to": [
             {
               "block": "vaelith:ancient_stone_bricks",
-              "weight": 68
+              "weight": 80
             },
             {
-              "block": "vaelith:ancient_stone",
-              "weight": 32
+              "block": "vaelith:cracked_ancient_stone_bricks",
+              "weight": 20
             }
           ]
         },
@@ -86,11 +82,11 @@
           "to": [
             {
               "block": "vaelith:dark_marble_bricks",
-              "weight": 80
+              "weight": 82
             },
             {
-              "block": "vaelith:dark_marble",
-              "weight": 20
+              "block": "vaelith:cracked_dark_marble_bricks",
+              "weight": 18
             }
           ]
         },

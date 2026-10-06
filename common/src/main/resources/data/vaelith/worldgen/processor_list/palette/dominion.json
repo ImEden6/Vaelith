@@ -8,19 +8,15 @@
           "to": [
             {
               "block": "vaelith:ancient_stone_bricks",
-              "weight": 55
+              "weight": 64
             },
             {
               "block": "vaelith:cracked_ancient_stone_bricks",
-              "weight": 20
+              "weight": 23
             },
             {
               "block": "vaelith:mossy_ancient_stone_bricks",
-              "weight": 11
-            },
-            {
-              "block": "vaelith:ancient_stone",
-              "weight": 14
+              "weight": 13
             }
           ]
         },
@@ -29,19 +25,15 @@
           "to": [
             {
               "block": "vaelith:dark_marble_bricks",
-              "weight": 56
-            },
-            {
-              "block": "vaelith:dark_marble",
-              "weight": 20
+              "weight": 70
             },
             {
               "block": "vaelith:cracked_dark_marble_bricks",
-              "weight": 14
+              "weight": 17
             },
             {
               "block": "vaelith:mossy_dark_marble_bricks",
-              "weight": 10
+              "weight": 13
             }
           ]
         },
@@ -94,15 +86,11 @@
           "to": [
             {
               "block": "vaelith:dark_marble_bricks",
-              "weight": 74
+              "weight": 84
             },
             {
               "block": "vaelith:cracked_dark_marble_bricks",
-              "weight": 14
-            },
-            {
-              "block": "vaelith:dark_marble",
-              "weight": 12
+              "weight": 16
             }
           ]
         },
