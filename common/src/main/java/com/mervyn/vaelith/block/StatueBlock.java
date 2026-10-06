@@ -27,7 +27,7 @@ public class StatueBlock extends HorizontalDirectionalBlock {
     public static final MapCodec<StatueBlock> CODEC = simpleCodec(StatueBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     private static final VoxelShape LOWER = Block.box(1, 0, 1, 15, 16, 15);
-    private static final VoxelShape UPPER = Block.box(3, 0, 3, 13, 15, 13);
+    private static final VoxelShape UPPER = Block.box(2, 0, 2, 14, 15, 14);
 
     public StatueBlock(Properties properties) {
         super(properties);

@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.material.PushReaction;
 
 import java.util.ArrayList;
@@ -135,8 +136,8 @@ public class VaelithBlocks {
             () -> new StainedGlassPaneBlock(DyeColor.GRAY, leadedGlassProps())
     );
 
-    public static final Supplier<Block> ANCIENT_STONE_STATUE = register("ancient_stone_statue", () -> new StatueBlock(ancientStoneProps().noOcclusion()));
-    public static final Supplier<Block> PALE_STONE_STATUE = register("pale_stone_statue", () -> new StatueBlock(paleStoneProps().noOcclusion()));
+    public static final Supplier<Block> ANCIENT_STONE_STATUE = register("ancient_stone_statue", () -> new StatueBlock(ancientStoneProps().noOcclusion().lightLevel(state -> state.getValue(StatueBlock.HALF) == DoubleBlockHalf.UPPER ? 7 : 0)));
+    public static final Supplier<Block> PALE_STONE_STATUE = register("pale_stone_statue", () -> new StatueBlock(paleStoneProps().noOcclusion().lightLevel(state -> state.getValue(StatueBlock.HALF) == DoubleBlockHalf.UPPER ? 7 : 0)));
     public static final Supplier<Block> DOMINION_RELIEF = register("dominion_relief", () -> new ReliefBlock(darkMarbleProps()));
     public static final Supplier<Block> PALE_STONE_RELIEF = register("pale_stone_relief", () -> new ReliefBlock(paleStoneProps()));
     public static final Supplier<Block> INSCRIBED_TABLET = register("inscribed_tablet", () -> new InscribedTabletBlock(ancientStoneProps().noOcclusion()));
@@ -195,7 +196,7 @@ public class VaelithBlocks {
             () -> new StainedGlassPaneBlock(DyeColor.CYAN, leadedGlassProps())
     );
 
-    public static final Supplier<Block> PLACEHOLDER_STATUE = register("placeholder_statue", () -> new StatueBlock(placeholderProps().noOcclusion()));
+    public static final Supplier<Block> PLACEHOLDER_STATUE = register("placeholder_statue", () -> new StatueBlock(placeholderProps().noOcclusion().lightLevel(state -> state.getValue(StatueBlock.HALF) == DoubleBlockHalf.UPPER ? 7 : 0)));
     public static final Supplier<Block> PLACEHOLDER_RELIEF = register("placeholder_relief", () -> new ReliefBlock(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_TABLET = register("placeholder_tablet", () -> new InscribedTabletBlock(placeholderProps().noOcclusion()));
     public static final Supplier<Block> PLACEHOLDER_BANNER = register("placeholder_banner", () -> new TapestryBlock(bannerProps()));
