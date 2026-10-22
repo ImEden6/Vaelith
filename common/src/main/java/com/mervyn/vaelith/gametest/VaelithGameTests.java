@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.gametest;
 
+import net.minecraft.world.level.GameType;
 import java.util.UUID;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.item.context.UseOnContext;
@@ -86,7 +87,8 @@ public class VaelithGameTests {
         tests.add(test("books_have_pages", FLOOR, 20, VaelithGameTests::booksHavePages));
         tests.add(test("tablet_needs_a_wall", FLOOR, 20, VaelithGameTests::tabletNeedsWall));
         tests.add(test("statue_halves_stay_paired", FLOOR, 20, VaelithGameTests::statueHalvesPaired));
-        tests.add(test("statue_breaks_whole_by_hand", FLOOR, 20, VaelithGameTests::statueBreaksWhole));
+        tests.add(test("statue_breaks_whole_by_hand", FLOOR, 20, helper -> statueBreaksWhole(helper, false)));
+        tests.add(test("statue_breaks_whole_in_creative", FLOOR, 20, helper -> statueBreaksWhole(helper, true)));
         return tests;
     }
 
@@ -228,9 +230,14 @@ public class VaelithGameTests {
         helper.succeed();
     }
 
-    private static void statueBreaksWhole(GameTestHelper helper) {
+    private static void statueBreaksWhole(GameTestHelper helper, boolean creative) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "statue-breaker"), ClientInformation.createDefault());
+        ServerPlayer player = creative
+                ? helper.makeMockServerPlayerInLevel()
+                : new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "statue-breaker"), ClientInformation.createDefault());
+        if (creative) {
+            player.setGameMode(GameType.CREATIVE);
+        }
         List<Block> statues = List.of(VaelithBlocks.ANCIENT_STONE_STATUE.get(), VaelithBlocks.PALE_STONE_STATUE.get(), VaelithBlocks.PLACEHOLDER_STATUE.get());
         for (int i = 0; i < statues.size(); i++) {
             for (int broken = 0; broken < 2; broken++) {
@@ -247,6 +254,9 @@ public class VaelithGameTests {
                 helper.assertBlockNotPresent(statue, lower);
                 helper.assertBlockNotPresent(statue, lower.above());
             }
+        }
+        if (creative) {
+            level.getServer().getPlayerList().remove(player);
         }
         helper.succeed();
     }
