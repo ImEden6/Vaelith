@@ -1,5 +1,11 @@
 package com.mervyn.vaelith.gametest;
 
+import java.util.UUID;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.server.level.ClientInformation;
+import com.mojang.authlib.GameProfile;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
 import com.mervyn.vaelith.block.StatueBlock;
@@ -80,6 +86,7 @@ public class VaelithGameTests {
         tests.add(test("books_have_pages", FLOOR, 20, VaelithGameTests::booksHavePages));
         tests.add(test("tablet_needs_a_wall", FLOOR, 20, VaelithGameTests::tabletNeedsWall));
         tests.add(test("statue_halves_stay_paired", FLOOR, 20, VaelithGameTests::statueHalvesPaired));
+        tests.add(test("statue_breaks_whole_by_hand", FLOOR, 20, VaelithGameTests::statueBreaksWhole));
         return tests;
     }
 
@@ -217,6 +224,29 @@ public class VaelithGameTests {
             helper.assertTrue(upper.getLightEmission() == 7, statue + " upper half gives light " + upper.getLightEmission());
             helper.destroyBlock(lower.above());
             helper.assertBlockNotPresent(statue, lower);
+        }
+        helper.succeed();
+    }
+
+    private static void statueBreaksWhole(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "statue-breaker"), ClientInformation.createDefault());
+        List<Block> statues = List.of(VaelithBlocks.ANCIENT_STONE_STATUE.get(), VaelithBlocks.PALE_STONE_STATUE.get(), VaelithBlocks.PLACEHOLDER_STATUE.get());
+        for (int i = 0; i < statues.size(); i++) {
+            for (int broken = 0; broken < 2; broken++) {
+                Block statue = statues.get(i);
+                BlockPos lower = new BlockPos(1 + i * 2, 2, 1 + broken * 3);
+                BlockPos floor = helper.absolutePos(lower.below());
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(statue));
+                new ItemStack(statue).useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(floor), Direction.UP, floor, false)));
+                helper.assertBlockPresent(statue, lower);
+                helper.assertBlockPresent(statue, lower.above());
+                BlockPos hit = broken == 0 ? lower : lower.above();
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                player.gameMode.destroyBlock(helper.absolutePos(hit));
+                helper.assertBlockNotPresent(statue, lower);
+                helper.assertBlockNotPresent(statue, lower.above());
+            }
         }
         helper.succeed();
     }

@@ -1,3 +1,10 @@
 {
-  "parent": "vaelith:block/placeholder_statue_lower"
+  "parent": "vaelith:block/template_statue_item",
+  "textures": {
+    "robe": "vaelith:block/placeholder_statue_robe",
+    "hood": "vaelith:block/placeholder_statue_hood",
+    "face": "vaelith:block/placeholder_statue_face",
+    "plinth_top": "vaelith:block/placeholder_floor",
+    "lamp": "vaelith:block/placeholder_statue_lamp"
+  }
 }
