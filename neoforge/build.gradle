@@ -33,6 +33,10 @@ neoForge {
         server {
             server()
         }
+        gameTestServer {
+            type = "gameTestServer"
+            gameDirectory = file('runs/gametest')
+        }
     }
     mods {
         "${mod_id}" {

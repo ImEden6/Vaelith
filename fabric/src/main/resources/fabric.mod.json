@@ -15,6 +15,9 @@
         ],
         "client": [
             "com.mervyn.vaelith.VaelithFabricClient"
+        ],
+        "fabric-gametest": [
+            "com.mervyn.vaelith.gametest.VaelithGameTests"
         ]
     },
     "mixins": [
