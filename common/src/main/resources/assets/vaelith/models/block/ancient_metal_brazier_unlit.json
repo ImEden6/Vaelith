@@ -1,0 +1,8 @@
+{
+  "parent": "vaelith:block/template_brazier_unlit",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "side": "vaelith:block/ancient_metal_brazier",
+    "top": "vaelith:block/ancient_metal_brazier_top_unlit"
+  }
+}

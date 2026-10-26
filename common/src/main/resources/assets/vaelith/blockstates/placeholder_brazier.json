@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "vaelith:block/placeholder_brazier"
+    },
+    "lit=false": {
+      "model": "vaelith:block/placeholder_brazier_unlit"
     }
   }
 }

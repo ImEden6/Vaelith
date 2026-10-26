@@ -53,6 +53,7 @@
     "vaelith:inscribed_tablet",
     "vaelith:ancient_metal_brazier",
     "vaelith:pale_stone_brazier",
+    "vaelith:vault_seal",
     "vaelith:placeholder_wall",
     "vaelith:placeholder_wall_alt",
     "vaelith:placeholder_floor",
@@ -73,6 +74,7 @@
     "vaelith:placeholder_statue",
     "vaelith:placeholder_relief",
     "vaelith:placeholder_tablet",
-    "vaelith:placeholder_brazier"
+    "vaelith:placeholder_brazier",
+    "vaelith:placeholder_vault_seal"
   ]
 }

@@ -1,0 +1,7 @@
+{
+  "parent": "vaelith:block/template_seal_grate",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "bars": "vaelith:block/placeholder_seal_grate"
+  }
+}

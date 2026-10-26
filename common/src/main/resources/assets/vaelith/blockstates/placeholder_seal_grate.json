@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "vaelith:block/placeholder_seal_grate"
+    },
+    "axis=z": {
+      "model": "vaelith:block/placeholder_seal_grate",
+      "y": 90
+    }
+  }
+}

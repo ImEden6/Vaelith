@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "vaelith:block/ancient_metal_brazier"
+    },
+    "lit=false": {
+      "model": "vaelith:block/ancient_metal_brazier_unlit"
     }
   }
 }

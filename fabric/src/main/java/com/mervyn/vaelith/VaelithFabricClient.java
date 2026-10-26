@@ -1,8 +1,13 @@
 package com.mervyn.vaelith;
 
+import com.mervyn.vaelith.client.BronzeSentinelModel;
+import com.mervyn.vaelith.client.BronzeSentinelRenderer;
 import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.registry.VaelithEntities;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.RenderType;
 
 import java.util.List;
@@ -11,6 +16,8 @@ public class VaelithFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        EntityModelLayerRegistry.registerModelLayer(BronzeSentinelModel.LAYER, BronzeSentinelModel::createLayer);
+        EntityRendererRegistry.register(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinelRenderer::new);
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.ANCIENT_METAL_LANTERN.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.PALE_STONE_LANTERN.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.PLACEHOLDER_LANTERN.get(), RenderType.cutout());
@@ -24,7 +31,8 @@ public class VaelithFabricClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.PLACEHOLDER_GLASS_PANE.get(), RenderType.translucent());
         for (var block : List.of(
                 VaelithBlocks.DOMINION_BANNER, VaelithBlocks.CELESTIAL_BANNER, VaelithBlocks.PLACEHOLDER_BANNER,
-                VaelithBlocks.ANCIENT_METAL_BRAZIER, VaelithBlocks.PALE_STONE_BRAZIER, VaelithBlocks.PLACEHOLDER_BRAZIER)) {
+                VaelithBlocks.ANCIENT_METAL_BRAZIER, VaelithBlocks.PALE_STONE_BRAZIER, VaelithBlocks.PLACEHOLDER_BRAZIER,
+                VaelithBlocks.SEAL_GRATE, VaelithBlocks.PLACEHOLDER_SEAL_GRATE, VaelithBlocks.WARD_FLAME)) {
             BlockRenderLayerMap.INSTANCE.putBlock(block.get(), RenderType.cutout());
         }
     }

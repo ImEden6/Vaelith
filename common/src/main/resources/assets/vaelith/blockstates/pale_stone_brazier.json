@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "vaelith:block/pale_stone_brazier"
+    },
+    "lit=false": {
+      "model": "vaelith:block/pale_stone_brazier_unlit"
     }
   }
 }

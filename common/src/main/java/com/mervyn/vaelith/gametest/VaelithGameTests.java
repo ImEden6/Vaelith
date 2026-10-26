@@ -8,12 +8,19 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.server.level.ClientInformation;
 import com.mojang.authlib.GameProfile;
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
+import com.mervyn.vaelith.block.SealGrateBlock;
 import com.mervyn.vaelith.block.StatueBlock;
+import com.mervyn.vaelith.block.VaultSealBlock;
+import com.mervyn.vaelith.entity.BronzeSentinel;
+import com.mervyn.vaelith.item.DepthAstrolabeItem;
+import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -28,6 +35,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.armortrim.ArmorTrim;
@@ -89,7 +104,37 @@ public class VaelithGameTests {
         tests.add(test("statue_halves_stay_paired", FLOOR, 20, VaelithGameTests::statueHalvesPaired));
         tests.add(test("statue_breaks_whole_by_hand", FLOOR, 20, helper -> statueBreaksWhole(helper, false)));
         tests.add(test("statue_breaks_whole_in_creative", FLOOR, 20, helper -> statueBreaksWhole(helper, true)));
+        tests.add(test("brazier_lights_and_douses", FLOOR, 20, VaelithGameTests::brazierLightsAndDouses));
+        tests.add(test("palettes_keep_seal_states", FLOOR, 20, VaelithGameTests::palettesKeepSealStates));
+        tests.add(test("key_seal_opens_with_key", FLOOR, 20, VaelithGameTests::keySealOpens));
+        tests.add(test("oath_seal_opens_when_lamps_lit", FLOOR, 20, VaelithGameTests::oathSealOpens));
+        tests.add(test("grate_holds_until_unsealed", FLOOR, 20, VaelithGameTests::grateHolds));
+        tests.add(test("grate_clear_stops_at_limit", FLOOR, 20, VaelithGameTests::grateClearStopsAtLimit));
+        tests.add(test("sentinel_stats", FLOOR, 20, VaelithGameTests::sentinelStats));
+        tests.add(test("sentinel_always_drops_key", FLOOR, 20, VaelithGameTests::sentinelDropsKey));
+        tests.add(test("sentinel_slams_below_half", FLOOR, 200, VaelithGameTests::sentinelSlams));
+        tests.add(test("sentinel_waits_when_placed_by_structure", FLOOR, 20, VaelithGameTests::sentinelPersists));
+        tests.add(test("lantern_lights_and_wards", FLOOR, 20, VaelithGameTests::lanternLights));
+        tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, VaelithGameTests::lanternClearsDarkness));
+        tests.add(test("astrolabe_needs_fuel_and_knows_sites", FLOOR, 20, VaelithGameTests::astrolabeBasics));
+        tests.add(test("halberd_reaches_and_burns_undead", FLOOR, 20, VaelithGameTests::halberdBasics));
         return tests;
+    }
+
+    private static ServerPlayer survivor(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "vault-breaker"), ClientInformation.createDefault());
+    }
+
+    private static ServerPlayer listener(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        return player;
+    }
+
+    private static BlockHitResult hit(GameTestHelper helper, BlockPos pos) {
+        BlockPos abs = helper.absolutePos(pos);
+        return new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false);
     }
 
     private static TestFunction test(String name, String structure, int ticks, Consumer<GameTestHelper> body) {
@@ -258,6 +303,291 @@ public class VaelithGameTests {
         if (creative) {
             level.getServer().getPlayerList().remove(player);
         }
+        helper.succeed();
+    }
+
+    private static void brazierLightsAndDouses(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = survivor(helper);
+        BlockPos pos = new BlockPos(3, 2, 3);
+        helper.setBlock(pos, VaelithBlocks.ANCIENT_METAL_BRAZIER.get());
+        helper.assertBlockProperty(pos, BrazierBlock.LIT, true);
+        helper.assertTrue(helper.getBlockState(pos).getLightEmission() == 15, "lit brazier gives light " + helper.getBlockState(pos).getLightEmission());
+        ItemStack shovel = new ItemStack(Items.IRON_SHOVEL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, shovel);
+        helper.getBlockState(pos).useItemOn(shovel, level, player, InteractionHand.MAIN_HAND, hit(helper, pos));
+        helper.assertBlockProperty(pos, BrazierBlock.LIT, false);
+        helper.assertTrue(helper.getBlockState(pos).getLightEmission() == 0, "cold brazier gives light " + helper.getBlockState(pos).getLightEmission());
+        ItemStack flint = new ItemStack(Items.FLINT_AND_STEEL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, flint);
+        helper.getBlockState(pos).useItemOn(flint, level, player, InteractionHand.MAIN_HAND, hit(helper, pos));
+        helper.assertBlockProperty(pos, BrazierBlock.LIT, true);
+        helper.assertTrue(flint.getDamageValue() == 1, "flint and steel took " + flint.getDamageValue() + " damage");
+        helper.succeed();
+    }
+
+    private static void palettesKeepSealStates(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockState brazier = VaelithBlocks.PLACEHOLDER_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false);
+        BlockState seal = VaelithBlocks.PLACEHOLDER_VAULT_SEAL.get().defaultBlockState()
+                .setValue(VaultSealBlock.FACING, Direction.EAST).setValue(VaultSealBlock.MODE, VaultSealBlock.Mode.OATH);
+        BlockState grate = VaelithBlocks.PLACEHOLDER_SEAL_GRATE.get().defaultBlockState().setValue(SealGrateBlock.AXIS, Direction.Axis.Z);
+        helper.setBlock(new BlockPos(1, 2, 1), brazier);
+        helper.setBlock(new BlockPos(2, 2, 1), seal);
+        helper.setBlock(new BlockPos(3, 2, 1), grate);
+        StructureTemplate template = new StructureTemplate();
+        template.fillFromWorld(level, helper.absolutePos(new BlockPos(1, 2, 1)), new Vec3i(3, 1, 1), false, null);
+        List<Block> braziers = List.of(VaelithBlocks.ANCIENT_METAL_BRAZIER.get(), VaelithBlocks.PALE_STONE_BRAZIER.get());
+        for (int i = 0; i < PALETTES.size(); i++) {
+            StructureProcessorList processors = level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST)
+                    .getOrThrow(ResourceKey.create(Registries.PROCESSOR_LIST, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "palette/" + PALETTES.get(i))));
+            StructurePlaceSettings settings = new StructurePlaceSettings();
+            processors.list().forEach(settings::addProcessor);
+            BlockPos at = new BlockPos(1, 2, 3 + i * 2);
+            template.placeInWorld(level, helper.absolutePos(at), helper.absolutePos(at), settings, level.getRandom(), Block.UPDATE_CLIENTS);
+            String palette = PALETTES.get(i);
+            helper.assertTrue(helper.getBlockState(at).is(braziers.get(i)) && !helper.getBlockState(at).getValue(BrazierBlock.LIT),
+                    palette + " brazier came out " + helper.getBlockState(at));
+            BlockState placedSeal = helper.getBlockState(at.east());
+            helper.assertTrue(placedSeal.is(VaelithBlocks.VAULT_SEAL.get()) && placedSeal.getValue(VaultSealBlock.MODE) == VaultSealBlock.Mode.OATH
+                    && placedSeal.getValue(VaultSealBlock.FACING) == Direction.EAST && !placedSeal.getValue(VaultSealBlock.UNLOCKED),
+                    palette + " seal came out " + placedSeal);
+            BlockState placedGrate = helper.getBlockState(at.east(2));
+            helper.assertTrue(placedGrate.is(VaelithBlocks.SEAL_GRATE.get()) && placedGrate.getValue(SealGrateBlock.AXIS) == Direction.Axis.Z,
+                    palette + " grate came out " + placedGrate);
+        }
+        helper.succeed();
+    }
+
+    private static void keySealOpens(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        BlockPos seal = new BlockPos(1, 2, 2);
+        helper.setBlock(seal, VaelithBlocks.VAULT_SEAL.get().defaultBlockState().setValue(VaultSealBlock.FACING, Direction.SOUTH));
+        List<BlockPos> gate = List.of(new BlockPos(2, 2, 2), new BlockPos(2, 3, 2), new BlockPos(3, 2, 2), new BlockPos(3, 3, 2));
+        BlockPos loose = new BlockPos(6, 2, 2);
+        gate.forEach(p -> helper.setBlock(p, VaelithBlocks.SEAL_GRATE.get()));
+        helper.setBlock(loose, VaelithBlocks.SEAL_GRATE.get());
+        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        ItemStack stick = new ItemStack(Items.STICK);
+        helper.getBlockState(seal).useItemOn(stick, level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
+        gate.forEach(p -> helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), p));
+        ItemStack key = new ItemStack(VaelithItems.DOMINION_SEAL_KEY.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, key);
+        helper.getBlockState(seal).useItemOn(key, level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
+        gate.forEach(p -> helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), p));
+        helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), loose);
+        helper.assertTrue(key.isEmpty(), "key wasn't used up: " + key);
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void oathSealOpens(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        BlockPos seal = new BlockPos(3, 3, 3);
+        BlockPos grate = new BlockPos(4, 3, 3);
+        BlockPos west = new BlockPos(0, 2, 3);
+        BlockPos east = new BlockPos(7, 2, 3);
+        helper.setBlock(seal, VaelithBlocks.VAULT_SEAL.get().defaultBlockState().setValue(VaultSealBlock.MODE, VaultSealBlock.Mode.OATH));
+        helper.setBlock(grate, VaelithBlocks.SEAL_GRATE.get());
+        helper.setBlock(west, VaelithBlocks.ANCIENT_METAL_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
+        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        helper.assertTrue(VaultSealBlock.coldLamps(level, helper.absolutePos(seal)) == 2, "one cold lamp should leave 2 to light");
+        BrazierBlock.light(level, helper.absolutePos(west), player);
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
+        helper.setBlock(east, VaelithBlocks.PALE_STONE_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
+        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
+        helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), grate);
+        BrazierBlock.light(level, helper.absolutePos(east), player);
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
+        helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), grate);
+        helper.assertTrue(helper.getBlockState(seal).getLightEmission() == 7, "open seal gives light " + helper.getBlockState(seal).getLightEmission());
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void grateHolds(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = survivor(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+        BlockPos grate = new BlockPos(2, 2, 2);
+        BlockPos seal = new BlockPos(5, 2, 2);
+        helper.setBlock(grate, VaelithBlocks.SEAL_GRATE.get());
+        helper.setBlock(seal, VaelithBlocks.VAULT_SEAL.get());
+        BlockPos absGrate = helper.absolutePos(grate);
+        BlockState state = helper.getBlockState(grate);
+        helper.assertTrue(state.getDestroyProgress(player, level, absGrate) == 0, "grate can be mined");
+        helper.assertTrue(state.getBlock().getExplosionResistance() >= 1200, "grate blast resistance " + state.getBlock().getExplosionResistance());
+        BlockPos absSeal = helper.absolutePos(seal);
+        helper.assertTrue(helper.getBlockState(seal).getDestroyProgress(player, level, absSeal) == 0, "locked seal can be mined");
+        VaultSealBlock.unlock(level, absSeal);
+        helper.assertTrue(helper.getBlockState(seal).getDestroyProgress(player, level, absSeal) > 0, "open seal can't be mined");
+        helper.succeed();
+    }
+
+    private static void grateClearStopsAtLimit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos seal = new BlockPos(0, 2, 3);
+        helper.setBlock(seal, VaelithBlocks.VAULT_SEAL.get());
+        for (int x = 1; x <= 7; x++) {
+            for (int y = 2; y <= 5; y++) {
+                helper.setBlock(new BlockPos(x, y, 3), VaelithBlocks.SEAL_GRATE.get());
+            }
+        }
+        VaultSealBlock.unlock(level, helper.absolutePos(seal));
+        int left = 0;
+        for (int x = 1; x <= 7; x++) {
+            for (int y = 2; y <= 5; y++) {
+                if (helper.getBlockState(new BlockPos(x, y, 3)).is(VaelithBlocks.SEAL_GRATE.get())) {
+                    left++;
+                }
+            }
+        }
+        helper.assertTrue(left == 28 - VaultSealBlock.GRATE_LIMIT, left + " grates left of 28, limit " + VaultSealBlock.GRATE_LIMIT);
+        helper.succeed();
+    }
+
+    private static void sentinelStats(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(3, 2, 3));
+        helper.assertTrue(sentinel.getMaxHealth() == 56, "max health " + sentinel.getMaxHealth());
+        helper.assertTrue(sentinel.getAttributeValue(Attributes.ARMOR) == 8, "armor " + sentinel.getAttributeValue(Attributes.ARMOR));
+        helper.assertTrue(sentinel.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0.7, "knockback resistance " + sentinel.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        helper.assertTrue(sentinel.fireImmune(), "sentinel burns");
+        helper.assertTrue(!sentinel.canSlam(), "slam ready at full health");
+        sentinel.setHealth(28);
+        helper.assertTrue(sentinel.canSlam(), "no slam at half health");
+        helper.succeed();
+    }
+
+    private static void sentinelDropsKey(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(3, 2, 3));
+        LootTable table = helper.getLevel().getServer().reloadableRegistries().getLootTable(sentinel.getLootTable());
+        LootParams params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.THIS_ENTITY, sentinel)
+                .withParameter(LootContextParams.ORIGIN, sentinel.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, helper.getLevel().damageSources().generic())
+                .create(LootContextParamSets.ENTITY);
+        for (long seed = 0; seed < 64; seed++) {
+            List<ItemStack> drops = table.getRandomItems(params, seed);
+            helper.assertTrue(drops.stream().anyMatch(st -> st.is(VaelithItems.DOMINION_SEAL_KEY.get())), "roll " + seed + " had no key: " + drops);
+        }
+        sentinel.discard();
+        helper.succeed();
+    }
+
+    private static void sentinelSlams(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(1, 2, 1));
+        Pig near = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(4, 2, 1));
+        Pig far = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(6, 2, 6));
+        sentinel.setHealth(20);
+        sentinel.setTarget(near);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sentinel.slamTicks() > 0, "no wind-up yet"))
+                .thenExecute(() -> helper.assertTrue(near.getHealth() == near.getMaxHealth(), "pig hurt during the wind-up"))
+                .thenWaitUntil(() -> helper.assertTrue(!near.isAlive() || near.getHealth() < near.getMaxHealth(), "pig not hit yet"))
+                .thenExecute(() -> helper.assertTrue(far.getHealth() == far.getMaxHealth(), "pig outside the ring was hurt"))
+                .thenExecute(() -> helper.assertTrue(!sentinel.canSlam(), "slam ready again right away"))
+                .thenSucceed();
+    }
+
+    private static void sentinelPersists(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BronzeSentinel placed = VaelithEntities.BRONZE_SENTINEL.get().create(level);
+        BronzeSentinel wandering = VaelithEntities.BRONZE_SENTINEL.get().create(level);
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        placed.moveTo(Vec3.atBottomCenterOf(pos));
+        wandering.moveTo(Vec3.atBottomCenterOf(pos));
+        placed.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+        wandering.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
+        helper.assertTrue(placed.isPersistenceRequired(), "structure sentinel can despawn");
+        helper.assertTrue(!wandering.isPersistenceRequired(), "egg sentinel marked persistent");
+        helper.succeed();
+    }
+
+    private static void lanternLights(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = survivor(helper);
+        ItemStack lantern = new ItemStack(VaelithItems.WARDENS_LANTERN.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, lantern);
+        BlockPos brazier = new BlockPos(1, 2, 1);
+        BlockPos campfire = new BlockPos(3, 2, 1);
+        BlockPos floor = new BlockPos(5, 1, 5);
+        helper.setBlock(brazier, VaelithBlocks.ANCIENT_METAL_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
+        helper.setBlock(campfire, Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false));
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, brazier)));
+        helper.assertBlockProperty(brazier, BrazierBlock.LIT, true);
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, campfire)));
+        helper.assertBlockProperty(campfire, BlockStateProperties.LIT, true);
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, floor)));
+        helper.assertBlockPresent(VaelithBlocks.WARD_FLAME.get(), floor.above());
+        helper.assertTrue(helper.getBlockState(floor.above()).getLightEmission() == 14, "ward flame light " + helper.getBlockState(floor.above()).getLightEmission());
+        helper.assertTrue(lantern.getDamageValue() == 4, "lantern took " + lantern.getDamageValue() + " damage, expected 1 + 1 + 2");
+        helper.assertTrue(lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.COAL)) && lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.GOLD_INGOT))
+                && !lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.STICK)), "lantern repair items wrong");
+        helper.succeed();
+    }
+
+    private static void lanternClearsDarkness(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        for (int x = 2; x <= 4; x++) {
+            for (int z = 2; z <= 4; z++) {
+                helper.setBlock(new BlockPos(x, 5, z), Blocks.STONE);
+            }
+        }
+        Vec3 stand = helper.absoluteVec(new Vec3(3.5, 2, 3.5));
+        player.setPos(stand.x, stand.y, stand.z);
+        ItemStack lantern = new ItemStack(VaelithItems.WARDENS_LANTERN.get());
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200));
+        lantern.inventoryTick(level, player, 0, false);
+        helper.assertTrue(player.hasEffect(MobEffects.DARKNESS), "lantern in the pack cleared darkness");
+        player.setItemInHand(InteractionHand.OFF_HAND, lantern);
+        lantern.inventoryTick(level, player, 40, false);
+        helper.assertTrue(!player.hasEffect(MobEffects.DARKNESS), "offhand lantern left darkness on");
+        helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "no cave sight under a roof below sea level");
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void astrolabeBasics(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        ItemStack astrolabe = new ItemStack(VaelithItems.DEPTH_ASTROLABE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, astrolabe);
+        var result = astrolabe.use(level, player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(result.getResult() == InteractionResult.FAIL, "astrolabe turned without fuel: " + result.getResult());
+        helper.assertTrue(!player.getCooldowns().isOnCooldown(astrolabe.getItem()), "cooldown spent without fuel");
+        var sites = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTag(DepthAstrolabeItem.MAJOR_SITES)
+                .orElseThrow(() -> new GameTestAssertException("no major_sites tag"));
+        List<String> ids = sites.stream().map(h -> h.unwrapKey().orElseThrow().location().getPath()).sorted().toList();
+        helper.assertTrue(ids.equals(List.of("celestial_catacomb", "celestial_kingdom", "dominion_catacomb", "dominion_kingdom")), "major_sites holds " + ids);
+        helper.assertTrue(DepthAstrolabeItem.band(40) == 0 && DepthAstrolabeItem.band(200) == 1 && DepthAstrolabeItem.band(600) == 2 && DepthAstrolabeItem.band(5000) == 3, "distance bands off");
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void halberdBasics(GameTestHelper helper) {
+        ServerPlayer player = survivor(helper);
+        ItemStack halberd = new ItemStack(VaelithItems.DOMINION_HALBERD.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, halberd);
+        halberd.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> player.getAttribute(attribute).addTransientModifier(modifier));
+        double reach = player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+        helper.assertTrue(Math.abs(reach - 3.75) < 1e-6, "reach with halberd " + reach);
+        double damage = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        helper.assertTrue(damage == 8, "halberd damage " + damage);
+        helper.assertTrue(halberd.getItem().isValidRepairItem(halberd, new ItemStack(Items.GOLD_INGOT)), "halberd won't take gold");
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(3, 2, 3));
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(5, 2, 5));
+        player.setOnGround(false);
+        player.fallDistance = 1.0f;
+        halberd.getItem().hurtEnemy(halberd, zombie, player);
+        halberd.getItem().hurtEnemy(halberd, pig, player);
+        helper.assertTrue(zombie.isOnFire(), "critical hit didn't light the zombie");
+        helper.assertTrue(!pig.isOnFire(), "critical hit lit a pig");
         helper.succeed();
     }
 }

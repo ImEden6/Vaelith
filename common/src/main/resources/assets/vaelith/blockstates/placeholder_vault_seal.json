@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,mode=key,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_key"
+    },
+    "facing=east,mode=key,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_key",
+      "y": 90
+    },
+    "facing=south,mode=key,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_key",
+      "y": 180
+    },
+    "facing=west,mode=key,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_key",
+      "y": 270
+    },
+    "facing=north,mode=key,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_key_unlocked"
+    },
+    "facing=east,mode=key,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_key_unlocked",
+      "y": 90
+    },
+    "facing=south,mode=key,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_key_unlocked",
+      "y": 180
+    },
+    "facing=west,mode=key,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_key_unlocked",
+      "y": 270
+    },
+    "facing=north,mode=oath,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_oath"
+    },
+    "facing=east,mode=oath,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_oath",
+      "y": 90
+    },
+    "facing=south,mode=oath,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_oath",
+      "y": 180
+    },
+    "facing=west,mode=oath,unlocked=false": {
+      "model": "vaelith:block/placeholder_vault_seal_oath",
+      "y": 270
+    },
+    "facing=north,mode=oath,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_oath_unlocked"
+    },
+    "facing=east,mode=oath,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_oath_unlocked",
+      "y": 90
+    },
+    "facing=south,mode=oath,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_oath_unlocked",
+      "y": 180
+    },
+    "facing=west,mode=oath,unlocked=true": {
+      "model": "vaelith:block/placeholder_vault_seal_oath_unlocked",
+      "y": 270
+    }
+  }
+}

@@ -3,9 +3,12 @@ package com.mervyn.vaelith.registry;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
 import com.mervyn.vaelith.block.ReliefBlock;
+import com.mervyn.vaelith.block.SealGrateBlock;
 import com.mervyn.vaelith.block.StatueBlock;
 import com.mervyn.vaelith.block.TapestryBlock;
 import com.mervyn.vaelith.block.VaelithStairBlock;
+import com.mervyn.vaelith.block.VaultSealBlock;
+import com.mervyn.vaelith.block.WardFlameBlock;
 import net.minecraft.core.particles.ParticleTypes;
 import com.mervyn.vaelith.platform.Services;
 import net.minecraft.world.item.BlockItem;
@@ -145,12 +148,22 @@ public class VaelithBlocks {
     public static final Supplier<Block> CELESTIAL_BANNER = register("celestial_banner", () -> new TapestryBlock(bannerProps()));
     public static final Supplier<Block> ANCIENT_METAL_BRAZIER = register(
             "ancient_metal_brazier",
-            () -> new BrazierBlock(ParticleTypes.FLAME, ancientMetalProps().noOcclusion().lightLevel(state -> 15))
+            () -> new BrazierBlock(ParticleTypes.FLAME, ancientMetalProps().noOcclusion().lightLevel(state -> state.getValue(BrazierBlock.LIT) ? 15 : 0))
     );
     public static final Supplier<Block> PALE_STONE_BRAZIER = register(
             "pale_stone_brazier",
-            () -> new BrazierBlock(ParticleTypes.SOUL_FIRE_FLAME, paleStoneProps().noOcclusion().lightLevel(state -> 13))
+            () -> new BrazierBlock(ParticleTypes.SOUL_FIRE_FLAME, paleStoneProps().noOcclusion().lightLevel(state -> state.getValue(BrazierBlock.LIT) ? 13 : 0))
     );
+    public static final Supplier<Block> VAULT_SEAL = register("vault_seal", () -> new VaultSealBlock(sealProps(ancientMetalProps())));
+    public static final Supplier<Block> SEAL_GRATE = register("seal_grate", () -> new SealGrateBlock(grateProps()));
+    public static final Supplier<Block> WARD_FLAME = Services.REGISTRY.registerBlock("ward_flame", () -> new WardFlameBlock(BlockBehaviour.Properties.of()
+            .noCollission()
+            .instabreak()
+            .replaceable()
+            .noLootTable()
+            .lightLevel(state -> 14)
+            .sound(SoundType.WOOL)
+            .pushReaction(PushReaction.DESTROY)));
 
     public static final Supplier<Block> PLACEHOLDER_WALL = register("placeholder_wall", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_WALL_ALT = register("placeholder_wall_alt", () -> new Block(placeholderProps()));
@@ -202,8 +215,10 @@ public class VaelithBlocks {
     public static final Supplier<Block> PLACEHOLDER_BANNER = register("placeholder_banner", () -> new TapestryBlock(bannerProps()));
     public static final Supplier<Block> PLACEHOLDER_BRAZIER = register(
             "placeholder_brazier",
-            () -> new BrazierBlock(ParticleTypes.FLAME, placeholderProps().noOcclusion().lightLevel(state -> 15))
+            () -> new BrazierBlock(ParticleTypes.FLAME, placeholderProps().noOcclusion().lightLevel(state -> state.getValue(BrazierBlock.LIT) ? 15 : 0))
     );
+    public static final Supplier<Block> PLACEHOLDER_VAULT_SEAL = register("placeholder_vault_seal", () -> new VaultSealBlock(sealProps(placeholderProps())));
+    public static final Supplier<Block> PLACEHOLDER_SEAL_GRATE = register("placeholder_seal_grate", () -> new SealGrateBlock(grateProps()));
 
     private static BlockBehaviour.Properties ancientStoneBaseProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.5f, 6.0f).sound(SoundType.DEEPSLATE);
@@ -243,6 +258,20 @@ public class VaelithBlocks {
                 .noCollission()
                 .ignitedByLava()
                 .pushReaction(PushReaction.DESTROY);
+    }
+
+    private static BlockBehaviour.Properties sealProps(BlockBehaviour.Properties base) {
+        return base.explosionResistance(1200.0f).pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(VaultSealBlock.UNLOCKED) ? 7 : 0);
+    }
+
+    private static BlockBehaviour.Properties grateProps() {
+        return BlockBehaviour.Properties.of()
+                .strength(-1.0f, 3600000.0f)
+                .sound(SoundType.CHAIN)
+                .noOcclusion()
+                .noLootTable()
+                .pushReaction(PushReaction.BLOCK)
+                .isValidSpawn((state, level, pos, entityType) -> false);
     }
 
     private static BlockBehaviour.Properties placeholderProps() {

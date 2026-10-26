@@ -16,6 +16,11 @@ public class VaelithCreativeTabs {
             (params, output) -> {
                 VaelithBlocks.allItems().forEach(item -> output.accept(item.get()));
                 output.accept(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
+                output.accept(VaelithItems.DOMINION_SEAL_KEY.get());
+                output.accept(VaelithItems.WARDENS_LANTERN.get());
+                output.accept(VaelithItems.DEPTH_ASTROLABE.get());
+                output.accept(VaelithItems.DOMINION_HALBERD.get());
+                output.accept(VaelithItems.BRONZE_SENTINEL_SPAWN_EGG.get());
             }
     );
 

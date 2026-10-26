@@ -228,6 +228,24 @@
               "weight": 1
             }
           ]
+        },
+        {
+          "from": "vaelith:placeholder_vault_seal",
+          "to": [
+            {
+              "block": "vaelith:vault_seal",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_seal_grate",
+          "to": [
+            {
+              "block": "vaelith:seal_grate",
+              "weight": 1
+            }
+          ]
         }
       ]
     }
