@@ -14,6 +14,15 @@
       "rolls": 1,
       "entries": [
         {
+          "type": "minecraft:item",
+          "name": "vaelith:dominion_halberd"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
           "type": "minecraft:loot_table",
           "value": "vaelith:books/last_entry",
           "weight": 2
