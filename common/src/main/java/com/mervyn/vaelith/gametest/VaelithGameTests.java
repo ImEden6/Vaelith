@@ -24,6 +24,8 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -43,6 +45,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.armortrim.ArmorTrim;
@@ -85,6 +88,18 @@ public class VaelithGameTests {
             "shrine/tier1_shrine", "vault/tier1_sealed_vault"
     );
     private static final List<String> BOOKS = List.of("lamp_oath", "last_entry", "ledger");
+    private static final List<Encounter> ENCOUNTERS = List.of(
+            new Encounter("crypt/tier1_burial_chamber", 1, null, 0, 0, 0),
+            new Encounter("outpost/tier1_subterranean_outpost", 1, null, 0, 0, 0),
+            new Encounter("vault/tier1_sealed_vault", 1, VaultSealBlock.Mode.OATH, 9, 2, 0),
+            new Encounter("catacomb/hub_rotunda", 1, null, 0, 0, 0),
+            new Encounter("catacomb/room_treasury", 1, null, 0, 0, 1),
+            new Encounter("kingdom/sanctuary", 0, VaultSealBlock.Mode.OATH, 6, 4, 0),
+            new Encounter("kingdom/palace", 2, VaultSealBlock.Mode.KEY, 3, 0, 1)
+    );
+
+    private record Encounter(String template, int spawners, VaultSealBlock.Mode seal, int grates, int coldBraziers, int sentinels) {
+    }
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -118,6 +133,17 @@ public class VaelithGameTests {
         tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, VaelithGameTests::lanternClearsDarkness));
         tests.add(test("astrolabe_needs_fuel_and_knows_sites", FLOOR, 20, VaelithGameTests::astrolabeBasics));
         tests.add(test("halberd_reaches_and_burns_undead", FLOOR, 20, VaelithGameTests::halberdBasics));
+        for (Encounter encounter : ENCOUNTERS) {
+            tests.add(test("encounter_" + encounter.template().replace('/', '_'), Constants.MOD_ID + ":" + encounter.template(), 20,
+                    helper -> encounterWired(helper, encounter)));
+        }
+        tests.add(test("vault_opens_when_braziers_lit", Constants.MOD_ID + ":vault/tier1_sealed_vault", 20, helper -> oathOpensInPlace(helper,
+                "vault/tier1_sealed_vault", new BlockPos(7, 3, 14), List.of(new BlockPos(7, 2, 16), new BlockPos(11, 2, 16)))));
+        tests.add(test("sanctuary_opens_when_braziers_lit", Constants.MOD_ID + ":kingdom/sanctuary", 20, helper -> oathOpensInPlace(helper,
+                "kingdom/sanctuary", new BlockPos(13, 4, 4), List.of(new BlockPos(10, 2, 6), new BlockPos(16, 2, 6), new BlockPos(10, 2, 8), new BlockPos(16, 2, 8)))));
+        tests.add(test("palace_treasury_opens_with_key", Constants.MOD_ID + ":" + PALACE, 20, VaelithGameTests::palaceOpensWithKey));
+        tests.add(test("loot_guarantees", FLOOR, 20, VaelithGameTests::lootGuarantees));
+        tests.add(test("loot_odds", FLOOR, 20, VaelithGameTests::lootOdds));
         return tests;
     }
 
@@ -588,6 +614,123 @@ public class VaelithGameTests {
         halberd.getItem().hurtEnemy(halberd, pig, player);
         helper.assertTrue(zombie.isOnFire(), "critical hit didn't light the zombie");
         helper.assertTrue(!pig.isOnFire(), "critical hit lit a pig");
+        helper.succeed();
+    }
+
+    private static void encounterWired(GameTestHelper helper, Encounter encounter) {
+        place(helper, encounter.template(), "dominion");
+        int[] counts = new int[4];
+        List<String> seals = new ArrayList<>();
+        helper.forEveryBlockInStructure(pos -> {
+            BlockState state = helper.getBlockState(pos);
+            if (state.is(Blocks.SPAWNER)) {
+                counts[0]++;
+            } else if (state.is(VaelithBlocks.SEAL_GRATE.get())) {
+                counts[1]++;
+            } else if (state.hasProperty(BrazierBlock.LIT) && !state.getValue(BrazierBlock.LIT)) {
+                counts[2]++;
+            } else if (state.is(VaelithBlocks.VAULT_SEAL.get())) {
+                seals.add(state.getValue(VaultSealBlock.MODE) + (state.getValue(VaultSealBlock.UNLOCKED) ? " open" : ""));
+            }
+        });
+        StructureTemplate structure = helper.getLevel().getStructureManager().getOrCreate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, encounter.template()));
+        String sentinelId = BuiltInRegistries.ENTITY_TYPE.getKey(VaelithEntities.BRONZE_SENTINEL.get()).toString();
+        for (Tag entity : structure.save(new CompoundTag()).getList("entities", Tag.TAG_COMPOUND)) {
+            if (((CompoundTag) entity).getCompound("nbt").getString("id").equals(sentinelId)) {
+                counts[3]++;
+            }
+        }
+        String where = encounter.template() + ": ";
+        helper.assertTrue(counts[0] == encounter.spawners(), where + counts[0] + " spawners");
+        helper.assertTrue(counts[1] == encounter.grates(), where + counts[1] + " grates");
+        helper.assertTrue(counts[2] == encounter.coldBraziers(), where + counts[2] + " cold braziers");
+        helper.assertTrue(counts[3] == encounter.sentinels(), where + counts[3] + " sentinels");
+        List<String> expected = encounter.seal() == null ? List.of() : List.of(encounter.seal().toString());
+        helper.assertTrue(seals.equals(expected), where + "seals " + seals);
+        helper.succeed();
+    }
+
+    private static void oathOpensInPlace(GameTestHelper helper, String template, BlockPos seal, List<BlockPos> braziers) {
+        ServerLevel level = helper.getLevel();
+        place(helper, template, "dominion");
+        ServerPlayer player = listener(helper);
+        for (BlockPos brazier : braziers) {
+            helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
+            helper.assertBlockProperty(brazier, BrazierBlock.LIT, false);
+            BrazierBlock.light(level, helper.absolutePos(brazier), player);
+        }
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
+        helper.forEveryBlockInStructure(pos -> helper.assertTrue(!helper.getBlockState(pos).is(VaelithBlocks.SEAL_GRATE.get()),
+                template + " still has a grate at " + helper.relativePos(pos).toShortString()));
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void palaceOpensWithKey(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        place(helper, PALACE, "dominion");
+        ServerPlayer player = listener(helper);
+        BlockPos seal = new BlockPos(11, 3, 10);
+        List<BlockPos> gate = List.of(new BlockPos(12, 2, 10), new BlockPos(12, 3, 10), new BlockPos(12, 4, 10));
+        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        gate.forEach(p -> helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), p));
+        helper.assertTrue(helper.getBlockState(new BlockPos(22, 2, 9)).isSolid(), "east treasury door is still open");
+        ItemStack key = new ItemStack(VaelithItems.DOMINION_SEAL_KEY.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, key);
+        helper.getBlockState(seal).useItemOn(key, level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
+        helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
+        gate.forEach(p -> helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), p));
+        helper.assertTrue(!helper.getEntities(VaelithEntities.BRONZE_SENTINEL.get()).isEmpty(), "no sentinel guarding the treasury");
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static List<List<ItemStack>> rolls(GameTestHelper helper, String table, int count) {
+        ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/" + table));
+        LootTable loot = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
+        helper.assertTrue(loot != LootTable.EMPTY, "no loot table " + table);
+        LootParams params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
+                .create(LootContextParamSets.CHEST);
+        List<List<ItemStack>> out = new ArrayList<>();
+        for (long seed = 0; seed < count; seed++) {
+            out.add(loot.getRandomItems(params, seed));
+        }
+        return out;
+    }
+
+    private static void always(GameTestHelper helper, String table, Item... items) {
+        for (List<ItemStack> roll : rolls(helper, table, 64)) {
+            for (Item item : items) {
+                helper.assertTrue(roll.stream().anyMatch(s -> s.is(item)), table + " roll missed " + item + ": " + roll);
+            }
+        }
+    }
+
+    private static void lootGuarantees(GameTestHelper helper) {
+        always(helper, "sanctuary", VaelithItems.WARDENS_LANTERN.get(), Items.GOLDEN_APPLE, Items.ENCHANTED_BOOK);
+        always(helper, "palace_treasury", VaelithItems.DOMINION_HALBERD.get(), VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
+        always(helper, "archive", VaelithItems.DEPTH_ASTROLABE.get());
+        always(helper, "sealed_vault", Items.DIAMOND, Items.ENCHANTED_BOOK);
+        for (List<ItemStack> roll : rolls(helper, "burial_chamber", 64)) {
+            helper.assertTrue(roll.stream().noneMatch(s -> s.is(Items.DIAMOND)), "burial chamber gave diamonds");
+        }
+        helper.succeed();
+    }
+
+    private static void odds(GameTestHelper helper, String table, Item item, double chance) {
+        List<List<ItemStack>> all = rolls(helper, table, 400);
+        double seen = all.stream().filter(roll -> roll.stream().anyMatch(s -> s.is(item))).count() / (double) all.size();
+        helper.assertTrue(Math.abs(seen - chance) < 0.08, table + " gave " + item + " in " + Math.round(seen * 100) + "% of rolls, wanted ~" + Math.round(chance * 100) + "%");
+    }
+
+    private static void lootOdds(GameTestHelper helper) {
+        odds(helper, "outpost", VaelithItems.DOMINION_SEAL_KEY.get(), 0.2);
+        odds(helper, "sealed_vault", VaelithItems.WARDENS_LANTERN.get(), 0.25);
+        odds(helper, "catacomb_reliquary", VaelithItems.DOMINION_SEAL_KEY.get(), 0.5);
+        odds(helper, "catacomb_reliquary", VaelithItems.WARDENS_LANTERN.get(), 0.35);
+        odds(helper, "catacomb_treasury", VaelithItems.DEPTH_ASTROLABE.get(), 0.25);
+        odds(helper, "catacomb_treasury", VaelithItems.WARDENS_LANTERN.get(), 0.25);
         helper.succeed();
     }
 }
