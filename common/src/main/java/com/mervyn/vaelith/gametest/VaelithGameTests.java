@@ -37,6 +37,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Pig;
@@ -98,6 +99,17 @@ public class VaelithGameTests {
             new Encounter("kingdom/palace", 2, VaultSealBlock.Mode.KEY, 3, 0, 1)
     );
 
+    private static final List<Guard> GUARDS = List.of(
+            new Guard("crypt/tier1_burial_chamber", new BlockPos(9, 1, 12), EntityType.SKELETON),
+            new Guard("outpost/tier1_subterranean_outpost", new BlockPos(14, 1, 9), EntityType.SKELETON),
+            new Guard("vault/tier1_sealed_vault", new BlockPos(9, 1, 11), EntityType.ZOMBIE),
+            new Guard("catacomb/hub_rotunda", new BlockPos(7, 1, 10), EntityType.SKELETON),
+            new Guard("catacomb/room_treasury", new BlockPos(5, 1, 3), EntityType.SKELETON)
+    );
+
+    private record Guard(String template, BlockPos spawner, EntityType<? extends Mob> mob) {
+    }
+
     private record Encounter(String template, int spawners, VaultSealBlock.Mode seal, int grates, int coldBraziers, int sentinels) {
     }
 
@@ -136,6 +148,10 @@ public class VaelithGameTests {
         for (Encounter encounter : ENCOUNTERS) {
             tests.add(test("encounter_" + encounter.template().replace('/', '_'), Constants.MOD_ID + ":" + encounter.template(), 20,
                     helper -> encounterWired(helper, encounter)));
+        }
+        for (Guard guard : GUARDS) {
+            tests.add(test("guard_spawns_" + guard.template().replace('/', '_'), Constants.MOD_ID + ":" + guard.template(), 400,
+                    helper -> guardSpawns(helper, guard)));
         }
         tests.add(test("vault_opens_when_braziers_lit", Constants.MOD_ID + ":vault/tier1_sealed_vault", 20, helper -> oathOpensInPlace(helper,
                 "vault/tier1_sealed_vault", new BlockPos(7, 3, 14), List.of(new BlockPos(7, 2, 16), new BlockPos(11, 2, 16)))));
@@ -615,6 +631,25 @@ public class VaelithGameTests {
         helper.assertTrue(zombie.isOnFire(), "critical hit didn't light the zombie");
         helper.assertTrue(!pig.isOnFire(), "critical hit lit a pig");
         helper.succeed();
+    }
+
+    private static void guardSpawns(GameTestHelper helper, Guard guard) {
+        place(helper, guard.template(), "dominion");
+        helper.assertBlockPresent(Blocks.SPAWNER, guard.spawner());
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        Vec3 stand = helper.absoluteVec(Vec3.atBottomCenterOf(guard.spawner().above()));
+        player.moveTo(stand.x, stand.y, stand.z);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    long armoured = helper.getEntities(guard.mob()).stream()
+                            .filter(m -> !m.getItemBySlot(EquipmentSlot.CHEST).isEmpty())
+                            .count();
+                    if (armoured < 1) {
+                        throw new GameTestAssertException("no armoured guard from the " + guard.template() + " spawner yet");
+                    }
+                })
+                .thenExecute(() -> helper.getLevel().getServer().getPlayerList().remove(player))
+                .thenSucceed();
     }
 
     private static void encounterWired(GameTestHelper helper, Encounter encounter) {
