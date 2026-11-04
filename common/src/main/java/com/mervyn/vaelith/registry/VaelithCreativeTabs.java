@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.registry;
 
 import com.mervyn.vaelith.platform.Services;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
@@ -14,7 +15,10 @@ public class VaelithCreativeTabs {
             Component.translatable("itemGroup.vaelith"),
             () -> new ItemStack(VaelithBlocks.ANCIENT_STONE_BRICKS.get()),
             (params, output) -> {
-                VaelithBlocks.allItems().forEach(item -> output.accept(item.get()));
+                VaelithBlocks.allItems().stream()
+                        .map(Supplier::get)
+                        .filter(item -> !BuiltInRegistries.ITEM.getKey(item).getPath().startsWith("placeholder_"))
+                        .forEach(output::accept);
                 output.accept(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
                 output.accept(VaelithItems.DOMINION_SEAL_KEY.get());
                 output.accept(VaelithItems.WARDENS_LANTERN.get());
