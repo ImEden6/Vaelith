@@ -63,19 +63,19 @@ public final class KingdomPlanner {
     }
 
     private KingdomLayout run() {
-        int rx = clamp(input.radius(), MIN_RADIUS, MAX_RADIUS);
-        int rz = Math.max(MIN_RADIUS - 8, (int) Math.round(rx * (0.82 + 0.18 * random.nextDouble())));
-        Template lm = input.landmark();
-        int dome = clamp(lm.sizeY() + 14 + random.nextInt(8), 38, 60);
+        int radiusX = clamp(input.radius(), MIN_RADIUS, MAX_RADIUS);
+        int radiusZ = Math.max(MIN_RADIUS - 8, (int) Math.round(radiusX * (0.82 + 0.18 * random.nextDouble())));
+        Template hall = input.landmark();
+        int dome = clamp(hall.sizeY() + 14 + random.nextInt(8), 38, 60);
         int rim = 8 + random.nextInt(4);
-        cavern = new KingdomCavern(rx, rz, dome, rim, random.nextLong());
+        cavern = new KingdomCavern(radiusX, radiusZ, dome, rim, random.nextLong());
 
         int turns = random.nextInt(4);
-        int lsx = (turns & 1) == 0 ? lm.sizeX() : lm.sizeZ();
-        int lsz = (turns & 1) == 0 ? lm.sizeZ() : lm.sizeX();
-        int half = Math.max(lsx, lsz) / 2 + 9 + random.nextInt(4);
+        int hallX = (turns & 1) == 0 ? hall.sizeX() : hall.sizeZ();
+        int hallZ = (turns & 1) == 0 ? hall.sizeZ() : hall.sizeX();
+        int half = Math.max(hallX, hallZ) / 2 + 9 + random.nextInt(4);
         plaza = new Rect(-half, -half, half, half);
-        Lot landmark = new Lot(-1, lm.id(), Rect.centered(0, 0, lsx, lsz), turns, lm.sizeY(), 0);
+        Lot landmark = new Lot(-1, hall.id(), Rect.centered(0, 0, hallX, hallZ), turns, hall.sizeY(), 0);
         roads.add(new Road(0, RoadKind.PLAZA, plaza, true, -1, List.of()));
 
         layAvenues(half);
@@ -132,19 +132,21 @@ public final class KingdomPlanner {
     private void assignDistricts() {
         int count = clamp(input.districtCount(), 2, 4);
         List<Integer> specs = pickSpecs(count);
-        int s = random.nextInt(4);
+        // bit q of a mask is quadrant q (KingdomLayout.quadrant order, going round the plaza), so walking
+        // from a random start and giving out neighbours keeps every district's quadrants touching
+        int start = random.nextInt(4);
         int[] masks = new int[count];
         if (count == 4) {
             for (int i = 0; i < 4; i++) {
-                masks[i] = 1 << ((s + i) & 3);
+                masks[i] = 1 << ((start + i) & 3);
             }
         } else if (count == 3) {
-            masks[0] = (1 << s) | (1 << ((s + 1) & 3));
-            masks[1] = 1 << ((s + 2) & 3);
-            masks[2] = 1 << ((s + 3) & 3);
+            masks[0] = (1 << start) | (1 << ((start + 1) & 3));
+            masks[1] = 1 << ((start + 2) & 3);
+            masks[2] = 1 << ((start + 3) & 3);
         } else {
-            masks[0] = (1 << s) | (1 << ((s + 1) & 3));
-            masks[1] = (1 << ((s + 2) & 3)) | (1 << ((s + 3) & 3));
+            masks[0] = (1 << start) | (1 << ((start + 1) & 3));
+            masks[1] = (1 << ((start + 2) & 3)) | (1 << ((start + 3) & 3));
         }
         for (int i = 0; i < count; i++) {
             DistrictSpec spec = input.districts().get(specs.get(i));
@@ -212,14 +214,14 @@ public final class KingdomPlanner {
         }
         for (int q = 0; q < 4; q++) {
             int d = owner[q];
-            int qx = QUADRANT_SIGNS[q][0];
-            int qz = QUADRANT_SIGNS[q][1];
+            int signX = QUADRANT_SIGNS[q][0];
+            int signZ = QUADRANT_SIGNS[q][1];
             int gap = spacing[d];
             for (int c = first[d]; c < cavern.radiusX() * ROAD_LIMIT; c += gap) {
-                addStreet(d, false, qx * c, qz, c - STREET_HALF <= plaza.maxX() ? half + 1 : AVENUE_HALF + 1);
+                addStreet(d, false, signX * c, signZ, c - STREET_HALF <= plaza.maxX() ? half + 1 : AVENUE_HALF + 1);
             }
             for (int c = first[d]; c < cavern.radiusZ() * ROAD_LIMIT; c += gap) {
-                addStreet(d, true, qz * c, qx, c - STREET_HALF <= plaza.maxZ() ? half + 1 : AVENUE_HALF + 1);
+                addStreet(d, true, signZ * c, signX, c - STREET_HALF <= plaza.maxZ() ? half + 1 : AVENUE_HALF + 1);
             }
         }
     }
@@ -268,13 +270,13 @@ public final class KingdomPlanner {
                 int hi = r.alongX() ? rect.maxX() : rect.maxZ();
                 boolean flip = false;
                 for (int t = lo + 4; t <= hi - 2; t += step) {
-                    int e0 = r.alongX() ? rect.minZ() : rect.minX();
-                    int e1 = r.alongX() ? rect.maxZ() : rect.maxX();
+                    int nearEdge = r.alongX() ? rect.minZ() : rect.minX();
+                    int farEdge = r.alongX() ? rect.maxZ() : rect.maxX();
                     if (r.kind() == RoadKind.AVENUE || !flip) {
-                        addLamp(lamps, r, r.alongX() ? t : e0, r.alongX() ? e0 : t);
+                        addLamp(lamps, r, r.alongX() ? t : nearEdge, r.alongX() ? nearEdge : t);
                     }
                     if (r.kind() == RoadKind.AVENUE || flip) {
-                        addLamp(lamps, r, r.alongX() ? t : e1, r.alongX() ? e1 : t);
+                        addLamp(lamps, r, r.alongX() ? t : farEdge, r.alongX() ? farEdge : t);
                     }
                     flip = !flip;
                 }
@@ -415,13 +417,14 @@ public final class KingdomPlanner {
     private static Rect frontage(Cursor c, int t, Template tpl, int setback) {
         int along = tpl.sizeX();
         int depth = tpl.sizeZ();
-        int a0 = c.dir > 0 ? t : t - along + 1;
-        int a1 = a0 + along - 1;
-        int f0 = c.side > 0 ? c.front() + 1 + setback : c.front() - setback - depth;
-        int f1 = f0 + depth - 1;
-        return c.alongX ? new Rect(a0, f0, a1, f1) : new Rect(f0, a0, f1, a1);
+        int alongMin = c.dir > 0 ? t : t - along + 1;
+        int alongMax = alongMin + along - 1;
+        int backMin = c.side > 0 ? c.front() + 1 + setback : c.front() - setback - depth;
+        int backMax = backMin + depth - 1;
+        return c.alongX ? new Rect(alongMin, backMin, alongMax, backMax) : new Rect(backMin, alongMin, backMax, alongMax);
     }
 
+    // clockwise quarter turns that point a template's south face, where every front door is, back at the road
     private static int turns(Cursor c) {
         if (c.alongX) {
             return c.side > 0 ? 2 : 0;
