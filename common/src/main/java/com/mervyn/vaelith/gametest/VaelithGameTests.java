@@ -201,7 +201,7 @@ public class VaelithGameTests {
         helper.forEveryBlockInStructure(pos -> {
             ResourceLocation id = BuiltInRegistries.BLOCK.getKey(helper.getBlockState(pos).getBlock());
             if (id.getNamespace().equals(Constants.MOD_ID) && id.getPath().startsWith("placeholder_")) {
-                left.add(id.getPath() + " at " + helper.relativePos(pos).toShortString());
+                left.add(id.getPath() + " at " + pos.toShortString());
             }
         });
         helper.assertTrue(left.isEmpty(), palette + " left " + left.size() + " placeholders in " + template + ": " + left.stream().limit(5).toList());
@@ -213,7 +213,7 @@ public class VaelithGameTests {
         List<BlockPos> spawners = new ArrayList<>();
         helper.forEveryBlockInStructure(pos -> {
             if (helper.getBlockState(pos).is(Blocks.SPAWNER)) {
-                spawners.add(pos);
+                spawners.add(pos.immutable());
             }
         });
         helper.assertTrue(spawners.size() == 2, "palace has " + spawners.size() + " spawners, wanted 2 honour guards");
@@ -238,14 +238,14 @@ public class VaelithGameTests {
         ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/palace_treasury"));
         List<BlockPos> chests = new ArrayList<>();
         helper.forEveryBlockInStructure(pos -> {
-            if (helper.getLevel().getBlockEntity(pos) instanceof RandomizableContainer chest && key.equals(chest.getLootTable())) {
-                chests.add(pos);
+            if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof RandomizableContainer chest && key.equals(chest.getLootTable())) {
+                chests.add(pos.immutable());
             }
         });
         helper.assertTrue(chests.size() == 1, "palace has " + chests.size() + " palace_treasury chests");
         LootTable table = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
         LootParams params = new LootParams.Builder(helper.getLevel())
-                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(chests.get(0)))
+                .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.atCenterOf(chests.get(0))))
                 .create(LootContextParamSets.CHEST);
         for (long seed = 0; seed < 64; seed++) {
             boolean found = table.getRandomItems(params, seed).stream().anyMatch(s -> s.is(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get()));
@@ -705,7 +705,7 @@ public class VaelithGameTests {
         }
         helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
         helper.forEveryBlockInStructure(pos -> helper.assertTrue(!helper.getBlockState(pos).is(VaelithBlocks.SEAL_GRATE.get()),
-                template + " still has a grate at " + helper.relativePos(pos).toShortString()));
+                template + " still has a grate at " + pos.toShortString()));
         level.getServer().getPlayerList().remove(player);
         helper.succeed();
     }
