@@ -77,7 +77,7 @@ public class KingdomRoadPiece extends StructurePiece {
         int z1 = Math.min(box.maxZ(), boundingBox.maxZ());
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                paint.place(level, new BlockPos(x, floorY - 1, z), paving(x, z).defaultBlockState());
+                paint.place(level, pos.set(x, floorY - 1, z), paving(x, z).defaultBlockState());
                 for (int y = floorY; y <= floorY + 2; y++) {
                     if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
                         level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
