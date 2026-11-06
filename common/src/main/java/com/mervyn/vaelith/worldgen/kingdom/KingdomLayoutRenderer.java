@@ -14,7 +14,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 public final class KingdomLayoutRenderer {
 
@@ -27,7 +26,7 @@ public final class KingdomLayoutRenderer {
     private KingdomLayoutRenderer() {
     }
 
-    public static BufferedImage render(KingdomLayout layout, List<String> templateNames, int chunkOffsetX, int chunkOffsetZ) {
+    public static BufferedImage render(KingdomLayout layout, int chunkOffsetX, int chunkOffsetZ) {
         int size = (HALF * 2) * SCALE;
         BufferedImage img = new BufferedImage(size, size + 18 * SCALE, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
@@ -113,9 +112,9 @@ public final class KingdomLayoutRenderer {
         return img;
     }
 
-    public static void write(KingdomLayout layout, List<String> templateNames, int chunkOffsetX, int chunkOffsetZ, Path out) throws IOException {
+    public static void write(KingdomLayout layout, int chunkOffsetX, int chunkOffsetZ, Path out) throws IOException {
         Files.createDirectories(out.toAbsolutePath().getParent());
-        ImageIO.write(render(layout, templateNames, chunkOffsetX, chunkOffsetZ), "png", out.toFile());
+        ImageIO.write(render(layout, chunkOffsetX, chunkOffsetZ), "png", out.toFile());
     }
 
     private static void drawLot(Graphics2D g, Lot lot, Color color) {

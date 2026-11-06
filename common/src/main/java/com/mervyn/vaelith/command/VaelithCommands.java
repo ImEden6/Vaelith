@@ -86,12 +86,14 @@ public class VaelithCommands {
         Path dir = level.getServer().getServerDirectory().resolve("vaelith_debug");
         Files.createDirectories(dir);
         Path text = dir.resolve(stem + ".txt");
-        Path image = dir.resolve(stem + ".png");
+        Path image = level.getServer().isDedicatedServer() ? null : dir.resolve(stem + ".png");
         String header = "start chunk " + start.getChunkPos() + " center " + c.toShortString()
                 + " pieces " + pieces.size() + " replan_pieces " + expected + " deterministic " + matches + "\n"
                 + "box " + start.getBoundingBox() + "\n";
         Files.writeString(text, header + plan.layout().describe(plan.templateNames()));
-        KingdomLayoutRenderer.write(plan.layout(), plan.templateNames(), Math.floorMod(c.getX(), 16), Math.floorMod(c.getZ(), 16), image);
+        if (image != null) {
+            KingdomLayoutRenderer.write(plan.layout(), Math.floorMod(c.getX(), 16), Math.floorMod(c.getZ(), 16), image);
+        }
         String summary = "kingdom at " + c.toShortString() + ": " + plan.layout().districts().size() + " districts, "
                 + plan.layout().buildingCount() + " buildings, " + pieces.size() + " pieces, replan "
                 + (matches ? "matches" : "DIFFERS") + " -> " + text.toAbsolutePath();
