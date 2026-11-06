@@ -1,12 +1,5 @@
 package com.mervyn.vaelith.gametest;
 
-import net.minecraft.world.level.GameType;
-import java.util.UUID;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.server.level.ClientInformation;
-import com.mojang.authlib.GameProfile;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
@@ -15,26 +8,33 @@ import com.mervyn.vaelith.block.StatueBlock;
 import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
-import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.registry.VaelithCreativeTabs;
+import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -42,22 +42,22 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.armortrim.ArmorTrim;
 import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
@@ -66,19 +66,19 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 public class VaelithGameTests {
 
     private static final String FLOOR = "vaelith:gametest/floor";
     private static final String PALACE = "kingdom/palace";
-    private static final BlockPos TREASURY_CHEST = new BlockPos(17, 2, 4);
-    private static final List<BlockPos> GUARD_SPAWNERS = List.of(new BlockPos(7, 2, 14), new BlockPos(27, 2, 14));
     private static final List<String> PALETTES = List.of("dominion", "celestial");
     private static final List<String> TEMPLATES = List.of(
             "catacomb/corridor_corner", "catacomb/corridor_straight", "catacomb/hub_rotunda", "catacomb/junction_cross",
@@ -159,6 +159,7 @@ public class VaelithGameTests {
                 "kingdom/sanctuary", new BlockPos(13, 4, 4), List.of(new BlockPos(10, 2, 6), new BlockPos(16, 2, 6), new BlockPos(10, 2, 8), new BlockPos(16, 2, 8)))));
         tests.add(test("palace_treasury_opens_with_key", Constants.MOD_ID + ":" + PALACE, 20, VaelithGameTests::palaceOpensWithKey));
         tests.add(test("loot_guarantees", FLOOR, 20, VaelithGameTests::lootGuarantees));
+        tests.add(test("creative_tab_hides_placeholders", FLOOR, 20, VaelithGameTests::creativeTabHidesPlaceholders));
         tests.add(test("loot_odds", FLOOR, 20, VaelithGameTests::lootOdds));
         return tests;
     }
@@ -209,9 +210,13 @@ public class VaelithGameTests {
 
     private static void honourGuardSpawns(GameTestHelper helper) {
         place(helper, PALACE, "dominion");
-        for (BlockPos spawner : GUARD_SPAWNERS) {
-            helper.assertBlockPresent(Blocks.SPAWNER, spawner);
-        }
+        List<BlockPos> spawners = new ArrayList<>();
+        helper.forEveryBlockInStructure(pos -> {
+            if (helper.getBlockState(pos).is(Blocks.SPAWNER)) {
+                spawners.add(pos);
+            }
+        });
+        helper.assertTrue(spawners.size() == 2, "palace has " + spawners.size() + " spawners, wanted 2 honour guards");
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         Vec3 stand = helper.absoluteVec(new Vec3(17.5, 2, 12.5));
         player.moveTo(stand.x, stand.y, stand.z);
@@ -231,12 +236,16 @@ public class VaelithGameTests {
     private static void treasuryHoldsTrim(GameTestHelper helper) {
         place(helper, PALACE, "dominion");
         ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/palace_treasury"));
-        if (!(helper.getBlockEntity(TREASURY_CHEST) instanceof RandomizableContainer chest) || !key.equals(chest.getLootTable())) {
-            throw new GameTestAssertException("no palace_treasury chest at " + TREASURY_CHEST.toShortString());
-        }
+        List<BlockPos> chests = new ArrayList<>();
+        helper.forEveryBlockInStructure(pos -> {
+            if (helper.getLevel().getBlockEntity(pos) instanceof RandomizableContainer chest && key.equals(chest.getLootTable())) {
+                chests.add(pos);
+            }
+        });
+        helper.assertTrue(chests.size() == 1, "palace has " + chests.size() + " palace_treasury chests");
         LootTable table = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
         LootParams params = new LootParams.Builder(helper.getLevel())
-                .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.atCenterOf(TREASURY_CHEST)))
+                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(chests.get(0)))
                 .create(LootContextParamSets.CHEST);
         for (long seed = 0; seed < 64; seed++) {
             boolean found = table.getRandomItems(params, seed).stream().anyMatch(s -> s.is(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get()));
@@ -766,6 +775,15 @@ public class VaelithGameTests {
         odds(helper, "catacomb_reliquary", VaelithItems.WARDENS_LANTERN.get(), 0.35);
         odds(helper, "catacomb_treasury", VaelithItems.DEPTH_ASTROLABE.get(), 0.25);
         odds(helper, "catacomb_treasury", VaelithItems.WARDENS_LANTERN.get(), 0.25);
+        helper.succeed();
+    }
+
+    private static void creativeTabHidesPlaceholders(GameTestHelper helper) {
+        CreativeModeTab tab = VaelithCreativeTabs.MAIN.get();
+        tab.buildContents(new CreativeModeTab.ItemDisplayParameters(helper.getLevel().enabledFeatures(), false, helper.getLevel().registryAccess()));
+        List<String> shown = tab.getDisplayItems().stream().map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath()).toList();
+        helper.assertTrue(shown.stream().noneMatch(name -> name.startsWith("placeholder_")), "placeholders in the creative tab: " + shown.stream().filter(name -> name.startsWith("placeholder_")).limit(5).toList());
+        helper.assertTrue(shown.contains("ancient_stone_bricks") && shown.contains("vault_seal") && shown.contains("dominion_halberd"), "creative tab lost real items: " + shown.size() + " shown");
         helper.succeed();
     }
 }
