@@ -6,11 +6,25 @@ public record KingdomCavern(int radiusX, int radiusZ, int domeHeight, int rimHei
     public static final int FOUNDATION = 4;
     static final double WOBBLE = 0.06;
     static final double TALUS_START = 0.93;
+    static final int WALL_CELL = 22;
+    static final long TALUS_SALT = 3;
+    static final int TALUS_CELL = 4;
+    static final long DOME_SALT = 0x5DEECE66DL;
+    static final int DOME_CELL = 11;
+    static final long DRIP_SALT = 7;
+    static final int DRIP_CELL = 3;
+    static final long MOSS_SALT = 11;
+    static final int MOSS_CELL = 6;
+    static final long CARPET_SALT = 12;
+    static final long CEILING_ROLL_SALT = 13;
+    static final long CEILING_PATCH_SALT = 14;
+    static final int CEILING_PATCH_CELL = 9;
+    static final int PILLAR_WOBBLE_CELL = 3;
 
     public double depth(int dx, int dz) {
         double nx = dx / (double) radiusX;
         double nz = dz / (double) radiusZ;
-        return Math.sqrt(nx * nx + nz * nz) / (1.0 + WOBBLE * noise(seed, dx, dz, 22));
+        return Math.sqrt(nx * nx + nz * nz) / (1.0 + WOBBLE * noise(seed, dx, dz, WALL_CELL));
     }
 
     public boolean inside(int dx, int dz) {
@@ -23,15 +37,15 @@ public record KingdomCavern(int radiusX, int radiusZ, int domeHeight, int rimHei
             return 0;
         }
         double s = Math.min(1.0, (t - TALUS_START) / (1.0 - TALUS_START));
-        double rough = 0.5 + 0.5 * noise(seed + 3, dx, dz, 4);
+        double rough = 0.5 + 0.5 * noise(seed + TALUS_SALT, dx, dz, TALUS_CELL);
         return (int) Math.round(s * s * (3 - 2 * s) * (3 + 2 * rough));
     }
 
     public int ceiling(int dx, int dz) {
         double t = Math.min(1.0, depth(dx, dz));
         double dome = rimHeight + (domeHeight - rimHeight) * Math.sqrt(1.0 - t * t);
-        dome += 2.5 * noise(seed ^ 0x5DEECE66DL, dx, dz, 11);
-        double drip = noise(seed + 7, dx, dz, 3);
+        dome += 2.5 * noise(seed ^ DOME_SALT, dx, dz, DOME_CELL);
+        double drip = noise(seed + DRIP_SALT, dx, dz, DRIP_CELL);
         if (drip > 0.62) {
             double room = Math.min(1.0, Math.max(0.0, (dome - rimHeight - 6) / 14.0));
             dome -= (drip - 0.62) / 0.38 * 6.0 * room;

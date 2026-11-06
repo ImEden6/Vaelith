@@ -201,18 +201,18 @@ public class KingdomCavernPiece extends StructurePiece {
     private void dress(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int dx, int dz, int ground, int top) {
         long seed = cavern.seed();
         double depth = cavern.depth(dx, dz);
-        double moss = KingdomCavern.noise(seed + 11, dx, dz, 6) + (depth - 0.85) * 4.0;
+        double moss = KingdomCavern.noise(seed + KingdomCavern.MOSS_SALT, dx, dz, KingdomCavern.MOSS_CELL) + (depth - 0.85) * 4.0;
         if (depth > 0.8 && moss > 0.35) {
             level.setBlock(pos.set(x, ground - 1, z), Blocks.MOSS_BLOCK.defaultBlockState(), 2);
-            if (moss > 0.7 && KingdomCavern.hash01(seed + 12, dx, dz) < 0.6) {
+            if (moss > 0.7 && KingdomCavern.hash01(seed + KingdomCavern.CARPET_SALT, dx, dz) < 0.6) {
                 level.setBlock(pos.set(x, ground, z), Blocks.MOSS_CARPET.defaultBlockState(), 2);
             }
         }
         if (top - ground < 8) {
             return;
         }
-        double roll = KingdomCavern.hash01(seed + 13, dx, dz);
-        double patch = KingdomCavern.noise(seed + 14, dx, dz, 9);
+        double roll = KingdomCavern.hash01(seed + KingdomCavern.CEILING_ROLL_SALT, dx, dz);
+        double patch = KingdomCavern.noise(seed + KingdomCavern.CEILING_PATCH_SALT, dx, dz, KingdomCavern.CEILING_PATCH_CELL);
         pos.set(x, top - 1, z);
         if (patch > 0.2 && roll < 0.18) {
             level.setBlock(pos, LICHEN, 2);
@@ -244,7 +244,7 @@ public class KingdomCavernPiece extends StructurePiece {
         double dist = Math.sqrt(ax * ax + az * az);
         double low = Math.max(0.0, 1.0 - h / 7.0);
         double high = Math.max(0.0, 1.0 - (ceiling - h) / 7.0);
-        double wobble = 0.6 * KingdomCavern.noise(cavern.seed() + i, dx + h, dz - h, 3);
+        double wobble = 0.6 * KingdomCavern.noise(cavern.seed() + i, dx + h, dz - h, KingdomCavern.PILLAR_WOBBLE_CELL);
         return dist <= pillars[i + 2] + 3.0 * (low * low + high * high) + wobble;
     }
 
