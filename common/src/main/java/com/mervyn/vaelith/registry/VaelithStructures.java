@@ -1,12 +1,15 @@
 package com.mervyn.vaelith.registry;
 
 import com.mervyn.vaelith.platform.Services;
+import com.mervyn.vaelith.worldgen.SpreadPlacement;
+import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 
 import java.util.function.Supplier;
 
@@ -23,6 +26,12 @@ public class VaelithStructures {
 
     public static final Supplier<StructurePieceType> KINGDOM_BUILDING =
             Services.REGISTRY.registerStructurePiece("kingdom_building", () -> KingdomBuildingPiece::new);
+
+    public static final Supplier<StructurePlacementType<UniquePlacement>> UNIQUE_PLACEMENT =
+            Services.REGISTRY.registerStructurePlacement("unique", () -> () -> UniquePlacement.CODEC);
+
+    public static final Supplier<StructurePlacementType<SpreadPlacement>> SPREAD_PLACEMENT =
+            Services.REGISTRY.registerStructurePlacement("random_spread", () -> () -> SpreadPlacement.CODEC);
 
     public static void init() {
     }
