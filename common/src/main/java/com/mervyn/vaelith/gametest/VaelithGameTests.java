@@ -60,7 +60,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -802,15 +801,17 @@ public class VaelithGameTests {
         BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
         KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
-                new int[]{lamp.getX(), lamp.getZ()}, Constants.MOD_ID + ":palette/dominion", style);
+                new int[]{lamp.getX(), lamp.getZ()}, Constants.MOD_ID + ":gametest/no_palette", style);
         CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
         helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "road style didn't survive a save");
         loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
-        helper.assertTrue(helper.getBlockState(new BlockPos(3, 6, 3)).getBlock() instanceof LanternBlock, "lamp post isn't 3 tall: " + helper.getBlockState(new BlockPos(3, 6, 3)));
-        helper.assertTrue(!helper.getBlockState(new BlockPos(0, 1, 3)).equals(helper.getBlockState(new BlockPos(1, 1, 3))), "plaza border should be 1 wide");
-        helper.assertTrue(helper.getBlockState(new BlockPos(3, 1, 1)).equals(helper.getBlockState(new BlockPos(2, 1, 2))), "plaza grid should be off");
-        helper.forEveryBlockInStructure(pos -> helper.assertTrue(!(helper.getBlockState(pos).getBlock() instanceof StatueBlock), "statue at " + pos.toShortString() + " with statues off"));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_PARAPET.get(), new BlockPos(3, 5, 3));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_LANTERN.get(), new BlockPos(3, 6, 3));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 3));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));
+        helper.forEveryBlockInStructure(pos -> helper.assertBlockNotPresent(VaelithBlocks.PLACEHOLDER_STATUE.get(), pos));
         helper.succeed();
     }
 }
