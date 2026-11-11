@@ -48,7 +48,7 @@ class KingdomPlannerTest {
 
     static Input input(long seed) {
         RandomSource r = RandomSource.create(seed * 31 + 7);
-        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS);
+        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS, RoadStyle.DEFAULT);
     }
 
     static KingdomLayout plan(long seed) {
@@ -183,7 +183,7 @@ class KingdomPlannerTest {
         Files.createDirectories(dir);
         for (long seed = 1; seed <= 8; seed++) {
             KingdomLayout layout = plan(seed);
-            KingdomLayoutRenderer.write(layout, NAMES, 8, 8, dir.resolve("seed_" + seed + ".png"));
+            KingdomLayoutRenderer.write(layout, 8, 8, dir.resolve("seed_" + seed + ".png"));
             Files.writeString(dir.resolve("seed_" + seed + ".txt"), layout.describe(NAMES));
         }
     }

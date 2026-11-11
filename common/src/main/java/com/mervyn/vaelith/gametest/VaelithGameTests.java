@@ -12,6 +12,9 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithCreativeTabs;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
+import com.mervyn.vaelith.worldgen.kingdom.RoadStyle;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -55,7 +58,11 @@ import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -159,6 +166,7 @@ public class VaelithGameTests {
                 "kingdom/sanctuary", new BlockPos(13, 4, 4), List.of(new BlockPos(10, 2, 6), new BlockPos(16, 2, 6), new BlockPos(10, 2, 8), new BlockPos(16, 2, 8)))));
         tests.add(test("palace_treasury_opens_with_key", Constants.MOD_ID + ":" + PALACE, 20, VaelithGameTests::palaceOpensWithKey));
         tests.add(test("loot_guarantees", FLOOR, 20, VaelithGameTests::lootGuarantees));
+        tests.add(test("road_style_comes_from_data", FLOOR, 20, VaelithGameTests::roadStyleFromData));
         tests.add(test("creative_tab_hides_placeholders", FLOOR, 20, VaelithGameTests::creativeTabHidesPlaceholders));
         tests.add(test("loot_odds", FLOOR, 20, VaelithGameTests::lootOdds));
         return tests;
@@ -784,6 +792,25 @@ public class VaelithGameTests {
         List<String> shown = tab.getDisplayItems().stream().map(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).getPath()).toList();
         helper.assertTrue(shown.stream().noneMatch(name -> name.startsWith("placeholder_")), "placeholders in the creative tab: " + shown.stream().filter(name -> name.startsWith("placeholder_")).limit(5).toList());
         helper.assertTrue(shown.contains("ancient_stone_bricks") && shown.contains("vault_seal") && shown.contains("dominion_halberd"), "creative tab lost real items: " + shown.size() + " shown");
+        helper.succeed();
+    }
+
+    private static void roadStyleFromData(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        RoadStyle style = new RoadStyle(8, 10, 14, 3, 1, 0, false, false);
+        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
+        BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
+        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
+        KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
+                new int[]{lamp.getX(), lamp.getZ()}, Constants.MOD_ID + ":palette/dominion", style);
+        CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
+        KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
+        helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "road style didn't survive a save");
+        loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
+        helper.assertTrue(helper.getBlockState(new BlockPos(3, 6, 3)).getBlock() instanceof LanternBlock, "lamp post isn't 3 tall: " + helper.getBlockState(new BlockPos(3, 6, 3)));
+        helper.assertTrue(!helper.getBlockState(new BlockPos(0, 1, 3)).equals(helper.getBlockState(new BlockPos(1, 1, 3))), "plaza border should be 1 wide");
+        helper.assertTrue(helper.getBlockState(new BlockPos(3, 1, 1)).equals(helper.getBlockState(new BlockPos(2, 1, 2))), "plaza grid should be off");
+        helper.forEveryBlockInStructure(pos -> helper.assertTrue(!(helper.getBlockState(pos).getBlock() instanceof StatueBlock), "statue at " + pos.toShortString() + " with statues off"));
         helper.succeed();
     }
 }

@@ -35,7 +35,7 @@ public final class KingdomPlanner {
         }
     }
 
-    public record Input(int radius, int budget, int districtCount, Template landmark, List<DistrictSpec> districts) {
+    public record Input(int radius, int budget, int districtCount, Template landmark, List<DistrictSpec> districts, RoadStyle roads) {
     }
 
     private static final int[][] QUADRANT_SIGNS = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
@@ -255,17 +255,19 @@ public final class KingdomPlanner {
             Road r = roads.get(i);
             List<Point> lamps = new ArrayList<>();
             Rect rect = r.rect();
+            RoadStyle style = input.roads();
             if (r.kind() == RoadKind.PLAZA) {
-                for (int t = rect.minX() + 2; t <= rect.maxX() - 2; t += 8) {
+                int border = style.plazaBorder();
+                for (int t = rect.minX() + border; t <= rect.maxX() - border; t += style.plazaLampSpacing()) {
                     addLamp(lamps, r, t, rect.minZ());
                     addLamp(lamps, r, t, rect.maxZ());
                 }
-                for (int t = rect.minZ() + 2; t <= rect.maxZ() - 2; t += 8) {
+                for (int t = rect.minZ() + border; t <= rect.maxZ() - border; t += style.plazaLampSpacing()) {
                     addLamp(lamps, r, rect.minX(), t);
                     addLamp(lamps, r, rect.maxX(), t);
                 }
             } else {
-                int step = r.kind() == RoadKind.AVENUE ? 10 : 14;
+                int step = r.kind() == RoadKind.AVENUE ? style.avenueLampSpacing() : style.streetLampSpacing();
                 int lo = r.alongX() ? rect.minX() : rect.minZ();
                 int hi = r.alongX() ? rect.maxX() : rect.maxZ();
                 boolean flip = false;

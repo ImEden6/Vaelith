@@ -67,7 +67,8 @@ public class KingdomStructure extends Structure {
             IntProvider.codec(1, 96).fieldOf("building_budget").forGetter(s -> s.buildingBudget),
             IntProvider.codec(2, 4).fieldOf("district_count").forGetter(s -> s.districtCount),
             ResourceLocation.CODEC.fieldOf("landmark").forGetter(s -> s.landmark),
-            ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(s -> s.districts)
+            ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(s -> s.districts),
+            RoadStyle.CODEC.optionalFieldOf("roads", RoadStyle.DEFAULT).forGetter(s -> s.roads)
     ).apply(i, KingdomStructure::new));
 
     private final Holder<StructureProcessorList> palette;
@@ -77,6 +78,7 @@ public class KingdomStructure extends Structure {
     private final IntProvider districtCount;
     private final ResourceLocation landmark;
     private final List<DistrictEntry> districts;
+    private final RoadStyle roads;
 
     public KingdomStructure(
             StructureSettings settings,
@@ -86,7 +88,8 @@ public class KingdomStructure extends Structure {
             IntProvider buildingBudget,
             IntProvider districtCount,
             ResourceLocation landmark,
-            List<DistrictEntry> districts
+            List<DistrictEntry> districts,
+            RoadStyle roads
     ) {
         super(settings);
         this.palette = palette;
@@ -96,6 +99,7 @@ public class KingdomStructure extends Structure {
         this.districtCount = districtCount;
         this.landmark = landmark;
         this.districts = districts;
+        this.roads = roads;
     }
 
     public record Plan(KingdomLayout layout, List<ResourceLocation> templates, BlockPos center) {
@@ -139,7 +143,7 @@ public class KingdomStructure extends Structure {
             return Optional.empty();
         }
         KingdomLayout layout = KingdomPlanner.plan(random, new KingdomPlanner.Input(
-                radius.sample(random), buildingBudget.sample(random), districtCount.sample(random), landmarkTemplate, specs
+                radius.sample(random), buildingBudget.sample(random), districtCount.sample(random), landmarkTemplate, specs, roads
         ));
 
         int cx = chunk.getMiddleBlockX();
@@ -219,9 +223,9 @@ public class KingdomStructure extends Structure {
             }
             BoundingBox box = new BoundingBox(
                     c.getX() + rect.minX(), c.getY() - 1, c.getZ() + rect.minZ(),
-                    c.getX() + rect.maxX(), c.getY() + 3, c.getZ() + rect.maxZ()
+                    c.getX() + rect.maxX(), c.getY() + 1 + roads.lampPostHeight(), c.getZ() + rect.maxZ()
             );
-            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), box, c.getY(), roadLamps, paletteId));
+            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), box, c.getY(), roadLamps, paletteId, roads));
         }
 
         StructureTemplateManager manager = context.structureTemplateManager();

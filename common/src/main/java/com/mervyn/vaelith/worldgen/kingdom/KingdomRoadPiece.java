@@ -7,6 +7,7 @@ import com.mervyn.vaelith.block.StatueBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -27,14 +28,16 @@ public class KingdomRoadPiece extends StructurePiece {
     private final int floorY;
     private final int[] lamps;
     private final String palette;
+    private final RoadStyle style;
 
-    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette) {
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadStyle style) {
         super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
         this.kind = kind;
         this.alongX = alongX;
         this.floorY = floorY;
         this.lamps = lamps;
         this.palette = palette;
+        this.style = style;
     }
 
     public KingdomRoadPiece(CompoundTag tag) {
@@ -44,6 +47,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.floorY = tag.getInt("FY");
         this.lamps = tag.getIntArray("Lamps");
         this.palette = tag.getString("Palette");
+        this.style = RoadStyle.CODEC.parse(NbtOps.INSTANCE, tag.get("Style")).result().orElse(RoadStyle.DEFAULT);
     }
 
     public RoadKind kind() {
@@ -57,6 +61,7 @@ public class KingdomRoadPiece extends StructurePiece {
         tag.putInt("FY", floorY);
         tag.putIntArray("Lamps", lamps);
         tag.putString("Palette", palette);
+        RoadStyle.CODEC.encodeStart(NbtOps.INSTANCE, style).result().ifPresent(t -> tag.put("Style", t));
     }
 
     @Override
@@ -91,16 +96,17 @@ public class KingdomRoadPiece extends StructurePiece {
             if (x < x0 || x > x1 || z < z0 || z > z1) {
                 continue;
             }
-            paint.place(level, new BlockPos(x, floorY, z), VaelithBlocks.PLACEHOLDER_WALL_ALT.get().defaultBlockState());
-            paint.place(level, new BlockPos(x, floorY + 1, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
-            paint.place(level, new BlockPos(x, floorY + 2, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
-            paint.place(level, new BlockPos(x, floorY + 3, z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState());
+            paint.place(level, pos.set(x, floorY, z), VaelithBlocks.PLACEHOLDER_WALL_ALT.get().defaultBlockState());
+            for (int h = 1; h <= style.lampPostHeight(); h++) {
+                paint.place(level, pos.set(x, floorY + h, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
+            }
+            paint.place(level, pos.set(x, floorY + 1 + style.lampPostHeight(), z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState());
         }
-        if (kind == RoadKind.PLAZA) {
-            int minX = boundingBox.minX() + 2;
-            int maxX = boundingBox.maxX() - 2;
-            int minZ = boundingBox.minZ() + 2;
-            int maxZ = boundingBox.maxZ() - 2;
+        if (kind == RoadKind.PLAZA && style.plazaStatues()) {
+            int minX = boundingBox.minX() + style.plazaBorder();
+            int maxX = boundingBox.maxX() - style.plazaBorder();
+            int minZ = boundingBox.minZ() + style.plazaBorder();
+            int maxZ = boundingBox.maxZ() - style.plazaBorder();
             int cx = (boundingBox.minX() + boundingBox.maxX()) / 2;
             int cz = (boundingBox.minZ() + boundingBox.maxZ()) / 2;
             int mouth = KingdomPlanner.AVENUE_HALF + 2;
@@ -137,15 +143,17 @@ public class KingdomRoadPiece extends StructurePiece {
                 int lz = z - boundingBox.minZ();
                 int sx = boundingBox.getXSpan();
                 int sz = boundingBox.getZSpan();
-                if (lx < 2 || lz < 2 || lx >= sx - 2 || lz >= sz - 2) {
+                int border = style.plazaBorder();
+                if (lx < border || lz < border || lx >= sx - border || lz >= sz - border) {
                     yield VaelithBlocks.PLACEHOLDER_TRIM.get();
                 }
+                int grid = style.plazaGrid();
                 int cx = lx - sx / 2;
                 int cz = lz - sz / 2;
-                yield cx % 6 == 0 || cz % 6 == 0 ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
+                yield grid > 0 && (cx % grid == 0 || cz % grid == 0) ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
             }
             case AVENUE -> edge ? VaelithBlocks.PLACEHOLDER_TRIM.get()
-                    : across == width / 2 ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
+                    : style.avenueSpine() && across == width / 2 ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
             case STREET -> edge ? VaelithBlocks.PLACEHOLDER_WALL_ALT.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
         };
     }
