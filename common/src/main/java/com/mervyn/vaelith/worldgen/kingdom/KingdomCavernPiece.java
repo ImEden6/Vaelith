@@ -23,7 +23,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 
 public class KingdomCavernPiece extends StructurePiece {
 
-    private static final int SPILL = 8;
+    private static final int SPILL = 16;
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState();
     private static final BlockState LICHEN = Blocks.GLOW_LICHEN.defaultBlockState().setValue(MultifaceBlock.getFaceProperty(Direction.UP), true);
@@ -157,6 +157,8 @@ public class KingdomCavernPiece extends StructurePiece {
                             level.setBlock(pos, open ? Blocks.CAVE_AIR.defaultBlockState() : rock(y), 2);
                         } else if (open && (state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK))) {
                             level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
+                        } else if (sculk(state)) {
+                            level.setBlock(pos, open ? Blocks.CAVE_AIR.defaultBlockState() : rock(y), 2);
                         }
                     }
                 } else if (cavern.outsideDistance(dx, dz) <= KingdomCavern.SHELL) {
@@ -177,7 +179,7 @@ public class KingdomCavernPiece extends StructurePiece {
         int top = floorY + ceiling;
         for (int y = bottom; y < ground; y++) {
             BlockState state = level.getBlockState(pos.set(x, y, z));
-            if (y == ground - 1 || !state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock) {
+            if (y == ground - 1 || !state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock || sculk(state)) {
                 level.setBlock(pos, rock(y), 2);
             }
         }
@@ -223,9 +225,14 @@ public class KingdomCavernPiece extends StructurePiece {
 
     private void plug(WorldGenLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (!state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock) {
+        if (!state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock || sculk(state)) {
             level.setBlock(pos, rock(pos.getY()), 2);
         }
+    }
+
+    private static boolean sculk(BlockState state) {
+        return state.is(Blocks.SCULK) || state.is(Blocks.SCULK_VEIN) || state.is(Blocks.SCULK_SENSOR)
+                || state.is(Blocks.CALIBRATED_SCULK_SENSOR) || state.is(Blocks.SCULK_SHRIEKER) || state.is(Blocks.SCULK_CATALYST);
     }
 
     private int nearestPillar(int dx, int dz) {
