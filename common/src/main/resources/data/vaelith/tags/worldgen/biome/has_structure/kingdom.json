@@ -1,6 +1,6 @@
 {
   "replace": false,
   "values": [
-    "#vaelith:has_structure/shrine"
+    "#minecraft:is_overworld"
   ]
 }

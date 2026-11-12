@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "vaelith:unique",
+    "salt": 52817093,
+    "min_distance": 48,
+    "max_distance": 96
+  },
+  "structures": [
+    {
+      "structure": "vaelith:dominion_kingdom",
+      "weight": 1
+    }
+  ]
+}

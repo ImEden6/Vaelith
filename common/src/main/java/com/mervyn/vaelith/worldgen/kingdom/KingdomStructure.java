@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Pillar;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
@@ -16,6 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
@@ -111,7 +114,33 @@ public class KingdomStructure extends Structure {
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        return plan(context).map(plan -> new GenerationStub(plan.center(), builder -> addPieces(builder, context, plan)));
+        return plan(context)
+                .filter(plan -> firstThatFits(context))
+                .map(plan -> new GenerationStub(plan.center(), builder -> addPieces(builder, context, plan)));
+    }
+
+    private boolean firstThatFits(GenerationContext context) {
+        for (StructureSet set : context.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)) {
+            if (!(set.placement() instanceof UniquePlacement placement)
+                    || set.structures().stream().noneMatch(e -> e.structure().value() == this)) {
+                continue;
+            }
+            List<ChunkPos> candidates = placement.chunks(context.seed());
+            if (!candidates.contains(context.chunkPos())) {
+                return true;
+            }
+            for (ChunkPos earlier : candidates) {
+                if (earlier.equals(context.chunkPos())) {
+                    return true;
+                }
+                GenerationContext there = new GenerationContext(context.registryAccess(), context.chunkGenerator(), context.biomeSource(),
+                        context.randomState(), context.structureTemplateManager(), context.seed(), earlier, context.heightAccessor(), context.validBiome());
+                if (plan(there).isPresent()) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     public Optional<Plan> plan(GenerationContext context) {

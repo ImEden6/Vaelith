@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "vaelith:unique",
+    "salt": 70461329,
+    "min_distance": 112,
+    "max_distance": 176
+  },
+  "structures": [
+    {
+      "structure": "vaelith:celestial_kingdom",
+      "weight": 1
+    }
+  ]
+}
