@@ -15,6 +15,8 @@ import com.mervyn.vaelith.registry.VaelithItems;
 import com.mervyn.vaelith.worldgen.kingdom.RoadStyle;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.UniquePlacement;
+import com.mervyn.vaelith.worldgen.SpreadPlacement;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -59,6 +61,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.HolderSet;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
@@ -76,6 +82,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -166,6 +173,7 @@ public class VaelithGameTests {
         tests.add(test("palace_treasury_opens_with_key", Constants.MOD_ID + ":" + PALACE, 20, VaelithGameTests::palaceOpensWithKey));
         tests.add(test("loot_guarantees", FLOOR, 20, VaelithGameTests::lootGuarantees));
         tests.add(test("road_style_comes_from_data", FLOOR, 20, VaelithGameTests::roadStyleFromData));
+        tests.add(test("one_kingdom_per_type", FLOOR, 20, VaelithGameTests::oneKingdomPerType));
         tests.add(test("creative_tab_hides_placeholders", FLOOR, 20, VaelithGameTests::creativeTabHidesPlaceholders));
         tests.add(test("loot_odds", FLOOR, 20, VaelithGameTests::lootOdds));
         return tests;
@@ -812,6 +820,54 @@ public class VaelithGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));
         helper.forEveryBlockInStructure(pos -> helper.assertBlockNotPresent(VaelithBlocks.PLACEHOLDER_STATUE.get(), pos));
+        helper.succeed();
+    }
+
+    private static void oneKingdomPerType(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        var sets = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
+        HolderSet.Named<StructureSet> kingdoms = sets.getTag(TagKey.create(Registries.STRUCTURE_SET, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdoms"))).orElseThrow();
+        helper.assertTrue(kingdoms.size() == 2, "kingdoms tag has " + kingdoms.size() + " sets");
+        List<ChunkPos> found = new ArrayList<>();
+        for (var set : kingdoms) {
+            helper.assertTrue(set.value().placement() instanceof UniquePlacement, set.getRegisteredName() + " isn't placed once per world");
+            helper.assertTrue(set.value().structures().size() == 1, set.getRegisteredName() + " holds more than one kingdom");
+            UniquePlacement placement = (UniquePlacement) set.value().placement();
+            List<ChunkPos> candidates = placement.chunks(state.getLevelSeed());
+            helper.assertTrue(candidates.equals(placement.chunks(state.getLevelSeed())), set.getRegisteredName() + " candidates change between calls");
+            helper.assertTrue(new HashSet<>(candidates).size() == candidates.size(), set.getRegisteredName() + " repeats a candidate: " + candidates);
+            int hits = 0;
+            for (int x = -200; x <= 200; x++) {
+                for (int z = -200; z <= 200; z++) {
+                    if (placement.isStructureChunk(state, x, z)) {
+                        helper.assertTrue(candidates.contains(new ChunkPos(x, z)), set.getRegisteredName() + " starts at " + x + "," + z + ", not a candidate");
+                        hits++;
+                    }
+                }
+            }
+            helper.assertTrue(hits == candidates.size(), set.getRegisteredName() + " has " + hits + " start chunks for " + candidates.size() + " candidates");
+            for (ChunkPos c : candidates) {
+                helper.assertTrue(placement.getPotentialStructureChunk(state.getLevelSeed(), c.x, c.z).equals(c), "locate can't find candidate " + c);
+            }
+            found.addAll(candidates);
+        }
+        for (int i = 0; i < found.size(); i++) {
+            for (int j = i + 1; j < found.size(); j++) {
+                helper.assertTrue(found.get(i).getChessboardDistance(found.get(j)) > 14, "kingdom candidates overlap: " + found.get(i) + " and " + found.get(j));
+            }
+        }
+        for (String name : List.of("shrine", "catacomb")) {
+            StructureSet set = sets.getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
+            helper.assertTrue(set.placement() instanceof SpreadPlacement, name + " doesn't avoid kingdoms");
+            for (ChunkPos k : found) {
+                for (int x = k.x - 9; x <= k.x + 9; x++) {
+                    for (int z = k.z - 9; z <= k.z + 9; z++) {
+                        helper.assertFalse(set.placement().isStructureChunk(state, x, z), name + " starts at " + x + "," + z + " inside kingdom " + k);
+                    }
+                }
+            }
+        }
         helper.succeed();
     }
 }
