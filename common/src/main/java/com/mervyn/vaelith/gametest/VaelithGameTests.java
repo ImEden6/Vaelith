@@ -173,6 +173,7 @@ public class VaelithGameTests {
         tests.add(test("palace_treasury_opens_with_key", Constants.MOD_ID + ":" + PALACE, 20, VaelithGameTests::palaceOpensWithKey));
         tests.add(test("loot_guarantees", FLOOR, 20, VaelithGameTests::lootGuarantees));
         tests.add(test("road_style_comes_from_data", FLOOR, 20, VaelithGameTests::roadStyleFromData));
+        tests.add(test("road_junctions_read_as_one", FLOOR, 20, VaelithGameTests::roadJunctions));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, VaelithGameTests::oneKingdomPerType));
         tests.add(test("creative_tab_hides_placeholders", FLOOR, 20, VaelithGameTests::creativeTabHidesPlaceholders));
         tests.add(test("loot_odds", FLOOR, 20, VaelithGameTests::lootOdds));
@@ -820,6 +821,49 @@ public class VaelithGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));
         helper.forEveryBlockInStructure(pos -> helper.assertBlockNotPresent(VaelithBlocks.PLACEHOLDER_STATUE.get(), pos));
+        helper.succeed();
+    }
+
+    private static void roadJunctions(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
+        int y = min.getY();
+        int[][] rects = {{0, 0, 7, 4}, {2, 5, 4, 7}, {0, 5, 7, 7}};
+        KingdomLayout.RoadKind[] kinds = {KingdomLayout.RoadKind.AVENUE, KingdomLayout.RoadKind.STREET, KingdomLayout.RoadKind.STREET};
+        boolean[] alongX = {true, false, true};
+        List<KingdomRoadPiece> pieces = new ArrayList<>();
+        for (int i = 0; i < rects.length; i++) {
+            List<Integer> cross = new ArrayList<>();
+            for (int j = 0; j < rects.length; j++) {
+                if (j != i) {
+                    int[] r = rects[j];
+                    cross.addAll(List.of(min.getX() + r[0], min.getZ() + r[1], min.getX() + r[2], min.getZ() + r[3], kinds[j].ordinal(), alongX[j] ? 1 : 0));
+                }
+            }
+            int[] r = rects[i];
+            BoundingBox box = new BoundingBox(min.getX() + r[0], y, min.getZ() + r[1], min.getX() + r[2], y + 2, min.getZ() + r[3]);
+            KingdomRoadPiece piece = new KingdomRoadPiece(kinds[i], alongX[i], box, y + 1, new int[0], Constants.MOD_ID + ":gametest/no_palette",
+                    RoadStyle.DEFAULT, cross.stream().mapToInt(Integer::intValue).toArray());
+            CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
+            KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
+            helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "road junctions didn't survive a save");
+            pieces.add(loaded);
+        }
+        BoundingBox all = new BoundingBox(min.getX(), y, min.getZ(), min.getX() + 7, y + 2, min.getZ() + 7);
+        for (int i = pieces.size() - 1; i >= 0; i--) {
+            pieces.get(i).postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), all, new ChunkPos(min), min);
+        }
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 4));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 4));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(3, 1, 2));
+        for (int x = 2; x <= 4; x++) {
+            helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, 4));
+            for (int z = 5; z <= 7; z++) {
+                helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, z));
+            }
+        }
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(0, 1, 5));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(6, 1, 7));
         helper.succeed();
     }
 

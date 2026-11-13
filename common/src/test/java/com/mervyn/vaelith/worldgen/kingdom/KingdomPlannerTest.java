@@ -125,6 +125,26 @@ class KingdomPlannerTest {
     }
 
     @Test
+    void noLampStandsInAJunction() {
+        int crossings = 0;
+        for (long seed = 0; seed < 100; seed++) {
+            KingdomLayout layout = plan(seed);
+            for (Road r : layout.roads()) {
+                for (Road o : layout.roads()) {
+                    if (o == r || !r.rect().inflate(1).intersects(o.rect())) {
+                        continue;
+                    }
+                    crossings++;
+                    for (KingdomLayout.Point p : r.lamps()) {
+                        assertFalse(o.rect().inflate(1).contains(p.x(), p.z()), "seed " + seed + " " + r.label() + " lamp at " + p + " stands in " + o.label());
+                    }
+                }
+            }
+        }
+        assertTrue(crossings > 0, "no junctions to check");
+    }
+
+    @Test
     void requiredDistrictsGetTheirHero() {
         int placed = 0;
         int wanted = 0;
