@@ -161,8 +161,11 @@ public class KingdomRoadPiece extends StructurePiece {
                 }
                 shared |= cross[i + 4] == kind.ordinal();
             }
-            int reachX = cross[i + 5] == 1 ? band : 0;
-            int reachZ = cross[i + 5] == 1 ? 0 : band;
+            if (cross[i + 4] < kind.ordinal()) {
+                continue;
+            }
+            int reachX = cross[i + 5] == 1 ? band : -1;
+            int reachZ = cross[i + 5] == 1 ? -1 : band;
             mouth |= x >= minX - reachX && x <= maxX + reachX && z >= minZ - reachZ && z <= maxZ + reachZ;
         }
         if (shared) {
