@@ -1,5 +1,6 @@
 {
   "type": "vaelith:kingdom",
+  "roads": { "plaza_border": 1 },
   "biomes": "#vaelith:has_structure/kingdom",
   "spawn_overrides": {},
   "step": "top_layer_modification",
