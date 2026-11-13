@@ -254,7 +254,15 @@ public class KingdomStructure extends Structure {
                     c.getX() + rect.minX(), c.getY() - 1, c.getZ() + rect.minZ(),
                     c.getX() + rect.maxX(), c.getY() + 1 + roads.lampPostHeight(), c.getZ() + rect.maxZ()
             );
-            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), box, c.getY(), roadLamps, paletteId, roads));
+            Rect reach = rect.inflate(roads.plazaBorder() + 1);
+            List<Integer> cross = new ArrayList<>();
+            for (Road o : layout.roads()) {
+                if (o != r && reach.intersects(o.rect())) {
+                    Rect or = o.rect();
+                    cross.addAll(List.of(c.getX() + or.minX(), c.getZ() + or.minZ(), c.getX() + or.maxX(), c.getZ() + or.maxZ(), o.kind().ordinal(), o.alongX() ? 1 : 0));
+                }
+            }
+            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), box, c.getY(), roadLamps, paletteId, roads, cross.stream().mapToInt(Integer::intValue).toArray()));
         }
 
         StructureTemplateManager manager = context.structureTemplateManager();

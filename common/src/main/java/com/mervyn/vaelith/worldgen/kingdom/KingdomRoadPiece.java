@@ -29,8 +29,13 @@ public class KingdomRoadPiece extends StructurePiece {
     private final int[] lamps;
     private final String palette;
     private final RoadStyle style;
+    private final int[] cross;
 
     public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadStyle style) {
+        this(kind, alongX, box, floorY, lamps, palette, style, new int[0]);
+    }
+
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadStyle style, int[] cross) {
         super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
         this.kind = kind;
         this.alongX = alongX;
@@ -38,6 +43,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.lamps = lamps;
         this.palette = palette;
         this.style = style;
+        this.cross = cross;
     }
 
     public KingdomRoadPiece(CompoundTag tag) {
@@ -48,6 +54,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.lamps = tag.getIntArray("Lamps");
         this.palette = tag.getString("Palette");
         this.style = RoadStyle.CODEC.parse(NbtOps.INSTANCE, tag.get("Style")).result().orElse(RoadStyle.DEFAULT);
+        this.cross = tag.getIntArray("Cross");
     }
 
     public RoadKind kind() {
@@ -62,6 +69,9 @@ public class KingdomRoadPiece extends StructurePiece {
         tag.putIntArray("Lamps", lamps);
         tag.putString("Palette", palette);
         RoadStyle.CODEC.encodeStart(NbtOps.INSTANCE, style).result().ifPresent(t -> tag.put("Style", t));
+        if (cross.length > 0) {
+            tag.putIntArray("Cross", cross);
+        }
     }
 
     @Override
@@ -82,7 +92,10 @@ public class KingdomRoadPiece extends StructurePiece {
         int z1 = Math.min(box.maxZ(), boundingBox.maxZ());
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                paint.place(level, pos.set(x, floorY - 1, z), paving(x, z).defaultBlockState());
+                Block block = paving(x, z);
+                if (block != null) {
+                    paint.place(level, pos.set(x, floorY - 1, z), block.defaultBlockState());
+                }
                 for (int y = floorY; y <= floorY + 2; y++) {
                     if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
                         level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
@@ -134,9 +147,30 @@ public class KingdomRoadPiece extends StructurePiece {
     }
 
     private Block paving(int x, int z) {
+        boolean shared = false;
+        boolean mouth = false;
+        int band = kind == RoadKind.PLAZA ? style.plazaBorder() : 1;
+        for (int i = 0; i + 5 < cross.length; i += 6) {
+            int minX = cross[i];
+            int minZ = cross[i + 1];
+            int maxX = cross[i + 2];
+            int maxZ = cross[i + 3];
+            if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
+                if (cross[i + 4] < kind.ordinal()) {
+                    return null;
+                }
+                shared |= cross[i + 4] == kind.ordinal();
+            }
+            int reachX = cross[i + 5] == 1 ? band : 0;
+            int reachZ = cross[i + 5] == 1 ? 0 : band;
+            mouth |= x >= minX - reachX && x <= maxX + reachX && z >= minZ - reachZ && z <= maxZ + reachZ;
+        }
+        if (shared) {
+            return VaelithBlocks.PLACEHOLDER_FLOOR.get();
+        }
         int across = alongX ? z - boundingBox.minZ() : x - boundingBox.minX();
         int width = alongX ? boundingBox.getZSpan() : boundingBox.getXSpan();
-        boolean edge = across == 0 || across == width - 1;
+        boolean edge = !mouth && (across == 0 || across == width - 1);
         return switch (kind) {
             case PLAZA -> {
                 int lx = x - boundingBox.minX();
@@ -144,7 +178,7 @@ public class KingdomRoadPiece extends StructurePiece {
                 int sx = boundingBox.getXSpan();
                 int sz = boundingBox.getZSpan();
                 int border = style.plazaBorder();
-                if (lx < border || lz < border || lx >= sx - border || lz >= sz - border) {
+                if (!mouth && (lx < border || lz < border || lx >= sx - border || lz >= sz - border)) {
                     yield VaelithBlocks.PLACEHOLDER_TRIM.get();
                 }
                 int grid = style.plazaGrid();
