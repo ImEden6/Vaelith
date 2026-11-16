@@ -157,7 +157,8 @@ public class VaelithGameTests {
         tests.add(test("lantern_lights_and_wards", FLOOR, 20, VaelithGameTests::lanternLights));
         tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, VaelithGameTests::lanternClearsDarkness));
         tests.add(test("astrolabe_needs_fuel_and_knows_sites", FLOOR, 20, VaelithGameTests::astrolabeBasics));
-        tests.add(test("halberd_reaches_and_burns_undead", FLOOR, 20, VaelithGameTests::halberdBasics));
+        tests.add(test("halberd_reaches_further", FLOOR, 20, VaelithGameTests::halberdBasics));
+        tests.add(test("halberd_burns_only_on_charged_crit", FLOOR, 20, VaelithGameTests::halberdCritNeedsCharge));
         for (Encounter encounter : ENCOUNTERS) {
             tests.add(test("encounter_" + encounter.template().replace('/', '_'), Constants.MOD_ID + ":" + encounter.template(), 20,
                     helper -> encounterWired(helper, encounter)));
@@ -647,14 +648,26 @@ public class VaelithGameTests {
         double damage = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         helper.assertTrue(damage == 8, "halberd damage " + damage);
         helper.assertTrue(halberd.getItem().isValidRepairItem(halberd, new ItemStack(Items.GOLD_INGOT)), "halberd won't take gold");
-        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(3, 2, 3));
-        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(5, 2, 5));
+        helper.succeed();
+    }
+
+    private static void halberdCritNeedsCharge(GameTestHelper helper) {
+        ServerPlayer player = listener(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VaelithItems.DOMINION_HALBERD.get()));
+        Zombie hasty = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
+        Zombie charged = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(6, 2, 6));
         player.setOnGround(false);
         player.fallDistance = 1.0f;
-        halberd.getItem().hurtEnemy(halberd, zombie, player);
-        halberd.getItem().hurtEnemy(halberd, pig, player);
-        helper.assertTrue(zombie.isOnFire(), "critical hit didn't light the zombie");
+        player.attack(hasty);
+        helper.assertTrue(hasty.getHealth() < hasty.getMaxHealth(), "uncharged hit missed");
+        helper.assertTrue(!hasty.isOnFire(), "uncharged hit lit the zombie");
+        player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(1024);
+        player.attack(charged);
+        player.attack(pig);
+        helper.assertTrue(charged.isOnFire(), "critical hit didn't light the zombie");
         helper.assertTrue(!pig.isOnFire(), "critical hit lit a pig");
+        helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }
 

@@ -6,7 +6,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -71,15 +70,10 @@ public class DominionHalberdItem extends SwordItem {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (attacker instanceof Player player && critical(player)
+        if (attacker instanceof Player player && ((AttackCrit) player).vaelith$landedCrit()
                 && (target.getType().is(EntityTypeTags.UNDEAD) || target instanceof BronzeSentinel)) {
             target.igniteForSeconds(4);
         }
         return super.hurtEnemy(stack, target, attacker);
-    }
-
-    public static boolean critical(Player player) {
-        return player.fallDistance > 0 && !player.onGround() && !player.onClimbable() && !player.isInWater()
-                && !player.hasEffect(MobEffects.BLINDNESS) && !player.isPassenger() && !player.isSprinting();
     }
 }
