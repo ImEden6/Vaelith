@@ -47,16 +47,20 @@ public class WardensLanternItem extends Item {
             }
             cost = 1;
         } else if (CampfireBlock.canLight(state) || CandleBlock.canLight(state) || CandleCakeBlock.canLight(state)) {
-            level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL_IMMEDIATE);
-            level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);
+            if (!level.isClientSide) {
+                level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL_IMMEDIATE);
+                level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);
+            }
             cost = 1;
         } else {
             BlockPos flame = pos.relative(context.getClickedFace());
             if (!level.getBlockState(flame).canBeReplaced()) {
                 return InteractionResult.FAIL;
             }
-            level.setBlock(flame, VaelithBlocks.WARD_FLAME.get().defaultBlockState(), Block.UPDATE_ALL);
-            level.gameEvent(player, GameEvent.BLOCK_PLACE, flame);
+            if (!level.isClientSide) {
+                level.setBlock(flame, VaelithBlocks.WARD_FLAME.get().defaultBlockState(), Block.UPDATE_ALL);
+                level.gameEvent(player, GameEvent.BLOCK_PLACE, flame);
+            }
             cost = 2;
         }
         level.playSound(player, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.7f, 1.2f + level.getRandom().nextFloat() * 0.2f);
