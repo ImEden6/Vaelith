@@ -1,7 +1,6 @@
 package com.mervyn.vaelith.item;
 
 import com.mervyn.vaelith.Constants;
-import com.mervyn.vaelith.entity.BronzeSentinel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
@@ -70,8 +69,7 @@ public class DominionHalberdItem extends SwordItem {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (attacker instanceof Player player && ((AttackCrit) player).vaelith$landedCrit()
-                && (target.getType().is(EntityTypeTags.UNDEAD) || target instanceof BronzeSentinel)) {
+        if (attacker instanceof Player player && ((AttackCrit) player).vaelith$landedCrit() && target.getType().is(EntityTypeTags.UNDEAD)) {
             target.igniteForSeconds(4);
         }
         return super.hurtEnemy(stack, target, attacker);
