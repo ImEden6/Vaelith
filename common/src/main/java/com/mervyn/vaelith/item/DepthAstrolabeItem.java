@@ -28,7 +28,7 @@ public class DepthAstrolabeItem extends Item {
 
     public static final TagKey<Structure> MAJOR_SITES = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "major_sites"));
     public static final int COOLDOWN = 100;
-    public static final int SEARCH_CHUNKS = 64;
+    public static final int SEARCH_RINGS = 64;
     private static final int[] BANDS = {96, 320, 1000};
     private static final DustParticleOptions ARC = new DustParticleOptions(new Vector3f(0.97f, 0.76f, 0.37f), 1.0f);
 
@@ -48,7 +48,7 @@ public class DepthAstrolabeItem extends Item {
             return InteractionResultHolder.fail(astrolabe);
         }
         player.getCooldowns().addCooldown(this, COOLDOWN);
-        BlockPos site = server.findNearestMapStructure(MAJOR_SITES, player.blockPosition(), SEARCH_CHUNKS, false);
+        BlockPos site = server.findNearestMapStructure(MAJOR_SITES, player.blockPosition(), SEARCH_RINGS, false);
         if (site == null) {
             player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.nothing").withStyle(ChatFormatting.GRAY), true);
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 0.5f);
