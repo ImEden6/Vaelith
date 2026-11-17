@@ -16,6 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
@@ -46,6 +47,7 @@ public class BronzeSentinel extends Monster {
     public static final int SLAM_COOLDOWN = 120;
     public static final double SLAM_RADIUS = 4.0;
     public static final float SLAM_DAMAGE = 10.0f;
+    public static final int SWING_TICKS = 10;
     private static final EntityDataAccessor<Integer> DATA_SLAM = SynchedEntityData.defineId(BronzeSentinel.class, EntityDataSerializers.INT);
     private static final DustParticleOptions AMBER = new DustParticleOptions(new Vector3f(0.97f, 0.62f, 0.2f), 1.6f);
 
@@ -137,8 +139,8 @@ public class BronzeSentinel extends Monster {
 
     private void shockwave(ServerLevel level) {
         slamCooldown = SLAM_COOLDOWN;
-        swingTicks = 10;
-        level.broadcastEntityEvent(this, (byte) 4);
+        swingTicks = SWING_TICKS;
+        level.broadcastEntityEvent(this, EntityEvent.START_ATTACKING);
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0f, 0.6f);
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.0f, 0.5f);
         BlockState ground = level.getBlockState(getOnPos());
@@ -163,16 +165,16 @@ public class BronzeSentinel extends Monster {
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        swingTicks = 10;
-        level().broadcastEntityEvent(this, (byte) 4);
+        swingTicks = SWING_TICKS;
+        level().broadcastEntityEvent(this, EntityEvent.START_ATTACKING);
         playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.0f, 0.6f);
         return super.doHurtTarget(target);
     }
 
     @Override
     public void handleEntityEvent(byte id) {
-        if (id == 4) {
-            swingTicks = 10;
+        if (id == EntityEvent.START_ATTACKING) {
+            swingTicks = SWING_TICKS;
         } else {
             super.handleEntityEvent(id);
         }

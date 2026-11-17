@@ -84,7 +84,7 @@ public class BronzeSentinelModel extends HierarchicalModel<BronzeSentinel> {
         int slamTicks = entity.slamTicks();
         slam = slamTicks > 0 ? 1.0f - Math.max(0, slamTicks - partialTick) / BronzeSentinel.SLAM_WINDUP : 0;
         int swingTicks = entity.swingTicks();
-        swing = swingTicks > 0 ? Math.max(0, swingTicks - partialTick) / 10.0f : 0;
+        swing = swingTicks > 0 ? Math.max(0, swingTicks - partialTick) / BronzeSentinel.SWING_TICKS : 0;
     }
 
     @Override
