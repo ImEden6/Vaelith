@@ -1,9 +1,13 @@
 package com.mervyn.vaelith.block;
 
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -20,6 +24,7 @@ import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -35,6 +40,16 @@ public class BrazierBlock extends Block {
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 11, 14);
 
+    public static final MapCodec<BrazierBlock> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            BuiltInRegistries.PARTICLE_TYPE.byNameCodec()
+                    .comapFlatMap(
+                            p -> p instanceof SimpleParticleType simple ? DataResult.success(simple) : DataResult.error(() -> "Not a SimpleParticleType: " + p),
+                            p -> (ParticleType<?>) p)
+                    .fieldOf("particle_options")
+                    .forGetter(b -> b.flame),
+            propertiesCodec()
+    ).apply(i, BrazierBlock::new));
+
     private final SimpleParticleType flame;
 
     public BrazierBlock(SimpleParticleType flame, Properties properties) {
@@ -45,7 +60,7 @@ public class BrazierBlock extends Block {
 
     @Override
     protected MapCodec<? extends Block> codec() {
-        return simpleCodec(p -> new BrazierBlock(flame, p));
+        return CODEC;
     }
 
     @Override
@@ -73,7 +88,7 @@ public class BrazierBlock extends Block {
             return false;
         }
         level.setBlock(pos, state.setValue(LIT, false), Block.UPDATE_ALL_IMMEDIATE);
-        level.levelEvent(null, 1009, pos, 0);
+        level.levelEvent(null, LevelEvent.SOUND_EXTINGUISH_FIRE, pos, 0);
         level.gameEvent(cause, GameEvent.BLOCK_CHANGE, pos);
         return true;
     }
