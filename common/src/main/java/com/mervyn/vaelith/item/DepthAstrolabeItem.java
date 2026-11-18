@@ -17,7 +17,6 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.Vec3;
@@ -27,6 +26,7 @@ import org.joml.Vector3f;
 public class DepthAstrolabeItem extends Item {
 
     public static final TagKey<Structure> MAJOR_SITES = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "major_sites"));
+    public static final TagKey<Item> FUEL = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "astrolabe_fuel"));
     public static final int COOLDOWN = 100;
     public static final int SEARCH_RINGS = 64;
     private static final int[] BANDS = {96, 320, 1000};
@@ -79,12 +79,12 @@ public class DepthAstrolabeItem extends Item {
             return ItemStack.EMPTY;
         }
         for (ItemStack stack : player.getInventory().items) {
-            if (stack.is(Items.AMETHYST_SHARD) || stack.is(Items.GOLD_INGOT)) {
+            if (stack.is(FUEL)) {
                 return stack;
             }
         }
         ItemStack off = player.getOffhandItem();
-        return off.is(Items.AMETHYST_SHARD) || off.is(Items.GOLD_INGOT) ? off : null;
+        return off.is(FUEL) ? off : null;
     }
 
     private static void arc(ServerLevel level, ServerPlayer player, double dirX, double dirZ) {

@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.item;
 
 import com.mervyn.vaelith.Constants;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
@@ -11,7 +12,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.block.Block;
 
 public class DominionHalberdItem extends SwordItem {
 
+    public static final TagKey<Item> REPAIR = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "bronze_repair"));
     public static final double REACH = 0.75;
     public static final Tier BRONZE = new Tier() {
         @Override
@@ -49,7 +51,7 @@ public class DominionHalberdItem extends SwordItem {
 
         @Override
         public Ingredient getRepairIngredient() {
-            return Ingredient.of(Items.GOLD_INGOT);
+            return Ingredient.of(REPAIR);
         }
     };
 

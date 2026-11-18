@@ -8,6 +8,8 @@ import com.mervyn.vaelith.block.StatueBlock;
 import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
+import com.mervyn.vaelith.item.DominionHalberdItem;
+import com.mervyn.vaelith.item.WardensLanternItem;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithCreativeTabs;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -85,6 +87,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -157,6 +160,7 @@ public class VaelithGameTests {
         tests.add(test("lantern_lights_and_wards", FLOOR, 20, VaelithGameTests::lanternLights));
         tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, VaelithGameTests::lanternClearsDarkness));
         tests.add(test("astrolabe_needs_fuel_and_knows_sites", FLOOR, 20, VaelithGameTests::astrolabeBasics));
+        tests.add(test("fuel_and_repair_come_from_tags", FLOOR, 20, VaelithGameTests::itemTags));
         tests.add(test("halberd_reaches_further", FLOOR, 20, VaelithGameTests::halberdBasics));
         tests.add(test("halberd_burns_only_on_charged_crit", FLOOR, 20, VaelithGameTests::halberdCritNeedsCharge));
         for (Encounter encounter : ENCOUNTERS) {
@@ -635,6 +639,29 @@ public class VaelithGameTests {
         helper.assertTrue(ids.equals(List.of("celestial_catacomb", "celestial_kingdom", "dominion_catacomb", "dominion_kingdom")), "major_sites holds " + ids);
         helper.assertTrue(DepthAstrolabeItem.band(40) == 0 && DepthAstrolabeItem.band(200) == 1 && DepthAstrolabeItem.band(600) == 2 && DepthAstrolabeItem.band(5000) == 3, "distance bands off");
         level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void tagHolds(GameTestHelper helper, TagKey<Item> tag, Item... items) {
+        List<Item> held = new ArrayList<>();
+        BuiltInRegistries.ITEM.getTagOrEmpty(tag).forEach(h -> held.add(h.value()));
+        helper.assertTrue(Set.copyOf(held).equals(Set.of(items)), tag.location() + " holds " + held);
+    }
+
+    private static void itemTags(GameTestHelper helper) {
+        tagHolds(helper, DepthAstrolabeItem.FUEL, Items.AMETHYST_SHARD, Items.GOLD_INGOT);
+        tagHolds(helper, WardensLanternItem.REPAIR, Items.COAL, Items.CHARCOAL, Items.GOLD_INGOT);
+        tagHolds(helper, DominionHalberdItem.REPAIR, Items.GOLD_INGOT);
+        ServerPlayer player = listener(helper);
+        ItemStack astrolabe = new ItemStack(VaelithItems.DEPTH_ASTROLABE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, astrolabe);
+        for (Item fuel : List.of(Items.AMETHYST_SHARD, Items.GOLD_INGOT)) {
+            player.getInventory().setItem(1, new ItemStack(fuel));
+            player.getCooldowns().removeCooldown(astrolabe.getItem());
+            InteractionResult result = astrolabe.use(helper.getLevel(), player, InteractionHand.MAIN_HAND).getResult();
+            helper.assertTrue(result == InteractionResult.CONSUME, fuel + " didn't fuel the astrolabe: " + result);
+        }
+        helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }
 

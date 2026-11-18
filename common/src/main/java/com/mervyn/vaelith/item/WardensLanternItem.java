@@ -1,10 +1,14 @@
 package com.mervyn.vaelith.item;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -13,7 +17,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -27,6 +30,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 public class WardensLanternItem extends Item {
 
+    public static final TagKey<Item> REPAIR = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "lantern_repair"));
     public static final int SIGHT_TICKS = 260;
     public static final int SIGHT_REFRESH = 220;
 
@@ -87,6 +91,6 @@ public class WardensLanternItem extends Item {
 
     @Override
     public boolean isValidRepairItem(ItemStack stack, ItemStack repair) {
-        return repair.is(Items.COAL) || repair.is(Items.CHARCOAL) || repair.is(Items.GOLD_INGOT);
+        return repair.is(REPAIR);
     }
 }
