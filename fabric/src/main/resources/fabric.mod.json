@@ -17,7 +17,11 @@
             "com.mervyn.vaelith.VaelithFabricClient"
         ],
         "fabric-gametest": [
-            "com.mervyn.vaelith.gametest.VaelithGameTests"
+            "com.mervyn.vaelith.gametest.TemplateGameTests",
+            "com.mervyn.vaelith.gametest.DominionGameTests",
+            "com.mervyn.vaelith.gametest.SealGameTests",
+            "com.mervyn.vaelith.gametest.ArtefactGameTests",
+            "com.mervyn.vaelith.gametest.KingdomGameTests"
         ]
     },
     "mixins": [

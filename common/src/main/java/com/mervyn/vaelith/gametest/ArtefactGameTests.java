@@ -1,0 +1,300 @@
+package com.mervyn.vaelith.gametest;
+
+import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.entity.BronzeSentinel;
+import com.mervyn.vaelith.item.DepthAstrolabeItem;
+import com.mervyn.vaelith.item.DominionHalberdItem;
+import com.mervyn.vaelith.item.WardensLanternItem;
+import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.registry.VaelithEntities;
+import com.mervyn.vaelith.registry.VaelithItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+
+import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
+import static com.mervyn.vaelith.gametest.GameTestKit.hit;
+import static com.mervyn.vaelith.gametest.GameTestKit.listener;
+import static com.mervyn.vaelith.gametest.GameTestKit.survivor;
+import static com.mervyn.vaelith.gametest.GameTestKit.test;
+
+public class ArtefactGameTests {
+
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        List<TestFunction> tests = new ArrayList<>();
+        tests.add(test("sentinel_stats", FLOOR, 20, ArtefactGameTests::sentinelStats));
+        tests.add(test("sentinel_always_drops_key", FLOOR, 20, ArtefactGameTests::sentinelDropsKey));
+        tests.add(test("sentinel_slams_below_half", FLOOR, 200, ArtefactGameTests::sentinelSlams));
+        tests.add(test("sentinel_waits_when_placed_by_structure", FLOOR, 20, ArtefactGameTests::sentinelPersists));
+        tests.add(test("lantern_lights_and_wards", FLOOR, 20, ArtefactGameTests::lanternLights));
+        tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, ArtefactGameTests::lanternClearsDarkness));
+        tests.add(test("astrolabe_needs_fuel_and_knows_sites", FLOOR, 20, ArtefactGameTests::astrolabeBasics));
+        tests.add(test("fuel_and_repair_come_from_tags", FLOOR, 20, ArtefactGameTests::itemTags));
+        tests.add(test("halberd_reaches_further", FLOOR, 20, ArtefactGameTests::halberdBasics));
+        tests.add(test("halberd_burns_only_on_charged_crit", FLOOR, 20, ArtefactGameTests::halberdCritNeedsCharge));
+        tests.add(test("loot_guarantees", FLOOR, 20, ArtefactGameTests::lootGuarantees));
+        tests.add(test("loot_odds", FLOOR, 20, ArtefactGameTests::lootOdds));
+        return tests;
+    }
+
+    private static void sentinelStats(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(3, 2, 3));
+        helper.assertTrue(sentinel.getMaxHealth() == 56, "max health " + sentinel.getMaxHealth());
+        helper.assertTrue(sentinel.getAttributeValue(Attributes.ARMOR) == 8, "armor " + sentinel.getAttributeValue(Attributes.ARMOR));
+        helper.assertTrue(sentinel.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0.7, "knockback resistance " + sentinel.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
+        helper.assertTrue(sentinel.fireImmune(), "sentinel burns");
+        helper.assertTrue(!sentinel.canSlam(), "slam ready at full health");
+        sentinel.setHealth(28);
+        helper.assertTrue(sentinel.canSlam(), "no slam at half health");
+        helper.succeed();
+    }
+
+    private static void sentinelDropsKey(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(3, 2, 3));
+        LootTable table = helper.getLevel().getServer().reloadableRegistries().getLootTable(sentinel.getLootTable());
+        LootParams params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.THIS_ENTITY, sentinel)
+                .withParameter(LootContextParams.ORIGIN, sentinel.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, helper.getLevel().damageSources().generic())
+                .create(LootContextParamSets.ENTITY);
+        for (long seed = 0; seed < 64; seed++) {
+            List<ItemStack> drops = table.getRandomItems(params, seed);
+            helper.assertTrue(drops.stream().anyMatch(st -> st.is(VaelithItems.DOMINION_SEAL_KEY.get())), "roll " + seed + " had no key: " + drops);
+        }
+        sentinel.discard();
+        helper.succeed();
+    }
+
+    private static void sentinelSlams(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(1, 2, 1));
+        Pig near = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(4, 2, 1));
+        Pig far = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(6, 2, 6));
+        sentinel.setHealth(20);
+        sentinel.setTarget(near);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sentinel.slamTicks() > 0, "no wind-up yet"))
+                .thenExecute(() -> helper.assertTrue(near.getHealth() == near.getMaxHealth(), "pig hurt during the wind-up"))
+                .thenWaitUntil(() -> helper.assertTrue(!near.isAlive() || near.getHealth() < near.getMaxHealth(), "pig not hit yet"))
+                .thenExecute(() -> helper.assertTrue(far.getHealth() == far.getMaxHealth(), "pig outside the ring was hurt"))
+                .thenExecute(() -> helper.assertTrue(!sentinel.canSlam(), "slam ready again right away"))
+                .thenSucceed();
+    }
+
+    private static void sentinelPersists(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BronzeSentinel placed = VaelithEntities.BRONZE_SENTINEL.get().create(level);
+        BronzeSentinel wandering = VaelithEntities.BRONZE_SENTINEL.get().create(level);
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        placed.moveTo(Vec3.atBottomCenterOf(pos));
+        wandering.moveTo(Vec3.atBottomCenterOf(pos));
+        placed.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+        wandering.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
+        helper.assertTrue(placed.isPersistenceRequired(), "structure sentinel can despawn");
+        helper.assertTrue(!wandering.isPersistenceRequired(), "egg sentinel marked persistent");
+        helper.succeed();
+    }
+
+    private static void lanternLights(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = survivor(helper);
+        ItemStack lantern = new ItemStack(VaelithItems.WARDENS_LANTERN.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, lantern);
+        BlockPos brazier = new BlockPos(1, 2, 1);
+        BlockPos campfire = new BlockPos(3, 2, 1);
+        BlockPos floor = new BlockPos(5, 1, 5);
+        helper.setBlock(brazier, VaelithBlocks.ANCIENT_METAL_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
+        helper.setBlock(campfire, Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false));
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, brazier)));
+        helper.assertBlockProperty(brazier, BrazierBlock.LIT, true);
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, campfire)));
+        helper.assertBlockProperty(campfire, BlockStateProperties.LIT, true);
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, floor)));
+        helper.assertBlockPresent(VaelithBlocks.WARD_FLAME.get(), floor.above());
+        helper.assertTrue(helper.getBlockState(floor.above()).getLightEmission() == 14, "ward flame light " + helper.getBlockState(floor.above()).getLightEmission());
+        helper.assertTrue(lantern.getDamageValue() == 4, "lantern took " + lantern.getDamageValue() + " damage, expected 1 + 1 + 2");
+        helper.assertTrue(lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.COAL)) && lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.GOLD_INGOT))
+                && !lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.STICK)), "lantern repair items wrong");
+        helper.succeed();
+    }
+
+    private static void lanternClearsDarkness(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        for (int x = 2; x <= 4; x++) {
+            for (int z = 2; z <= 4; z++) {
+                helper.setBlock(new BlockPos(x, 5, z), Blocks.STONE);
+            }
+        }
+        Vec3 stand = helper.absoluteVec(new Vec3(3.5, 2, 3.5));
+        player.setPos(stand.x, stand.y, stand.z);
+        ItemStack lantern = new ItemStack(VaelithItems.WARDENS_LANTERN.get());
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200));
+        lantern.inventoryTick(level, player, 0, false);
+        helper.assertTrue(player.hasEffect(MobEffects.DARKNESS), "lantern in the pack cleared darkness");
+        player.setItemInHand(InteractionHand.OFF_HAND, lantern);
+        lantern.inventoryTick(level, player, 40, false);
+        helper.assertTrue(!player.hasEffect(MobEffects.DARKNESS), "offhand lantern left darkness on");
+        helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "no cave sight under a roof below sea level");
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void astrolabeBasics(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        ItemStack astrolabe = new ItemStack(VaelithItems.DEPTH_ASTROLABE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, astrolabe);
+        var result = astrolabe.use(level, player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(result.getResult() == InteractionResult.FAIL, "astrolabe turned without fuel: " + result.getResult());
+        helper.assertTrue(!player.getCooldowns().isOnCooldown(astrolabe.getItem()), "cooldown spent without fuel");
+        var sites = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTag(DepthAstrolabeItem.MAJOR_SITES)
+                .orElseThrow(() -> new GameTestAssertException("no major_sites tag"));
+        List<String> ids = sites.stream().map(h -> h.unwrapKey().orElseThrow().location().getPath()).sorted().toList();
+        helper.assertTrue(ids.equals(List.of("celestial_catacomb", "celestial_kingdom", "dominion_catacomb", "dominion_kingdom")), "major_sites holds " + ids);
+        helper.assertTrue(DepthAstrolabeItem.band(40) == 0 && DepthAstrolabeItem.band(200) == 1 && DepthAstrolabeItem.band(600) == 2 && DepthAstrolabeItem.band(5000) == 3, "distance bands off");
+        level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void tagHolds(GameTestHelper helper, TagKey<Item> tag, Item... items) {
+        List<Item> held = new ArrayList<>();
+        BuiltInRegistries.ITEM.getTagOrEmpty(tag).forEach(h -> held.add(h.value()));
+        helper.assertTrue(Set.copyOf(held).equals(Set.of(items)), tag.location() + " holds " + held);
+    }
+
+    private static void itemTags(GameTestHelper helper) {
+        tagHolds(helper, DepthAstrolabeItem.FUEL, Items.AMETHYST_SHARD, Items.GOLD_INGOT);
+        tagHolds(helper, WardensLanternItem.REPAIR, Items.COAL, Items.CHARCOAL, Items.GOLD_INGOT);
+        tagHolds(helper, DominionHalberdItem.REPAIR, Items.GOLD_INGOT);
+        ServerPlayer player = listener(helper);
+        ItemStack astrolabe = new ItemStack(VaelithItems.DEPTH_ASTROLABE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, astrolabe);
+        for (Item fuel : List.of(Items.AMETHYST_SHARD, Items.GOLD_INGOT)) {
+            player.getInventory().setItem(1, new ItemStack(fuel));
+            player.getCooldowns().removeCooldown(astrolabe.getItem());
+            InteractionResult result = astrolabe.use(helper.getLevel(), player, InteractionHand.MAIN_HAND).getResult();
+            helper.assertTrue(result == InteractionResult.CONSUME, fuel + " didn't fuel the astrolabe: " + result);
+        }
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void halberdBasics(GameTestHelper helper) {
+        ServerPlayer player = survivor(helper);
+        ItemStack halberd = new ItemStack(VaelithItems.DOMINION_HALBERD.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, halberd);
+        halberd.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> player.getAttribute(attribute).addTransientModifier(modifier));
+        double reach = player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+        helper.assertTrue(Math.abs(reach - 3.75) < 1e-6, "reach with halberd " + reach);
+        double damage = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        helper.assertTrue(damage == 8, "halberd damage " + damage);
+        helper.assertTrue(halberd.getItem().isValidRepairItem(halberd, new ItemStack(Items.GOLD_INGOT)), "halberd won't take gold");
+        helper.succeed();
+    }
+
+    private static void halberdCritNeedsCharge(GameTestHelper helper) {
+        ServerPlayer player = listener(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VaelithItems.DOMINION_HALBERD.get()));
+        Zombie hasty = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
+        Zombie charged = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        Pig pig = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(6, 2, 6));
+        player.setOnGround(false);
+        player.fallDistance = 1.0f;
+        player.attack(hasty);
+        helper.assertTrue(hasty.getHealth() < hasty.getMaxHealth(), "uncharged hit missed");
+        helper.assertTrue(!hasty.isOnFire(), "uncharged hit lit the zombie");
+        player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(1024);
+        player.attack(charged);
+        player.attack(pig);
+        helper.assertTrue(charged.isOnFire(), "critical hit didn't light the zombie");
+        helper.assertTrue(!pig.isOnFire(), "critical hit lit a pig");
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static List<List<ItemStack>> rolls(GameTestHelper helper, String table, int count) {
+        ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/" + table));
+        LootTable loot = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
+        helper.assertTrue(loot != LootTable.EMPTY, "no loot table " + table);
+        LootParams params = new LootParams.Builder(helper.getLevel())
+                .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
+                .create(LootContextParamSets.CHEST);
+        List<List<ItemStack>> out = new ArrayList<>();
+        for (long seed = 0; seed < count; seed++) {
+            out.add(loot.getRandomItems(params, seed));
+        }
+        return out;
+    }
+
+    private static void always(GameTestHelper helper, String table, Item... items) {
+        for (List<ItemStack> roll : rolls(helper, table, 64)) {
+            for (Item item : items) {
+                helper.assertTrue(roll.stream().anyMatch(s -> s.is(item)), table + " roll missed " + item + ": " + roll);
+            }
+        }
+    }
+
+    private static void lootGuarantees(GameTestHelper helper) {
+        always(helper, "sanctuary", VaelithItems.WARDENS_LANTERN.get(), Items.GOLDEN_APPLE, Items.ENCHANTED_BOOK);
+        always(helper, "palace_treasury", VaelithItems.DOMINION_HALBERD.get(), VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
+        always(helper, "archive", VaelithItems.DEPTH_ASTROLABE.get());
+        always(helper, "sealed_vault", Items.DIAMOND, Items.ENCHANTED_BOOK);
+        for (List<ItemStack> roll : rolls(helper, "burial_chamber", 64)) {
+            helper.assertTrue(roll.stream().noneMatch(s -> s.is(Items.DIAMOND)), "burial chamber gave diamonds");
+        }
+        helper.succeed();
+    }
+
+    private static void odds(GameTestHelper helper, String table, Item item, double chance) {
+        List<List<ItemStack>> all = rolls(helper, table, 400);
+        double seen = all.stream().filter(roll -> roll.stream().anyMatch(s -> s.is(item))).count() / (double) all.size();
+        helper.assertTrue(Math.abs(seen - chance) < 0.08, table + " gave " + item + " in " + Math.round(seen * 100) + "% of rolls, wanted ~" + Math.round(chance * 100) + "%");
+    }
+
+    private static void lootOdds(GameTestHelper helper) {
+        odds(helper, "outpost", VaelithItems.DOMINION_SEAL_KEY.get(), 0.2);
+        odds(helper, "sealed_vault", VaelithItems.WARDENS_LANTERN.get(), 0.25);
+        odds(helper, "catacomb_reliquary", VaelithItems.DOMINION_SEAL_KEY.get(), 0.5);
+        odds(helper, "catacomb_reliquary", VaelithItems.WARDENS_LANTERN.get(), 0.35);
+        odds(helper, "catacomb_treasury", VaelithItems.DEPTH_ASTROLABE.get(), 0.25);
+        odds(helper, "catacomb_treasury", VaelithItems.WARDENS_LANTERN.get(), 0.25);
+        helper.succeed();
+    }
+}
