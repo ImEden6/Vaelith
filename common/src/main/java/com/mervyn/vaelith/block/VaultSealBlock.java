@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -98,19 +99,22 @@ public class VaultSealBlock extends HorizontalDirectionalBlock {
         }
         if (level instanceof ServerLevel server) {
             if (state.getValue(MODE) == Mode.KEY) {
-                player.displayClientMessage(Component.translatable("message.vaelith.seal.needs_key").withStyle(ChatFormatting.GOLD), true);
-                level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 0.6f);
+                refuse(level, pos, player, Component.translatable("message.vaelith.seal.needs_key"));
             } else {
                 int cold = coldLamps(server, pos);
                 if (cold == 0) {
                     unlock(server, pos);
                 } else {
-                    player.displayClientMessage(Component.translatable("message.vaelith.seal.lamps_remaining", cold).withStyle(ChatFormatting.GOLD), true);
-                    level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 0.6f);
+                    refuse(level, pos, player, Component.translatable("message.vaelith.seal.lamps_remaining", cold));
                 }
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private static void refuse(Level level, BlockPos pos, Player player, MutableComponent message) {
+        player.displayClientMessage(message.withStyle(ChatFormatting.GOLD), true);
+        level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 0.6f);
     }
 
     public static int coldLamps(Level level, BlockPos seal) {
