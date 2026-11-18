@@ -20,9 +20,6 @@ public final class KingdomPlanner {
     public static final int MIN_RADIUS = 80;
     public static final int MAX_RADIUS = 112;
     public static final int CLEARANCE = 3;
-    static final int AVENUE_HALF = 2;
-    static final int STREET_HALF = 1;
-    static final double ROAD_LIMIT = 0.86;
     static final double BUILD_LIMIT = 0.9;
 
     public record Template(int id, int weight, int sizeX, int sizeY, int sizeZ) {
@@ -38,13 +35,10 @@ public final class KingdomPlanner {
     public record Input(int radius, int budget, int districtCount, Template landmark, List<DistrictSpec> districts, RoadStyle roads) {
     }
 
-    private static final int[][] QUADRANT_SIGNS = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
-
     private final RandomSource random;
     private final Input input;
     private KingdomCavern cavern;
-    private Rect plaza;
-    private final List<Road> roads = new ArrayList<>();
+    private List<Road> roads;
     private final List<District> districts = new ArrayList<>();
     private final int[] owner = new int[4];
     private final List<Lot> lots = new ArrayList<>();
@@ -74,14 +68,11 @@ public final class KingdomPlanner {
         int hallX = (turns & 1) == 0 ? hall.sizeX() : hall.sizeZ();
         int hallZ = (turns & 1) == 0 ? hall.sizeZ() : hall.sizeX();
         int half = Math.max(hallX, hallZ) / 2 + 9 + random.nextInt(4);
-        plaza = new Rect(-half, -half, half, half);
+        Rect plaza = new Rect(-half, -half, half, half);
         Lot landmark = new Lot(-1, hall.id(), Rect.centered(0, 0, hallX, hallZ), turns, hall.sizeY(), 0);
-        roads.add(new Road(0, RoadKind.PLAZA, plaza, true, -1, List.of()));
 
-        layAvenues(half);
         assignDistricts();
-        layStreets(half);
-        lightRoads();
+        roads = KingdomRoads.lay(random, input, cavern, half, districts, owner);
         placeLots(landmark);
         placePillars(landmark);
 
@@ -104,29 +95,6 @@ public final class KingdomPlanner {
                 cavern, plaza, landmark, List.copyOf(roads), List.copyOf(districts),
                 List.copyOf(lots), List.copyOf(pillars), List.copyOf(ceilingLamps)
         );
-    }
-
-    private void layAvenues(int half) {
-        int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-        for (int[] d : dirs) {
-            int start = half + 1;
-            int end = start;
-            while (true) {
-                int k = end + 1;
-                int x0 = d[0] * k + d[1] * AVENUE_HALF;
-                int z0 = d[1] * k + d[0] * AVENUE_HALF;
-                int x1 = d[0] * k - d[1] * AVENUE_HALF;
-                int z1 = d[1] * k - d[0] * AVENUE_HALF;
-                if (cavern.depth(x0, z0) >= ROAD_LIMIT || cavern.depth(x1, z1) >= ROAD_LIMIT) {
-                    break;
-                }
-                end = k;
-            }
-            Rect rect = d[0] == 0
-                    ? new Rect(-AVENUE_HALF, d[1] > 0 ? start : -end, AVENUE_HALF, d[1] > 0 ? end : -start)
-                    : new Rect(d[0] > 0 ? start : -end, -AVENUE_HALF, d[0] > 0 ? end : -start, AVENUE_HALF);
-            roads.add(new Road(roads.size(), RoadKind.AVENUE, rect, d[0] != 0, -1, List.of()));
-        }
     }
 
     private void assignDistricts() {
@@ -191,109 +159,6 @@ public final class KingdomPlanner {
             }
         }
         return picked;
-    }
-
-    private void layStreets(int half) {
-        int[] spacing = new int[districts.size()];
-        int[] first = new int[districts.size()];
-        for (District d : districts) {
-            List<Template> pool = input.districts().get(d.spec()).buildings();
-            int depth = 0;
-            int weight = 0;
-            for (Template t : pool) {
-                depth += t.sizeZ() * Math.max(1, t.weight());
-                weight += Math.max(1, t.weight());
-            }
-            int mean = weight == 0 ? 16 : depth / weight;
-            spacing[d.index()] = 2 * mean + 8 + random.nextInt(6);
-            first[d.index()] = AVENUE_HALF + spacing[d.index()];
-            Template hero = input.districts().get(d.spec()).hero();
-            if (hero != null) {
-                first[d.index()] = Math.max(first[d.index()], half + Math.max(hero.sizeX(), hero.sizeZ()) + 6);
-            }
-        }
-        for (int q = 0; q < 4; q++) {
-            int d = owner[q];
-            int signX = QUADRANT_SIGNS[q][0];
-            int signZ = QUADRANT_SIGNS[q][1];
-            int gap = spacing[d];
-            for (int c = first[d]; c < cavern.radiusX() * ROAD_LIMIT; c += gap) {
-                addStreet(d, false, signX * c, signZ, c - STREET_HALF <= plaza.maxX() ? half + 1 : AVENUE_HALF + 1);
-            }
-            for (int c = first[d]; c < cavern.radiusZ() * ROAD_LIMIT; c += gap) {
-                addStreet(d, true, signZ * c, signX, c - STREET_HALF <= plaza.maxZ() ? half + 1 : AVENUE_HALF + 1);
-            }
-        }
-    }
-
-    private void addStreet(int district, boolean alongX, int across, int sign, int start) {
-        int end = start - 1;
-        while (true) {
-            int k = end + 1;
-            int a = sign * k;
-            boolean ok = alongX
-                    ? cavern.depth(a, across - STREET_HALF) < ROAD_LIMIT && cavern.depth(a, across + STREET_HALF) < ROAD_LIMIT
-                    : cavern.depth(across - STREET_HALF, a) < ROAD_LIMIT && cavern.depth(across + STREET_HALF, a) < ROAD_LIMIT;
-            if (!ok) {
-                break;
-            }
-            end = k;
-        }
-        if (end - start < 12) {
-            return;
-        }
-        int lo = sign > 0 ? start : -end;
-        int hi = sign > 0 ? end : -start;
-        Rect rect = alongX
-                ? new Rect(lo, across - STREET_HALF, hi, across + STREET_HALF)
-                : new Rect(across - STREET_HALF, lo, across + STREET_HALF, hi);
-        roads.add(new Road(roads.size(), RoadKind.STREET, rect, alongX, district, List.of()));
-    }
-
-    private void lightRoads() {
-        for (int i = 0; i < roads.size(); i++) {
-            Road r = roads.get(i);
-            List<Point> lamps = new ArrayList<>();
-            Rect rect = r.rect();
-            RoadStyle style = input.roads();
-            if (r.kind() == RoadKind.PLAZA) {
-                int border = style.plazaBorder();
-                for (int t = rect.minX() + border; t <= rect.maxX() - border; t += style.plazaLampSpacing()) {
-                    addLamp(lamps, r, t, rect.minZ());
-                    addLamp(lamps, r, t, rect.maxZ());
-                }
-                for (int t = rect.minZ() + border; t <= rect.maxZ() - border; t += style.plazaLampSpacing()) {
-                    addLamp(lamps, r, rect.minX(), t);
-                    addLamp(lamps, r, rect.maxX(), t);
-                }
-            } else {
-                int step = r.kind() == RoadKind.AVENUE ? style.avenueLampSpacing() : style.streetLampSpacing();
-                int lo = r.alongX() ? rect.minX() : rect.minZ();
-                int hi = r.alongX() ? rect.maxX() : rect.maxZ();
-                boolean flip = false;
-                for (int t = lo + 4; t <= hi - 2; t += step) {
-                    int nearEdge = r.alongX() ? rect.minZ() : rect.minX();
-                    int farEdge = r.alongX() ? rect.maxZ() : rect.maxX();
-                    if (r.kind() == RoadKind.AVENUE || !flip) {
-                        addLamp(lamps, r, r.alongX() ? t : nearEdge, r.alongX() ? nearEdge : t);
-                    }
-                    if (r.kind() == RoadKind.AVENUE || flip) {
-                        addLamp(lamps, r, r.alongX() ? t : farEdge, r.alongX() ? farEdge : t);
-                    }
-                    flip = !flip;
-                }
-            }
-            roads.set(i, new Road(r.id(), r.kind(), rect, r.alongX(), r.district(), List.copyOf(lamps)));
-        }
-    }
-
-    private void addLamp(List<Point> lamps, Road self, int x, int z) {
-        for (Road o : roads) {
-            if (o != self && o.rect().inflate(1).contains(x, z)) {
-                return;
-            }
-        }
-        lamps.add(new Point(x, z));
     }
 
     private static final class Cursor {

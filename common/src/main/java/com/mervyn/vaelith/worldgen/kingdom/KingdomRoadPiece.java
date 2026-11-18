@@ -122,7 +122,7 @@ public class KingdomRoadPiece extends StructurePiece {
             int maxZ = boundingBox.maxZ() - style.plazaBorder();
             int cx = (boundingBox.minX() + boundingBox.maxX()) / 2;
             int cz = (boundingBox.minZ() + boundingBox.maxZ()) / 2;
-            int mouth = KingdomPlanner.AVENUE_HALF + 2;
+            int mouth = KingdomRoads.AVENUE_HALF + 2;
             statue(level, paint, box, minX, minZ, Direction.SOUTH);
             statue(level, paint, box, maxX, minZ, Direction.SOUTH);
             statue(level, paint, box, minX, maxZ, Direction.NORTH);
