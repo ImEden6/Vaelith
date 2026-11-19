@@ -1,0 +1,102 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+
+public class KingdomJunctionPiece extends StructurePiece {
+
+    private final JunctionType type;
+    private final int turns;
+    private final int floorY;
+    private final String palette;
+    private final RoadSet roads;
+    private final BoundingBox through;
+    private final BoundingBox branch;
+
+    public KingdomJunctionPiece(JunctionType type, int turns, BoundingBox box, int floorY, String palette, RoadSet roads,
+                                BoundingBox through, BoundingBox branch) {
+        super(VaelithStructures.KINGDOM_JUNCTION.get(), 1, box);
+        this.type = type;
+        this.turns = turns;
+        this.floorY = floorY;
+        this.palette = palette;
+        this.roads = roads;
+        this.through = through;
+        this.branch = branch;
+    }
+
+    public KingdomJunctionPiece(CompoundTag tag) {
+        super(VaelithStructures.KINGDOM_JUNCTION.get(), tag);
+        this.type = JunctionType.values()[Math.floorMod(tag.getInt("Type"), JunctionType.values().length)];
+        this.turns = tag.getInt("Turns");
+        this.floorY = tag.getInt("FY");
+        this.palette = tag.getString("Palette");
+        this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
+        this.through = BoundingBox.CODEC.parse(NbtOps.INSTANCE, tag.get("Through")).getOrThrow();
+        this.branch = BoundingBox.CODEC.parse(NbtOps.INSTANCE, tag.get("Branch")).getOrThrow();
+    }
+
+    @Override
+    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+        tag.putInt("Type", type.ordinal());
+        tag.putInt("Turns", turns);
+        tag.putInt("FY", floorY);
+        tag.putString("Palette", palette);
+        tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
+        tag.put("Through", BoundingBox.CODEC.encodeStart(NbtOps.INSTANCE, through).getOrThrow());
+        tag.put("Branch", BoundingBox.CODEC.encodeStart(NbtOps.INSTANCE, branch).getOrThrow());
+    }
+
+    @Override
+    public void postProcess(
+            WorldGenLevel level,
+            StructureManager structureManager,
+            ChunkGenerator generator,
+            RandomSource random,
+            BoundingBox box,
+            ChunkPos chunkPos,
+            BlockPos pivot
+    ) {
+        KingdomPalette paint = KingdomPalette.resolve(level.registryAccess(), palette);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = Math.max(box.minX(), boundingBox.minX()); x <= Math.min(box.maxX(), boundingBox.maxX()); x++) {
+            for (int z = Math.max(box.minZ(), boundingBox.minZ()); z <= Math.min(box.maxZ(), boundingBox.maxZ()); z++) {
+                paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)).defaultBlockState());
+                for (int y = floorY; y <= floorY + 2; y++) {
+                    if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
+                        level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
+    }
+
+    // the through road runs straight past; its edge line opens where the branch's inner cells come in,
+    // and the branch's own edge columns keep the through road's edge block so the corners stay closed
+    private ResourceLocation paving(int x, int z) {
+        boolean overX = (turns & 1) == 0;
+        int across = overX ? x : z;
+        boolean corner = !branch.isInside(x, floorY, z)
+                && (across == (overX ? branch.minX() : branch.minZ()) || across == (overX ? branch.maxX() : branch.maxZ()));
+        if (type == JunctionType.PLAZA_MOUTH) {
+            RoadSet.Plaza plaza = roads.plaza();
+            return corner ? plaza.border() : plaza.inside(x - through.minX() - through.getXSpan() / 2, z - through.minZ() - through.getZSpan() / 2);
+        }
+        RoadSet.Strip strip = type == JunctionType.AVENUE_TEE ? roads.avenue() : roads.street();
+        return strip.profile().get(corner ? 0 : 1);
+    }
+}

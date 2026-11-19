@@ -3,6 +3,7 @@ package com.mervyn.vaelith.gametest;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
@@ -27,6 +28,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 import java.util.ArrayList;
@@ -40,12 +42,14 @@ import static com.mervyn.vaelith.gametest.GameTestKit.test;
 
 public class KingdomGameTests {
 
+    private static final String NO_PALETTE = Constants.MOD_ID + ":gametest/no_palette";
+
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("road_style_comes_from_data", FLOOR, 20, KingdomGameTests::roadStyleFromData));
         tests.add(test("road_profile_from_data", FLOOR, 20, KingdomGameTests::roadProfileFromData));
-        tests.add(test("road_junctions_read_as_one", FLOOR, 20, KingdomGameTests::roadJunctions));
+        tests.add(test("junction_rule_paint", FLOOR, 20, KingdomGameTests::junctionRulePaint));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
         return tests;
     }
@@ -57,7 +61,7 @@ public class KingdomGameTests {
         BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
         KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
-                new int[]{lamp.getX(), lamp.getZ()}, Constants.MOD_ID + ":gametest/no_palette", style);
+                new int[]{lamp.getX(), lamp.getZ()}, NO_PALETTE, style, new int[0]);
         CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
         helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "roads didn't survive a save");
@@ -85,7 +89,7 @@ public class KingdomGameTests {
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 2, min.getZ() + 6);
         KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0],
-                Constants.MOD_ID + ":gametest/no_palette", roads("{\"avenue\": {\"profile\": [" + ids + "]}}"));
+                NO_PALETTE, roads("{\"avenue\": {\"profile\": [" + ids + "]}}"), new int[0]);
         piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
         for (int x = 0; x <= 7; x++) {
             for (int z = 0; z <= 6; z++) {
@@ -95,34 +99,23 @@ public class KingdomGameTests {
         helper.succeed();
     }
 
-    private static void roadJunctions(GameTestHelper helper) {
+    private static void junctionRulePaint(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
         int y = min.getY();
-        int[][] rects = {{0, 0, 7, 4}, {2, 5, 4, 7}, {0, 5, 7, 7}};
-        KingdomLayout.RoadKind[] kinds = {KingdomLayout.RoadKind.AVENUE, KingdomLayout.RoadKind.STREET, KingdomLayout.RoadKind.STREET};
-        boolean[] alongX = {true, false, true};
-        List<KingdomRoadPiece> pieces = new ArrayList<>();
-        for (int i = 0; i < rects.length; i++) {
-            List<Integer> cross = new ArrayList<>();
-            for (int j = 0; j < rects.length; j++) {
-                if (j != i) {
-                    int[] r = rects[j];
-                    cross.addAll(List.of(min.getX() + r[0], min.getZ() + r[1], min.getX() + r[2], min.getZ() + r[3], kinds[j].ordinal(), alongX[j] ? 1 : 0));
-                }
-            }
-            int[] r = rects[i];
-            BoundingBox box = new BoundingBox(min.getX() + r[0], y, min.getZ() + r[1], min.getX() + r[2], y + 2, min.getZ() + r[3]);
-            KingdomRoadPiece piece = new KingdomRoadPiece(kinds[i], alongX[i], box, y + 1, new int[0], Constants.MOD_ID + ":gametest/no_palette",
-                    RoadSet.DEFAULT, cross.stream().mapToInt(Integer::intValue).toArray());
-            CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
-            KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
-            helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "road junctions didn't survive a save");
-            pieces.add(loaded);
-        }
-        BoundingBox all = new BoundingBox(min.getX(), y, min.getZ(), min.getX() + 7, y + 2, min.getZ() + 7);
-        for (int i = pieces.size() - 1; i >= 0; i--) {
-            pieces.get(i).postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), all, new ChunkPos(min), min);
+        BoundingBox avenue = flat(min, 0, 0, 7, 4);
+        BoundingBox branch = flat(min, 2, 5, 4, 7);
+        BoundingBox street = flat(min, 0, 5, 7, 7);
+        int[] mouth = {min.getX() + 2, min.getZ() + 4, min.getX() + 4, min.getZ() + 4};
+        int[] over = {min.getX() + 2, min.getZ() + 5, min.getX() + 4, min.getZ() + 7};
+        List<StructurePiece> pieces = List.of(
+                new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, mouth),
+                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, false, branch, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
+                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, true, street, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
+                new KingdomJunctionPiece(KingdomLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, RoadSet.DEFAULT, avenue, branch),
+                new KingdomJunctionPiece(KingdomLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch));
+        for (StructurePiece piece : pieces) {
+            paintReloaded(helper, piece, flat(min, 0, 0, 7, 7), min);
         }
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 4));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 4));
@@ -137,7 +130,27 @@ public class KingdomGameTests {
         }
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(0, 1, 5));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(6, 1, 7));
+
+        paintReloaded(helper, new KingdomJunctionPiece(KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
+                NO_PALETTE, RoadSet.DEFAULT, flat(min, 0, 0, 7, 7), flat(min, 2, 8, 6, 9)), flat(min, 0, 0, 7, 7), min);
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(2, 1, 7));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 7));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(4, 1, 7));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 7));
         helper.succeed();
+    }
+
+    private static BoundingBox flat(BlockPos min, int x0, int z0, int x1, int z1) {
+        return new BoundingBox(min.getX() + x0, min.getY(), min.getZ() + z0, min.getX() + x1, min.getY() + 2, min.getZ() + z1);
+    }
+
+    private static void paintReloaded(GameTestHelper helper, StructurePiece piece, BoundingBox area, BlockPos min) {
+        ServerLevel level = helper.getLevel();
+        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+        CompoundTag saved = piece.createTag(context);
+        StructurePiece loaded = piece.getType().load(context, saved);
+        helper.assertTrue(loaded.createTag(context).equals(saved), piece.getType() + " didn't survive a save");
+        loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), area, new ChunkPos(min), min);
     }
 
     private static void oneKingdomPerType(GameTestHelper helper) {

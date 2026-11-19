@@ -3,6 +3,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Pillar;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
@@ -41,6 +42,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 public class KingdomStructure extends Structure {
 
@@ -248,27 +250,24 @@ public class KingdomStructure extends Structure {
         }
         builder.addPiece(new KingdomCavernPiece(c.getX(), c.getY(), c.getZ(), layout.cavern(), pillars, lamps, paletteId));
 
+        List<BoundingBox> roadBoxes = layout.roads().stream().map(r -> box(c, r.rect(), 1 + roads.lampPostHeight())).toList();
         for (Road r : layout.roads()) {
-            Rect rect = r.rect();
             int[] roadLamps = new int[r.lamps().size() * 2];
             for (int i = 0; i < r.lamps().size(); i++) {
                 Point p = r.lamps().get(i);
                 roadLamps[i * 2] = c.getX() + p.x();
                 roadLamps[i * 2 + 1] = c.getZ() + p.z();
             }
-            BoundingBox box = new BoundingBox(
-                    c.getX() + rect.minX(), c.getY() - 1, c.getZ() + rect.minZ(),
-                    c.getX() + rect.maxX(), c.getY() + 1 + roads.lampPostHeight(), c.getZ() + rect.maxZ()
-            );
-            Rect reach = rect.inflate(roads.plaza().borderWidth() + 1);
-            List<Integer> cross = new ArrayList<>();
-            for (Road o : layout.roads()) {
-                if (o != r && reach.intersects(o.rect())) {
-                    Rect or = o.rect();
-                    cross.addAll(List.of(c.getX() + or.minX(), c.getZ() + or.minZ(), c.getX() + or.maxX(), c.getZ() + or.maxZ(), o.kind().ordinal(), o.alongX() ? 1 : 0));
-                }
-            }
-            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), box, c.getY(), roadLamps, paletteId, roads, cross.stream().mapToInt(Integer::intValue).toArray()));
+            int[] junctions = layout.junctions().stream()
+                    .map(Junction::rect)
+                    .filter(r.rect()::intersects)
+                    .flatMapToInt(j -> IntStream.of(c.getX() + j.minX(), c.getZ() + j.minZ(), c.getX() + j.maxX(), c.getZ() + j.maxZ()))
+                    .toArray();
+            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), roadBoxes.get(r.id()), c.getY(), roadLamps, paletteId, roads, junctions));
+        }
+        for (Junction j : layout.junctions()) {
+            builder.addPiece(new KingdomJunctionPiece(j.type(), j.turns(), box(c, j.rect(), 2), c.getY(), paletteId, roads,
+                    roadBoxes.get(j.through()), roadBoxes.get(j.branch())));
         }
 
         StructureTemplateManager manager = context.structureTemplateManager();
@@ -276,6 +275,13 @@ public class KingdomStructure extends Structure {
         for (Lot lot : layout.lots()) {
             addBuilding(builder, context, plan, lot, layout.districts().get(lot.district()).label(), paletteId, manager);
         }
+    }
+
+    private static BoundingBox box(BlockPos c, Rect rect, int above) {
+        return new BoundingBox(
+                c.getX() + rect.minX(), c.getY() - 1, c.getZ() + rect.minZ(),
+                c.getX() + rect.maxX(), c.getY() + above, c.getZ() + rect.maxZ()
+        );
     }
 
     private static void addBuilding(

@@ -32,13 +32,9 @@ public class KingdomRoadPiece extends StructurePiece {
     private final int[] lamps;
     private final String palette;
     private final RoadSet roads;
-    private final int[] cross;
+    private final int[] junctions;
 
-    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadSet roads) {
-        this(kind, alongX, box, floorY, lamps, palette, roads, new int[0]);
-    }
-
-    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadSet roads, int[] cross) {
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadSet roads, int[] junctions) {
         super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
         this.kind = kind;
         this.alongX = alongX;
@@ -46,7 +42,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.lamps = lamps;
         this.palette = palette;
         this.roads = roads;
-        this.cross = cross;
+        this.junctions = junctions;
     }
 
     public KingdomRoadPiece(CompoundTag tag) {
@@ -57,7 +53,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.lamps = tag.getIntArray("Lamps");
         this.palette = tag.getString("Palette");
         this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
-        this.cross = tag.getIntArray("Cross");
+        this.junctions = tag.getIntArray("Junctions");
     }
 
     public RoadKind kind() {
@@ -72,9 +68,7 @@ public class KingdomRoadPiece extends StructurePiece {
         tag.putIntArray("Lamps", lamps);
         tag.putString("Palette", palette);
         tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
-        if (cross.length > 0) {
-            tag.putIntArray("Cross", cross);
-        }
+        tag.putIntArray("Junctions", junctions);
     }
 
     @Override
@@ -95,10 +89,10 @@ public class KingdomRoadPiece extends StructurePiece {
         int z1 = Math.min(box.maxZ(), boundingBox.maxZ());
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                ResourceLocation block = paving(x, z);
-                if (block != null) {
-                    paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(block).defaultBlockState());
+                if (inJunction(x, z)) {
+                    continue;
                 }
+                paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)).defaultBlockState());
                 for (int y = floorY; y <= floorY + 2; y++) {
                     if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
                         level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
@@ -150,48 +144,29 @@ public class KingdomRoadPiece extends StructurePiece {
         paint.place(level, new BlockPos(x, floorY + 2, z), lower.setValue(StatueBlock.HALF, DoubleBlockHalf.UPPER));
     }
 
-    private ResourceLocation paving(int x, int z) {
-        boolean shared = false;
-        boolean mouth = false;
-        int band = kind == RoadKind.PLAZA ? roads.plaza().borderWidth() : 1;
-        for (int i = 0; i + 5 < cross.length; i += 6) {
-            int minX = cross[i];
-            int minZ = cross[i + 1];
-            int maxX = cross[i + 2];
-            int maxZ = cross[i + 3];
-            if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
-                if (cross[i + 4] < kind.ordinal()) {
-                    return null;
-                }
-                shared |= cross[i + 4] == kind.ordinal();
+    private boolean inJunction(int x, int z) {
+        for (int i = 0; i < junctions.length; i += 4) {
+            if (x >= junctions[i] && z >= junctions[i + 1] && x <= junctions[i + 2] && z <= junctions[i + 3]) {
+                return true;
             }
-            if (cross[i + 4] < kind.ordinal()) {
-                continue;
-            }
-            int reachX = cross[i + 5] == 1 ? band : -1;
-            int reachZ = cross[i + 5] == 1 ? -1 : band;
-            mouth |= x >= minX - reachX && x <= maxX + reachX && z >= minZ - reachZ && z <= maxZ + reachZ;
         }
-        if (kind == RoadKind.PLAZA) {
-            return plazaPaving(x, z, mouth);
-        }
-        List<ResourceLocation> profile = (kind == RoadKind.AVENUE ? roads.avenue() : roads.street()).profile();
-        int across = alongX ? z - boundingBox.minZ() : x - boundingBox.minX();
-        boolean opened = shared || mouth && (across == 0 || across == profile.size() - 1);
-        return profile.get(opened ? 1 : across);
+        return false;
     }
 
-    private ResourceLocation plazaPaving(int x, int z, boolean mouth) {
+    private ResourceLocation paving(int x, int z) {
+        if (kind != RoadKind.PLAZA) {
+            List<ResourceLocation> profile = (kind == RoadKind.AVENUE ? roads.avenue() : roads.street()).profile();
+            return profile.get(alongX ? z - boundingBox.minZ() : x - boundingBox.minX());
+        }
         RoadSet.Plaza plaza = roads.plaza();
         int lx = x - boundingBox.minX();
         int lz = z - boundingBox.minZ();
         int sx = boundingBox.getXSpan();
         int sz = boundingBox.getZSpan();
         int border = plaza.borderWidth();
-        if (!mouth && (lx < border || lz < border || lx >= sx - border || lz >= sz - border)) {
+        if (lx < border || lz < border || lx >= sx - border || lz >= sz - border) {
             return plaza.border();
         }
-        int spacing = plaza.grid().spacing();
-        return spacing > 0 && ((lx - sx / 2) % spacing == 0 || (lz - sz / 2) % spacing == 0) ? plaza.grid().block() : plaza.floor();
+        return plaza.inside(lx - sx / 2, lz - sz / 2);
     }
 }

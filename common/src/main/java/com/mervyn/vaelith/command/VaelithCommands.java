@@ -77,7 +77,7 @@ public class VaelithCommands {
         }
         KingdomStructure.Plan plan = replanned.get();
         List<StructurePiece> pieces = start.getPieces();
-        int expected = 1 + plan.layout().roads().size() + plan.layout().buildingCount();
+        int expected = 1 + plan.layout().roads().size() + plan.layout().junctions().size() + plan.layout().buildingCount();
         int floor = pieces.getFirst() instanceof KingdomCavernPiece cavern ? cavern.floorY() : Integer.MIN_VALUE;
         boolean matches = expected == pieces.size() && floor == plan.center().getY();
 

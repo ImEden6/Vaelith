@@ -26,6 +26,10 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
 
         public static final Plaza DEFAULT = new Plaza(placeholder("trim"), placeholder("floor"), Grid.DEFAULT, 1, true, 8);
 
+        ResourceLocation inside(int dx, int dz) {
+            return grid.spacing > 0 && (dx % grid.spacing == 0 || dz % grid.spacing == 0) ? grid.block : floor;
+        }
+
         static final Codec<Plaza> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.optionalFieldOf("border", DEFAULT.border).forGetter(Plaza::border),
                 ResourceLocation.CODEC.optionalFieldOf("floor", DEFAULT.floor).forGetter(Plaza::floor),

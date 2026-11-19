@@ -5,6 +5,7 @@ import com.mervyn.vaelith.worldgen.SpreadPlacement;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -23,6 +24,9 @@ public class VaelithStructures {
 
     public static final Supplier<StructurePieceType> KINGDOM_ROAD =
             Services.REGISTRY.registerStructurePiece("kingdom_road", () -> (StructurePieceType.ContextlessType) KingdomRoadPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_JUNCTION =
+            Services.REGISTRY.registerStructurePiece("kingdom_junction", () -> (StructurePieceType.ContextlessType) KingdomJunctionPiece::new);
 
     public static final Supplier<StructurePieceType> KINGDOM_BUILDING =
             Services.REGISTRY.registerStructurePiece("kingdom_building", () -> KingdomBuildingPiece::new);
