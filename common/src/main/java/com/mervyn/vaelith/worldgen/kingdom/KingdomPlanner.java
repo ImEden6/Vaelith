@@ -32,7 +32,7 @@ public final class KingdomPlanner {
         }
     }
 
-    public record Input(int radius, int budget, int districtCount, Template landmark, List<DistrictSpec> districts, RoadStyle roads) {
+    public record Input(int radius, int budget, int districtCount, Template landmark, List<DistrictSpec> districts, RoadSet roads) {
     }
 
     private final RandomSource random;
@@ -67,7 +67,8 @@ public final class KingdomPlanner {
         int turns = random.nextInt(4);
         int hallX = (turns & 1) == 0 ? hall.sizeX() : hall.sizeZ();
         int hallZ = (turns & 1) == 0 ? hall.sizeZ() : hall.sizeX();
-        int half = Math.max(hallX, hallZ) / 2 + 9 + random.nextInt(4);
+        int mouth = input.roads().avenue().half() + input.roads().plaza().borderWidth() + 2;
+        int half = Math.max(Math.max(hallX, hallZ) / 2 + 9 + random.nextInt(4), mouth);
         Rect plaza = new Rect(-half, -half, half, half);
         Lot landmark = new Lot(-1, hall.id(), Rect.centered(0, 0, hallX, hallZ), turns, hall.sizeY(), 0);
 

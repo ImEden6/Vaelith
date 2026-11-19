@@ -7,12 +7,15 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Input;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,7 +51,7 @@ class KingdomPlannerTest {
 
     static Input input(long seed) {
         RandomSource r = RandomSource.create(seed * 31 + 7);
-        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS, RoadStyle.DEFAULT);
+        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS, RoadSet.DEFAULT);
     }
 
     static KingdomLayout plan(long seed) {
@@ -98,7 +101,7 @@ class KingdomPlannerTest {
                 assertTrue(layout.lots().stream().anyMatch(l -> l.district() == d.index()), ctx + " empty district " + d.label());
             }
 
-            List<Lot> all = new java.util.ArrayList<>(layout.lots());
+            List<Lot> all = new ArrayList<>(layout.lots());
             all.add(layout.landmark());
             for (int i = 0; i < all.size(); i++) {
                 Lot a = all.get(i);
@@ -122,6 +125,70 @@ class KingdomPlannerTest {
             }
             assertTrue(layout.landmark().sizeY() + KingdomPlanner.CLEARANCE <= cavern.ceiling(0, 0), ctx + " landmark hits ceiling");
         }
+    }
+
+    private static RoadSet widths(int avenue, int street) {
+        return new RoadSet(RoadSet.Plaza.DEFAULT, strip(avenue, 10), strip(street, 14), 2);
+    }
+
+    private static RoadSet.Strip strip(int width, int lampSpacing) {
+        List<ResourceLocation> profile = new ArrayList<>(Collections.nCopies(width, ResourceLocation.withDefaultNamespace("stone")));
+        profile.set(0, ResourceLocation.withDefaultNamespace("dirt"));
+        profile.set(width - 1, ResourceLocation.withDefaultNamespace("dirt"));
+        return new RoadSet.Strip(profile, lampSpacing);
+    }
+
+    private static KingdomLayout plan(long seed, RoadSet roads) {
+        Input in = input(seed);
+        return KingdomPlanner.plan(RandomSource.create(seed),
+                new Input(in.radius(), in.budget(), in.districtCount(), in.landmark(), in.districts(), roads));
+    }
+
+    @Test
+    void roadWidthsFollowTheProfiles() {
+        for (long seed = 0; seed < 40; seed++) {
+            for (Road r : plan(seed, widths(7, 5)).roads()) {
+                if (r.kind() != RoadKind.PLAZA) {
+                    int across = r.alongX() ? r.rect().sizeZ() : r.rect().sizeX();
+                    assertEquals(r.kind() == RoadKind.AVENUE ? 7 : 5, across, "seed " + seed + " " + r.label());
+                }
+            }
+        }
+    }
+
+    @Test
+    void grandAvenuesStillPlan() {
+        int placed = 0;
+        int wanted = 0;
+        for (long seed = 0; seed < 100; seed++) {
+            KingdomLayout layout = plan(seed, widths(RoadSet.WIDEST_AVENUE, RoadSet.WIDEST_STREET));
+            String ctx = "seed " + seed;
+            assertTrue(layout.plaza().sizeX() >= RoadSet.WIDEST_AVENUE + 2 * RoadSet.Plaza.DEFAULT.borderWidth() + 4, ctx + " plaza " + layout.plaza());
+            List<Lot> all = new ArrayList<>(layout.lots());
+            all.add(layout.landmark());
+            for (int i = 0; i < all.size(); i++) {
+                Lot a = all.get(i);
+                for (int j = i + 1; j < all.size(); j++) {
+                    assertFalse(a.rect().inflate(1).intersects(all.get(j).rect()), ctx + " lots touch " + i + " " + j);
+                }
+                if (a.district() >= 0) {
+                    for (Road r : layout.roads()) {
+                        assertFalse(a.rect().intersects(r.rect()), ctx + " lot on road " + r.label());
+                    }
+                    assertDoorFacesRoad(layout, a, ctx);
+                }
+            }
+            for (KingdomLayout.District d : layout.districts()) {
+                Template hero = DISTRICTS.get(d.spec()).hero();
+                if (hero != null) {
+                    wanted++;
+                    if (layout.lots().stream().anyMatch(l -> l.template() == hero.id())) {
+                        placed++;
+                    }
+                }
+            }
+        }
+        assertTrue(placed * 100 >= wanted * 95, "heroes placed " + placed + "/" + wanted);
     }
 
     @Test

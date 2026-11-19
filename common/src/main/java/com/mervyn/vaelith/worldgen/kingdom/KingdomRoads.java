@@ -12,8 +12,6 @@ import java.util.List;
 
 final class KingdomRoads {
 
-    static final int AVENUE_HALF = 2;
-    static final int STREET_HALF = 1;
     static final double ROAD_LIMIT = 0.86;
 
     private static final int[][] QUADRANT_SIGNS = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
@@ -23,6 +21,8 @@ final class KingdomRoads {
     private final KingdomCavern cavern;
     private final Rect plaza;
     private final int half;
+    private final int avenueHalf;
+    private final int streetHalf;
     private final List<Road> roads = new ArrayList<>();
 
     private KingdomRoads(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half) {
@@ -31,6 +31,8 @@ final class KingdomRoads {
         this.cavern = cavern;
         this.plaza = new Rect(-half, -half, half, half);
         this.half = half;
+        this.avenueHalf = input.roads().avenue().half();
+        this.streetHalf = input.roads().street().half();
     }
 
     static List<Road> lay(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half, List<District> districts, int[] owner) {
@@ -49,18 +51,18 @@ final class KingdomRoads {
             int end = start;
             while (true) {
                 int k = end + 1;
-                int x0 = d[0] * k + d[1] * AVENUE_HALF;
-                int z0 = d[1] * k + d[0] * AVENUE_HALF;
-                int x1 = d[0] * k - d[1] * AVENUE_HALF;
-                int z1 = d[1] * k - d[0] * AVENUE_HALF;
+                int x0 = d[0] * k + d[1] * avenueHalf;
+                int z0 = d[1] * k + d[0] * avenueHalf;
+                int x1 = d[0] * k - d[1] * avenueHalf;
+                int z1 = d[1] * k - d[0] * avenueHalf;
                 if (cavern.depth(x0, z0) >= ROAD_LIMIT || cavern.depth(x1, z1) >= ROAD_LIMIT) {
                     break;
                 }
                 end = k;
             }
             Rect rect = d[0] == 0
-                    ? new Rect(-AVENUE_HALF, d[1] > 0 ? start : -end, AVENUE_HALF, d[1] > 0 ? end : -start)
-                    : new Rect(d[0] > 0 ? start : -end, -AVENUE_HALF, d[0] > 0 ? end : -start, AVENUE_HALF);
+                    ? new Rect(-avenueHalf, d[1] > 0 ? start : -end, avenueHalf, d[1] > 0 ? end : -start)
+                    : new Rect(d[0] > 0 ? start : -end, -avenueHalf, d[0] > 0 ? end : -start, avenueHalf);
             roads.add(new Road(roads.size(), RoadKind.AVENUE, rect, d[0] != 0, -1, List.of()));
         }
     }
@@ -78,7 +80,7 @@ final class KingdomRoads {
             }
             int mean = weight == 0 ? 16 : depth / weight;
             spacing[d.index()] = 2 * mean + 8 + random.nextInt(6);
-            first[d.index()] = AVENUE_HALF + spacing[d.index()];
+            first[d.index()] = avenueHalf + spacing[d.index()];
             KingdomPlanner.Template hero = input.districts().get(d.spec()).hero();
             if (hero != null) {
                 first[d.index()] = Math.max(first[d.index()], half + Math.max(hero.sizeX(), hero.sizeZ()) + 6);
@@ -90,10 +92,10 @@ final class KingdomRoads {
             int signZ = QUADRANT_SIGNS[q][1];
             int gap = spacing[d];
             for (int c = first[d]; c < cavern.radiusX() * ROAD_LIMIT; c += gap) {
-                addStreet(d, false, signX * c, signZ, c - STREET_HALF <= plaza.maxX() ? half + 1 : AVENUE_HALF + 1);
+                addStreet(d, false, signX * c, signZ, c - streetHalf <= plaza.maxX() ? half + 1 : avenueHalf + 1);
             }
             for (int c = first[d]; c < cavern.radiusZ() * ROAD_LIMIT; c += gap) {
-                addStreet(d, true, signZ * c, signX, c - STREET_HALF <= plaza.maxZ() ? half + 1 : AVENUE_HALF + 1);
+                addStreet(d, true, signZ * c, signX, c - streetHalf <= plaza.maxZ() ? half + 1 : avenueHalf + 1);
             }
         }
     }
@@ -104,8 +106,8 @@ final class KingdomRoads {
             int k = end + 1;
             int a = sign * k;
             boolean ok = alongX
-                    ? cavern.depth(a, across - STREET_HALF) < ROAD_LIMIT && cavern.depth(a, across + STREET_HALF) < ROAD_LIMIT
-                    : cavern.depth(across - STREET_HALF, a) < ROAD_LIMIT && cavern.depth(across + STREET_HALF, a) < ROAD_LIMIT;
+                    ? cavern.depth(a, across - streetHalf) < ROAD_LIMIT && cavern.depth(a, across + streetHalf) < ROAD_LIMIT
+                    : cavern.depth(across - streetHalf, a) < ROAD_LIMIT && cavern.depth(across + streetHalf, a) < ROAD_LIMIT;
             if (!ok) {
                 break;
             }
@@ -117,8 +119,8 @@ final class KingdomRoads {
         int lo = sign > 0 ? start : -end;
         int hi = sign > 0 ? end : -start;
         Rect rect = alongX
-                ? new Rect(lo, across - STREET_HALF, hi, across + STREET_HALF)
-                : new Rect(across - STREET_HALF, lo, across + STREET_HALF, hi);
+                ? new Rect(lo, across - streetHalf, hi, across + streetHalf)
+                : new Rect(across - streetHalf, lo, across + streetHalf, hi);
         roads.add(new Road(roads.size(), RoadKind.STREET, rect, alongX, district, List.of()));
     }
 
@@ -127,19 +129,19 @@ final class KingdomRoads {
             Road r = roads.get(i);
             List<Point> lamps = new ArrayList<>();
             Rect rect = r.rect();
-            RoadStyle style = input.roads();
+            RoadSet style = input.roads();
             if (r.kind() == RoadKind.PLAZA) {
-                int border = style.plazaBorder();
-                for (int t = rect.minX() + border; t <= rect.maxX() - border; t += style.plazaLampSpacing()) {
+                int border = style.plaza().borderWidth();
+                for (int t = rect.minX() + border; t <= rect.maxX() - border; t += style.plaza().lampSpacing()) {
                     addLamp(lamps, r, t, rect.minZ());
                     addLamp(lamps, r, t, rect.maxZ());
                 }
-                for (int t = rect.minZ() + border; t <= rect.maxZ() - border; t += style.plazaLampSpacing()) {
+                for (int t = rect.minZ() + border; t <= rect.maxZ() - border; t += style.plaza().lampSpacing()) {
                     addLamp(lamps, r, rect.minX(), t);
                     addLamp(lamps, r, rect.maxX(), t);
                 }
             } else {
-                int step = r.kind() == RoadKind.AVENUE ? style.avenueLampSpacing() : style.streetLampSpacing();
+                int step = (r.kind() == RoadKind.AVENUE ? style.avenue() : style.street()).lampSpacing();
                 int lo = r.alongX() ? rect.minX() : rect.minZ();
                 int hi = r.alongX() ? rect.maxX() : rect.maxZ();
                 boolean flip = false;

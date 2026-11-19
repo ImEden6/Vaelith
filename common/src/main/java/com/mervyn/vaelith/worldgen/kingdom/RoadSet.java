@@ -1,0 +1,90 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.mervyn.vaelith.Constants;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeight) {
+
+    public record Grid(ResourceLocation block, int spacing) {
+
+        public static final Grid DEFAULT = new Grid(placeholder("wall_alt"), 6);
+
+        static final Codec<Grid> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.optionalFieldOf("block", DEFAULT.block).forGetter(Grid::block),
+                Codec.intRange(0, 16).optionalFieldOf("spacing", DEFAULT.spacing).forGetter(Grid::spacing)
+        ).apply(i, Grid::new));
+    }
+
+    public record Plaza(ResourceLocation border, ResourceLocation floor, Grid grid, int borderWidth, boolean statues, int lampSpacing) {
+
+        public static final Plaza DEFAULT = new Plaza(placeholder("trim"), placeholder("floor"), Grid.DEFAULT, 1, true, 8);
+
+        static final Codec<Plaza> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.optionalFieldOf("border", DEFAULT.border).forGetter(Plaza::border),
+                ResourceLocation.CODEC.optionalFieldOf("floor", DEFAULT.floor).forGetter(Plaza::floor),
+                Grid.CODEC.optionalFieldOf("grid", Grid.DEFAULT).forGetter(Plaza::grid),
+                Codec.intRange(1, 4).optionalFieldOf("border_width", DEFAULT.borderWidth).forGetter(Plaza::borderWidth),
+                Codec.BOOL.optionalFieldOf("statues", DEFAULT.statues).forGetter(Plaza::statues),
+                Codec.intRange(4, 32).optionalFieldOf("lamp_spacing", DEFAULT.lampSpacing).forGetter(Plaza::lampSpacing)
+        ).apply(i, Plaza::new));
+    }
+
+    public record Strip(List<ResourceLocation> profile, int lampSpacing) {
+
+        public static final Strip AVENUE = new Strip(List.of(
+                placeholder("trim"), placeholder("floor"), placeholder("wall_alt"), placeholder("floor"), placeholder("trim")), 10);
+        public static final Strip STREET = new Strip(List.of(
+                placeholder("wall_alt"), placeholder("floor"), placeholder("wall_alt")), 14);
+
+        public int width() {
+            return profile.size();
+        }
+
+        public int half() {
+            return profile.size() / 2;
+        }
+
+        static Codec<Strip> codec(Strip fallback, int widest) {
+            Codec<List<ResourceLocation>> profile = ResourceLocation.CODEC.listOf().validate(list -> {
+                if (list.size() % 2 == 0 || list.size() < 3 || list.size() > widest) {
+                    return DataResult.error(() -> "road profile needs an odd length from 3 to " + widest + ", got " + list.size());
+                }
+                return list.equals(list.reversed())
+                        ? DataResult.success(list)
+                        : DataResult.error(() -> "road profile has to read the same from both ends: " + list);
+            });
+            return RecordCodecBuilder.create(i -> i.group(
+                    profile.optionalFieldOf("profile", fallback.profile).forGetter(Strip::profile),
+                    Codec.intRange(4, 32).optionalFieldOf("lamp_spacing", fallback.lampSpacing).forGetter(Strip::lampSpacing)
+            ).apply(i, Strip::new));
+        }
+    }
+
+    public static final int WIDEST_AVENUE = 15;
+    public static final int WIDEST_STREET = 9;
+
+    public static final RoadSet DEFAULT = new RoadSet(Plaza.DEFAULT, Strip.AVENUE, Strip.STREET, 2);
+
+    public static final Codec<RoadSet> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Plaza.CODEC.optionalFieldOf("plaza", Plaza.DEFAULT).forGetter(RoadSet::plaza),
+            Strip.codec(Strip.AVENUE, WIDEST_AVENUE).optionalFieldOf("avenue", Strip.AVENUE).forGetter(RoadSet::avenue),
+            Strip.codec(Strip.STREET, WIDEST_STREET).optionalFieldOf("street", Strip.STREET).forGetter(RoadSet::street),
+            Codec.intRange(0, 4).optionalFieldOf("lamp_post_height", 2).forGetter(RoadSet::lampPostHeight)
+    ).apply(i, RoadSet::new));
+
+    public Stream<ResourceLocation> blocks() {
+        return Stream.of(Stream.of(plaza.border, plaza.floor, plaza.grid.block), avenue.profile.stream(), street.profile.stream())
+                .flatMap(s -> s);
+    }
+
+    private static ResourceLocation placeholder(String name) {
+        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "placeholder_" + name);
+    }
+}

@@ -11,12 +11,14 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
@@ -62,7 +64,7 @@ public class KingdomStructure extends Structure {
         ).apply(i, DistrictEntry::new));
     }
 
-    public static final MapCodec<KingdomStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final MapCodec<KingdomStructure> CODEC = RecordCodecBuilder.<KingdomStructure>mapCodec(i -> i.group(
             settingsCodec(i),
             StructureProcessorType.LIST_CODEC.fieldOf("palette").forGetter(s -> s.palette),
             HeightProvider.CODEC.fieldOf("floor_height").forGetter(s -> s.floorHeight),
@@ -71,8 +73,12 @@ public class KingdomStructure extends Structure {
             IntProvider.codec(2, 4).fieldOf("district_count").forGetter(s -> s.districtCount),
             ResourceLocation.CODEC.fieldOf("landmark").forGetter(s -> s.landmark),
             ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(s -> s.districts),
-            RoadStyle.CODEC.optionalFieldOf("roads", RoadStyle.DEFAULT).forGetter(s -> s.roads)
-    ).apply(i, KingdomStructure::new));
+            RoadSet.CODEC.optionalFieldOf("roads", RoadSet.DEFAULT).forGetter(s -> s.roads)
+    ).apply(i, KingdomStructure::new)).validate(s -> s.roads.blocks()
+            .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
+            .findFirst()
+            .<DataResult<KingdomStructure>>map(id -> DataResult.error(() -> "unknown road block " + id))
+            .orElseGet(() -> DataResult.success(s)));
 
     private final Holder<StructureProcessorList> palette;
     private final HeightProvider floorHeight;
@@ -81,7 +87,7 @@ public class KingdomStructure extends Structure {
     private final IntProvider districtCount;
     private final ResourceLocation landmark;
     private final List<DistrictEntry> districts;
-    private final RoadStyle roads;
+    private final RoadSet roads;
 
     public KingdomStructure(
             StructureSettings settings,
@@ -92,7 +98,7 @@ public class KingdomStructure extends Structure {
             IntProvider districtCount,
             ResourceLocation landmark,
             List<DistrictEntry> districts,
-            RoadStyle roads
+            RoadSet roads
     ) {
         super(settings);
         this.palette = palette;
@@ -254,7 +260,7 @@ public class KingdomStructure extends Structure {
                     c.getX() + rect.minX(), c.getY() - 1, c.getZ() + rect.minZ(),
                     c.getX() + rect.maxX(), c.getY() + 1 + roads.lampPostHeight(), c.getZ() + rect.maxZ()
             );
-            Rect reach = rect.inflate(roads.plazaBorder() + 1);
+            Rect reach = rect.inflate(roads.plaza().borderWidth() + 1);
             List<Integer> cross = new ArrayList<>();
             for (Road o : layout.roads()) {
                 if (o != r && reach.intersects(o.rect())) {

@@ -2,12 +2,15 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithBlocks;
-import com.mervyn.vaelith.worldgen.kingdom.RoadStyle;
+import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.SpreadPlacement;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +20,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.HolderSet;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
@@ -28,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.test;
@@ -38,6 +44,7 @@ public class KingdomGameTests {
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("road_style_comes_from_data", FLOOR, 20, KingdomGameTests::roadStyleFromData));
+        tests.add(test("road_profile_from_data", FLOOR, 20, KingdomGameTests::roadProfileFromData));
         tests.add(test("road_junctions_read_as_one", FLOOR, 20, KingdomGameTests::roadJunctions));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
         return tests;
@@ -45,7 +52,7 @@ public class KingdomGameTests {
 
     private static void roadStyleFromData(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        RoadStyle style = new RoadStyle(8, 10, 14, 3, 1, 0, false, false);
+        RoadSet style = roads("{\"plaza\": {\"grid\": {\"spacing\": 0}, \"statues\": false}, \"lamp_post_height\": 3}");
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
         BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
@@ -53,7 +60,7 @@ public class KingdomGameTests {
                 new int[]{lamp.getX(), lamp.getZ()}, Constants.MOD_ID + ":gametest/no_palette", style);
         CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
-        helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "road style didn't survive a save");
+        helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "roads didn't survive a save");
         loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_PARAPET.get(), new BlockPos(3, 5, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_LANTERN.get(), new BlockPos(3, 6, 3));
@@ -61,6 +68,30 @@ public class KingdomGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));
         helper.forEveryBlockInStructure(pos -> helper.assertBlockNotPresent(VaelithBlocks.PLACEHOLDER_STATUE.get(), pos));
+        helper.succeed();
+    }
+
+    private static RoadSet roads(String json) {
+        return RoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
+    }
+
+    private static void roadProfileFromData(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<Block> profile = List.of(
+                VaelithBlocks.PLACEHOLDER_TRIM.get(), Blocks.POLISHED_BLACKSTONE, VaelithBlocks.PLACEHOLDER_FLOOR.get(),
+                VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), VaelithBlocks.PLACEHOLDER_FLOOR.get(), Blocks.POLISHED_BLACKSTONE,
+                VaelithBlocks.PLACEHOLDER_TRIM.get());
+        String ids = profile.stream().map(b -> "\"" + BuiltInRegistries.BLOCK.getKey(b) + "\"").collect(Collectors.joining(","));
+        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
+        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 2, min.getZ() + 6);
+        KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0],
+                Constants.MOD_ID + ":gametest/no_palette", roads("{\"avenue\": {\"profile\": [" + ids + "]}}"));
+        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 6; z++) {
+                helper.assertBlockPresent(profile.get(z), new BlockPos(x, 1, z));
+            }
+        }
         helper.succeed();
     }
 
@@ -83,7 +114,7 @@ public class KingdomGameTests {
             int[] r = rects[i];
             BoundingBox box = new BoundingBox(min.getX() + r[0], y, min.getZ() + r[1], min.getX() + r[2], y + 2, min.getZ() + r[3]);
             KingdomRoadPiece piece = new KingdomRoadPiece(kinds[i], alongX[i], box, y + 1, new int[0], Constants.MOD_ID + ":gametest/no_palette",
-                    RoadStyle.DEFAULT, cross.stream().mapToInt(Integer::intValue).toArray());
+                    RoadSet.DEFAULT, cross.stream().mapToInt(Integer::intValue).toArray());
             CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
             KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
             helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "road junctions didn't survive a save");
