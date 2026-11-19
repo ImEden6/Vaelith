@@ -29,6 +29,7 @@
     "min_inclusive": 3,
     "max_inclusive": 4
   },
+  "biome": "vaelith:dominion_kingdom",
   "landmark": "vaelith:kingdom/palace",
   "districts": [
     {

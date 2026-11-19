@@ -29,6 +29,7 @@
     "min_inclusive": 2,
     "max_inclusive": 4
   },
+  "biome": "vaelith:celestial_kingdom",
   "landmark": "vaelith:kingdom/landmark_citadel",
   "districts": [
     {

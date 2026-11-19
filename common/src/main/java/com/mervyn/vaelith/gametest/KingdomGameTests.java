@@ -2,6 +2,8 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
@@ -11,6 +13,8 @@ import com.mervyn.vaelith.worldgen.SpreadPlacement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -20,6 +24,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -52,6 +58,8 @@ public class KingdomGameTests {
         tests.add(test("junction_rule_paint", FLOOR, 20, KingdomGameTests::junctionRulePaint));
         tests.add(test("junction_template_used", FLOOR, 20, KingdomGameTests::junctionTemplate));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
+        tests.add(test("kingdom_biomes_are_tagged_and_bare", FLOOR, 20, KingdomGameTests::kingdomBiomes));
+        tests.add(test("cavern_stamps_its_biome", FLOOR, 20, KingdomGameTests::cavernStampsBiome));
         return tests;
     }
 
@@ -173,6 +181,38 @@ public class KingdomGameTests {
         StructurePiece loaded = piece.getType().load(context, saved);
         helper.assertTrue(loaded.createTag(context).equals(saved), piece.getType() + " didn't survive a save");
         loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), area, new ChunkPos(min), min);
+    }
+
+    private static void kingdomBiomes(GameTestHelper helper) {
+        var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        TagKey<Biome> underground = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_underground"));
+        TagKey<Biome> shrine = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "has_structure/shrine"));
+        for (String name : List.of("dominion_kingdom", "celestial_kingdom")) {
+            var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
+            helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
+            helper.assertTrue(biome.is(underground), name + " isn't in c:is_underground");
+            helper.assertFalse(biome.is(shrine), name + " lets shrines start inside it");
+            helper.assertTrue(biome.value().getGenerationSettings().features().stream().allMatch(set -> set.size() == 0), name + " has features");
+        }
+        helper.succeed();
+    }
+
+    private static void cavernStampsBiome(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos min = helper.absolutePos(new BlockPos(3, 1, 3));
+        ResourceLocation biome = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom");
+        KingdomCavernPiece piece = new KingdomCavernPiece(min.getX(), min.getY(), min.getZ(), new KingdomCavern(4, 4, 12, 8, 1),
+                new int[0], new int[0], NO_PALETTE, biome);
+        paintReloaded(helper, piece, new BoundingBox(min), min);
+        int away = (min.getX() & 15) < 8 ? 8 : -8;
+        helper.assertTrue(biomeAt(level, min.above(2)).is(biome), "inside the footprint is " + biomeAt(level, min.above(2)));
+        helper.assertFalse(biomeAt(level, min.offset(away, 2, 0)).is(biome), "stamped outside the footprint");
+        helper.assertFalse(biomeAt(level, min.above(32)).is(biome), "stamped above the cavern");
+        helper.succeed();
+    }
+
+    private static Holder<Biome> biomeAt(ServerLevel level, BlockPos pos) {
+        return level.getNoiseBiome(QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()), QuartPos.fromBlock(pos.getZ()));
     }
 
     private static void oneKingdomPerType(GameTestHelper helper) {

@@ -4,18 +4,25 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -35,8 +42,10 @@ public class KingdomCavernPiece extends StructurePiece {
     private final int[] pillars;
     private final int[] lamps;
     private final String palette;
+    private final ResourceLocation biome;
 
-    public KingdomCavernPiece(int centerX, int floorY, int centerZ, KingdomCavern cavern, int[] pillars, int[] lamps, String palette) {
+    public KingdomCavernPiece(int centerX, int floorY, int centerZ, KingdomCavern cavern, int[] pillars, int[] lamps, String palette,
+                              ResourceLocation biome) {
         super(VaelithStructures.KINGDOM_CAVERN.get(), 0, box(centerX, floorY, centerZ, cavern));
         this.centerX = centerX;
         this.centerZ = centerZ;
@@ -45,6 +54,7 @@ public class KingdomCavernPiece extends StructurePiece {
         this.pillars = pillars;
         this.lamps = lamps;
         this.palette = palette;
+        this.biome = biome;
     }
 
     public KingdomCavernPiece(CompoundTag tag) {
@@ -56,6 +66,7 @@ public class KingdomCavernPiece extends StructurePiece {
         this.pillars = tag.getIntArray("Pillars");
         this.lamps = tag.getIntArray("Lamps");
         this.palette = tag.getString("Palette");
+        this.biome = tag.contains("Biome") ? ResourceLocation.parse(tag.getString("Biome")) : null;
     }
 
     private static BoundingBox box(int cx, int fy, int cz, KingdomCavern cavern) {
@@ -99,6 +110,9 @@ public class KingdomCavernPiece extends StructurePiece {
         tag.putIntArray("Pillars", pillars);
         tag.putIntArray("Lamps", lamps);
         tag.putString("Palette", palette);
+        if (biome != null) {
+            tag.putString("Biome", biome.toString());
+        }
     }
 
     @Override
@@ -133,6 +147,23 @@ public class KingdomCavernPiece extends StructurePiece {
         }
         sweepSpill(level, pos, chunkPos, bottom);
         hangLamps(level, box, pos);
+        if (biome != null) {
+            stampBiome(level, chunkPos);
+        }
+    }
+
+    private void stampBiome(WorldGenLevel level, ChunkPos chunkPos) {
+        Holder<Biome> stamped = level.registryAccess().registryOrThrow(Registries.BIOME)
+                .getHolderOrThrow(ResourceKey.create(Registries.BIOME, biome));
+        ChunkAccess chunk = level.getChunk(chunkPos.x, chunkPos.z);
+        chunk.fillBiomesFromNoise((x, y, z, sampler) -> {
+            int dx = QuartPos.toBlock(x) + 2 - centerX;
+            int dz = QuartPos.toBlock(z) + 2 - centerZ;
+            int h = QuartPos.toBlock(y) + 2 - floorY;
+            return cavern.inside(dx, dz) && h >= cavern.floor(dx, dz) - 4 && h <= cavern.ceiling(dx, dz) + KingdomCavern.SHELL
+                    ? stamped
+                    : chunk.getNoiseBiome(x, y, z);
+        }, level.getLevel().getChunkSource().randomState().sampler());
     }
 
     private void sweepSpill(WorldGenLevel level, BlockPos.MutableBlockPos pos, ChunkPos chunk, int bottom) {

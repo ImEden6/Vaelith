@@ -21,11 +21,13 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
@@ -77,7 +79,8 @@ public class KingdomStructure extends Structure {
             IntProvider.codec(2, 4).fieldOf("district_count").forGetter(s -> s.districtCount),
             ResourceLocation.CODEC.fieldOf("landmark").forGetter(s -> s.landmark),
             ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(s -> s.districts),
-            RoadSet.CODEC.optionalFieldOf("roads", RoadSet.DEFAULT).forGetter(s -> s.roads)
+            RoadSet.CODEC.optionalFieldOf("roads", RoadSet.DEFAULT).forGetter(s -> s.roads),
+            Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome)
     ).apply(i, KingdomStructure::new)).validate(s -> s.roads.blocks()
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
@@ -92,6 +95,7 @@ public class KingdomStructure extends Structure {
     private final ResourceLocation landmark;
     private final List<DistrictEntry> districts;
     private final RoadSet roads;
+    private final Optional<Holder<Biome>> biome;
 
     public KingdomStructure(
             StructureSettings settings,
@@ -102,7 +106,8 @@ public class KingdomStructure extends Structure {
             IntProvider districtCount,
             ResourceLocation landmark,
             List<DistrictEntry> districts,
-            RoadSet roads
+            RoadSet roads,
+            Optional<Holder<Biome>> biome
     ) {
         super(settings);
         this.palette = palette;
@@ -113,6 +118,7 @@ public class KingdomStructure extends Structure {
         this.landmark = landmark;
         this.districts = districts;
         this.roads = roads;
+        this.biome = biome;
     }
 
     public record Plan(KingdomLayout layout, List<ResourceLocation> templates, BlockPos center) {
@@ -250,7 +256,8 @@ public class KingdomStructure extends Structure {
             lamps[i * 2] = layout.ceilingLamps().get(i).x();
             lamps[i * 2 + 1] = layout.ceilingLamps().get(i).z();
         }
-        builder.addPiece(new KingdomCavernPiece(c.getX(), c.getY(), c.getZ(), layout.cavern(), pillars, lamps, paletteId));
+        ResourceLocation biomeId = biome.flatMap(Holder::unwrapKey).map(ResourceKey::location).orElse(null);
+        builder.addPiece(new KingdomCavernPiece(c.getX(), c.getY(), c.getZ(), layout.cavern(), pillars, lamps, paletteId, biomeId));
 
         List<BoundingBox> roadBoxes = layout.roads().stream().map(r -> box(c, r.rect(), 1 + roads.lampPostHeight())).toList();
         for (Road r : layout.roads()) {
