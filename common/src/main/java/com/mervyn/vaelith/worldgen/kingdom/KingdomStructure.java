@@ -40,8 +40,10 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProc
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 public class KingdomStructure extends Structure {
@@ -265,12 +267,18 @@ public class KingdomStructure extends Structure {
                     .toArray();
             builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), roadBoxes.get(r.id()), c.getY(), roadLamps, paletteId, roads, junctions));
         }
+        StructureTemplateManager manager = context.structureTemplateManager();
+        Set<ResourceLocation> wrongSize = new HashSet<>();
         for (Junction j : layout.junctions()) {
-            builder.addPiece(new KingdomJunctionPiece(j.type(), j.turns(), box(c, j.rect(), 2), c.getY(), paletteId, roads,
-                    roadBoxes.get(j.through()), roadBoxes.get(j.branch())));
+            KingdomJunctionPiece piece = new KingdomJunctionPiece(manager, j.type(), j.turns(), box(c, j.rect(), 2), c.getY(),
+                    paletteId, roads, roadBoxes.get(j.through()), roadBoxes.get(j.branch()));
+            ResourceLocation wanted = roads.junctions().get(j.type());
+            if (piece.missedTemplate() && wrongSize.add(wanted)) {
+                Constants.LOG.warn("kingdom junction template {} is not the size of a {} {}, painting by rule", wanted, j.type().getSerializedName(), j.rect());
+            }
+            builder.addPiece(piece);
         }
 
-        StructureTemplateManager manager = context.structureTemplateManager();
         addBuilding(builder, context, plan, layout.landmark(), "landmark", paletteId, manager);
         for (Lot lot : layout.lots()) {
             addBuilding(builder, context, plan, lot, layout.districts().get(lot.district()).label(), paletteId, manager);

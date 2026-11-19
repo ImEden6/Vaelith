@@ -1,7 +1,11 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mojang.serialization.Codec;
+import net.minecraft.util.StringRepresentable;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public record KingdomLayout(
         KingdomCavern cavern,
@@ -17,7 +21,16 @@ public record KingdomLayout(
 
     public enum RoadKind { PLAZA, AVENUE, STREET }
 
-    public enum JunctionType { PLAZA_MOUTH, AVENUE_TEE, STREET_TEE, STREET_CROSS }
+    public enum JunctionType implements StringRepresentable {
+        PLAZA_MOUTH, AVENUE_TEE, STREET_TEE, STREET_CROSS;
+
+        static final Codec<JunctionType> CODEC = StringRepresentable.fromEnum(JunctionType::values);
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
 
     public record Point(int x, int z) {
     }

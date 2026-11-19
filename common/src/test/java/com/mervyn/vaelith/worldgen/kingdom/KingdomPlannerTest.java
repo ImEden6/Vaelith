@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -130,7 +131,7 @@ class KingdomPlannerTest {
     }
 
     private static RoadSet widths(int avenue, int street) {
-        return new RoadSet(RoadSet.Plaza.DEFAULT, strip(avenue, 10), strip(street, 14), 2);
+        return new RoadSet(RoadSet.Plaza.DEFAULT, strip(avenue, 10), strip(street, 14), 2, Map.of());
     }
 
     private static RoadSet.Strip strip(int width, int lampSpacing) {

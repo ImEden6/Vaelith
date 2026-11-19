@@ -3,6 +3,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -12,10 +13,12 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 public class KingdomJunctionPiece extends StructurePiece {
 
@@ -26,9 +29,10 @@ public class KingdomJunctionPiece extends StructurePiece {
     private final RoadSet roads;
     private final BoundingBox through;
     private final BoundingBox branch;
+    private final ResourceLocation template;
 
-    public KingdomJunctionPiece(JunctionType type, int turns, BoundingBox box, int floorY, String palette, RoadSet roads,
-                                BoundingBox through, BoundingBox branch) {
+    public KingdomJunctionPiece(StructureTemplateManager templates, JunctionType type, int turns, BoundingBox box, int floorY,
+                                String palette, RoadSet roads, BoundingBox through, BoundingBox branch) {
         super(VaelithStructures.KINGDOM_JUNCTION.get(), 1, box);
         this.type = type;
         this.turns = turns;
@@ -37,6 +41,8 @@ public class KingdomJunctionPiece extends StructurePiece {
         this.roads = roads;
         this.through = through;
         this.branch = branch;
+        ResourceLocation wanted = roads.junctions().get(type);
+        this.template = wanted != null && fits(templates, wanted) ? wanted : null;
     }
 
     public KingdomJunctionPiece(CompoundTag tag) {
@@ -48,6 +54,16 @@ public class KingdomJunctionPiece extends StructurePiece {
         this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
         this.through = BoundingBox.CODEC.parse(NbtOps.INSTANCE, tag.get("Through")).getOrThrow();
         this.branch = BoundingBox.CODEC.parse(NbtOps.INSTANCE, tag.get("Branch")).getOrThrow();
+        this.template = tag.contains("Template") ? ResourceLocation.parse(tag.getString("Template")) : null;
+    }
+
+    private boolean fits(StructureTemplateManager templates, ResourceLocation id) {
+        Vec3i size = templates.getOrCreate(id).getSize(KingdomStructure.rotation(turns));
+        return size.getX() == boundingBox.getXSpan() && size.getZ() == boundingBox.getZSpan();
+    }
+
+    boolean missedTemplate() {
+        return template == null && roads.junctions().containsKey(type);
     }
 
     @Override
@@ -59,6 +75,9 @@ public class KingdomJunctionPiece extends StructurePiece {
         tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
         tag.put("Through", BoundingBox.CODEC.encodeStart(NbtOps.INSTANCE, through).getOrThrow());
         tag.put("Branch", BoundingBox.CODEC.encodeStart(NbtOps.INSTANCE, branch).getOrThrow());
+        if (template != null) {
+            tag.putString("Template", template.toString());
+        }
     }
 
     @Override
@@ -75,13 +94,22 @@ public class KingdomJunctionPiece extends StructurePiece {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = Math.max(box.minX(), boundingBox.minX()); x <= Math.min(box.maxX(), boundingBox.maxX()); x++) {
             for (int z = Math.max(box.minZ(), boundingBox.minZ()); z <= Math.min(box.maxZ(), boundingBox.maxZ()); z++) {
-                paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)).defaultBlockState());
+                if (template == null) {
+                    paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)).defaultBlockState());
+                }
                 for (int y = floorY; y <= floorY + 2; y++) {
                     if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
                         level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
                     }
                 }
             }
+        }
+        if (template != null) {
+            StructureTemplateManager templates = level.getLevel().getStructureManager();
+            Rotation rotation = KingdomStructure.rotation(turns);
+            BlockPos at = KingdomBuildingPiece.anchor(templates, template, rotation, boundingBox.minX(), floorY - 1, boundingBox.minZ());
+            templates.getOrCreate(template).placeInWorld(level, at, at,
+                    KingdomBuildingPiece.settings(level.registryAccess(), rotation, palette).setBoundingBox(box), random, 2);
         }
     }
 

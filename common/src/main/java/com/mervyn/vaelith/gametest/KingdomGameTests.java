@@ -50,6 +50,7 @@ public class KingdomGameTests {
         tests.add(test("road_style_comes_from_data", FLOOR, 20, KingdomGameTests::roadStyleFromData));
         tests.add(test("road_profile_from_data", FLOOR, 20, KingdomGameTests::roadProfileFromData));
         tests.add(test("junction_rule_paint", FLOOR, 20, KingdomGameTests::junctionRulePaint));
+        tests.add(test("junction_template_used", FLOOR, 20, KingdomGameTests::junctionTemplate));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
         return tests;
     }
@@ -108,12 +109,13 @@ public class KingdomGameTests {
         BoundingBox street = flat(min, 0, 5, 7, 7);
         int[] mouth = {min.getX() + 2, min.getZ() + 4, min.getX() + 4, min.getZ() + 4};
         int[] over = {min.getX() + 2, min.getZ() + 5, min.getX() + 4, min.getZ() + 7};
+        var templates = level.getStructureManager();
         List<StructurePiece> pieces = List.of(
                 new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, mouth),
                 new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, false, branch, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
                 new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, true, street, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
-                new KingdomJunctionPiece(KingdomLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, RoadSet.DEFAULT, avenue, branch),
-                new KingdomJunctionPiece(KingdomLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch));
+                new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, RoadSet.DEFAULT, avenue, branch),
+                new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch));
         for (StructurePiece piece : pieces) {
             paintReloaded(helper, piece, flat(min, 0, 0, 7, 7), min);
         }
@@ -131,12 +133,32 @@ public class KingdomGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(0, 1, 5));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(6, 1, 7));
 
-        paintReloaded(helper, new KingdomJunctionPiece(KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
+        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
                 NO_PALETTE, RoadSet.DEFAULT, flat(min, 0, 0, 7, 7), flat(min, 2, 8, 6, 9)), flat(min, 0, 0, 7, 7), min);
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(2, 1, 7));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 7));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(4, 1, 7));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 7));
+        helper.succeed();
+    }
+
+    private static void junctionTemplate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
+        RoadSet style = roads("{\"junctions\": {\"plaza_mouth\": \"" + Constants.MOD_ID + ":gametest/junction_fixture\"}}");
+        int[][] gold = {{0, 0}, {2, 0}, {4, 2}, {0, 4}};
+        int[][] iron = {{4, 0}, {2, 4}, {0, 2}, {0, 0}};
+        for (int turns = 0; turns < 4; turns++) {
+            BoundingBox box = turns % 2 == 0 ? flat(min, 0, 0, 4, 2) : flat(min, 0, 0, 2, 4);
+            paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, turns, box,
+                    min.getY() + 1, NO_PALETTE, style, flat(min, 0, 0, 7, 7), flat(min, 0, 6, 4, 7)), flat(min, 0, 0, 7, 7), min);
+            helper.assertBlockPresent(Blocks.GOLD_BLOCK, new BlockPos(gold[turns][0], 1, gold[turns][1]));
+            helper.assertBlockPresent(Blocks.IRON_BLOCK, new BlockPos(iron[turns][0], 1, iron[turns][1]));
+        }
+        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 0, 0, 4, 3),
+                min.getY() + 1, NO_PALETTE, style, flat(min, 0, 0, 7, 7), flat(min, 0, 6, 4, 7)), flat(min, 0, 0, 7, 7), min);
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 0));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(4, 1, 0));
         helper.succeed();
     }
 

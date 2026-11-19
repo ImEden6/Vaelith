@@ -1,16 +1,18 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeight) {
+public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeight, Map<JunctionType, ResourceLocation> junctions) {
 
     public record Grid(ResourceLocation block, int spacing) {
 
@@ -74,13 +76,14 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
     public static final int WIDEST_AVENUE = 15;
     public static final int WIDEST_STREET = 9;
 
-    public static final RoadSet DEFAULT = new RoadSet(Plaza.DEFAULT, Strip.AVENUE, Strip.STREET, 2);
+    public static final RoadSet DEFAULT = new RoadSet(Plaza.DEFAULT, Strip.AVENUE, Strip.STREET, 2, Map.of());
 
     public static final Codec<RoadSet> CODEC = RecordCodecBuilder.create(i -> i.group(
             Plaza.CODEC.optionalFieldOf("plaza", Plaza.DEFAULT).forGetter(RoadSet::plaza),
             Strip.codec(Strip.AVENUE, WIDEST_AVENUE).optionalFieldOf("avenue", Strip.AVENUE).forGetter(RoadSet::avenue),
             Strip.codec(Strip.STREET, WIDEST_STREET).optionalFieldOf("street", Strip.STREET).forGetter(RoadSet::street),
-            Codec.intRange(0, 4).optionalFieldOf("lamp_post_height", 2).forGetter(RoadSet::lampPostHeight)
+            Codec.intRange(0, 4).optionalFieldOf("lamp_post_height", 2).forGetter(RoadSet::lampPostHeight),
+            Codec.unboundedMap(JunctionType.CODEC, ResourceLocation.CODEC).optionalFieldOf("junctions", Map.of()).forGetter(RoadSet::junctions)
     ).apply(i, RoadSet::new));
 
     public Stream<ResourceLocation> blocks() {

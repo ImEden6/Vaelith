@@ -67,8 +67,14 @@ class RoadSetTest {
     }
 
     @Test
+    void unknownJunctionTypesAreRejected() {
+        assertTrue(read("{\"junctions\": {\"roundabout\": \"a:b\"}}").error().isPresent());
+        assertEquals(1, read("{\"junctions\": {\"avenue_tee\": \"a:b\"}}").getOrThrow().junctions().size());
+    }
+
+    @Test
     void roundTrips() {
-        RoadSet roads = read(avenue("minecraft:stone", "minecraft:dirt", "minecraft:stone")).getOrThrow();
+        RoadSet roads = read("{\"avenue\": {\"profile\": [\"stone\", \"dirt\", \"stone\"]}, \"junctions\": {\"plaza_mouth\": \"a:b\"}}").getOrThrow();
         var saved = RoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow();
         assertEquals(roads, RoadSet.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
     }
