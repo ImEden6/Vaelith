@@ -1,6 +1,8 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.District;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
@@ -24,6 +26,7 @@ final class KingdomRoads {
     private final int avenueHalf;
     private final int streetHalf;
     private final List<Road> roads = new ArrayList<>();
+    private final List<Junction> junctions = new ArrayList<>();
 
     private KingdomRoads(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half) {
         this.random = random;
@@ -35,13 +38,22 @@ final class KingdomRoads {
         this.streetHalf = input.roads().street().half();
     }
 
-    static List<Road> lay(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half, List<District> districts, int[] owner) {
+    List<Road> roads() {
+        return roads;
+    }
+
+    List<Junction> junctions() {
+        return junctions;
+    }
+
+    static KingdomRoads lay(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half, List<District> districts, int[] owner) {
         KingdomRoads network = new KingdomRoads(random, input, cavern, half);
         network.roads.add(new Road(0, RoadKind.PLAZA, network.plaza, true, -1, List.of()));
         network.layAvenues();
         network.layStreets(districts, owner);
+        network.joinRoads();
         network.lightRoads();
-        return network.roads;
+        return network;
     }
 
     private void layAvenues() {
@@ -124,6 +136,75 @@ final class KingdomRoads {
         roads.add(new Road(roads.size(), RoadKind.STREET, rect, alongX, district, List.of()));
     }
 
+    private void joinRoads() {
+        for (int i = 0; i < roads.size(); i++) {
+            for (int j = i + 1; j < roads.size(); j++) {
+                Road a = roads.get(i);
+                Road b = roads.get(j);
+                if (a.rect().intersects(b.rect())) {
+                    overlap(a, b);
+                } else {
+                    runInto(a, b);
+                    runInto(b, a);
+                }
+            }
+        }
+    }
+
+    private void overlap(Road a, Road b) {
+        Rect r = new Rect(
+                Math.max(a.rect().minX(), b.rect().minX()), Math.max(a.rect().minZ(), b.rect().minZ()),
+                Math.min(a.rect().maxX(), b.rect().maxX()), Math.min(a.rect().maxZ(), b.rect().maxZ()));
+        boolean aRuns = runsPast(a, r);
+        boolean bRuns = runsPast(b, r);
+        if (aRuns && bRuns) {
+            junctions.add(new Junction(r, JunctionType.STREET_CROSS, a.alongX() ? 0 : 1, a.id(), b.id()));
+            return;
+        }
+        Road through = bRuns ? b : a;
+        Road branch = bRuns ? a : b;
+        int turns = branch.alongX()
+                ? (branch.rect().maxX() > r.maxX() ? 3 : 1)
+                : (branch.rect().maxZ() > r.maxZ() ? 0 : 2);
+        junctions.add(new Junction(r, JunctionType.STREET_TEE, turns, through.id(), branch.id()));
+    }
+
+    private static boolean runsPast(Road road, Rect r) {
+        return road.alongX()
+                ? road.rect().minX() < r.minX() && road.rect().maxX() > r.maxX()
+                : road.rect().minZ() < r.minZ() && road.rect().maxZ() > r.maxZ();
+    }
+
+    private void runInto(Road through, Road branch) {
+        boolean plazaThrough = through.kind() == RoadKind.PLAZA;
+        if (branch.kind() == RoadKind.PLAZA || !plazaThrough && through.alongX() == branch.alongX()) {
+            return;
+        }
+        Rect t = through.rect();
+        Rect b = branch.rect();
+        boolean alongX = branch.alongX();
+        boolean after = alongX ? b.minX() == t.maxX() + 1 : b.minZ() == t.maxZ() + 1;
+        boolean before = alongX ? b.maxX() == t.minX() - 1 : b.maxZ() == t.minZ() - 1;
+        int lo = alongX ? Math.max(t.minZ(), b.minZ()) : Math.max(t.minX(), b.minX());
+        int hi = alongX ? Math.min(t.maxZ(), b.maxZ()) : Math.min(t.maxX(), b.maxX());
+        if (!after && !before || lo > hi) {
+            return;
+        }
+        int depth = plazaThrough ? input.roads().plaza().borderWidth() : 1;
+        int near = alongX
+                ? (after ? t.maxX() - depth + 1 : t.minX())
+                : (after ? t.maxZ() - depth + 1 : t.minZ());
+        int far = near + depth - 1;
+        Rect rect = alongX ? new Rect(near, lo, far, hi) : new Rect(lo, near, hi, far);
+        int turns = alongX ? (after ? 3 : 1) : (after ? 0 : 2);
+        JunctionType type = switch (through.kind()) {
+            case PLAZA -> JunctionType.PLAZA_MOUTH;
+            case AVENUE -> JunctionType.AVENUE_TEE;
+            case STREET -> JunctionType.STREET_TEE;
+        };
+        junctions.add(new Junction(rect, type, turns, through.id(), branch.id()));
+    }
+
     private void lightRoads() {
         for (int i = 0; i < roads.size(); i++) {
             Road r = roads.get(i);
@@ -164,6 +245,11 @@ final class KingdomRoads {
     private void addLamp(List<Point> lamps, Road self, int x, int z) {
         for (Road o : roads) {
             if (o != self && o.rect().inflate(1).contains(x, z)) {
+                return;
+            }
+        }
+        for (Junction j : junctions) {
+            if (j.rect().inflate(1).contains(x, z)) {
                 return;
             }
         }

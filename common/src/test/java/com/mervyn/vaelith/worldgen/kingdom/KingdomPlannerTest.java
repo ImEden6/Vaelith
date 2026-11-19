@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
@@ -192,23 +194,67 @@ class KingdomPlannerTest {
     }
 
     @Test
-    void noLampStandsInAJunction() {
-        int crossings = 0;
+    void everyMeetingGetsOneJunction() {
+        Set<JunctionType> seen = new HashSet<>();
         for (long seed = 0; seed < 100; seed++) {
-            KingdomLayout layout = plan(seed);
-            for (Road r : layout.roads()) {
-                for (Road o : layout.roads()) {
-                    if (o == r || !r.rect().inflate(1).intersects(o.rect())) {
-                        continue;
-                    }
-                    crossings++;
-                    for (KingdomLayout.Point p : r.lamps()) {
-                        assertFalse(o.rect().inflate(1).contains(p.x(), p.z()), "seed " + seed + " " + r.label() + " lamp at " + p + " stands in " + o.label());
-                    }
+            seen.addAll(checkJunctions(plan(seed), "seed " + seed));
+            checkJunctions(plan(seed, widths(RoadSet.WIDEST_AVENUE, RoadSet.WIDEST_STREET)), "wide seed " + seed);
+        }
+        assertEquals(Set.of(JunctionType.values()), seen);
+    }
+
+    private static Set<JunctionType> checkJunctions(KingdomLayout layout, String ctx) {
+        Set<JunctionType> seen = new HashSet<>();
+        int meetings = 0;
+        for (Road a : layout.roads()) {
+            for (Road b : layout.roads()) {
+                if (a.id() >= b.id() || !meet(a, b)) {
+                    continue;
+                }
+                meetings++;
+                List<Junction> at = layout.junctions().stream()
+                        .filter(j -> j.through() == a.id() && j.branch() == b.id() || j.through() == b.id() && j.branch() == a.id())
+                        .toList();
+                assertEquals(1, at.size(), ctx + " " + a.label() + " meets " + b.label());
+                Junction j = at.getFirst();
+                Road through = j.through() == a.id() ? a : b;
+                Road branch = through == a ? b : a;
+                assertTrue(through.kind().ordinal() <= branch.kind().ordinal(), ctx + " " + j);
+                JunctionType expected = switch (through.kind()) {
+                    case PLAZA -> JunctionType.PLAZA_MOUTH;
+                    case AVENUE -> JunctionType.AVENUE_TEE;
+                    case STREET -> j.type() == JunctionType.STREET_CROSS ? JunctionType.STREET_CROSS : JunctionType.STREET_TEE;
+                };
+                assertEquals(expected, j.type(), ctx + " " + j);
+                assertTrue(through.rect().contains(j.rect().minX(), j.rect().minZ())
+                        && through.rect().contains(j.rect().maxX(), j.rect().maxZ()), ctx + " " + j + " leaves " + through.label());
+                seen.add(j.type());
+            }
+        }
+        assertEquals(meetings, layout.junctions().size(), ctx);
+        for (Road r : layout.roads()) {
+            for (KingdomLayout.Point p : r.lamps()) {
+                for (Junction j : layout.junctions()) {
+                    assertFalse(j.rect().inflate(1).contains(p.x(), p.z()), ctx + " " + r.label() + " lamp at " + p + " stands in " + j);
                 }
             }
         }
-        assertTrue(crossings > 0, "no junctions to check");
+        return seen;
+    }
+
+    private static boolean meet(Road a, Road b) {
+        return a.rect().intersects(b.rect()) || runsInto(a, b) || runsInto(b, a);
+    }
+
+    private static boolean runsInto(Road road, Road side) {
+        if (road.kind() == RoadKind.PLAZA) {
+            return false;
+        }
+        Rect r = road.rect();
+        Rect longer = road.alongX()
+                ? new Rect(r.minX() - 1, r.minZ(), r.maxX() + 1, r.maxZ())
+                : new Rect(r.minX(), r.minZ() - 1, r.maxX(), r.maxZ() + 1);
+        return longer.intersects(side.rect());
     }
 
     @Test

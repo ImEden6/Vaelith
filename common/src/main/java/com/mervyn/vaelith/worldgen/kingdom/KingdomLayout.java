@@ -8,6 +8,7 @@ public record KingdomLayout(
         Rect plaza,
         Lot landmark,
         List<Road> roads,
+        List<Junction> junctions,
         List<District> districts,
         List<Lot> lots,
         List<Pillar> pillars,
@@ -15,6 +16,8 @@ public record KingdomLayout(
 ) {
 
     public enum RoadKind { PLAZA, AVENUE, STREET }
+
+    public enum JunctionType { PLAZA_MOUTH, AVENUE_TEE, STREET_TEE, STREET_CROSS }
 
     public record Point(int x, int z) {
     }
@@ -62,6 +65,9 @@ public record KingdomLayout(
                 case STREET -> "street#" + id;
             };
         }
+    }
+
+    public record Junction(Rect rect, JunctionType type, int turns, int through, int branch) {
     }
 
     public record District(int index, String name, int spec, int quadrants) {
@@ -112,6 +118,7 @@ public record KingdomLayout(
         sb.append("plaza ").append(plaza).append(" landmark ").append(name(templateNames, landmark.template()))
                 .append(' ').append(landmark.rect()).append(" door=").append(landmark.doorFacing()).append('\n');
         sb.append("districts ").append(districts.size()).append(" roads ").append(roads.size())
+                .append(" junctions ").append(junctions.size())
                 .append(" lots ").append(lots.size()).append(" pillars ").append(pillars.size())
                 .append(" ceiling_lamps ").append(ceilingLamps.size()).append('\n');
         for (District d : districts) {
@@ -140,6 +147,10 @@ public record KingdomLayout(
                     .append(districtLabel(l.district())).append(' ')
                     .append(name(templateNames, l.template())).append(' ').append(l.rect())
                     .append(" door=").append(l.doorFacing()).append('\n');
+        }
+        for (Junction j : junctions) {
+            sb.append("  ").append(roadLabel(j.branch())).append(" -> ").append(roadLabel(j.through())).append(' ')
+                    .append(j.type()).append(' ').append(j.rect()).append(" turns=").append(j.turns()).append('\n');
         }
         for (Pillar p : pillars) {
             sb.append("  pillar ").append(p.x()).append(',').append(p.z()).append(" r=").append(p.radius()).append('\n');

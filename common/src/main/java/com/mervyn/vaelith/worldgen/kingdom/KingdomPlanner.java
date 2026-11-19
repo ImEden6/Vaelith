@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.District;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Pillar;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
@@ -39,6 +40,7 @@ public final class KingdomPlanner {
     private final Input input;
     private KingdomCavern cavern;
     private List<Road> roads;
+    private List<Junction> junctions;
     private final List<District> districts = new ArrayList<>();
     private final int[] owner = new int[4];
     private final List<Lot> lots = new ArrayList<>();
@@ -73,7 +75,9 @@ public final class KingdomPlanner {
         Lot landmark = new Lot(-1, hall.id(), Rect.centered(0, 0, hallX, hallZ), turns, hall.sizeY(), 0);
 
         assignDistricts();
-        roads = KingdomRoads.lay(random, input, cavern, half, districts, owner);
+        KingdomRoads network = KingdomRoads.lay(random, input, cavern, half, districts, owner);
+        roads = network.roads();
+        junctions = network.junctions();
         placeLots(landmark);
         placePillars(landmark);
 
@@ -93,7 +97,7 @@ public final class KingdomPlanner {
         }
 
         return new KingdomLayout(
-                cavern, plaza, landmark, List.copyOf(roads), List.copyOf(districts),
+                cavern, plaza, landmark, List.copyOf(roads), List.copyOf(junctions), List.copyOf(districts),
                 List.copyOf(lots), List.copyOf(pillars), List.copyOf(ceilingLamps)
         );
     }
