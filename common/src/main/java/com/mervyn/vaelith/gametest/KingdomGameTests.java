@@ -2,6 +2,7 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
@@ -15,6 +16,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -41,6 +43,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -187,12 +190,16 @@ public class KingdomGameTests {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         TagKey<Biome> underground = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_underground"));
         TagKey<Biome> shrine = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "has_structure/shrine"));
-        for (String name : List.of("dominion_kingdom", "celestial_kingdom")) {
+        for (var entry : Map.of("dominion_kingdom", VaelithParticles.EMBER, "celestial_kingdom", VaelithParticles.MOTE).entrySet()) {
+            String name = entry.getKey();
             var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
             helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
             helper.assertTrue(biome.is(underground), name + " isn't in c:is_underground");
             helper.assertFalse(biome.is(shrine), name + " lets shrines start inside it");
             helper.assertTrue(biome.value().getGenerationSettings().features().stream().allMatch(set -> set.size() == 0), name + " has features");
+            SimpleParticleType particle = entry.getValue().get();
+            helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.getKey(particle) != null, name + " particle isn't registered");
+            helper.assertTrue(biome.value().getAmbientParticle().filter(p -> p.getOptions() == particle).isPresent(), name + " doesn't drift its particle");
         }
         helper.succeed();
     }

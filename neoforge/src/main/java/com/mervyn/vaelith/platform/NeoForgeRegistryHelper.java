@@ -2,6 +2,8 @@ package com.mervyn.vaelith.platform;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.platform.services.IRegistryHelper;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
@@ -34,6 +36,8 @@ public class NeoForgeRegistryHelper implements IRegistryHelper {
     private static final DeferredRegister<StructurePieceType> STRUCTURE_PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, Constants.MOD_ID);
     private static final DeferredRegister<StructurePlacementType<?>> STRUCTURE_PLACEMENTS = DeferredRegister.create(Registries.STRUCTURE_PLACEMENT, Constants.MOD_ID);
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Constants.MOD_ID);
+
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, Constants.MOD_ID);
 
     @Override
     public <T extends Block> Supplier<T> registerBlock(String name, Supplier<T> block) {
@@ -92,6 +96,11 @@ public class NeoForgeRegistryHelper implements IRegistryHelper {
         return ITEMS.register(name, () -> new DeferredSpawnEggItem(type, background, highlight, new Item.Properties()));
     }
 
+    @Override
+    public Supplier<SimpleParticleType> registerParticle(String name) {
+        return PARTICLES.register(name, () -> new SimpleParticleType(false));
+    }
+
     public static void register(IEventBus eventBus) {
         BLOCKS.register(eventBus);
         ITEMS.register(eventBus);
@@ -101,5 +110,6 @@ public class NeoForgeRegistryHelper implements IRegistryHelper {
         STRUCTURE_PIECES.register(eventBus);
         STRUCTURE_PLACEMENTS.register(eventBus);
         ENTITY_TYPES.register(eventBus);
+        PARTICLES.register(eventBus);
     }
 }

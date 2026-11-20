@@ -3,7 +3,9 @@ package com.mervyn.vaelith.platform;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.platform.services.IRegistryHelper;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -116,6 +118,16 @@ public class FabricRegistryHelper implements IRegistryHelper {
                 BuiltInRegistries.ENTITY_TYPE,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 type.get()
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public Supplier<SimpleParticleType> registerParticle(String name) {
+        SimpleParticleType registered = Registry.register(
+                BuiltInRegistries.PARTICLE_TYPE,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                FabricParticleTypes.simple()
         );
         return () -> registered;
     }

@@ -5,6 +5,7 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithCreativeTabs;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
+import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.registry.VaelithProcessors;
 import com.mervyn.vaelith.registry.VaelithStructures;
 
@@ -14,6 +15,7 @@ public class Vaelith {
         Constants.LOG.info("Initializing {} on {}", Constants.MOD_NAME, Services.PLATFORM.getPlatformName());
         VaelithBlocks.init();
         VaelithEntities.init();
+        VaelithParticles.init();
         VaelithItems.init();
         VaelithProcessors.init();
         VaelithStructures.init();
