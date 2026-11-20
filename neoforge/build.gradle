@@ -3,6 +3,27 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// copied into the client's mods folder, on the run classpath it would also load into the servers and crash them
+configurations {
+    clientMods {
+        transitive = false
+    }
+}
+
+dependencies {
+    compileOnly "maven.modrinth:reactive-music:${reactive_music_version}-neoforge"
+    clientMods "maven.modrinth:reactive-music:${reactive_music_version}-neoforge"
+}
+
+tasks.register('copyClientMods', Copy) {
+    from configurations.clientMods
+    into file('run/mods')
+}
+
+tasks.matching { it.name == 'runClient' }.configureEach {
+    dependsOn 'copyClientMods'
+}
+
 neoForge {
     version = neoforge_version
     // Automatically enable neoforge AccessTransformers if the file exists
@@ -32,6 +53,7 @@ neoForge {
         }
         server {
             server()
+            gameDirectory = file('runs/server')
         }
         gameTestServer {
             type = "gameTestServer"
