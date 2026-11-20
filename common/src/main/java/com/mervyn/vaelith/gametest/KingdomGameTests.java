@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.client.KingdomMusic;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
@@ -62,6 +63,7 @@ public class KingdomGameTests {
         tests.add(test("junction_template_used", FLOOR, 20, KingdomGameTests::junctionTemplate));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
         tests.add(test("kingdom_biomes_are_tagged_and_bare", FLOOR, 20, KingdomGameTests::kingdomBiomes));
+        tests.add(test("kingdom_music_is_bundled", FLOOR, 20, KingdomGameTests::kingdomMusic));
         tests.add(test("cavern_stamps_its_biome", FLOOR, 20, KingdomGameTests::cavernStampsBiome));
         return tests;
     }
@@ -201,6 +203,17 @@ public class KingdomGameTests {
             helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.getKey(particle) != null, name + " particle isn't registered");
             helper.assertTrue(biome.value().getAmbientParticle().filter(p -> p.getOptions() == particle).isPresent(), name + " doesn't drift its particle");
         }
+        helper.succeed();
+    }
+
+    private static void kingdomMusic(GameTestHelper helper) {
+        var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
+        KingdomMusic.TRACKS.forEach((biome, songs) -> {
+            helper.assertTrue(biomes.containsKey(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, biome.replace("_restored", ""))), "no kingdom for " + biome);
+            for (String song : songs) {
+                helper.assertTrue(KingdomMusic.class.getResource("/assets/vaelith/music/" + song + ".mp3") != null, "no track " + song);
+            }
+        });
         helper.succeed();
     }
 
