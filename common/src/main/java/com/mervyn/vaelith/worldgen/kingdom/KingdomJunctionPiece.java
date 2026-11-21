@@ -113,18 +113,21 @@ public class KingdomJunctionPiece extends StructurePiece {
         }
     }
 
-    // the through road runs straight past; its edge line opens where the branch's inner cells come in,
-    // and the branch's own edge columns keep the through road's edge block so the corners stay closed
+    // a plaza mouth keeps the border on the branch's edge columns so the corners stay closed, a tee opens the whole
+    // width of its branch, and a cross closes its four corner cells so the edge lines turn the corner
     private ResourceLocation paving(int x, int z) {
-        boolean overX = (turns & 1) == 0;
-        int across = overX ? x : z;
-        boolean corner = !branch.isInside(x, floorY, z)
-                && (across == (overX ? branch.minX() : branch.minZ()) || across == (overX ? branch.maxX() : branch.maxZ()));
         if (type == JunctionType.PLAZA_MOUTH) {
+            boolean overX = (turns & 1) == 0;
+            int across = overX ? x : z;
+            boolean corner = !branch.isInside(x, floorY, z)
+                    && (across == (overX ? branch.minX() : branch.minZ()) || across == (overX ? branch.maxX() : branch.maxZ()));
             RoadSet.Plaza plaza = roads.plaza();
             return corner ? plaza.border() : plaza.inside(x - through.minX() - through.getXSpan() / 2, z - through.minZ() - through.getZSpan() / 2);
         }
         RoadSet.Strip strip = type == JunctionType.AVENUE_TEE ? roads.avenue() : roads.street();
+        boolean corner = type == JunctionType.STREET_CROSS
+                && (x == boundingBox.minX() || x == boundingBox.maxX())
+                && (z == boundingBox.minZ() || z == boundingBox.maxZ());
         return strip.profile().get(corner ? 0 : 1);
     }
 }

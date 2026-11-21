@@ -135,9 +135,11 @@ public class KingdomGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 4));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 4));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(3, 1, 2));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(2, 1, 4));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 4));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(4, 1, 4));
+        for (int x = 2; x <= 4; x++) {
+            helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, 4));
+        }
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(1, 1, 4));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(5, 1, 4));
         for (int x = 2; x <= 4; x++) {
             for (int z = 5; z <= 7; z++) {
                 helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, z));
@@ -145,6 +147,15 @@ public class KingdomGameTests {
         }
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(0, 1, 5));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(6, 1, 7));
+
+        paintReloaded(helper, new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.STREET_CROSS, 0, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch),
+                flat(min, 0, 0, 7, 7), min);
+        for (int[] corner : new int[][]{{2, 5}, {4, 5}, {2, 7}, {4, 7}}) {
+            helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(corner[0], 1, corner[1]));
+        }
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 5));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 6));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(2, 1, 6));
 
         paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
                 NO_PALETTE, RoadSet.DEFAULT, flat(min, 0, 0, 7, 7), flat(min, 2, 8, 6, 9)), flat(min, 0, 0, 7, 7), min);
