@@ -30,6 +30,11 @@
     "max_inclusive": 4
   },
   "biome": "vaelith:dominion_kingdom",
+  "roads": {
+    "plaza": { "floor": "vaelith:dark_marble_tiles" },
+    "avenue": { "profile": ["vaelith:placeholder_trim", "vaelith:dark_marble_tiles", "vaelith:placeholder_wall_alt", "vaelith:dark_marble_tiles", "vaelith:placeholder_trim"] },
+    "street": { "profile": ["vaelith:placeholder_wall_alt", "vaelith:dark_marble_tiles", "vaelith:placeholder_wall_alt"] }
+  },
   "landmark": "vaelith:kingdom/palace",
   "districts": [
     {

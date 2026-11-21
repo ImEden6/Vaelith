@@ -30,6 +30,11 @@
     "max_inclusive": 4
   },
   "biome": "vaelith:celestial_kingdom",
+  "roads": {
+    "plaza": { "floor": "vaelith:pale_stone_tiles" },
+    "avenue": { "profile": ["vaelith:placeholder_trim", "vaelith:pale_stone_tiles", "vaelith:placeholder_wall_alt", "vaelith:pale_stone_tiles", "vaelith:placeholder_trim"] },
+    "street": { "profile": ["vaelith:placeholder_wall_alt", "vaelith:pale_stone_tiles", "vaelith:placeholder_wall_alt"] }
+  },
   "landmark": "vaelith:kingdom/landmark_citadel",
   "districts": [
     {
