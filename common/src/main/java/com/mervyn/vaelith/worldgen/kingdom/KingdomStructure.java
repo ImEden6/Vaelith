@@ -121,6 +121,10 @@ public class KingdomStructure extends Structure {
         this.biome = biome;
     }
 
+    public RoadSet roads() {
+        return roads;
+    }
+
     public record Plan(KingdomLayout layout, List<ResourceLocation> templates, BlockPos center) {
 
         public List<String> templateNames() {

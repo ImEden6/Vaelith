@@ -7,6 +7,7 @@ import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
@@ -59,6 +60,7 @@ public class KingdomGameTests {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("road_style_comes_from_data", FLOOR, 20, KingdomGameTests::roadStyleFromData));
         tests.add(test("road_profile_from_data", FLOOR, 20, KingdomGameTests::roadProfileFromData));
+        tests.add(test("kingdom_roads_keep_their_look", FLOOR, 20, KingdomGameTests::kingdomRoadData));
         tests.add(test("junction_rule_paint", FLOOR, 20, KingdomGameTests::junctionRulePaint));
         tests.add(test("junction_template_used", FLOOR, 20, KingdomGameTests::junctionTemplate));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
@@ -86,6 +88,25 @@ public class KingdomGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));
         helper.forEveryBlockInStructure(pos -> helper.assertBlockNotPresent(VaelithBlocks.PLACEHOLDER_STATUE.get(), pos));
+        helper.succeed();
+    }
+
+    private static void kingdomRoadData(GameTestHelper helper) {
+        var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
+        ResourceLocation trim = BuiltInRegistries.BLOCK.getKey(VaelithBlocks.PLACEHOLDER_TRIM.get());
+        for (String name : List.of("dominion_kingdom", "celestial_kingdom")) {
+            var key = ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name));
+            RoadSet style = ((KingdomStructure) structures.getOrThrow(key)).roads();
+            ResourceLocation floor = style.plaza().floor();
+            helper.assertFalse(floor.getPath().startsWith("placeholder_"), name + " plaza floor rolls variants");
+            helper.assertTrue(style.avenue().profile().get(1).equals(floor) && style.avenue().profile().get(3).equals(floor)
+                    && style.street().profile().get(1).equals(floor), name + " roads and plaza don't share one floor");
+            if (name.equals("dominion_kingdom")) {
+                for (RoadSet.Strip strip : List.of(style.avenue(), style.street())) {
+                    helper.assertTrue(strip.profile().getFirst().equals(trim) && strip.profile().getLast().equals(trim), "dominion edge is " + strip.profile());
+                }
+            }
+        }
         helper.succeed();
     }
 
