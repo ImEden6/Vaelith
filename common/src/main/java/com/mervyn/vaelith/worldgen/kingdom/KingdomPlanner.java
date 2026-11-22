@@ -75,8 +75,10 @@ public final class KingdomPlanner {
         Lot landmark = new Lot(-1, hall.id(), Rect.centered(0, 0, hallX, hallZ), turns, hall.sizeY(), 0);
 
         assignDistricts();
-        KingdomRoads network = KingdomRoads.lay(random, input, cavern, half, districts, owner);
+        KingdomRoads network = KingdomRoads.layCore(random, input, cavern, half);
         roads = network.roads();
+        placeHeroes(landmark);
+        network.finish(districts, owner, List.copyOf(lots));
         junctions = network.junctions();
         placeLots(landmark);
         placePillars(landmark);
@@ -205,7 +207,7 @@ public final class KingdomPlanner {
         }
     }
 
-    private void placeLots(Lot landmark) {
+    private List<Cursor> buildCursors() {
         List<Cursor> cursors = new ArrayList<>();
         for (Road r : roads) {
             Rect rect = r.rect();
@@ -224,18 +226,27 @@ public final class KingdomPlanner {
                 cursors.add(new Cursor(r, r.alongX(), side, dir, outward ? lo : hi, outward ? hi : lo, cursors.size()));
             }
         }
-        PriorityQueue<Cursor> queue = new PriorityQueue<>(
-                Comparator.<Cursor>comparingDouble(c -> c.priority).thenComparingInt(c -> c.order)
-        );
         for (Cursor c : cursors) {
             c.refresh();
         }
+        return cursors;
+    }
+
+    private void placeHeroes(Lot landmark) {
+        List<Cursor> cursors = buildCursors();
         for (District d : districts) {
             Template hero = input.districts().get(d.spec()).hero();
             if (hero != null) {
                 placeHero(d.index(), hero, cursors, landmark);
             }
         }
+    }
+
+    private void placeLots(Lot landmark) {
+        List<Cursor> cursors = buildCursors();
+        PriorityQueue<Cursor> queue = new PriorityQueue<>(
+                Comparator.<Cursor>comparingDouble(c -> c.priority).thenComparingInt(c -> c.order)
+        );
         queue.addAll(cursors);
         int budget = Math.max(0, input.budget());
         while (!queue.isEmpty() && lots.size() < budget) {

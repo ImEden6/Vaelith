@@ -46,14 +46,17 @@ final class KingdomRoads {
         return junctions;
     }
 
-    static KingdomRoads lay(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half, List<District> districts, int[] owner) {
+    static KingdomRoads layCore(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half) {
         KingdomRoads network = new KingdomRoads(random, input, cavern, half);
         network.roads.add(new Road(0, RoadKind.PLAZA, network.plaza, true, -1, List.of()));
         network.layAvenues();
-        network.layStreets(districts, owner);
-        network.joinRoads();
-        network.lightRoads();
         return network;
+    }
+
+    void finish(List<District> districts, int[] owner, List<KingdomLayout.Lot> heroes) {
+        layStreets(districts, owner, heroes);
+        joinRoads();
+        lightRoads();
     }
 
     private void layAvenues() {
@@ -79,7 +82,7 @@ final class KingdomRoads {
         }
     }
 
-    private void layStreets(List<District> districts, int[] owner) {
+    private void layStreets(List<District> districts, int[] owner, List<KingdomLayout.Lot> heroes) {
         int[] spacing = new int[districts.size()];
         int[] first = new int[districts.size()];
         for (District d : districts) {
@@ -93,10 +96,6 @@ final class KingdomRoads {
             int mean = weight == 0 ? 16 : depth / weight;
             spacing[d.index()] = 2 * mean + 8 + random.nextInt(6);
             first[d.index()] = avenueHalf + spacing[d.index()];
-            KingdomPlanner.Template hero = input.districts().get(d.spec()).hero();
-            if (hero != null) {
-                first[d.index()] = Math.max(first[d.index()], half + Math.max(hero.sizeX(), hero.sizeZ()) + 6);
-            }
         }
         for (int q = 0; q < 4; q++) {
             int d = owner[q];
@@ -104,15 +103,15 @@ final class KingdomRoads {
             int signZ = QUADRANT_SIGNS[q][1];
             int gap = spacing[d];
             for (int c = first[d]; c < cavern.radiusX() * ROAD_LIMIT; c += gap) {
-                addStreet(d, false, signX * c, signZ, c - streetHalf <= plaza.maxX() ? half + 1 : avenueHalf + 1);
+                addStreet(d, false, signX * c, signZ, c - streetHalf <= plaza.maxX() ? half + 1 : avenueHalf + 1, heroes);
             }
             for (int c = first[d]; c < cavern.radiusZ() * ROAD_LIMIT; c += gap) {
-                addStreet(d, true, signZ * c, signX, c - streetHalf <= plaza.maxZ() ? half + 1 : avenueHalf + 1);
+                addStreet(d, true, signZ * c, signX, c - streetHalf <= plaza.maxZ() ? half + 1 : avenueHalf + 1, heroes);
             }
         }
     }
 
-    private void addStreet(int district, boolean alongX, int across, int sign, int start) {
+    private void addStreet(int district, boolean alongX, int across, int sign, int start, List<KingdomLayout.Lot> heroes) {
         int end = start - 1;
         while (true) {
             int k = end + 1;
@@ -121,6 +120,19 @@ final class KingdomRoads {
                     ? cavern.depth(a, across - streetHalf) < ROAD_LIMIT && cavern.depth(a, across + streetHalf) < ROAD_LIMIT
                     : cavern.depth(across - streetHalf, a) < ROAD_LIMIT && cavern.depth(across + streetHalf, a) < ROAD_LIMIT;
             if (!ok) {
+                break;
+            }
+            Rect slice = alongX
+                    ? new Rect(a, across - streetHalf, a, across + streetHalf)
+                    : new Rect(across - streetHalf, a, across + streetHalf, a);
+            boolean hitsHero = false;
+            for (KingdomLayout.Lot hero : heroes) {
+                if (slice.intersects(hero.rect().inflate(1))) {
+                    hitsHero = true;
+                    break;
+                }
+            }
+            if (hitsHero) {
                 break;
             }
             end = k;
@@ -243,6 +255,22 @@ final class KingdomRoads {
     }
 
     private void addLamp(List<Point> lamps, Road self, int x, int z) {
+        if (self.kind() == RoadKind.PLAZA && input.roads().plaza().statues()) {
+            int border = input.roads().plaza().borderWidth();
+            int min = -half + border;
+            int max = half - border;
+            int mouth = avenueHalf + 2;
+            int[][] statues = {
+                    {min, min}, {max, min}, {min, max}, {max, max},
+                    {-mouth, min}, {mouth, min}, {-mouth, max}, {mouth, max},
+                    {min, -mouth}, {min, mouth}, {max, -mouth}, {max, mouth}
+            };
+            for (int[] s : statues) {
+                if (Math.abs(x - s[0]) <= 1 && Math.abs(z - s[1]) <= 1) {
+                    return;
+                }
+            }
+        }
         for (Road o : roads) {
             if (o != self && o.rect().inflate(1).contains(x, z)) {
                 return;

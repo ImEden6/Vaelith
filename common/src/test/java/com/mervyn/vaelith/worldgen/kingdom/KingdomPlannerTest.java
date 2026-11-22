@@ -148,6 +148,36 @@ class KingdomPlannerTest {
     }
 
     @Test
+    void plazaLampsStayClearOfStatues() {
+        for (long seed = 0; seed < 100; seed++) {
+            KingdomLayout layout = plan(seed);
+            Rect plaza = layout.plaza();
+            int border = RoadSet.Plaza.DEFAULT.borderWidth();
+            int minX = plaza.minX() + border;
+            int maxX = plaza.maxX() - border;
+            int minZ = plaza.minZ() + border;
+            int maxZ = plaza.maxZ() - border;
+            int mouth = RoadSet.DEFAULT.avenue().half() + 2;
+            int[][] statues = {
+                    {minX, minZ}, {maxX, minZ}, {minX, maxZ}, {maxX, maxZ},
+                    {-mouth, minZ}, {mouth, minZ}, {-mouth, maxZ}, {mouth, maxZ},
+                    {minX, -mouth}, {minX, mouth}, {maxX, -mouth}, {maxX, mouth}
+            };
+            for (Road r : layout.roads()) {
+                if (r.kind() != RoadKind.PLAZA) {
+                    continue;
+                }
+                for (KingdomLayout.Point lamp : r.lamps()) {
+                    for (int[] s : statues) {
+                        assertFalse(Math.abs(lamp.x() - s[0]) <= 1 && Math.abs(lamp.z() - s[1]) <= 1,
+                                "seed " + seed + " plaza lamp " + lamp + " too close to statue " + s[0] + "," + s[1]);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void roadWidthsFollowTheProfiles() {
         for (long seed = 0; seed < 40; seed++) {
             for (Road r : plan(seed, widths(7, 5)).roads()) {
