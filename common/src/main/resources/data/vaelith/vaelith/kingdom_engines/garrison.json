@@ -1,0 +1,13 @@
+{
+  "district": "garrison",
+  "theme": "dominion",
+  "focus_item_tag": "vaelith:quarter_focus/garrison",
+  "engines": [
+    {
+      "id": "garrison_guardian",
+      "entity_type": "vaelith:bronze_sentinel",
+      "display_name": "entity.vaelith.engine.garrison_guardian",
+      "relic_item": "vaelith:sentinel_core_relic"
+    }
+  ]
+}

@@ -75,6 +75,7 @@
     "vaelith:placeholder_relief",
     "vaelith:placeholder_tablet",
     "vaelith:placeholder_brazier",
-    "vaelith:placeholder_vault_seal"
+    "vaelith:placeholder_vault_seal",
+    "vaelith:oath_altar"
   ]
 }

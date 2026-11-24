@@ -1,0 +1,13 @@
+{
+  "district": "scholars",
+  "theme": "dominion",
+  "focus_item_tag": "vaelith:quarter_focus/scholars",
+  "engines": [
+    {
+      "id": "scholars_guardian",
+      "entity_type": "vaelith:bronze_sentinel",
+      "display_name": "entity.vaelith.engine.scholars_guardian",
+      "relic_item": "vaelith:orrery_heart_relic"
+    }
+  ]
+}

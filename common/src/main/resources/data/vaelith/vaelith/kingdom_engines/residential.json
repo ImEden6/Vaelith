@@ -1,0 +1,13 @@
+{
+  "district": "residential",
+  "theme": "dominion",
+  "focus_item_tag": "vaelith:quarter_focus/residential",
+  "engines": [
+    {
+      "id": "residential_guardian",
+      "entity_type": "vaelith:bronze_sentinel",
+      "display_name": "entity.vaelith.engine.residential_guardian",
+      "relic_item": "vaelith:hearth_ember_relic"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "district": "palace",
+  "theme": "dominion",
+  "focus_item_tag": "vaelith:quarter_focus/palace",
+  "engines": [
+    {
+      "id": "palace_guardian",
+      "entity_type": "vaelith:bronze_sentinel",
+      "display_name": "entity.vaelith.engine.palace_guardian",
+      "relic_item": "vaelith:forge_heart_relic"
+    }
+  ]
+}
