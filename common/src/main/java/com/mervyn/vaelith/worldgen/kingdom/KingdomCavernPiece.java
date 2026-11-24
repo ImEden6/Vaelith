@@ -93,6 +93,10 @@ public class KingdomCavernPiece extends StructurePiece {
         return centerZ;
     }
 
+    public ResourceLocation biome() {
+        return biome;
+    }
+
     public boolean pillarNear(int dx, int dz) {
         return nearestPillar(dx, dz) >= 0;
     }

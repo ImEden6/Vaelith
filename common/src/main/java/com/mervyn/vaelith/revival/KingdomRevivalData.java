@@ -1,0 +1,485 @@
+package com.mervyn.vaelith.revival;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.saveddata.SavedData;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class KingdomRevivalData extends SavedData {
+
+    public static final String DATA_NAME = "vaelith_kingdom_revival";
+
+    public enum Resolution {
+        NONE, KILLED, TAMED, MIXED
+    }
+
+    public enum EngineStatus {
+        PENDING, KILLED, TAMED
+    }
+
+    public static final class EngineProgress {
+        private EngineStatus status;
+        @Nullable
+        private UUID boundEntityUuid;
+
+        public EngineProgress() {
+            this(EngineStatus.PENDING, null);
+        }
+
+        public EngineProgress(EngineStatus status, @Nullable UUID boundEntityUuid) {
+            this.status = status;
+            this.boundEntityUuid = boundEntityUuid;
+        }
+
+        public EngineStatus status() {
+            return status;
+        }
+
+        public void setStatus(EngineStatus status) {
+            this.status = status;
+        }
+
+        @Nullable
+        public UUID boundEntityUuid() {
+            return boundEntityUuid;
+        }
+
+        public void setBoundEntityUuid(@Nullable UUID boundEntityUuid) {
+            this.boundEntityUuid = boundEntityUuid;
+        }
+
+        public boolean isResolved() {
+            return status != EngineStatus.PENDING;
+        }
+
+        public CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Status", status.name());
+            if (boundEntityUuid != null) {
+                tag.putUUID("BoundUuid", boundEntityUuid);
+            }
+            return tag;
+        }
+
+        public static EngineProgress load(CompoundTag tag) {
+            EngineStatus status = EngineStatus.valueOf(tag.getString("Status"));
+            UUID uuid = tag.hasUUID("BoundUuid") ? tag.getUUID("BoundUuid") : null;
+            return new EngineProgress(status, uuid);
+        }
+    }
+
+    public static final class QuarterState {
+        private final String quarterId;
+        private final String districtType;
+        private BlockPos anchorPos;
+        private final List<BoundingBox> pieceBounds;
+        private int revivalStage;
+        private Resolution resolution;
+        private final Map<String, EngineProgress> engines;
+
+        public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds) {
+            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), 0, Resolution.NONE, new LinkedHashMap<>());
+        }
+
+        private QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds,
+                             int revivalStage, Resolution resolution, Map<String, EngineProgress> engines) {
+            this.quarterId = quarterId;
+            this.districtType = districtType;
+            this.anchorPos = anchorPos;
+            this.pieceBounds = pieceBounds;
+            this.revivalStage = revivalStage;
+            this.resolution = resolution;
+            this.engines = engines;
+        }
+
+        public String quarterId() {
+            return quarterId;
+        }
+
+        public String districtType() {
+            return districtType;
+        }
+
+        public BlockPos anchorPos() {
+            return anchorPos;
+        }
+
+        public void setAnchorPos(BlockPos anchorPos) {
+            this.anchorPos = anchorPos;
+        }
+
+        public List<BoundingBox> pieceBounds() {
+            return pieceBounds;
+        }
+
+        public int revivalStage() {
+            return revivalStage;
+        }
+
+        public void setRevivalStage(int revivalStage) {
+            this.revivalStage = revivalStage;
+        }
+
+        public Resolution resolution() {
+            return resolution;
+        }
+
+        public void setResolution(Resolution resolution) {
+            this.resolution = resolution;
+        }
+
+        public Map<String, EngineProgress> engines() {
+            return engines;
+        }
+
+        public boolean isRevived() {
+            return revivalStage >= 2;
+        }
+
+        public boolean contains(BlockPos pos) {
+            for (BoundingBox box : pieceBounds) {
+                if (box.isInside(pos)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean intersectsChunk(ChunkPos chunk) {
+            int minX = chunk.getMinBlockX();
+            int maxX = chunk.getMaxBlockX();
+            int minZ = chunk.getMinBlockZ();
+            int maxZ = chunk.getMaxBlockZ();
+            for (BoundingBox box : pieceBounds) {
+                if (box.maxX() >= minX && box.minX() <= maxX && box.maxZ() >= minZ && box.minZ() <= maxZ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("QuarterId", quarterId);
+            tag.putString("DistrictType", districtType);
+            tag.putInt("AnchorX", anchorPos.getX());
+            tag.putInt("AnchorY", anchorPos.getY());
+            tag.putInt("AnchorZ", anchorPos.getZ());
+            ListTag boxes = new ListTag();
+            for (BoundingBox b : pieceBounds) {
+                boxes.add(writeBox(b));
+            }
+            tag.put("PieceBounds", boxes);
+            tag.putInt("RevivalStage", revivalStage);
+            tag.putString("Resolution", resolution.name());
+            CompoundTag engTag = new CompoundTag();
+            for (var entry : engines.entrySet()) {
+                engTag.put(entry.getKey(), entry.getValue().save());
+            }
+            tag.put("Engines", engTag);
+            return tag;
+        }
+
+        public static QuarterState load(CompoundTag tag) {
+            String quarterId = tag.getString("QuarterId");
+            String districtType = tag.getString("DistrictType");
+            BlockPos anchor = new BlockPos(tag.getInt("AnchorX"), tag.getInt("AnchorY"), tag.getInt("AnchorZ"));
+            List<BoundingBox> boxes = new ArrayList<>();
+            ListTag boxList = tag.getList("PieceBounds", Tag.TAG_COMPOUND);
+            for (int i = 0; i < boxList.size(); i++) {
+                boxes.add(readBox(boxList.getCompound(i)));
+            }
+            int stage = tag.getInt("RevivalStage");
+            Resolution res = Resolution.valueOf(tag.getString("Resolution"));
+            Map<String, EngineProgress> engines = new LinkedHashMap<>();
+            CompoundTag engTag = tag.getCompound("Engines");
+            for (String key : engTag.getAllKeys()) {
+                engines.put(key, EngineProgress.load(engTag.getCompound(key)));
+            }
+            return new QuarterState(quarterId, districtType, anchor, boxes, stage, res, engines);
+        }
+    }
+
+    public static final class KingdomRecord {
+        private final String kingdomId;
+        private final String theme;
+        private final BlockPos center;
+        private final BoundingBox cavernBounds;
+        private boolean restored;
+        private int revision;
+        private final QuarterState palace;
+        private final Map<String, QuarterState> quarters;
+        private final Map<Long, Integer> chunkRevisions;
+        private final ListTag commissions;
+
+        public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
+                             QuarterState palace, Map<String, QuarterState> quarters) {
+            this(kingdomId, theme, center, cavernBounds, false, 0, palace, new LinkedHashMap<>(quarters), new HashMap<>(), new ListTag());
+        }
+
+        private KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
+                              boolean restored, int revision, QuarterState palace, Map<String, QuarterState> quarters,
+                              Map<Long, Integer> chunkRevisions, ListTag commissions) {
+            this.kingdomId = kingdomId;
+            this.theme = theme;
+            this.center = center;
+            this.cavernBounds = cavernBounds;
+            this.restored = restored;
+            this.revision = revision;
+            this.palace = palace;
+            this.quarters = quarters;
+            this.chunkRevisions = chunkRevisions;
+            this.commissions = commissions;
+        }
+
+        public String kingdomId() {
+            return kingdomId;
+        }
+
+        public String theme() {
+            return theme;
+        }
+
+        public BlockPos center() {
+            return center;
+        }
+
+        public BoundingBox cavernBounds() {
+            return cavernBounds;
+        }
+
+        public boolean isRestored() {
+            return restored;
+        }
+
+        public void setRestored(boolean restored) {
+            this.restored = restored;
+        }
+
+        public int revision() {
+            return revision;
+        }
+
+        public void incrementRevision() {
+            this.revision++;
+        }
+
+        public QuarterState palace() {
+            return palace;
+        }
+
+        public Map<String, QuarterState> quarters() {
+            return quarters;
+        }
+
+        public Map<Long, Integer> chunkRevisions() {
+            return chunkRevisions;
+        }
+
+        public ListTag commissions() {
+            return commissions;
+        }
+
+        @Nullable
+        public QuarterState quarter(String quarterId) {
+            if (palace.quarterId().equals(quarterId)) {
+                return palace;
+            }
+            return quarters.get(quarterId);
+        }
+
+        public List<QuarterState> allQuarters() {
+            List<QuarterState> all = new ArrayList<>(quarters.size() + 1);
+            all.addAll(quarters.values());
+            all.add(palace);
+            return all;
+        }
+
+        public boolean allOuterQuartersRevived() {
+            for (QuarterState q : quarters.values()) {
+                if (!q.isRevived()) {
+                    return false;
+                }
+            }
+            return !quarters.isEmpty();
+        }
+
+        public CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("KingdomId", kingdomId);
+            tag.putString("Theme", theme);
+            tag.putInt("CenterX", center.getX());
+            tag.putInt("CenterY", center.getY());
+            tag.putInt("CenterZ", center.getZ());
+            tag.put("CavernBounds", writeBox(cavernBounds));
+            tag.putBoolean("Restored", restored);
+            tag.putInt("Revision", revision);
+            tag.put("Palace", palace.save());
+            ListTag qList = new ListTag();
+            for (QuarterState q : quarters.values()) {
+                qList.add(q.save());
+            }
+            tag.put("Quarters", qList);
+            ListTag revList = new ListTag();
+            for (var entry : chunkRevisions.entrySet()) {
+                CompoundTag r = new CompoundTag();
+                r.putLong("Chunk", entry.getKey());
+                r.putInt("Rev", entry.getValue());
+                revList.add(r);
+            }
+            tag.put("ChunkRevisions", revList);
+            tag.put("Commissions", commissions.copy());
+            return tag;
+        }
+
+        public static KingdomRecord load(CompoundTag tag) {
+            String id = tag.getString("KingdomId");
+            String theme = tag.getString("Theme");
+            BlockPos center = new BlockPos(tag.getInt("CenterX"), tag.getInt("CenterY"), tag.getInt("CenterZ"));
+            BoundingBox bounds = readBox(tag.getCompound("CavernBounds"));
+            boolean restored = tag.getBoolean("Restored");
+            int revision = tag.getInt("Revision");
+            QuarterState palace = QuarterState.load(tag.getCompound("Palace"));
+            Map<String, QuarterState> quarters = new LinkedHashMap<>();
+            ListTag qList = tag.getList("Quarters", Tag.TAG_COMPOUND);
+            for (int i = 0; i < qList.size(); i++) {
+                QuarterState q = QuarterState.load(qList.getCompound(i));
+                quarters.put(q.quarterId(), q);
+            }
+            Map<Long, Integer> chunkRevs = new HashMap<>();
+            ListTag revList = tag.getList("ChunkRevisions", Tag.TAG_COMPOUND);
+            for (int i = 0; i < revList.size(); i++) {
+                CompoundTag r = revList.getCompound(i);
+                chunkRevs.put(r.getLong("Chunk"), r.getInt("Rev"));
+            }
+            ListTag commissions = tag.getList("Commissions", Tag.TAG_COMPOUND);
+            return new KingdomRecord(id, theme, center, bounds, restored, revision, palace, quarters, chunkRevs, commissions);
+        }
+    }
+
+    private final Map<String, KingdomRecord> kingdoms = new LinkedHashMap<>();
+
+    public static String kingdomId(String theme, ChunkPos startChunk) {
+        return theme + ":" + startChunk.x + ":" + startChunk.z;
+    }
+
+    public static KingdomRevivalData get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(
+                new Factory<>(KingdomRevivalData::new, KingdomRevivalData::load, null),
+                DATA_NAME
+        );
+    }
+
+    public Collection<KingdomRecord> all() {
+        return kingdoms.values();
+    }
+
+    @Nullable
+    public KingdomRecord findById(String kingdomId) {
+        return kingdoms.get(kingdomId);
+    }
+
+    public void put(KingdomRecord record) {
+        kingdoms.put(record.kingdomId(), record);
+        setDirty();
+    }
+
+    @Nullable
+    public KingdomRecord findAt(BlockPos pos) {
+        for (KingdomRecord r : kingdoms.values()) {
+            if (r.cavernBounds().isInside(pos)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    public record QuarterMatch(KingdomRecord kingdom, QuarterState quarter) {
+    }
+
+    @Nullable
+    public QuarterMatch findQuarterAt(BlockPos pos) {
+        for (KingdomRecord r : kingdoms.values()) {
+            if (!r.cavernBounds().isInside(pos)) {
+                continue;
+            }
+            for (QuarterState q : r.allQuarters()) {
+                if (q.contains(pos)) {
+                    return new QuarterMatch(r, q);
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    public KingdomRecord findNearest(BlockPos pos) {
+        KingdomRecord best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (KingdomRecord r : kingdoms.values()) {
+            double d = r.center().distSqr(pos);
+            if (d < bestDist) {
+                bestDist = d;
+                best = r;
+            }
+        }
+        return best;
+    }
+
+    public boolean isRestoredAt(BlockPos pos) {
+        KingdomRecord r = findAt(pos);
+        return r != null && r.isRestored();
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag list = new ListTag();
+        for (KingdomRecord record : kingdoms.values()) {
+            list.add(record.save());
+        }
+        tag.put("Kingdoms", list);
+        return tag;
+    }
+
+    public static KingdomRevivalData load(CompoundTag tag, HolderLookup.Provider registries) {
+        KingdomRevivalData data = new KingdomRevivalData();
+        ListTag list = tag.getList("Kingdoms", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            KingdomRecord record = KingdomRecord.load(list.getCompound(i));
+            data.kingdoms.put(record.kingdomId(), record);
+        }
+        return data;
+    }
+
+    private static CompoundTag writeBox(BoundingBox b) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("MinX", b.minX());
+        tag.putInt("MinY", b.minY());
+        tag.putInt("MinZ", b.minZ());
+        tag.putInt("MaxX", b.maxX());
+        tag.putInt("MaxY", b.maxY());
+        tag.putInt("MaxZ", b.maxZ());
+        return tag;
+    }
+
+    private static BoundingBox readBox(CompoundTag tag) {
+        return new BoundingBox(
+                tag.getInt("MinX"), tag.getInt("MinY"), tag.getInt("MinZ"),
+                tag.getInt("MaxX"), tag.getInt("MaxY"), tag.getInt("MaxZ")
+        );
+    }
+}

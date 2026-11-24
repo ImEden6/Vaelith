@@ -3,7 +3,9 @@ package com.mervyn.vaelith.platform;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.platform.services.IRegistryHelper;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,6 +19,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
@@ -25,6 +30,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
 public class FabricRegistryHelper implements IRegistryHelper {
@@ -35,6 +41,16 @@ public class FabricRegistryHelper implements IRegistryHelper {
                 BuiltInRegistries.BLOCK,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 block.get()
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntity(String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<? extends Block> block) {
+        BlockEntityType<T> registered = Registry.register(
+                BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                FabricBlockEntityTypeBuilder.create(factory::apply, block.get()).build()
         );
         return () -> registered;
     }
