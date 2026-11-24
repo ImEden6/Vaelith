@@ -1,10 +1,14 @@
 package com.mervyn.vaelith.block;
 
+import com.mervyn.vaelith.revival.EngineRegistry;
+import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -80,7 +84,24 @@ public class InscribedTabletBlock extends ReliefBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide) {
+        if (level instanceof ServerLevel server) {
+            var match = KingdomRevivalData.get(server).findQuarterAt(pos);
+            if (match != null) {
+                EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(match.kingdom().theme(), match.quarter().districtType());
+                if (mapping != null && !mapping.engines().isEmpty()) {
+                    MutableComponent names = Component.empty();
+                    for (int i = 0; i < mapping.engines().size(); i++) {
+                        if (i > 0) {
+                            names.append(", ");
+                        }
+                        names.append(Component.translatable(mapping.engines().get(i).displayName()));
+                    }
+                    player.displayClientMessage(Component.translatable("lore.vaelith.quarter." + match.quarter().districtType(), names)
+                            .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), false);
+                    level.playSound(null, pos, SoundEvents.BRUSH_GENERIC, SoundSource.BLOCKS, 0.6f, 0.8f);
+                    return InteractionResult.sidedSuccess(level.isClientSide);
+                }
+            }
             player.displayClientMessage(Component.translatable("lore.vaelith.tablet." + state.getValue(INSCRIPTION))
                     .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC), false);
             level.playSound(null, pos, SoundEvents.BRUSH_GENERIC, SoundSource.BLOCKS, 0.6f, 0.8f);

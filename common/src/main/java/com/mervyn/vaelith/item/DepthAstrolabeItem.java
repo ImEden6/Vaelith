@@ -1,6 +1,10 @@
 package com.mervyn.vaelith.item;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.revival.EngineRegistry;
+import com.mervyn.vaelith.revival.KingdomRevivalData;
+import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
+import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -42,6 +46,29 @@ public class DepthAstrolabeItem extends Item {
         if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResultHolder.sidedSuccess(astrolabe, level.isClientSide);
         }
+        ItemStack focus = focusItem(player);
+        if (focus != null) {
+            EngineRegistry.DistrictEngines district = EngineRegistry.INSTANCE.findByFocus(focus);
+            if (district != null) {
+                player.getCooldowns().addCooldown(this, COOLDOWN);
+                BlockPos target = resolveQuarterTarget(server, player.blockPosition(), district);
+                if (target == null) {
+                    player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.nothing").withStyle(ChatFormatting.GRAY), true);
+                    level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 0.5f);
+                    return InteractionResultHolder.consume(astrolabe);
+                }
+                if (!player.getAbilities().instabuild) {
+                    focus.consume(1, player);
+                }
+                double dx = target.getX() + 0.5 - player.getX();
+                double dz = target.getZ() + 0.5 - player.getZ();
+                double distance = Math.sqrt(dx * dx + dz * dz);
+                arc(server, serverPlayer, dx / Math.max(distance, 1), dz / Math.max(distance, 1));
+                player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.band." + band(distance)).withStyle(ChatFormatting.GOLD), true);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 0.9f);
+                return InteractionResultHolder.consume(astrolabe);
+            }
+        }
         ItemStack fuel = fuel(player);
         if (fuel == null) {
             player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.no_fuel").withStyle(ChatFormatting.GOLD), true);
@@ -71,6 +98,41 @@ public class DepthAstrolabeItem extends Item {
             }
         }
         return BANDS.length;
+    }
+
+    @Nullable
+    public static BlockPos resolveQuarterTarget(ServerLevel level, BlockPos from, EngineRegistry.DistrictEngines district) {
+        for (EngineRegistry.EngineEntry entry : district.engines()) {
+            if (entry.siteStructureTag() != null) {
+                BlockPos found = level.findNearestMapStructure(entry.siteStructureTag(), from, SEARCH_RINGS, false);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        KingdomRecord nearest = KingdomRevivalData.get(level).findNearest(from);
+        if (nearest != null) {
+            if ("palace".equals(district.district())) {
+                return nearest.palace().anchorPos();
+            }
+            for (QuarterState q : nearest.quarters().values()) {
+                if (q.districtType().equals(district.district())) {
+                    return q.anchorPos();
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static ItemStack focusItem(Player player) {
+        for (ItemStack stack : player.getInventory().items) {
+            if (EngineRegistry.INSTANCE.findByFocus(stack) != null) {
+                return stack;
+            }
+        }
+        ItemStack off = player.getOffhandItem();
+        return EngineRegistry.INSTANCE.findByFocus(off) != null ? off : null;
     }
 
     @Nullable

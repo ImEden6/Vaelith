@@ -4,6 +4,8 @@ import com.mervyn.vaelith.client.BronzeSentinelModel;
 import com.mervyn.vaelith.client.BronzeSentinelRenderer;
 import com.mervyn.vaelith.client.EmberParticle;
 import com.mervyn.vaelith.client.MoteParticle;
+import com.mervyn.vaelith.client.OathAltarRenderer;
+import com.mervyn.vaelith.registry.VaelithBlockEntities;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithParticles;
@@ -13,6 +15,7 @@ import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 
 import java.util.List;
 
@@ -22,6 +25,7 @@ public class VaelithFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         EntityModelLayerRegistry.registerModelLayer(BronzeSentinelModel.LAYER, BronzeSentinelModel::createLayer);
         EntityRendererRegistry.register(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinelRenderer::new);
+        BlockEntityRenderers.register(VaelithBlockEntities.OATH_ALTAR.get(), OathAltarRenderer::new);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.EMBER.get(), EmberParticle::provider);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.MOTE.get(), MoteParticle::provider);
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.ANCIENT_METAL_LANTERN.get(), RenderType.cutout());

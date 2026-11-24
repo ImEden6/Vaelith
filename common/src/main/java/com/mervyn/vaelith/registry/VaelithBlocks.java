@@ -2,6 +2,7 @@ package com.mervyn.vaelith.registry;
 
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
+import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.ReliefBlock;
 import com.mervyn.vaelith.block.SealGrateBlock;
 import com.mervyn.vaelith.block.StatueBlock;
@@ -219,6 +220,10 @@ public class VaelithBlocks {
     );
     public static final Supplier<Block> PLACEHOLDER_VAULT_SEAL = register("placeholder_vault_seal", () -> new VaultSealBlock(sealProps(placeholderProps())));
     public static final Supplier<Block> PLACEHOLDER_SEAL_GRATE = register("placeholder_seal_grate", () -> new SealGrateBlock(grateProps()));
+    public static final Supplier<Block> OATH_ALTAR = register(
+            "oath_altar",
+            () -> new OathAltarBlock(ancientMetalProps().noOcclusion().lightLevel(state -> state.getValue(OathAltarBlock.LIT) ? 12 : 0))
+    );
 
     private static BlockBehaviour.Properties ancientStoneBaseProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.5f, 6.0f).sound(SoundType.DEEPSLATE);

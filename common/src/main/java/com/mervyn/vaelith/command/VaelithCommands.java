@@ -1,10 +1,16 @@
 package com.mervyn.vaelith.command;
 
 import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mervyn.vaelith.revival.KingdomRevivalData;
+import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
+import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
+import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayoutRenderer;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -29,7 +35,61 @@ public class VaelithCommands {
         dispatcher.register(Commands.literal("vaelith")
                 .requires(s -> s.hasPermission(2))
                 .then(Commands.literal("kingdom")
-                        .then(Commands.literal("dump").executes(VaelithCommands::dumpKingdom))));
+                        .then(Commands.literal("dump").executes(VaelithCommands::dumpKingdom))
+                        .then(Commands.literal("status").executes(VaelithCommands::statusKingdom))
+                        .then(Commands.literal("revive")
+                                .then(Commands.argument("target", StringArgumentType.word())
+                                        .executes(VaelithCommands::reviveKingdom)))));
+    }
+
+    private static int statusKingdom(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        ServerLevel level = source.getLevel();
+        KingdomRecord record = KingdomRevivalData.get(level).findAt(BlockPos.containing(source.getPosition()));
+        if (record == null) {
+            source.sendFailure(Component.literal("not inside a registered kingdom"));
+            return 0;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(record.kingdomId()).append(" restored=").append(record.isRestored()).append(" rev=").append(record.revision());
+        for (QuarterState q : record.allQuarters()) {
+            sb.append(" | ").append(q.quarterId()).append(":stage=").append(q.revivalStage()).append("(").append(q.resolution()).append(")");
+        }
+        source.sendSuccess(() -> Component.literal(sb.toString()), false);
+        return 1;
+    }
+
+    private static int reviveKingdom(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        ServerLevel level = source.getLevel();
+        KingdomRecord record = KingdomRevivalData.get(level).findAt(BlockPos.containing(source.getPosition()));
+        if (record == null) {
+            source.sendFailure(Component.literal("not inside a registered kingdom"));
+            return 0;
+        }
+        String target = StringArgumentType.getString(ctx, "target");
+        if ("all".equals(target)) {
+            for (QuarterState q : record.quarters().values()) {
+                for (String engId : new ArrayList<>(q.engines().keySet())) {
+                    KingdomRevival.resolveEngine(level, record, q, engId, EngineStatus.KILLED, null);
+                }
+            }
+            for (String engId : new ArrayList<>(record.palace().engines().keySet())) {
+                KingdomRevival.resolveEngine(level, record, record.palace(), engId, EngineStatus.KILLED, null);
+            }
+            source.sendSuccess(() -> Component.literal("revived all quarters of " + record.kingdomId()), false);
+            return 1;
+        }
+        QuarterState q = record.quarter(target);
+        if (q == null) {
+            source.sendFailure(Component.literal("unknown quarter: " + target));
+            return 0;
+        }
+        for (String engId : new ArrayList<>(q.engines().keySet())) {
+            KingdomRevival.resolveEngine(level, record, q, engId, EngineStatus.KILLED, null);
+        }
+        source.sendSuccess(() -> Component.literal("revived " + target), false);
+        return 1;
     }
 
     private static int dumpKingdom(CommandContext<CommandSourceStack> ctx) {

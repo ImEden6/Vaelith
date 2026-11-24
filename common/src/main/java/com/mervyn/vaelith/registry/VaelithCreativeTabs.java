@@ -24,6 +24,17 @@ public class VaelithCreativeTabs {
                 output.accept(VaelithItems.WARDENS_LANTERN.get());
                 output.accept(VaelithItems.DEPTH_ASTROLABE.get());
                 output.accept(VaelithItems.DOMINION_HALBERD.get());
+                output.accept(VaelithItems.OATH_SEAL_KEY.get());
+                output.accept(VaelithItems.BELL_CLAPPER_RELIC.get());
+                output.accept(VaelithItems.ORRERY_HEART_RELIC.get());
+                output.accept(VaelithItems.SENTINEL_CORE_RELIC.get());
+                output.accept(VaelithItems.HEARTH_EMBER_RELIC.get());
+                output.accept(VaelithItems.FORGE_HEART_RELIC.get());
+                output.accept(VaelithItems.BELL_SHARD.get());
+                output.accept(VaelithItems.STAR_PRISM.get());
+                output.accept(VaelithItems.IRON_INSIGNIA.get());
+                output.accept(VaelithItems.HEARTH_TOKEN.get());
+                output.accept(VaelithItems.WARDEN_CREST.get());
                 output.accept(VaelithItems.BRONZE_SENTINEL_SPAWN_EGG.get());
             }
     );

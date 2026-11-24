@@ -3,6 +3,7 @@ package com.mervyn.vaelith.registry;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.item.DominionHalberdItem;
+import com.mervyn.vaelith.item.OathSealKeyItem;
 import com.mervyn.vaelith.item.WardensLanternItem;
 import com.mervyn.vaelith.platform.Services;
 import net.minecraft.resources.ResourceLocation;
@@ -42,6 +43,23 @@ public class VaelithItems {
             "dominion_halberd",
             () -> new DominionHalberdItem(new Item.Properties().rarity(Rarity.RARE))
     );
+
+    public static final Supplier<Item> OATH_SEAL_KEY = Services.REGISTRY.registerItem(
+            "oath_seal_key",
+            () -> new OathSealKeyItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE))
+    );
+
+    public static final Supplier<Item> BELL_CLAPPER_RELIC = Services.REGISTRY.registerItem("bell_clapper_relic", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final Supplier<Item> ORRERY_HEART_RELIC = Services.REGISTRY.registerItem("orrery_heart_relic", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final Supplier<Item> SENTINEL_CORE_RELIC = Services.REGISTRY.registerItem("sentinel_core_relic", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final Supplier<Item> HEARTH_EMBER_RELIC = Services.REGISTRY.registerItem("hearth_ember_relic", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    public static final Supplier<Item> FORGE_HEART_RELIC = Services.REGISTRY.registerItem("forge_heart_relic", () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final Supplier<Item> BELL_SHARD = Services.REGISTRY.registerItem("bell_shard", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final Supplier<Item> STAR_PRISM = Services.REGISTRY.registerItem("star_prism", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final Supplier<Item> IRON_INSIGNIA = Services.REGISTRY.registerItem("iron_insignia", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final Supplier<Item> HEARTH_TOKEN = Services.REGISTRY.registerItem("hearth_token", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final Supplier<Item> WARDEN_CREST = Services.REGISTRY.registerItem("warden_crest", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
     public static void init() {
     }
