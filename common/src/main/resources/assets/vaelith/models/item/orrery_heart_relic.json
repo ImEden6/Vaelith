@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "vaelith:item/orrery_heart_relic"
+  }
+}

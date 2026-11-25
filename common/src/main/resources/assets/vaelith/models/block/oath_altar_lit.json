@@ -1,0 +1,9 @@
+{
+  "parent": "vaelith:block/template_oath_altar",
+  "textures": {
+    "plinth": "vaelith:block/oath_altar_plinth",
+    "table_side": "vaelith:block/oath_altar_table_side",
+    "pillar": "vaelith:block/oath_altar_pillar_lit",
+    "top": "vaelith:block/oath_altar_top_lit"
+  }
+}
