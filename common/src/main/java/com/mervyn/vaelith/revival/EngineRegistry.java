@@ -39,7 +39,8 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
             ResourceLocation entityType,
             String displayName,
             @Nullable TagKey<Structure> siteStructureTag,
-            ResourceLocation relicItem
+            ResourceLocation relicItem,
+            boolean tameable
     ) {
     }
 
@@ -96,9 +97,14 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
                     ? TagKey.create(Registries.STRUCTURE, ResourceLocation.parse(e.get("site_structure_tag").getAsString()))
                     : null;
             ResourceLocation relicItem = ResourceLocation.parse(e.get("relic_item").getAsString());
-            engines.add(new EngineEntry(id, entityType, displayName, siteTag, relicItem));
+            boolean tameable = !e.has("tameable") || e.get("tameable").getAsBoolean();
+            engines.add(new EngineEntry(id, entityType, displayName, siteTag, relicItem, tameable));
         }
         return new DistrictEngines(district, theme, focusTag, List.copyOf(engines));
+    }
+
+    public void put(DistrictEngines engines) {
+        byThemeDistrict.put(engines.theme() + ":" + engines.district(), engines);
     }
 
     @Nullable

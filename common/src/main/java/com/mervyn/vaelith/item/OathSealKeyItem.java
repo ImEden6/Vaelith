@@ -88,11 +88,6 @@ public class OathSealKeyItem extends Item {
         if (!isAttuned(stack) || !target.getType().is(EngineRegistry.KINGDOM_ENGINES)) {
             return InteractionResult.PASS;
         }
-        if (target.getHealth() > target.getMaxHealth() * 0.25f) {
-            player.displayClientMessage(Component.translatable("message.vaelith.seal_key.too_strong").withStyle(ChatFormatting.RED), true);
-            return InteractionResult.FAIL;
-        }
-
         String kId = kingdomId(stack);
         String qId = quarterId(stack);
         KingdomRecord record = kId != null ? KingdomRevivalData.get(server).findById(kId) : null;
@@ -114,6 +109,14 @@ public class OathSealKeyItem extends Item {
         }
         EngineProgress prog = quarter.engines().get(matched.id());
         if (prog != null && prog.isResolved()) {
+            return InteractionResult.FAIL;
+        }
+        if (!matched.tameable()) {
+            player.displayClientMessage(Component.translatable("message.vaelith.seal_key.untameable", target.getDisplayName()).withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        if (target.getHealth() > target.getMaxHealth() * 0.25f) {
+            player.displayClientMessage(Component.translatable("message.vaelith.seal_key.too_strong").withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
 

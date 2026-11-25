@@ -20,11 +20,13 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -51,6 +53,7 @@ public class RevivalGameTests {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("kill_path_relights_and_unseals", FLOOR, 20, RevivalGameTests::killPathRelightsAndUnseals));
         tests.add(test("tame_path_attunes_and_binds", FLOOR, 20, RevivalGameTests::tamePathAttunesAndBinds));
+        tests.add(test("untameable_engine_refuses_key", FLOOR, 20, RevivalGameTests::untameableEngineRefusesKey));
         tests.add(test("multi_boss_quarter_requires_all", FLOOR, 20, RevivalGameTests::multiBossQuarterRequiresAll));
         tests.add(test("palace_gating_and_full_restoration", FLOOR, 20, RevivalGameTests::palaceGatingAndFullRestoration));
         tests.add(test("astrolabe_mode2_targets_quarter_anchor", FLOOR, 20, RevivalGameTests::astrolabeMode2TargetsQuarterAnchor));
@@ -133,6 +136,32 @@ public class RevivalGameTests {
         helper.assertTrue(necro.isRevived(), "weakened engine should bind");
         helper.assertTrue(necro.resolution() == Resolution.TAMED, "resolution should be TAMED");
         helper.assertTrue(sentinel.getTags().contains(KingdomRevival.TAG_TAMED), "entity should have tamed tag");
+        helper.succeed();
+    }
+
+    private static void untameableEngineRefusesKey(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        KingdomRecord record = setupTestKingdom(helper, "untameable_test");
+        QuarterState necro = record.quarter("necropolis#0");
+        BlockPos altarAbs = necro.anchorPos();
+        EngineRegistry.INSTANCE.put(new EngineRegistry.DistrictEngines("untameable", "gametest",
+                TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "quarter_focus/gametest")),
+                List.of(new EngineRegistry.EngineEntry("gametest_untameable", ResourceLocation.withDefaultNamespace("iron_golem"),
+                        "entity.minecraft.iron_golem", null, ResourceLocation.withDefaultNamespace("stick"), false))));
+
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack key = new ItemStack(VaelithItems.OATH_SEAL_KEY.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, key);
+        level.getBlockState(altarAbs).useItemOn(key, level, player, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(altarAbs), net.minecraft.core.Direction.UP, altarAbs, false));
+        helper.assertTrue(OathSealKeyItem.isAttuned(key), "key should be attuned");
+
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(6, 1, 6));
+        sentinel.addTag(KingdomRevival.TAG_ENGINE_ID_PREFIX + "gametest_untameable");
+        sentinel.setHealth(sentinel.getMaxHealth() * 0.2f);
+        key.interactLivingEntity(player, sentinel, InteractionHand.MAIN_HAND);
+        helper.assertFalse(sentinel.getTags().contains(KingdomRevival.TAG_TAMED), "untameable engine should not take the tamed tag");
+        helper.assertTrue(key.getCount() == 1, "key should not be consumed");
         helper.succeed();
     }
 

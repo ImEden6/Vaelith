@@ -87,7 +87,8 @@ class KingdomRevivalDataTest {
                       "id": "harlequin_marionette",
                       "entity_type": "victorian_dragon:harlequin_marionette",
                       "display_name": "entity.victorian_dragon.harlequin_marionette",
-                      "relic_item": "victorian_dragon:harlequin_mask"
+                      "relic_item": "victorian_dragon:harlequin_mask",
+                      "tameable": false
                     }
                   ]
                 }
@@ -99,5 +100,7 @@ class KingdomRevivalDataTest {
         assertNotNull(parsed.engines().get(0).siteStructureTag());
         assertNull(parsed.engines().get(1).siteStructureTag());
         assertFalse(parsed.engines().get(0).id().equals(parsed.engines().get(1).id()));
+        assertTrue(parsed.engines().get(0).tameable());
+        assertFalse(parsed.engines().get(1).tameable());
     }
 }

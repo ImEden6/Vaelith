@@ -138,6 +138,7 @@
   "message.vaelith.altar.status": "%s: %s / %s engines answered.",
   "message.vaelith.seal_key.too_strong": "The engine is still too strong to bind.",
   "message.vaelith.seal_key.bound": "%s bound to the quarter.",
+  "message.vaelith.seal_key.untameable": "%s won't take the seal. It has to be brought down.",
   "message.vaelith.revival.restored.dominion": "The Dominion Wakes",
   "message.vaelith.revival.restored.celestial": "The Celestial Vault Wakes",
   "entity.vaelith.engine.necropolis_guardian": "Necropolis Bell-Warden",
