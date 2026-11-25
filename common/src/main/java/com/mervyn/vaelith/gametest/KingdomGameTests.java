@@ -29,6 +29,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -224,7 +225,11 @@ public class KingdomGameTests {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         TagKey<Biome> underground = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_underground"));
         TagKey<Biome> shrine = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "has_structure/shrine"));
-        for (var entry : Map.of("dominion_kingdom", VaelithParticles.EMBER, "celestial_kingdom", VaelithParticles.MOTE).entrySet()) {
+        for (var entry : Map.of(
+                "dominion_kingdom", VaelithParticles.EMBER,
+                "celestial_kingdom", VaelithParticles.MOTE,
+                "dominion_kingdom_restored", VaelithParticles.EMBER,
+                "celestial_kingdom_restored", VaelithParticles.MOTE).entrySet()) {
             String name = entry.getKey();
             var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
             helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
@@ -234,6 +239,9 @@ public class KingdomGameTests {
             SimpleParticleType particle = entry.getValue().get();
             helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.getKey(particle) != null, name + " particle isn't registered");
             helper.assertTrue(biome.value().getAmbientParticle().filter(p -> p.getOptions() == particle).isPresent(), name + " doesn't drift its particle");
+            if (name.endsWith("_restored")) {
+                helper.assertTrue(biome.value().getMobSettings().getMobs(MobCategory.MONSTER).isEmpty(), name + " still spawns monsters");
+            }
         }
         helper.succeed();
     }

@@ -21,7 +21,8 @@
             "com.mervyn.vaelith.gametest.DominionGameTests",
             "com.mervyn.vaelith.gametest.SealGameTests",
             "com.mervyn.vaelith.gametest.ArtefactGameTests",
-            "com.mervyn.vaelith.gametest.KingdomGameTests"
+            "com.mervyn.vaelith.gametest.KingdomGameTests",
+            "com.mervyn.vaelith.gametest.RevivalGameTests"
         ]
     },
     "mixins": [
