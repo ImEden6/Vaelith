@@ -9,6 +9,10 @@ import com.mervyn.vaelith.item.WardensLanternItem;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
+import com.mervyn.vaelith.revival.EngineRegistry;
+import com.mervyn.vaelith.revival.KingdomRevivalData;
+import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
+import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -35,8 +40,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -45,16 +52,34 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.hit;
 import static com.mervyn.vaelith.gametest.GameTestKit.listener;
+import static com.mervyn.vaelith.gametest.GameTestKit.place;
 import static com.mervyn.vaelith.gametest.GameTestKit.survivor;
 import static com.mervyn.vaelith.gametest.GameTestKit.test;
 
 public class ArtefactGameTests {
+
+    private record FocusDrop(String table, String quarter, Supplier<Item> item, double chance) {
+    }
+
+    private static final List<FocusDrop> FOCUS_DROPS = List.of(
+            new FocusDrop("burial_chamber", "necropolis", VaelithItems.BELL_SHARD, 1),
+            new FocusDrop("archive", "scholars", VaelithItems.STAR_PRISM, 1),
+            new FocusDrop("scriptorium", "scholars", VaelithItems.STAR_PRISM, 0.25),
+            new FocusDrop("sealed_vault", "garrison", VaelithItems.IRON_INSIGNIA, 1),
+            new FocusDrop("outpost", "garrison", VaelithItems.IRON_INSIGNIA, 0.6),
+            new FocusDrop("dwelling", "residential", VaelithItems.HEARTH_TOKEN, 1),
+            new FocusDrop("palace_treasury", "palace", VaelithItems.WARDEN_CREST, 1),
+            new FocusDrop("catacomb_treasury", "palace", VaelithItems.WARDEN_CREST, 1)
+    );
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -71,6 +96,10 @@ public class ArtefactGameTests {
         tests.add(test("halberd_burns_only_on_charged_crit", FLOOR, 20, ArtefactGameTests::halberdCritNeedsCharge));
         tests.add(test("loot_guarantees", FLOOR, 20, ArtefactGameTests::lootGuarantees));
         tests.add(test("loot_odds", FLOOR, 20, ArtefactGameTests::lootOdds));
+        tests.add(test("focus_loot_stays_in_its_quarter", FLOOR, 20, ArtefactGameTests::focusLootStaysInItsQuarter));
+        tests.add(test("focus_items_match_their_quarter", FLOOR, 20, ArtefactGameTests::focusItemsMatchTheirQuarter));
+        tests.add(test("dwelling_row_has_a_chest", "vaelith:kingdom/dwelling_row", 20, ArtefactGameTests::dwellingRowHasAChest));
+        tests.add(test("astrolabe_takes_focus_from_the_other_hand", FLOOR, 20, ArtefactGameTests::astrolabeTakesFocusFromTheOtherHand));
         return tests;
     }
 
@@ -250,11 +279,15 @@ public class ArtefactGameTests {
     }
 
     private static List<List<ItemStack>> rolls(GameTestHelper helper, String table, int count) {
+        return rolls(helper, table, count, helper.absoluteVec(Vec3.ZERO));
+    }
+
+    private static List<List<ItemStack>> rolls(GameTestHelper helper, String table, int count, Vec3 origin) {
         ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/" + table));
         LootTable loot = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
         helper.assertTrue(loot != LootTable.EMPTY, "no loot table " + table);
         LootParams params = new LootParams.Builder(helper.getLevel())
-                .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
+                .withParameter(LootContextParams.ORIGIN, origin)
                 .create(LootContextParamSets.CHEST);
         List<List<ItemStack>> out = new ArrayList<>();
         for (long seed = 0; seed < count; seed++) {
@@ -295,6 +328,97 @@ public class ArtefactGameTests {
         odds(helper, "catacomb_reliquary", VaelithItems.WARDENS_LANTERN.get(), 0.35);
         odds(helper, "catacomb_treasury", VaelithItems.DEPTH_ASTROLABE.get(), 0.25);
         odds(helper, "catacomb_treasury", VaelithItems.WARDENS_LANTERN.get(), 0.25);
+        helper.succeed();
+    }
+
+    private static Map<String, Vec3> focusQuarters(GameTestHelper helper) {
+        List<String> names = List.of("necropolis", "scholars", "garrison", "residential", "palace");
+        Map<String, Vec3> origins = new LinkedHashMap<>();
+        Map<String, QuarterState> quarters = new LinkedHashMap<>();
+        for (int i = 0; i < names.size(); i++) {
+            BlockPos at = helper.absolutePos(new BlockPos(3, 60 + i * 4, 3));
+            origins.put(names.get(i), Vec3.atCenterOf(at));
+            quarters.put(names.get(i), new QuarterState(names.get(i), names.get(i), at, List.of(new BoundingBox(at))));
+        }
+        QuarterState palace = quarters.remove("palace");
+        BlockPos bottom = quarters.get("necropolis").anchorPos();
+        KingdomRevivalData.get(helper.getLevel()).put(new KingdomRecord("dominion:focus_loot_test", "dominion", bottom,
+                BoundingBox.fromCorners(bottom, palace.anchorPos()), palace, quarters));
+        return origins;
+    }
+
+    private static void focusLootStaysInItsQuarter(GameTestHelper helper) {
+        Map<String, Vec3> origins = focusQuarters(helper);
+        origins.put("no", helper.absoluteVec(new Vec3(0, 60, 0)));
+        for (FocusDrop drop : FOCUS_DROPS) {
+            Item item = drop.item().get();
+            origins.forEach((quarter, origin) -> {
+                List<List<ItemStack>> all = rolls(helper, drop.table(), 400, origin);
+                List<ItemStack> found = all.stream().flatMap(List::stream).filter(s -> s.is(item)).toList();
+                double seen = found.size() / (double) all.size();
+                double chance = quarter.equals(drop.quarter()) ? drop.chance() : 0;
+                boolean fits = chance == 0 || chance == 1 ? seen == chance : Math.abs(seen - chance) < 0.08;
+                helper.assertTrue(fits, drop.table() + " gave " + item + " in " + seen + " of rolls in " + quarter + " quarter, wanted " + chance);
+                if (item == VaelithItems.WARDEN_CREST.get()) {
+                    helper.assertTrue(found.stream().allMatch(s -> s.getCount() == 2 || s.getCount() == 3), drop.table() + " gave a crest stack outside 2 to 3");
+                }
+            });
+        }
+        helper.succeed();
+    }
+
+    private static void focusItemsMatchTheirQuarter(GameTestHelper helper) {
+        Map<String, Item> items = Map.of(
+                "necropolis", VaelithItems.BELL_SHARD.get(),
+                "scholars", VaelithItems.STAR_PRISM.get(),
+                "garrison", VaelithItems.IRON_INSIGNIA.get(),
+                "residential", VaelithItems.HEARTH_TOKEN.get(),
+                "palace", VaelithItems.WARDEN_CREST.get());
+        items.forEach((quarter, item) -> tagHolds(helper, EngineRegistry.INSTANCE.get("dominion", quarter).focusItemTag(), item));
+        helper.succeed();
+    }
+
+    private static void dwellingRowHasAChest(GameTestHelper helper) {
+        place(helper, "kingdom/dwelling_row", "dominion");
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> chests = new ArrayList<>();
+        helper.forEveryBlockInStructure(pos -> {
+            if (level.getBlockEntity(helper.absolutePos(pos)) instanceof RandomizableContainer) {
+                chests.add(pos.immutable());
+            }
+        });
+        BlockPos corner = new BlockPos(2, 2, 2);
+        helper.assertTrue(chests.equals(List.of(corner)), "dwelling row has chests at " + chests);
+        BlockPos abs = helper.absolutePos(corner);
+        ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/dwelling"));
+        ResourceKey<LootTable> table = ((RandomizableContainer) level.getBlockEntity(abs)).getLootTable();
+        helper.assertTrue(key.equals(table), "dwelling chest rolls " + table);
+        helper.assertTrue(!ChestBlock.isChestBlockedAt(level, abs), "dwelling chest can't open");
+        helper.succeed();
+    }
+
+    private static void astrolabeTakesFocusFromTheOtherHand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        focusQuarters(helper);
+        ServerPlayer player = listener(helper);
+        Vec3 stand = helper.absoluteVec(new Vec3(3.5, 2, 3.5));
+        player.setPos(stand.x, stand.y, stand.z);
+        ItemStack astrolabe = new ItemStack(VaelithItems.DEPTH_ASTROLABE.get());
+        ItemStack shards = new ItemStack(VaelithItems.BELL_SHARD.get(), 2);
+        player.setItemInHand(InteractionHand.MAIN_HAND, astrolabe);
+        player.getInventory().setItem(1, shards);
+        InteractionResult packed = astrolabe.use(level, player, InteractionHand.MAIN_HAND).getResult();
+        helper.assertTrue(packed == InteractionResult.FAIL && shards.getCount() == 2, "shards in the pack: " + packed + ", " + shards.getCount() + " left");
+        player.getInventory().setItem(1, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, shards);
+        InteractionResult offhand = astrolabe.use(level, player, InteractionHand.MAIN_HAND).getResult();
+        helper.assertTrue(offhand == InteractionResult.CONSUME && shards.getCount() == 1, "shards in the off hand: " + offhand + ", " + shards.getCount() + " left");
+        player.getCooldowns().removeCooldown(astrolabe.getItem());
+        player.setItemInHand(InteractionHand.MAIN_HAND, shards);
+        player.setItemInHand(InteractionHand.OFF_HAND, astrolabe);
+        InteractionResult swapped = astrolabe.use(level, player, InteractionHand.OFF_HAND).getResult();
+        helper.assertTrue(swapped == InteractionResult.CONSUME && shards.isEmpty(), "shard in the main hand: " + swapped + ", " + shards.getCount() + " left");
+        level.getServer().getPlayerList().remove(player);
         helper.succeed();
     }
 }

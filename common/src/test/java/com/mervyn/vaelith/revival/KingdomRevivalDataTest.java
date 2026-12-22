@@ -7,7 +7,11 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
@@ -102,5 +106,37 @@ class KingdomRevivalDataTest {
         assertFalse(parsed.engines().get(0).id().equals(parsed.engines().get(1).id()));
         assertTrue(parsed.engines().get(0).tameable());
         assertFalse(parsed.engines().get(1).tameable());
+    }
+
+    private static KingdomRecord kingdom(String id, int x, String outer) {
+        BlockPos center = new BlockPos(x, 64, 0);
+        BoundingBox box = new BoundingBox(center);
+        return new KingdomRecord(id, "dominion", center, box, new QuarterState("landmark", "palace", center, List.of(box)),
+                Map.of(outer + "#0", new QuarterState(outer + "#0", outer, center, List.of(box))));
+    }
+
+    @Test
+    void findNearestSkipsKingdomsWithoutTheQuarter() {
+        KingdomRevivalData data = new KingdomRevivalData();
+        KingdomRecord close = kingdom("dominion:1:0", 16, "necropolis");
+        KingdomRecord far = kingdom("dominion:100:0", 1600, "garrison");
+        data.put(close);
+        data.put(far);
+        assertEquals(far, data.findNearest(BlockPos.ZERO, "garrison"));
+        assertEquals(close, data.findNearest(BlockPos.ZERO, "palace"));
+        assertNull(data.findNearest(BlockPos.ZERO, "scholars"));
+    }
+
+    @Test
+    void registryKeepsThemesApart() {
+        EngineRegistry.EngineEntry bell = new EngineRegistry.EngineEntry("bell", ResourceLocation.parse("vaelith:bronze_sentinel"), "bell", null, ResourceLocation.parse("vaelith:bell_clapper_relic"), true);
+        TagKey<Item> focus = TagKey.create(Registries.ITEM, ResourceLocation.parse("vaelith:quarter_focus/necropolis"));
+        EngineRegistry.DistrictEngines dominion = new EngineRegistry.DistrictEngines("necropolis", "dominion", focus, List.of(bell));
+        EngineRegistry.DistrictEngines celestial = new EngineRegistry.DistrictEngines("necropolis", "celestial", focus, List.of(bell));
+        EngineRegistry registry = new EngineRegistry();
+        registry.put(dominion);
+        registry.put(celestial);
+        assertEquals(dominion, registry.get("dominion", "necropolis"));
+        assertEquals(celestial, registry.get("celestial", "necropolis"));
     }
 }

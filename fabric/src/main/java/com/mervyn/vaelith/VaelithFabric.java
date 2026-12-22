@@ -39,7 +39,7 @@ public class VaelithFabric implements ModInitializer {
                 return EngineRegistry.INSTANCE.reload(barrier, manager, prepProfiler, applyProfiler, bgExecutor, gameExecutor);
             }
         });
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> KingdomRevival.onChunkLoad(world, chunk));
+        ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
         ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);
     }

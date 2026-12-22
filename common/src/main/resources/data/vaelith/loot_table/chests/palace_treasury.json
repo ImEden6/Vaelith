@@ -204,6 +204,30 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "vaelith:in_quarter",
+          "quarter": "palace"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "vaelith:warden_crest",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 3
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

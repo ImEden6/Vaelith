@@ -106,8 +106,8 @@ public class OathAltarBlock extends BaseEntityBlock {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
                 EngineProgress prog = quarter.engines().get(entry.id());
                 if ((prog == null || !prog.isResolved()) && entry.relicItem().equals(heldId)) {
+                    altar.addRelic(stack);
                     stack.consume(1, player);
-                    altar.addRelic(new ItemStack(stack.getItem()));
                     KingdomRevival.resolveEngine(server, record, quarter, entry.id(), EngineStatus.KILLED, null);
                     level.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0f, 1.0f);
                     player.displayClientMessage(Component.translatable("message.vaelith.altar.relic_placed").withStyle(ChatFormatting.GOLD), true);

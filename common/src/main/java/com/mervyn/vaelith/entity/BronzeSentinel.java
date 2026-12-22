@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.entity;
 
+import com.mervyn.vaelith.revival.KingdomRevival;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -88,6 +89,11 @@ public class BronzeSentinel extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        return super.canAttack(target) && !(target instanceof Player && getTags().contains(KingdomRevival.TAG_TAMED));
+    }
+
     public int slamTicks() {
         return entityData.get(DATA_SLAM);
     }
@@ -149,7 +155,9 @@ public class BronzeSentinel extends Monster {
         }
         level.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 0.2, getZ(), 3, 1.0, 0.1, 1.0, 0);
         AABB area = getBoundingBox().inflate(SLAM_RADIUS, 1.0, SLAM_RADIUS);
-        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != this && !(e instanceof BronzeSentinel) && e.isAlive())) {
+        boolean tamed = getTags().contains(KingdomRevival.TAG_TAMED);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != this && !(e instanceof BronzeSentinel) && e.isAlive()
+                && !(tamed && (e instanceof Player || e.getTags().contains(KingdomRevival.TAG_TAMED))))) {
             double dx = target.getX() - getX();
             double dz = target.getZ() - getZ();
             if (dx * dx + dz * dz > SLAM_RADIUS * SLAM_RADIUS || target.getY() > getY() + 1.5) {

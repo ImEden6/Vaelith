@@ -2,11 +2,14 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.SealGrateBlock;
 import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
+import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -28,9 +31,11 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -97,6 +102,7 @@ public class SealGameTests {
         tests.add(test("sanctuary_opens_when_braziers_lit", Constants.MOD_ID + ":kingdom/sanctuary", 20, helper -> oathOpensInPlace(helper,
                 "kingdom/sanctuary", new BlockPos(13, 4, 4), List.of(new BlockPos(10, 2, 6), new BlockPos(16, 2, 6), new BlockPos(10, 2, 8), new BlockPos(16, 2, 8)))));
         tests.add(test("palace_treasury_opens_with_key", Constants.MOD_ID + ":" + PALACE, 20, SealGameTests::palaceOpensWithKey));
+        tests.add(test("palace_relight_keeps_altar", Constants.MOD_ID + ":" + PALACE, 20, SealGameTests::palaceRelightKeepsAltar));
         return tests;
     }
 
@@ -274,7 +280,7 @@ public class SealGameTests {
                 counts[0]++;
             } else if (state.is(VaelithBlocks.SEAL_GRATE.get())) {
                 counts[1]++;
-            } else if (state.hasProperty(BrazierBlock.LIT) && !state.getValue(BrazierBlock.LIT)) {
+            } else if (state.getBlock() instanceof BrazierBlock && !state.getValue(BrazierBlock.LIT)) {
                 counts[2]++;
             } else if (state.is(VaelithBlocks.VAULT_SEAL.get())) {
                 seals.add(state.getValue(VaultSealBlock.MODE) + (state.getValue(VaultSealBlock.UNLOCKED) ? " open" : ""));
@@ -329,6 +335,31 @@ public class SealGameTests {
         gate.forEach(p -> helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), p));
         helper.assertTrue(!helper.getEntities(VaelithEntities.BRONZE_SENTINEL.get()).isEmpty(), "no sentinel guarding the treasury");
         level.getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    private static void palaceRelightKeepsAltar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        place(helper, PALACE, "dominion");
+        BlockPos brazier = new BlockPos(13, 2, 17);
+        BlockPos altar = new BlockPos(17, 2, 17);
+        helper.setBlock(brazier, helper.getBlockState(brazier).setValue(BrazierBlock.LIT, false));
+        BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
+        BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(34, 47, 44));
+        QuarterState palace = new QuarterState("landmark", "palace", helper.absolutePos(altar), List.of(box));
+        ChunkPos.rangeClosed(new ChunkPos(origin), new ChunkPos(origin.offset(34, 0, 44)))
+                .forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), palace));
+        helper.assertBlockProperty(brazier, BrazierBlock.LIT, true);
+        helper.assertBlockProperty(new BlockPos(11, 3, 10), VaultSealBlock.UNLOCKED, true);
+        for (int y = 2; y <= 4; y++) {
+            helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), new BlockPos(12, y, 10));
+        }
+        helper.assertBlockPresent(Blocks.SPAWNER, new BlockPos(7, 2, 14));
+        helper.assertBlockPresent(Blocks.SPAWNER, new BlockPos(27, 2, 14));
+        helper.assertBlockPresent(Blocks.CHEST, new BlockPos(17, 2, 4));
+        helper.assertBlockPresent(VaelithBlocks.OATH_ALTAR.get(), altar);
+        helper.assertBlockProperty(altar, OathAltarBlock.LIT, false);
+        helper.assertBlockProperty(altar, OathAltarBlock.SEALED, true);
         helper.succeed();
     }
 }

@@ -9,6 +9,7 @@ import com.mervyn.vaelith.gametest.SealGameTests;
 import com.mervyn.vaelith.gametest.ArtefactGameTests;
 import com.mervyn.vaelith.gametest.KingdomGameTests;
 import com.mervyn.vaelith.gametest.RevivalGameTests;
+import com.mervyn.vaelith.gametest.AltarGameTests;
 import com.mervyn.vaelith.platform.NeoForgeRegistryHelper;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -39,6 +40,7 @@ public class VaelithNeoForge {
             e.register(ArtefactGameTests.class);
             e.register(KingdomGameTests.class);
             e.register(RevivalGameTests.class);
+            e.register(AltarGameTests.class);
         });
         eventBus.addListener((EntityAttributeCreationEvent e) -> e.put(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes().build()));
         if (FMLEnvironment.dist.isClient()) {
@@ -48,7 +50,7 @@ public class VaelithNeoForge {
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(EngineRegistry.INSTANCE));
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (e.getLevel() instanceof ServerLevel server && e.getChunk() instanceof LevelChunk chunk) {
-                KingdomRevival.onChunkLoad(server, chunk);
+                KingdomRevival.queueChunk(server, chunk);
             }
         });
         NeoForge.EVENT_BUS.addListener((LivingDeathEvent e) -> KingdomRevival.onEntityDeath(e.getEntity(), e.getSource()));

@@ -18,15 +18,16 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
@@ -112,43 +113,25 @@ public final class KingdomRevival {
         BlockPos center = new BlockPos(cavern.centerX(), cavern.floorY(), cavern.centerZ());
         BoundingBox cavernBounds = cavern.getBoundingBox();
 
-        Map<String, List<BoundingBox>> grouped = new LinkedHashMap<>();
+        Map<String, List<KingdomBuildingPiece>> grouped = new LinkedHashMap<>();
         for (StructurePiece piece : start.getPieces()) {
             if (piece instanceof KingdomBuildingPiece building) {
-                grouped.computeIfAbsent(building.district(), k -> new ArrayList<>()).add(building.getBoundingBox());
+                grouped.computeIfAbsent(building.district(), k -> new ArrayList<>()).add(building);
             }
         }
-
-        List<BoundingBox> palaceBoxes = grouped.remove("landmark");
-        if (palaceBoxes == null) {
-            palaceBoxes = List.of(new BoundingBox(center.getX() - 4, center.getY(), center.getZ() - 4, center.getX() + 4, center.getY() + 8, center.getZ() + 4));
-        }
-        QuarterState palace = buildQuarterState("landmark", "palace", theme, palaceBoxes, center);
-
+        QuarterState palace = buildQuarterState("landmark", theme, grouped.remove("landmark"));
         Map<String, QuarterState> quarters = new LinkedHashMap<>();
-        for (var entry : grouped.entrySet()) {
-            String qId = entry.getKey();
-            String dType = stripDistrictIndex(qId);
-            QuarterState qs = buildQuarterState(qId, dType, theme, entry.getValue(), center);
-            quarters.put(qId, qs);
-        }
+        grouped.forEach((quarterId, buildings) -> quarters.put(quarterId, buildQuarterState(quarterId, theme, buildings)));
 
         KingdomRecord record = new KingdomRecord(id, theme, center, cavernBounds, palace, quarters);
         data.put(record);
         return record;
     }
 
-    private static QuarterState buildQuarterState(String quarterId, String districtType, String theme, List<BoundingBox> boxes, BlockPos fallbackCenter) {
-        BoundingBox first = boxes.getFirst();
-        BlockPos anchor = new BlockPos(
-                (first.minX() + first.maxX()) / 2,
-                first.minY() + 1,
-                (first.minZ() + first.maxZ()) / 2
-        );
-        if (boxes.isEmpty()) {
-            anchor = fallbackCenter;
-        }
-        QuarterState qs = new QuarterState(quarterId, districtType, anchor, boxes);
+    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings) {
+        String districtType = stripDistrictIndex(quarterId);
+        List<BoundingBox> boxes = buildings.stream().map(StructurePiece::getBoundingBox).toList();
+        QuarterState qs = new QuarterState(quarterId, districtType, buildings.getFirst().altarPos(), boxes);
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(theme, districtType);
         if (mapping != null) {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
@@ -158,18 +141,20 @@ public final class KingdomRevival {
         return qs;
     }
 
+    public static void queueChunk(ServerLevel level, LevelChunk chunk) {
+        level.getChunkSource().addRegionTicket(TicketType.UNKNOWN, chunk.getPos(), 0, chunk.getPos());
+        level.getServer().tell(new TickTask(0, () -> onChunkLoad(level, chunk)));
+    }
+
     public static void onChunkLoad(ServerLevel level, LevelChunk chunk) {
         ChunkPos chunkPos = chunk.getPos();
         for (var entry : chunk.getAllReferences().entrySet()) {
             if (entry.getKey().type() == VaelithStructures.KINGDOM.get()) {
                 for (long packed : entry.getValue()) {
                     ChunkPos startPos = new ChunkPos(packed);
-                    var startChunk = level.getChunk(startPos.x, startPos.z, ChunkStatus.STRUCTURE_STARTS, false);
-                    if (startChunk != null) {
-                        StructureStart start = startChunk.getStartForStructure(entry.getKey());
-                        if (start != null) {
-                            registerFromStructureStart(level, start);
-                        }
+                    StructureStart start = level.getChunk(startPos.x, startPos.z, ChunkStatus.STRUCTURE_STARTS).getStartForStructure(entry.getKey());
+                    if (start != null) {
+                        registerFromStructureStart(level, start);
                     }
                 }
             }
@@ -214,19 +199,14 @@ public final class KingdomRevival {
 
     public static void ensureAltar(ServerLevel level, KingdomRecord record, QuarterState quarter) {
         BlockPos pos = quarter.anchorPos();
-        BlockState current = level.getBlockState(pos);
-        boolean isPalace = quarter == record.palace();
-        boolean sealed = isPalace && !record.allOuterQuartersRevived();
-        boolean lit = quarter.isRevived();
-        if (!(current.getBlock() instanceof OathAltarBlock)) {
-            level.setBlock(pos, VaelithBlocks.OATH_ALTAR.get().defaultBlockState()
-                    .setValue(OathAltarBlock.LIT, lit)
-                    .setValue(OathAltarBlock.SEALED, sealed), Block.UPDATE_ALL);
-        } else if (current.getValue(OathAltarBlock.LIT) != lit || current.getValue(OathAltarBlock.SEALED) != sealed) {
-            level.setBlock(pos, current.setValue(OathAltarBlock.LIT, lit).setValue(OathAltarBlock.SEALED, sealed), Block.UPDATE_ALL);
+        BlockState altar = ("celestial".equals(record.theme()) ? VaelithBlocks.CELESTIAL_OATH_ALTAR : VaelithBlocks.OATH_ALTAR).get().defaultBlockState()
+                .setValue(OathAltarBlock.LIT, quarter.isRevived())
+                .setValue(OathAltarBlock.SEALED, quarter == record.palace() && !record.allOuterQuartersRevived());
+        if (level.getBlockState(pos) != altar) {
+            level.setBlock(pos, altar, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
-        if (level.getBlockEntity(pos) instanceof OathAltarBlockEntity altar) {
-            altar.bind(record.kingdomId(), quarter.quarterId());
+        if (level.getBlockEntity(pos) instanceof OathAltarBlockEntity entity) {
+            entity.bind(record.kingdomId(), quarter.quarterId());
         }
     }
 
@@ -269,12 +249,10 @@ public final class KingdomRevival {
         ResourceLocation targetId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, record.theme() + "_kingdom_restored");
         Holder<Biome> restored = level.registryAccess().registryOrThrow(Registries.BIOME)
                 .getHolderOrThrow(ResourceKey.create(Registries.BIOME, targetId));
-        BoundingBox cb = record.cavernBounds();
+        ResourceLocation deadId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, record.theme() + "_kingdom");
         chunk.fillBiomesFromNoise((x, y, z, sampler) -> {
-            int bx = QuartPos.toBlock(x) + 2;
-            int by = QuartPos.toBlock(y) + 2;
-            int bz = QuartPos.toBlock(z) + 2;
-            return cb.isInside(bx, by, bz) ? restored : chunk.getNoiseBiome(x, y, z);
+            Holder<Biome> current = chunk.getNoiseBiome(x, y, z);
+            return current.is(deadId) ? restored : current;
         }, level.getChunkSource().randomState().sampler());
         chunk.setUnsaved(true);
         level.getChunkSource().chunkMap.resendBiomesForChunks(List.of(chunk));
@@ -379,14 +357,7 @@ public final class KingdomRevival {
         if (!entity.getType().is(EngineRegistry.KINGDOM_ENGINES)) {
             return;
         }
-        EngineRegistry.EngineEntry entry = null;
-        String taggedId = getTagValue(entity, TAG_ENGINE_ID_PREFIX);
-        if (taggedId != null) {
-            entry = EngineRegistry.INSTANCE.findById(taggedId);
-        }
-        if (entry == null) {
-            entry = EngineRegistry.INSTANCE.findByEntityType(entity.getType());
-        }
+        EngineRegistry.EngineEntry entry = EngineRegistry.INSTANCE.find(entity);
         if (entry == null) {
             return;
         }
@@ -454,8 +425,9 @@ public final class KingdomRevival {
                             BlockPos anchor = quarter.anchorPos();
                             if (mob.blockPosition().distSqr(anchor) > 32 * 32) {
                                 mob.teleportTo(anchor.getX() + 0.5, anchor.getY() + 1.0, anchor.getZ() + 0.5);
-                            } else if (mob.getTarget() == null) {
-                                List<Monster> hostiles = level.getEntitiesOfClass(Monster.class, new AABB(anchor).inflate(16));
+                            } else if (mob.getTarget() == null || !mob.getTarget().isAlive()) {
+                                List<Monster> hostiles = level.getEntitiesOfClass(Monster.class, new AABB(anchor).inflate(16),
+                                        m -> m != mob && m.isAlive() && !m.getTags().contains(TAG_TAMED));
                                 if (!hostiles.isEmpty()) {
                                     mob.setTarget(hostiles.getFirst());
                                 }

@@ -85,7 +85,7 @@ public class KingdomRevivalData extends SavedData {
     public static final class QuarterState {
         private final String quarterId;
         private final String districtType;
-        private BlockPos anchorPos;
+        private final BlockPos anchorPos;
         private final List<BoundingBox> pieceBounds;
         private int revivalStage;
         private Resolution resolution;
@@ -116,10 +116,6 @@ public class KingdomRevivalData extends SavedData {
 
         public BlockPos anchorPos() {
             return anchorPos;
-        }
-
-        public void setAnchorPos(BlockPos anchorPos) {
-            this.anchorPos = anchorPos;
         }
 
         public List<BoundingBox> pieceBounds() {
@@ -427,10 +423,13 @@ public class KingdomRevivalData extends SavedData {
     }
 
     @Nullable
-    public KingdomRecord findNearest(BlockPos pos) {
+    public KingdomRecord findNearest(BlockPos pos, String district) {
         KingdomRecord best = null;
         double bestDist = Double.MAX_VALUE;
         for (KingdomRecord r : kingdoms.values()) {
+            if (r.allQuarters().stream().noneMatch(q -> q.districtType().equals(district))) {
+                continue;
+            }
             double d = r.center().distSqr(pos);
             if (d < bestDist) {
                 bestDist = d;

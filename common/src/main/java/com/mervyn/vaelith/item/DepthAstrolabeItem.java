@@ -27,6 +27,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
+import java.util.Comparator;
+
 public class DepthAstrolabeItem extends Item {
 
     public static final TagKey<Structure> MAJOR_SITES = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "major_sites"));
@@ -46,28 +48,26 @@ public class DepthAstrolabeItem extends Item {
         if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResultHolder.sidedSuccess(astrolabe, level.isClientSide);
         }
-        ItemStack focus = focusItem(player);
-        if (focus != null) {
-            EngineRegistry.DistrictEngines district = EngineRegistry.INSTANCE.findByFocus(focus);
-            if (district != null) {
-                player.getCooldowns().addCooldown(this, COOLDOWN);
-                BlockPos target = resolveQuarterTarget(server, player.blockPosition(), district);
-                if (target == null) {
-                    player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.nothing").withStyle(ChatFormatting.GRAY), true);
-                    level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 0.5f);
-                    return InteractionResultHolder.consume(astrolabe);
-                }
-                if (!player.getAbilities().instabuild) {
-                    focus.consume(1, player);
-                }
-                double dx = target.getX() + 0.5 - player.getX();
-                double dz = target.getZ() + 0.5 - player.getZ();
-                double distance = Math.sqrt(dx * dx + dz * dz);
-                arc(server, serverPlayer, dx / Math.max(distance, 1), dz / Math.max(distance, 1));
-                player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.band." + band(distance)).withStyle(ChatFormatting.GOLD), true);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 0.9f);
+        ItemStack focus = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        EngineRegistry.DistrictEngines district = EngineRegistry.INSTANCE.findByFocus(focus);
+        if (district != null) {
+            player.getCooldowns().addCooldown(this, COOLDOWN);
+            BlockPos target = resolveQuarterTarget(server, player.blockPosition(), district);
+            if (target == null) {
+                player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.nothing").withStyle(ChatFormatting.GRAY), true);
+                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 0.5f);
                 return InteractionResultHolder.consume(astrolabe);
             }
+            if (!player.getAbilities().instabuild) {
+                focus.consume(1, player);
+            }
+            double dx = target.getX() + 0.5 - player.getX();
+            double dz = target.getZ() + 0.5 - player.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            arc(server, serverPlayer, dx / Math.max(distance, 1), dz / Math.max(distance, 1));
+            player.displayClientMessage(Component.translatable("message.vaelith.astrolabe.band." + band(distance)).withStyle(ChatFormatting.GOLD), true);
+            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 0.9f);
+            return InteractionResultHolder.consume(astrolabe);
         }
         ItemStack fuel = fuel(player);
         if (fuel == null) {
@@ -102,7 +102,9 @@ public class DepthAstrolabeItem extends Item {
 
     @Nullable
     public static BlockPos resolveQuarterTarget(ServerLevel level, BlockPos from, EngineRegistry.DistrictEngines district) {
-        for (EngineRegistry.EngineEntry entry : district.engines()) {
+        KingdomRecord nearest = KingdomRevivalData.get(level).findNearest(from, district.district());
+        EngineRegistry.DistrictEngines own = nearest != null ? EngineRegistry.INSTANCE.get(nearest.theme(), district.district()) : null;
+        for (EngineRegistry.EngineEntry entry : (own != null ? own : district).engines()) {
             if (entry.siteStructureTag() != null) {
                 BlockPos found = level.findNearestMapStructure(entry.siteStructureTag(), from, SEARCH_RINGS, false);
                 if (found != null) {
@@ -110,29 +112,14 @@ public class DepthAstrolabeItem extends Item {
                 }
             }
         }
-        KingdomRecord nearest = KingdomRevivalData.get(level).findNearest(from);
-        if (nearest != null) {
-            if ("palace".equals(district.district())) {
-                return nearest.palace().anchorPos();
-            }
-            for (QuarterState q : nearest.quarters().values()) {
-                if (q.districtType().equals(district.district())) {
-                    return q.anchorPos();
-                }
-            }
+        if (nearest == null) {
+            return null;
         }
-        return null;
-    }
-
-    @Nullable
-    private static ItemStack focusItem(Player player) {
-        for (ItemStack stack : player.getInventory().items) {
-            if (EngineRegistry.INSTANCE.findByFocus(stack) != null) {
-                return stack;
-            }
-        }
-        ItemStack off = player.getOffhandItem();
-        return EngineRegistry.INSTANCE.findByFocus(off) != null ? off : null;
+        return nearest.allQuarters().stream()
+                .filter(q -> q.districtType().equals(district.district()))
+                .min(Comparator.comparing(QuarterState::isRevived).thenComparingDouble(q -> q.anchorPos().distSqr(from)))
+                .map(QuarterState::anchorPos)
+                .orElse(null);
     }
 
     @Nullable

@@ -125,6 +125,14 @@ public class KingdomStructure extends Structure {
         return roads;
     }
 
+    public ResourceLocation landmark() {
+        return landmark;
+    }
+
+    public List<DistrictEntry> districts() {
+        return districts;
+    }
+
     public record Plan(KingdomLayout layout, List<ResourceLocation> templates, BlockPos center) {
 
         public List<String> templateNames() {
@@ -290,10 +298,13 @@ public class KingdomStructure extends Structure {
             builder.addPiece(piece);
         }
 
-        addBuilding(builder, context, plan, layout.landmark(), "landmark", paletteId, manager);
+        List<KingdomBuildingPiece> buildings = new ArrayList<>();
+        buildings.add(building(context, plan, layout.landmark(), "landmark", paletteId, manager));
         for (Lot lot : layout.lots()) {
-            addBuilding(builder, context, plan, lot, layout.districts().get(lot.district()).label(), paletteId, manager);
+            buildings.add(building(context, plan, lot, layout.districts().get(lot.district()).label(), paletteId, manager));
         }
+        KingdomBuildingPiece.markQuarters(buildings);
+        buildings.forEach(builder::addPiece);
     }
 
     private static BoundingBox box(BlockPos c, Rect rect, int above) {
@@ -303,15 +314,15 @@ public class KingdomStructure extends Structure {
         );
     }
 
-    private static void addBuilding(
-            StructurePiecesBuilder builder, GenerationContext context, Plan plan, Lot lot,
+    private static KingdomBuildingPiece building(
+            GenerationContext context, Plan plan, Lot lot,
             String district, String paletteId, StructureTemplateManager manager
     ) {
         ResourceLocation id = plan.templates().get(lot.template());
         Rotation rotation = rotation(lot.turns());
         BlockPos c = plan.center();
         BlockPos pos = KingdomBuildingPiece.anchor(manager, id, rotation, c.getX() + lot.rect().minX(), c.getY(), c.getZ() + lot.rect().minZ());
-        builder.addPiece(new KingdomBuildingPiece(manager, context.registryAccess(), id, pos, rotation, paletteId, district));
+        return new KingdomBuildingPiece(manager, context.registryAccess(), id, pos, rotation, paletteId, district);
     }
 
     static Rotation rotation(int turns) {

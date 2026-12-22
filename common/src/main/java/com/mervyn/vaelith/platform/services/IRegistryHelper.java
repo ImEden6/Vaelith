@@ -20,7 +20,9 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
+import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
@@ -28,7 +30,7 @@ public interface IRegistryHelper {
 
     <T extends Block> Supplier<T> registerBlock(String name, Supplier<T> block);
 
-    <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntity(String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<? extends Block> block);
+    <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntity(String name, BiFunction<BlockPos, BlockState, T> factory, List<Supplier<? extends Block>> blocks);
 
     <T extends Item> Supplier<T> registerItem(String name, Supplier<T> item);
 
@@ -49,6 +51,8 @@ public interface IRegistryHelper {
     Supplier<StructurePieceType> registerStructurePiece(String name, Supplier<StructurePieceType> type);
 
     <P extends StructurePlacement> Supplier<StructurePlacementType<P>> registerStructurePlacement(String name, Supplier<StructurePlacementType<P>> type);
+
+    Supplier<LootItemConditionType> registerLootCondition(String name, Supplier<LootItemConditionType> type);
 
     <T extends Entity> Supplier<EntityType<T>> registerEntity(String name, Supplier<EntityType<T>> type);
 

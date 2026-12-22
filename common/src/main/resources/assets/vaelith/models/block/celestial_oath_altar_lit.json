@@ -1,0 +1,11 @@
+{
+  "parent": "vaelith:block/template_celestial_oath_altar",
+  "textures": {
+    "base": "vaelith:block/oath_altar_plinth",
+    "plinth": "vaelith:block/celestial_oath_altar_plinth",
+    "column": "vaelith:block/celestial_oath_altar_column",
+    "table_side": "vaelith:block/celestial_oath_altar_table_side_lit",
+    "pillar": "vaelith:block/celestial_oath_altar_pillar_lit",
+    "top": "vaelith:block/celestial_oath_altar_top_lit"
+  }
+}

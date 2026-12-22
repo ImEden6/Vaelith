@@ -13,6 +13,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,6 +43,13 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
             ResourceLocation relicItem,
             boolean tameable
     ) {
+        public boolean matches(Entity entity) {
+            String taggedId = KingdomRevival.getTagValue(entity, KingdomRevival.TAG_ENGINE_ID_PREFIX);
+            if (taggedId != null) {
+                return id.equals(taggedId);
+            }
+            return siteStructureTag != null && entityType.equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
+        }
     }
 
     public record DistrictEngines(
@@ -50,6 +58,15 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
             TagKey<Item> focusItemTag,
             List<EngineEntry> engines
     ) {
+        @Nullable
+        public EngineEntry find(Entity entity) {
+            for (EngineEntry e : engines) {
+                if (e.matches(entity)) {
+                    return e;
+                }
+            }
+            return null;
+        }
     }
 
     private final Map<String, DistrictEngines> byThemeDistrict = new HashMap<>();
@@ -127,25 +144,11 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
     }
 
     @Nullable
-    public EngineEntry findById(String engineId) {
+    public EngineEntry find(Entity entity) {
         for (DistrictEngines d : byThemeDistrict.values()) {
-            for (EngineEntry e : d.engines()) {
-                if (e.id().equals(engineId)) {
-                    return e;
-                }
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    public EngineEntry findByEntityType(EntityType<?> type) {
-        ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-        for (DistrictEngines d : byThemeDistrict.values()) {
-            for (EngineEntry e : d.engines()) {
-                if (e.entityType().equals(key)) {
-                    return e;
-                }
+            EngineEntry e = d.find(entity);
+            if (e != null) {
+                return e;
             }
         }
         return null;

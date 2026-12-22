@@ -242,6 +242,15 @@
               "weight": 1
             }
           ]
+        },
+        {
+          "from": "vaelith:oath_altar",
+          "to": [
+            {
+              "block": "vaelith:celestial_oath_altar",
+              "weight": 1
+            }
+          ]
         }
       ]
     }

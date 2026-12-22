@@ -96,15 +96,12 @@ public class OathSealKeyItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        EngineRegistry.EngineEntry matched = null;
-        String taggedId = KingdomRevival.getTagValue(target, KingdomRevival.TAG_ENGINE_ID_PREFIX);
-        if (taggedId != null) {
-            matched = EngineRegistry.INSTANCE.findById(taggedId);
-        }
-        if (matched == null) {
-            matched = EngineRegistry.INSTANCE.findByEntityType(target.getType());
-        }
-        if (matched == null) {
+        EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(record.theme(), quarter.districtType());
+        EngineRegistry.EngineEntry matched = mapping != null ? mapping.find(target) : null;
+        String boundKingdom = KingdomRevival.getTagValue(target, KingdomRevival.TAG_BOUND_KINGDOM_PREFIX);
+        String boundQuarter = KingdomRevival.getTagValue(target, KingdomRevival.TAG_BOUND_DISTRICT_PREFIX);
+        if (matched == null || boundKingdom != null && !boundKingdom.equals(kId) || boundQuarter != null && !boundQuarter.equals(qId)) {
+            player.displayClientMessage(Component.translatable("message.vaelith.seal_key.wrong_quarter", target.getDisplayName()).withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
         EngineProgress prog = quarter.engines().get(matched.id());

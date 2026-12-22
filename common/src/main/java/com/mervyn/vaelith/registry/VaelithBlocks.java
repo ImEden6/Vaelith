@@ -224,6 +224,10 @@ public class VaelithBlocks {
             "oath_altar",
             () -> new OathAltarBlock(ancientMetalProps().noOcclusion().lightLevel(state -> state.getValue(OathAltarBlock.LIT) ? 12 : 0))
     );
+    public static final Supplier<Block> CELESTIAL_OATH_ALTAR = register(
+            "celestial_oath_altar",
+            () -> new OathAltarBlock(paleStoneProps().noOcclusion().lightLevel(state -> state.getValue(OathAltarBlock.LIT) ? 12 : 0))
+    );
 
     private static BlockBehaviour.Properties ancientStoneBaseProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.5f, 6.0f).sound(SoundType.DEEPSLATE);

@@ -177,6 +177,21 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "vaelith:in_quarter",
+          "quarter": "scholars"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "vaelith:star_prism"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "lit=false,sealed=false": { "model": "vaelith:block/celestial_oath_altar" },
+    "lit=true,sealed=false": { "model": "vaelith:block/celestial_oath_altar_lit" },
+    "lit=false,sealed=true": { "model": "vaelith:block/celestial_oath_altar_sealed" },
+    "lit=true,sealed=true": { "model": "vaelith:block/celestial_oath_altar_sealed_lit" }
+  }
+}

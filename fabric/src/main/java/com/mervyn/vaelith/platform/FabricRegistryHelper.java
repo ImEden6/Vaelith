@@ -29,7 +29,9 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
+import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
@@ -46,11 +48,11 @@ public class FabricRegistryHelper implements IRegistryHelper {
     }
 
     @Override
-    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntity(String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<? extends Block> block) {
+    public <T extends BlockEntity> Supplier<BlockEntityType<T>> registerBlockEntity(String name, BiFunction<BlockPos, BlockState, T> factory, List<Supplier<? extends Block>> blocks) {
         BlockEntityType<T> registered = Registry.register(
                 BuiltInRegistries.BLOCK_ENTITY_TYPE,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
-                FabricBlockEntityTypeBuilder.create(factory::apply, block.get()).build()
+                FabricBlockEntityTypeBuilder.create(factory::apply, blocks.stream().map(Supplier::get).toArray(Block[]::new)).build()
         );
         return () -> registered;
     }
@@ -122,6 +124,16 @@ public class FabricRegistryHelper implements IRegistryHelper {
     public Supplier<StructurePieceType> registerStructurePiece(String name, Supplier<StructurePieceType> type) {
         StructurePieceType registered = Registry.register(
                 BuiltInRegistries.STRUCTURE_PIECE,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                type.get()
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public Supplier<LootItemConditionType> registerLootCondition(String name, Supplier<LootItemConditionType> type) {
+        LootItemConditionType registered = Registry.register(
+                BuiltInRegistries.LOOT_CONDITION_TYPE,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 type.get()
         );
