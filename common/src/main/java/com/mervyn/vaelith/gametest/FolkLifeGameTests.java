@@ -58,6 +58,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -95,6 +96,7 @@ public class FolkLifeGameTests {
         add(tests, "archivist_sells_the_chart", 2400, true, FolkLifeGameTests::sellTheChart);
         add(tests, "pale_folk_keep_their_own_hours", 4000, "celestial", false, FolkLifeGameTests::paleHours);
         add(tests, "benches_go_up_in_the_citadel", 4000, "celestial", false, FolkLifeGameTests::benchesGoUp);
+        add(tests, "folk_go_back_to_bed", 8000, FolkLifeGameTests::backToBed);
         add(tests, "traders_leave_their_benches", 8000, "celestial", false, FolkLifeGameTests::leaveTheBenches);
         add(tests, "guests_are_not_replaced", 2400, "celestial", false, FolkLifeGameTests::guestsStayGone);
         add(tests, "loads_are_handed_in", 3000, true, FolkLifeGameTests::handInLoads);
@@ -218,6 +220,28 @@ public class FolkLifeGameTests {
                 .thenExecuteAfter(40, () -> helper.assertTrue(sleeper.awayUntilDay() == 3, "setting the clock back left them away until " + sleeper.awayUntilDay()))
                 .thenExecute(village::sendPlayerAway)
                 .thenSucceed();
+    }
+
+    private static void backToBed(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NIGHT);
+        FolkLife life = village.restore();
+        village.bringPlayer();
+        List<Resident> folk = village.record.folk();
+        List<Integer> sleepers = IntStream.range(0, folk.size()).filter(who -> !folk.get(who).job().equals("lampkeeper")).boxed().toList();
+        var sequence = helper.startSequence()
+                .thenWaitUntil(() -> sleepers.forEach(who -> helper.assertTrue(life.body(who) != null && life.body(who).isLyingDown(), "still up")));
+        for (int i = 0; i < 10; i++) {
+            sequence.thenExecute(() -> {
+                        village.level.setDayTime(NIGHT);
+                        for (int who : sleepers) {
+                            life.body(who).setHealth(20);
+                            life.body(who).hurt(village.level.damageSources().cactus(), 1);
+                        }
+                    })
+                    .thenExecuteAfter(500, () -> sleepers.forEach(who -> helper.assertTrue(life.body(who).isLyingDown()
+                            && life.body(who).blockPosition().equals(folk.get(who).home().spot()), folk.get(who).job() + " is at " + life.body(who).position() + ", the bed is at " + folk.get(who).home().spot())));
+        }
+        sequence.thenExecute(village::sendPlayerAway).thenSucceed();
     }
 
     private static void relight(GameTestHelper helper, Village village) {
