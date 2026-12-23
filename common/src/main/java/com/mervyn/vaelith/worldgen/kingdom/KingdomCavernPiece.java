@@ -185,7 +185,8 @@ public class KingdomCavernPiece extends StructurePiece {
                 if (cavern.inside(dx, dz)) {
                     int ground = floorY + cavern.floor(dx, dz);
                     int top = floorY + cavern.ceiling(dx, dz);
-                    for (int y = bottom; y <= top + KingdomCavern.SHELL; y++) {
+                    int roof = floorY + cavern.roof(dx, dz);
+                    for (int y = bottom; y <= roof; y++) {
                         BlockState state = level.getBlockState(pos.set(x, y, z));
                         boolean open = y >= ground && y < top;
                         if (state.getBlock() instanceof LiquidBlock) {
@@ -227,7 +228,8 @@ public class KingdomCavernPiece extends StructurePiece {
                 level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
             }
         }
-        for (int y = top; y <= top + KingdomCavern.SHELL; y++) {
+        int roof = floorY + cavern.roof(dx, dz);
+        for (int y = top; y <= roof; y++) {
             plug(level, pos.set(x, y, z));
         }
         if (pillar < 0) {

@@ -2,6 +2,8 @@ package com.mervyn.vaelith;
 
 import com.mervyn.vaelith.command.VaelithCommands;
 import com.mervyn.vaelith.entity.BronzeSentinel;
+import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -15,6 +17,7 @@ import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.profiling.ProfilerFiller;
 
@@ -27,20 +30,26 @@ public class VaelithFabric implements ModInitializer {
     public void onInitialize() {
         Vaelith.init();
         FabricDefaultAttributeRegistry.register(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes());
+        FabricDefaultAttributeRegistry.register(VaelithEntities.KINGDOM_FOLK.get(), KingdomFolk.createAttributes());
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> VaelithCommands.register(dispatcher));
+        reload("kingdom_engines", EngineRegistry.INSTANCE);
+        reload("kingdom_folk", FolkTheme.Loader.INSTANCE);
+        ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
+        ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);
+    }
+
+    private static void reload(String name, PreparableReloadListener listener) {
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new IdentifiableResourceReloadListener() {
             @Override
             public ResourceLocation getFabricId() {
-                return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_engines");
+                return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name);
             }
 
             @Override
             public CompletableFuture<Void> reload(PreparationBarrier barrier, ResourceManager manager, ProfilerFiller prepProfiler, ProfilerFiller applyProfiler, Executor bgExecutor, Executor gameExecutor) {
-                return EngineRegistry.INSTANCE.reload(barrier, manager, prepProfiler, applyProfiler, bgExecutor, gameExecutor);
+                return listener.reload(barrier, manager, prepProfiler, applyProfiler, bgExecutor, gameExecutor);
             }
         });
-        ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
-        ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);
     }
 }

@@ -1,0 +1,165 @@
+package com.mervyn.vaelith.gametest;
+
+import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.Trip;
+import com.mervyn.vaelith.registry.VaelithEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
+import static com.mervyn.vaelith.gametest.GameTestKit.test;
+
+public class FolkGameTests {
+
+    private static final List<String> SITES = List.of(
+            "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/archive", "kingdom/scriptorium", "kingdom/palace",
+            "kingdom/sanctuary", "kingdom/mausoleum", "outpost/tier1_subterranean_outpost", "shrine/tier1_shrine"
+    );
+
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        List<TestFunction> tests = new ArrayList<>();
+        tests.add(test("folk_sites_are_all_walked", FLOOR, 20, FolkGameTests::everySiteIsWalked));
+        tests.add(test("folk_are_never_saved", FLOOR, 20, FolkGameTests::neverSaved));
+        tests.add(test("folk_share_a_narrow_doorway", FLOOR, 300, FolkGameTests::shareDoorway));
+        tests.add(test("mobs_path_around_our_blocks", FLOOR, 20, FolkGameTests::pathAroundOurBlocks));
+        for (String site : SITES) {
+            for (Rotation rotation : Rotation.values()) {
+                String name = "vaelith.folk_walk_" + site.substring(site.indexOf('/') + 1) + "_" + rotation.getSerializedName();
+                tests.add(new TestFunction("vaelith_folk", name, "vaelith:" + site, rotation, 20000, 0, true, helper -> walkEverySpot(helper, site)));
+            }
+        }
+        return tests;
+    }
+
+    private static void everySiteIsWalked(GameTestHelper helper) {
+        Set<ResourceLocation> walked = new HashSet<>();
+        SITES.forEach(site -> walked.add(id(site)));
+        helper.assertTrue(walked.equals(FolkTheme.Loader.INSTANCE.get("dominion").sites().keySet()), "sites without a walk test");
+        helper.succeed();
+    }
+
+    private static void neverSaved(GameTestHelper helper) {
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 3));
+        helper.assertFalse(folk.save(new CompoundTag()), "folk got written to a save");
+        helper.succeed();
+    }
+
+    private static void shareDoorway(GameTestHelper helper) {
+        BlockPos gap = new BlockPos(3, 2, 4);
+        for (BlockPos pos : BlockPos.betweenClosed(0, 2, 4, 7, 4, 5)) {
+            if (pos.getX() != gap.getX()) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
+        List<KingdomFolk> folk = new ArrayList<>();
+        for (BlockPos start : List.of(gap.offset(-1, 0, -1), gap.offset(0, 0, -1), gap.offset(1, 0, -1))) {
+            KingdomFolk one = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), start);
+            one.walk(new Trip(List.of(helper.absolutePos(start), helper.absolutePos(gap.south(3)))));
+            folk.add(one);
+        }
+        helper.succeedWhen(() -> {
+            for (KingdomFolk one : folk) {
+                helper.assertTrue(one.stuckAt().isEmpty(), "stuck at " + one.stuckAt());
+                helper.assertFalse(one.isWalking(), "still walking");
+            }
+        });
+    }
+
+    private static void pathAroundOurBlocks(GameTestHelper helper) {
+        VoxelShape walker = Block.box(3, 0, 3, 13, 16, 13);
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals(Constants.MOD_ID) || block instanceof WallBlock) {
+                continue;
+            }
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                boolean inTheWay = Shapes.joinIsNotEmpty(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), walker, BooleanOp.AND);
+                helper.assertFalse(inTheWay && state.isPathfindable(PathComputationType.LAND), "mobs try to walk through " + state);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void walkEverySpot(GameTestHelper helper, String template) {
+        FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get("dominion").sites().get(id(template));
+        Vec3i size = helper.getLevel().getStructureManager().getOrCreate(id(template)).getSize();
+        int front = size.getZ();
+        BlockPos outside = new BlockPos(site.door().getX(), 0, front + 1);
+        for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, size.getX() - 1, 3, front + 2)) {
+            if (pos.getY() == 0 || pos.getZ() >= front) {
+                helper.setBlock(pos, pos.getY() == 0 ? Blocks.STONE : Blocks.AIR);
+            }
+        }
+        ChunkPos doorstep = new ChunkPos(helper.absolutePos(outside));
+        helper.getLevel().setChunkForced(doorstep.x, doorstep.z, true);
+        Deque<Trip> trips = new ArrayDeque<>();
+        for (FolkTheme.Spot spot : site.allSpots()) {
+            List<BlockPos> in = List.of(world(helper, outside), world(helper, site.door()), world(helper, spot.pos()));
+            trips.add(new Trip(in));
+            trips.add(new Trip(in.reversed()));
+        }
+        if (!site.homes().isEmpty() && !site.work().isEmpty()) {
+            BlockPos bed = world(helper, site.homes().getFirst().pos());
+            BlockPos work = world(helper, site.work().values().iterator().next().getFirst().pos());
+            trips.add(new Trip(List.of(world(helper, outside), world(helper, site.door()), bed)));
+            trips.add(new Trip(List.of(bed, work)));
+            trips.add(new Trip(List.of(work, bed)));
+        }
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), outside.above());
+        BlockPos[] goal = new BlockPos[1];
+        long[] started = new long[1];
+        helper.onEachTick(() -> {
+            if (goal[0] == null && !helper.getLevel().isPositionEntityTicking(folk.blockPosition())) {
+                started[0] = helper.getTick();
+                return;
+            }
+            if (folk.isWalking()) {
+                helper.assertTrue(helper.getTick() - started[0] < 2000, "still at " + folk.position() + " heading for " + goal[0]);
+                return;
+            }
+            helper.assertTrue(folk.stuckAt().isEmpty(), "stuck at " + folk.stuckAt() + " heading for " + goal[0]);
+            helper.assertTrue(goal[0] == null || folk.distanceToSqr(goal[0].getBottomCenter()) < 4, "stopped short of " + goal[0]);
+            if (trips.isEmpty()) {
+                helper.succeed();
+                return;
+            }
+            goal[0] = trips.peek().points().getLast();
+            folk.walk(trips.poll());
+        });
+    }
+
+    private static BlockPos world(GameTestHelper helper, BlockPos inTemplate) {
+        return helper.absolutePos(inTemplate.above());
+    }
+
+    private static ResourceLocation id(String template) {
+        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, template);
+    }
+}

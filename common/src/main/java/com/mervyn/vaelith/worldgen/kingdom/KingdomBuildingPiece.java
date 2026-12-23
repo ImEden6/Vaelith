@@ -83,6 +83,10 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         return district;
     }
 
+    public BlockPos toWorld(BlockPos inTemplate) {
+        return StructureTemplate.calculateRelativePosition(new StructurePlaceSettings().setRotation(getRotation()), inTemplate).offset(templatePosition);
+    }
+
     public BlockPos altarPos() {
         StructurePlaceSettings turned = new StructurePlaceSettings().setRotation(getRotation());
         var altars = templateAltars(turned);

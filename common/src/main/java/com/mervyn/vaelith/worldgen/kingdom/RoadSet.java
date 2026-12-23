@@ -5,8 +5,12 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -93,5 +97,31 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
 
     private static ResourceLocation placeholder(String name) {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "placeholder_" + name);
+    }
+
+    public Map<BlockPos, Direction> statueSpots(BoundingBox area, int y) {
+        Map<BlockPos, Direction> spots = new LinkedHashMap<>();
+        if (!plaza.statues()) {
+            return spots;
+        }
+        int border = plaza.borderWidth();
+        int minX = area.minX() + border;
+        int maxX = area.maxX() - border;
+        int minZ = area.minZ() + border;
+        int maxZ = area.maxZ() - border;
+        int cx = (area.minX() + area.maxX()) / 2;
+        int cz = (area.minZ() + area.maxZ()) / 2;
+        int mouth = avenue.half() + 2;
+        spots.put(new BlockPos(minX, y, minZ), Direction.SOUTH);
+        spots.put(new BlockPos(maxX, y, minZ), Direction.SOUTH);
+        spots.put(new BlockPos(minX, y, maxZ), Direction.NORTH);
+        spots.put(new BlockPos(maxX, y, maxZ), Direction.NORTH);
+        for (int side = -1; side <= 1; side += 2) {
+            spots.put(new BlockPos(cx + side * mouth, y, minZ), Direction.NORTH);
+            spots.put(new BlockPos(cx + side * mouth, y, maxZ), Direction.SOUTH);
+            spots.put(new BlockPos(minX, y, cz + side * mouth), Direction.WEST);
+            spots.put(new BlockPos(maxX, y, cz + side * mouth), Direction.EAST);
+        }
+        return spots;
     }
 }

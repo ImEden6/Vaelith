@@ -22,7 +22,9 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class KingdomRoadPiece extends StructurePiece {
 
@@ -112,26 +114,19 @@ public class KingdomRoadPiece extends StructurePiece {
             }
             paint.place(level, pos.set(x, floorY + 1 + roads.lampPostHeight(), z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState());
         }
-        if (kind == RoadKind.PLAZA && roads.plaza().statues()) {
-            int border = roads.plaza().borderWidth();
-            int minX = boundingBox.minX() + border;
-            int maxX = boundingBox.maxX() - border;
-            int minZ = boundingBox.minZ() + border;
-            int maxZ = boundingBox.maxZ() - border;
-            int cx = (boundingBox.minX() + boundingBox.maxX()) / 2;
-            int cz = (boundingBox.minZ() + boundingBox.maxZ()) / 2;
-            int mouth = roads.avenue().half() + 2;
-            statue(level, paint, box, minX, minZ, Direction.SOUTH);
-            statue(level, paint, box, maxX, minZ, Direction.SOUTH);
-            statue(level, paint, box, minX, maxZ, Direction.NORTH);
-            statue(level, paint, box, maxX, maxZ, Direction.NORTH);
-            for (int side = -1; side <= 1; side += 2) {
-                statue(level, paint, box, cx + side * mouth, minZ, Direction.NORTH);
-                statue(level, paint, box, cx + side * mouth, maxZ, Direction.SOUTH);
-                statue(level, paint, box, minX, cz + side * mouth, Direction.WEST);
-                statue(level, paint, box, maxX, cz + side * mouth, Direction.EAST);
-            }
+        statueSpots().forEach((spot, facing) -> statue(level, paint, box, spot.getX(), spot.getZ(), facing));
+    }
+
+    private Map<BlockPos, Direction> statueSpots() {
+        return kind == RoadKind.PLAZA ? roads.statueSpots(boundingBox, floorY) : Map.of();
+    }
+
+    public List<BlockPos> obstacles() {
+        List<BlockPos> obstacles = new ArrayList<>(statueSpots().keySet());
+        for (int i = 0; i + 1 < lamps.length; i += 2) {
+            obstacles.add(new BlockPos(lamps[i], floorY, lamps[i + 1]));
         }
+        return obstacles;
     }
 
     private void statue(WorldGenLevel level, KingdomPalette paint, BoundingBox box, int x, int z, Direction facing) {

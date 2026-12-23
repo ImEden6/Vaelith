@@ -20,6 +20,7 @@ public record KingdomCavern(int radiusX, int radiusZ, int domeHeight, int rimHei
     static final long CEILING_PATCH_SALT = 14;
     static final int CEILING_PATCH_CELL = 9;
     static final int PILLAR_WOBBLE_CELL = 3;
+    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     public double depth(int dx, int dz) {
         double nx = dx / (double) radiusX;
@@ -51,6 +52,16 @@ public record KingdomCavern(int radiusX, int radiusZ, int domeHeight, int rimHei
             dome -= (drip - 0.62) / 0.38 * 6.0 * room;
         }
         return (int) Math.floor(dome);
+    }
+
+    public int roof(int dx, int dz) {
+        int highest = ceiling(dx, dz);
+        for (int[] side : SIDES) {
+            if (inside(dx + side[0], dz + side[1])) {
+                highest = Math.max(highest, ceiling(dx + side[0], dz + side[1]));
+            }
+        }
+        return highest + SHELL;
     }
 
     public int extent() {

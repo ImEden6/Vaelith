@@ -8,6 +8,7 @@ import com.mervyn.vaelith.client.OathAltarRenderer;
 import com.mervyn.vaelith.registry.VaelithBlockEntities;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
@@ -25,6 +26,7 @@ public class VaelithFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         EntityModelLayerRegistry.registerModelLayer(BronzeSentinelModel.LAYER, BronzeSentinelModel::createLayer);
         EntityRendererRegistry.register(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinelRenderer::new);
+        EntityRendererRegistry.register(VaelithEntities.KINGDOM_FOLK.get(), NoopRenderer::new);
         BlockEntityRenderers.register(VaelithBlockEntities.OATH_ALTAR.get(), OathAltarRenderer::new);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.EMBER.get(), EmberParticle::provider);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.MOTE.get(), MoteParticle::provider);
