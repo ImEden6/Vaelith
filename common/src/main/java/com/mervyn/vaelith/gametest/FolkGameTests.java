@@ -57,6 +57,7 @@ public class FolkGameTests {
             "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/archive", "kingdom/scriptorium", "kingdom/palace",
             "kingdom/sanctuary", "kingdom/mausoleum", "outpost/tier1_subterranean_outpost", "shrine/tier1_shrine"
     );
+    private static final List<String> PALE_SITES = List.of("kingdom/landmark_citadel", "crypt/tier1_burial_chamber", "vault/tier1_sealed_vault");
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -68,19 +69,24 @@ public class FolkGameTests {
         tests.add(test("folk_trades_make_sense", FLOOR, 20, FolkGameTests::tradesMakeSense));
         tests.add(test("folk_trades_need_their_mod", FLOOR, 20, FolkGameTests::tradesNeedTheirMod));
         tests.add(test("crates_go_on_the_stall", FLOOR, 20, FolkGameTests::cratesOnTheStall));
-        for (String site : SITES) {
-            for (Rotation rotation : Rotation.values()) {
-                String name = "vaelith.folk_walk_" + site.substring(site.indexOf('/') + 1) + "_" + rotation.getSerializedName();
-                tests.add(new TestFunction("vaelith_folk", name, "vaelith:" + site, rotation, 20000, 0, true, helper -> walkEverySpot(helper, site)));
-            }
-        }
+        SITES.forEach(site -> tests.addAll(walks("dominion", site)));
+        PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
         return tests;
+    }
+
+    private static List<TestFunction> walks(String theme, String site) {
+        return Arrays.stream(Rotation.values()).map(rotation -> new TestFunction("vaelith_folk",
+                "vaelith.folk_walk_" + site.substring(site.indexOf('/') + 1) + "_" + rotation.getSerializedName(), "vaelith:" + site, rotation, 20000, 0, true,
+                helper -> walkEverySpot(helper, theme, site))).toList();
     }
 
     private static void everySiteIsWalked(GameTestHelper helper) {
         Set<ResourceLocation> walked = new HashSet<>();
         SITES.forEach(site -> walked.add(id(site)));
-        helper.assertTrue(walked.equals(FolkTheme.Loader.INSTANCE.get("dominion").sites().keySet()), "sites without a walk test");
+        Map<ResourceLocation, FolkTheme.Site> dominion = FolkTheme.Loader.INSTANCE.get("dominion").sites();
+        helper.assertTrue(walked.equals(dominion.keySet()), "sites without a walk test");
+        FolkTheme.Loader.INSTANCE.get("celestial").sites().forEach((site, spots) -> helper.assertTrue(
+                spots.equals(dominion.get(site)) || PALE_SITES.contains(site.getPath()), site + " has no walk test"));
         helper.succeed();
     }
 
@@ -210,8 +216,8 @@ public class FolkGameTests {
         helper.succeed();
     }
 
-    private static void walkEverySpot(GameTestHelper helper, String template) {
-        FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get("dominion").sites().get(id(template));
+    private static void walkEverySpot(GameTestHelper helper, String theme, String template) {
+        FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get(theme).sites().get(id(template));
         Vec3i size = helper.getLevel().getStructureManager().getOrCreate(id(template)).getSize();
         int front = size.getZ();
         BlockPos outside = new BlockPos(site.door().getX(), 0, front + 1);
