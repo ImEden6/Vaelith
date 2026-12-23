@@ -37,6 +37,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
@@ -44,8 +46,11 @@ import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -95,6 +100,31 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     public KingdomFolk(EntityType<? extends KingdomFolk> type, Level level) {
         super(type, level);
         setPathfindingMalus(PathType.TRAPDOOR, -1);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new GroundPathNavigation(this, level) {
+            @Override
+            protected PathFinder createPathFinder(int maxVisitedNodes) {
+                nodeEvaluator = new WalkNodeEvaluator() {
+                    // Vanilla doesn't check the headroom of a diagonal hop, so anything hanging over the last block stops it
+                    @Override
+                    public int getNeighbors(Node[] around, Node from) {
+                        int found = super.getNeighbors(around, from);
+                        int kept = 0;
+                        for (int i = 0; i < found; i++) {
+                            if (around[i].y <= from.y || around[i].x == from.x || around[i].z == from.z) {
+                                around[kept++] = around[i];
+                            }
+                        }
+                        return kept;
+                    }
+                };
+                nodeEvaluator.setCanPassDoors(true);
+                return new PathFinder(nodeEvaluator, maxVisitedNodes);
+            }
+        };
     }
 
     public static AttributeSupplier.Builder createAttributes() {

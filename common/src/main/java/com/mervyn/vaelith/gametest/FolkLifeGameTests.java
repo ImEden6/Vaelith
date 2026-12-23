@@ -95,6 +95,7 @@ public class FolkLifeGameTests {
         add(tests, "archivist_sells_the_chart", 2400, true, FolkLifeGameTests::sellTheChart);
         add(tests, "pale_folk_keep_their_own_hours", 4000, "celestial", false, FolkLifeGameTests::paleHours);
         add(tests, "benches_go_up_in_the_citadel", 4000, "celestial", false, FolkLifeGameTests::benchesGoUp);
+        add(tests, "traders_leave_their_benches", 8000, "celestial", false, FolkLifeGameTests::leaveTheBenches);
         add(tests, "guests_are_not_replaced", 2400, "celestial", false, FolkLifeGameTests::guestsStayGone);
         add(tests, "loads_are_handed_in", 3000, true, FolkLifeGameTests::handInLoads);
         add(tests, "the_city_gets_rebuilt", 2400, true, FolkLifeGameTests::rebuild);
@@ -559,6 +560,28 @@ public class FolkLifeGameTests {
                     village.sendPlayerAway();
                 })
                 .thenSucceed();
+    }
+
+    private static void leaveTheBenches(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NIGHT);
+        village.restore();
+        village.bringPlayer();
+        var sequence = helper.startSequence();
+        for (int day = 0; day < 4; day++) {
+            int night = NIGHT + day * Rota.DAY;
+            sequence.thenExecute(() -> village.level.setDayTime(night))
+                    .thenWaitUntil(() -> {
+                        village.isAtWork(1, "mason");
+                        village.isAtWork(2, "gardener");
+                    })
+                    .thenExecute(() -> village.level.setDayTime(night + 2000))
+                    .thenExecuteAfter(300, () -> {
+                        for (int who = 0; who < 3; who++) {
+                            helper.assertTrue(village.life().body(who).stuckAt().isEmpty(), village.record.folk().get(who).job() + " got stuck at " + village.life().body(who).stuckAt());
+                        }
+                    });
+        }
+        sequence.thenExecute(village::sendPlayerAway).thenSucceed();
     }
 
     private static void guestsStayGone(GameTestHelper helper, Village village) {
