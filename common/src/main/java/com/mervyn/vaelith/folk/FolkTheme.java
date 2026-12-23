@@ -53,11 +53,12 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         ).apply(i, Slot::new));
     }
 
-    public record Job(String id, int count, boolean perQuarter, List<Slot> schedule) {
+    public record Job(String id, int count, boolean perQuarter, boolean liveIn, List<Slot> schedule) {
         public static final Codec<Job> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("id").forGetter(Job::id),
                 Codec.INT.optionalFieldOf("count", 0).forGetter(Job::count),
                 Codec.BOOL.optionalFieldOf("per_quarter", false).forGetter(Job::perQuarter),
+                Codec.BOOL.optionalFieldOf("live_in", false).forGetter(Job::liveIn),
                 ExtraCodecs.nonEmptyList(Slot.CODEC.listOf()).fieldOf("schedule").forGetter(Job::schedule)
         ).apply(i, Job::new));
     }

@@ -5,6 +5,7 @@ import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
@@ -12,6 +13,7 @@ import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
+import com.mervyn.vaelith.registry.VaelithMapDecorations;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
@@ -22,6 +24,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -37,7 +40,10 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -75,12 +81,18 @@ public class FolkLifeGameTests {
         add(tests, "blocked_stall_is_skipped", 2400, FolkLifeGameTests::blockedStall);
         add(tests, "trades_count_and_restock", 2400, FolkLifeGameTests::tradeAtTheStall);
         add(tests, "traders_trade_in_the_street", 3000, FolkLifeGameTests::tradeInTheStreet);
+        add(tests, "scholars_move_in", 2400, true, FolkLifeGameTests::scholarsMoveIn);
+        add(tests, "archivist_sells_the_chart", 2400, true, FolkLifeGameTests::sellTheChart);
         return tests;
     }
 
     private static void add(List<TestFunction> tests, String name, int ticks, BiConsumer<GameTestHelper, Village> body) {
+        add(tests, name, ticks, false, body);
+    }
+
+    private static void add(List<TestFunction> tests, String name, int ticks, boolean scholars, BiConsumer<GameTestHelper, Village> body) {
         int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index))));
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, scholars))));
     }
 
     private static void settleOnce(GameTestHelper helper, Village village) {
@@ -380,6 +392,77 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void scholarsMoveIn(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        List<Resident> folk = village.record.folk();
+        helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("provisioner", "lampkeeper", "chandler", "stonecutter", "archivist", "copyist")),
+                "jobs are " + folk.stream().map(Resident::job).toList());
+        KingdomRecord older = KingdomRecord.load(village.record.save());
+        older.folk().subList(4, 6).clear();
+        FolkLife.open(village.level, older);
+        helper.assertTrue(older.folk().stream().map(Resident::fullName).toList().equals(folk.stream().map(Resident::fullName).toList()), "an older save got " + older.folk().size() + " folk");
+        village.bringPlayerToTheArchive();
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    for (int who = 4; who < 6; who++) {
+                        Stop desk = life.rota().legAt(who, village.level.getDayTime()).to();
+                        helper.assertTrue(village.record.quarter("scholars#1") != null && !desk.equals(folk.get(who).home()), "no desk for " + folk.get(who).job());
+                        helper.assertTrue(life.body(who) != null && life.body(who).blockPosition().equals(desk.spot()), folk.get(who).job() + " isn't at work");
+                    }
+                })
+                .thenExecute(() -> village.level.setDayTime(NIGHT))
+                .thenWaitUntil(() -> {
+                    for (int who = 4; who < 6; who++) {
+                        helper.assertTrue(life.body(who).isLyingDown() && life.body(who).blockPosition().equals(folk.get(who).home().spot()), folk.get(who).job() + " isn't in bed");
+                    }
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(life.body(4).stuckAt().isEmpty() && life.body(5).stuckAt().isEmpty(), "got stuck");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void sellTheChart(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        helper.assertTrue(village.record.isCharted() && village.record.chart() == null, "found a kingdom in a flat world");
+        helper.assertTrue(life.offers(village.level, 4).size() == 1, "a chart that leads nowhere is for sale");
+        BlockPos target = village.corner.offset(300, 0, -200);
+        village.record.setChart(Chart.draw(village.level, target.getX(), target.getZ()));
+        ServerPlayer player = village.bringPlayerToTheArchive();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(life.body(4) != null && life.body(4).onGround(), "no archivist"))
+                .thenExecute(() -> {
+                    player.getInventory().add(new ItemStack(Items.GOLD_INGOT, 12));
+                    helper.assertTrue(village.opensTrades(life.body(4)), "no trade screen");
+                    MerchantMenu menu = (MerchantMenu) player.containerMenu;
+                    menu.setSelectionHint(1);
+                    menu.tryMoveItems(1);
+                    menu.clicked(2, 0, ClickType.QUICK_MOVE, player);
+                    helper.assertTrue(player.getInventory().countItem(Items.FILLED_MAP) == 1, player.getInventory().countItem(Items.FILLED_MAP) + " charts");
+                    player.closeContainer();
+                    helper.assertTrue(player.getInventory().countItem(Items.GOLD_INGOT) == 6, player.getInventory().countItem(Items.GOLD_INGOT) + " ingots left");
+                    ItemStack chart = player.getInventory().items.stream().filter(stack -> stack.is(Items.FILLED_MAP)).findFirst().orElseThrow();
+                    MapItemSavedData map = MapItem.getSavedData(chart, village.level);
+                    helper.assertTrue(map != null && map.scale == 2, "nothing on the chart");
+                    var mark = chart.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
+                    helper.assertTrue(mark.type().value() == VaelithMapDecorations.PALE_KINGDOM.get() && mark.x() == target.getX() && mark.z() == target.getZ(), "marked " + mark);
+                    helper.assertTrue(life.offers(village.level, 4).get(1).isOutOfStock(), "sells a second one the same day");
+                    village.level.setDayTime(Rota.DAY + NOON);
+                    MerchantOffer tomorrow = life.offers(village.level, 4).get(1);
+                    helper.assertTrue(!tomorrow.isOutOfStock() && ItemStack.isSameItemSameComponents(tomorrow.getResult(), chart), "a different chart the next day");
+                    KingdomRecord loaded = KingdomRecord.load(village.record.save());
+                    helper.assertTrue(loaded.isCharted() && village.record.chart().equals(loaded.chart()), "a reload lost the chart");
+                    FolkLife again = FolkLife.open(village.level, loaded);
+                    loaded.folk().get(4).moveIn("Edda", 1);
+                    helper.assertTrue(ItemStack.isSameItemSameComponents(again.offers(village.level, 4).get(1).getResult(), chart), "a new archivist draws a new chart");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
     private static final class Village {
 
         private final GameTestHelper helper;
@@ -389,26 +472,30 @@ public class FolkLifeGameTests {
         private final KingdomRecord record;
         private ServerPlayer player;
 
-        private Village(GameTestHelper helper, int index) {
+        private Village(GameTestHelper helper, int index, boolean scholars) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(2048 + index * 1024, 0, 0);
             ChunkPos start = new ChunkPos(corner);
             for (int x = -2; x <= 4; x++) {
-                for (int z = -2; z <= 5; z++) {
+                for (int z = -2; z <= (scholars ? 8 : 5); z++) {
                     level.setChunkForced(start.x + x, start.z + z, true);
                 }
             }
             BoundingBox square = new BoundingBox(corner.getX() - 14, corner.getY(), corner.getZ() + 16, corner.getX() + 48, corner.getY() + 5, corner.getZ() + 78);
             KingdomBuildingPiece landmark = building("kingdom/palace", 0, 25, Rotation.CLOCKWISE_180, "landmark");
             this.palace = landmark.getBoundingBox();
-            List<StructurePiece> pieces = List.of(
+            List<StructurePiece> pieces = new ArrayList<>(List.of(
                     new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 47, new KingdomCavern(100, 90, 60, 10, 1),
                             new int[0], new int[0], PALETTE, id("dominion_kingdom")),
                     new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], PALETTE, RoadSet.DEFAULT, new int[0]),
                     landmark,
                     building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
-                    building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0"));
+                    building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0")));
+            if (scholars) {
+                pieces.add(building("kingdom/archive", -8, 80, Rotation.CLOCKWISE_180, "scholars#1"));
+                pieces.add(building("kingdom/scriptorium", 26, 80, Rotation.CLOCKWISE_180, "scholars#1"));
+            }
             for (StructurePiece piece : pieces.subList(1, pieces.size())) {
                 piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
             }
@@ -454,6 +541,11 @@ public class FolkLifeGameTests {
             List<Stop> round = life().town().rounds("lampkeeper").stream().flatMap(List::stream).toList();
             return BlockPos.betweenClosedStream(palace).filter(pos -> level.getBlockState(pos).getBlock() instanceof BrazierBlock)
                     .filter(pos -> round.stream().anyMatch(stop -> stop.spot().closerThan(pos, 4))).map(BlockPos::immutable).toList();
+        }
+
+        private ServerPlayer bringPlayerToTheArchive() {
+            bringPlayer().setPos(corner.getX() + 17.5, corner.getY() + 1, corner.getZ() + 77.5);
+            return player;
         }
 
         private ServerPlayer bringPlayer() {

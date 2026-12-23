@@ -1,5 +1,8 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.FolkTheme;
@@ -40,6 +43,7 @@ class FolkTest {
 
     private static final FolkTheme THEME = theme();
     private static final int DAY = Rota.DAY;
+    private static final String TRADES = "/data/vaelith/vaelith/folk_trades/dominion/";
 
     @Test
     void theSameKingdomGetsTheSamePeople() {
@@ -50,8 +54,9 @@ class FolkTest {
         for (int dwellings = 0; dwellings <= 14; dwellings++) {
             List<Resident> some = settle("dominion:4:-9", fewer(town, dwellings));
             int homes = Math.min(dwellings, (int) town.places().stream().filter(p -> p.homes().size() == 2).count());
-            assertEquals(Math.min(11, homes) * 2, some.size());
-            assertEquals(some.size() / 2, some.stream().map(Resident::house).distinct().count(), "a house name came twice");
+            List<Resident> housed = some.stream().filter(r -> !r.house().isEmpty()).toList();
+            assertEquals(Math.min(11, homes) * 2, housed.size());
+            assertEquals(housed.size() / 2, housed.stream().map(Resident::house).distinct().count(), "a house name came twice");
             assertEquals(some.size(), some.stream().map(Resident::name).distinct().count(), "two people share a name");
             assertEquals(some.size(), some.stream().map(Resident::home).distinct().count(), "two people share a bed");
         }
@@ -61,7 +66,7 @@ class FolkTest {
     void jobsFillInOrder() {
         Town town = town(3);
         List<Resident> pair = settle("dominion:1:1", fewer(town, 1));
-        assertEquals(List.of("provisioner", "lampkeeper"), pair.stream().map(Resident::job).toList());
+        assertEquals(List.of("provisioner", "lampkeeper", "archivist"), pair.stream().map(Resident::job).limit(3).toList());
         int rounds = town.rounds("lampkeeper").size();
         List<Resident> folk = settle("dominion:1:1", town);
         assertEquals(rounds, folk.stream().filter(r -> r.job().equals("lampkeeper")).count());
@@ -78,7 +83,69 @@ class FolkTest {
             folk.get(i).takeJob(before.get(i));
         }
         FolkLife.staff(folk, THEME, 3);
+        folk = folk.subList(0, 4);
         assertEquals(Set.of("provisioner", "lampkeeper", "chandler", "stonecutter"), new HashSet<>(folk.stream().map(Resident::job).toList()));
+    }
+
+    @Test
+    void scholarsLiveWhereTheyWork() {
+        LongStream.range(0, 400).parallel().forEach(seed -> {
+            Town town = town(seed);
+            List<Resident> before = FolkLife.settle("dominion:" + seed + ":0", town, THEME);
+            FolkLife.staff(before, THEME, town.rounds("lampkeeper").size());
+            List<String> were = describe(before);
+            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+            assertEquals(were, describe(folk.subList(0, before.size())), "seed " + seed + " moved somebody who already lived there");
+            List<Resident> scholars = folk.subList(before.size(), folk.size());
+            long scriptoria = town.places().stream().filter(p -> p.work().containsKey("copyist")).count();
+            assertEquals(1, scholars.stream().filter(r -> r.job().equals("archivist")).count(), "seed " + seed);
+            assertEquals(Math.min(2, scriptoria), scholars.stream().filter(r -> r.job().equals("copyist")).count(), "seed " + seed);
+            assertEquals(folk.size(), folk.stream().map(Resident::name).distinct().count(), "seed " + seed + " two people share a name");
+            assertEquals(folk.size(), folk.stream().map(Resident::home).distinct().count(), "seed " + seed + " two people share a bed");
+            Rota rota = new Rota(town, THEME, folk);
+            for (Resident scholar : scholars) {
+                assertEquals(scholar.name(), scholar.fullName());
+                Place own = town.places().stream().filter(p -> p.homes().contains(scholar.home())).findFirst().orElseThrow();
+                Set<Stop> desks = new HashSet<>();
+                for (long day = 3; day < 5; day++) {
+                    desks.add(rota.legAt(folk.indexOf(scholar), day * DAY + 9000).to());
+                }
+                assertEquals(new HashSet<>(own.work().get(scholar.job())), desks, "seed " + seed + " " + scholar.job());
+            }
+            FolkLife.fillDesks(folk, "dominion:" + seed + ":0", town, THEME);
+            assertEquals(before.size() + scholars.size(), folk.size(), "seed " + seed + " somebody moved in twice");
+        });
+    }
+
+    @Test
+    void everythingSaidAndWrittenHasText() {
+        JsonObject lang = json("/assets/vaelith/lang/en_us.json");
+        for (FolkTheme.Job job : THEME.jobs()) {
+            for (int line = 0; line < 4; line++) {
+                assertTrue(lang.has("folk.vaelith." + job.id() + "." + line), job.id() + " has no line " + line);
+            }
+        }
+        JsonObject chart = json(TRADES + "archivist.json").getAsJsonObject("chart");
+        assertTrue(lang.has(chart.get("name").getAsString()) && lang.has(chart.get("name").getAsString() + ".depth"), "the chart has no name");
+        Map<String, List<String>> onSale = new LinkedHashMap<>();
+        for (JsonElement offer : json(TRADES + "copyist.json").getAsJsonArray("offers")) {
+            JsonObject sell = offer.getAsJsonObject().getAsJsonObject("sell");
+            if (sell.has("components")) {
+                JsonObject book = sell.getAsJsonObject("components").getAsJsonObject("minecraft:written_book_content");
+                List<String> pages = book.getAsJsonArray("pages").asList().stream()
+                        .map(page -> JsonParser.parseString(page.getAsString()).getAsJsonObject().get("translate").getAsString()).toList();
+                pages.forEach(page -> assertTrue(lang.has(page) && lang.get(page).getAsString().length() < 256, page));
+                onSale.put(book.getAsJsonObject("title").get("raw").getAsString() + " by " + book.get("author").getAsString(), pages);
+            }
+        }
+        assertEquals(6, onSale.size());
+        for (String name : List.of("lamp_oath", "ledger", "last_entry")) {
+            JsonArray functions = json("/data/vaelith/loot_table/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
+                    .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
+            JsonObject cover = functions.get(0).getAsJsonObject();
+            assertEquals(functions.get(1).getAsJsonObject().getAsJsonArray("pages").asList().stream().map(page -> page.getAsJsonObject().get("translate").getAsString()).toList(),
+                    onSale.get(cover.get("title").getAsString() + " by " + cover.get("author").getAsString()), name + " differs from the one in the chests");
+        }
     }
 
     @Test
@@ -209,7 +276,7 @@ class FolkTest {
         Town town = town(5);
         List<Resident> folk = settle("dominion:5:0", town);
         Rota rota = new Rota(town, THEME, folk);
-        int who = folk.size() - 1;
+        int who = IntStream.range(0, folk.size()).filter(i -> folk.get(i).job().equals("householder")).max().orElseThrow();
         for (long day = 0; day < 12; day++) {
             assertNotEquals(rota.legAt(who, day * DAY + 5000).to(), rota.legAt(who, (day + 1) * DAY + 5000).to(), "day " + day);
         }
@@ -218,6 +285,7 @@ class FolkTest {
     private static List<Resident> settle(String id, Town town) {
         List<Resident> folk = FolkLife.settle(id, town, THEME);
         FolkLife.staff(folk, THEME, town.rounds("lampkeeper").size());
+        FolkLife.fillDesks(folk, id, town, THEME);
         return folk;
     }
 
@@ -275,7 +343,10 @@ class FolkTest {
     }
 
     private static FolkTheme theme() {
-        var file = FolkTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/dominion.json");
-        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8))).getOrThrow();
+        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, json("/data/vaelith/vaelith/kingdom_folk/dominion.json")).getOrThrow();
+    }
+
+    private static JsonObject json(String path) {
+        return JsonParser.parseReader(new InputStreamReader(FolkTest.class.getResourceAsStream(path), StandardCharsets.UTF_8)).getAsJsonObject();
     }
 }

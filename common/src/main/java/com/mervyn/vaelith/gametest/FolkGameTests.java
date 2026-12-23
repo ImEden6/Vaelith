@@ -94,6 +94,7 @@ public class FolkGameTests {
         }
         for (String job : FolkTrades.INSTANCE.names().stream().map(name -> name.split("/")[1]).distinct().toList()) {
             helper.assertTrue(theme.job(job).id().equals(job), "nobody works as " + job);
+            helper.assertTrue(FolkTrades.INSTANCE.chart("dominion", job, level.registryAccess()).isPresent() == job.equals("archivist"), job + " has the wrong charts");
             List<MerchantOffer> offers = FolkTrades.INSTANCE.get("dominion", job, level.registryAccess());
             helper.assertTrue(offers.size() == FolkTrades.INSTANCE.written("dominion", job), "only " + offers.size() + " trades of the " + job + " load");
             for (MerchantOffer offer : offers) {

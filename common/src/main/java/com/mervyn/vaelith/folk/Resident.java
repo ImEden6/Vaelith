@@ -40,7 +40,7 @@ public final class Resident {
     }
 
     public String fullName() {
-        return name + " " + house;
+        return house.isEmpty() ? name : name + " " + house;
     }
 
     public String job() {

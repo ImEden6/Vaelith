@@ -1,0 +1,6 @@
+{
+  "offers": [
+    { "buy": { "id": "minecraft:gold_ingot", "count": 8 }, "sell": { "id": "vaelith:depth_astrolabe", "count": 1 }, "maxUses": 1 }
+  ],
+  "chart": { "structure": "#vaelith:charted/dominion", "marker": "vaelith:pale_kingdom", "name": "item.vaelith.pale_folk_chart", "buy": { "id": "minecraft:gold_ingot", "count": 6 }, "maxUses": 1 }
+}

@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.revival;
 
+import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Resident;
 import net.minecraft.core.BlockPos;
@@ -228,6 +229,9 @@ public class KingdomRevivalData extends SavedData {
         @Nullable
         private List<Resident> folk;
         private final Map<String, Optional<BlockPos>> stalls = new LinkedHashMap<>();
+        private boolean charted;
+        @Nullable
+        private Chart.Drawn chart;
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
@@ -304,6 +308,20 @@ public class KingdomRevivalData extends SavedData {
 
         public Map<String, Optional<BlockPos>> stalls() {
             return stalls;
+        }
+
+        public boolean isCharted() {
+            return charted;
+        }
+
+        @Nullable
+        public Chart.Drawn chart() {
+            return chart;
+        }
+
+        public void setChart(@Nullable Chart.Drawn chart) {
+            this.chart = chart;
+            this.charted = true;
         }
 
         public void settle(List<Resident> folk) {
@@ -383,6 +401,10 @@ public class KingdomRevivalData extends SavedData {
                 stallList.add(s);
             });
             tag.put("Stalls", stallList);
+            tag.putBoolean("Charted", charted);
+            if (chart != null) {
+                tag.put("Chart", chart.save());
+            }
             return tag;
         }
 
@@ -417,6 +439,8 @@ public class KingdomRevivalData extends SavedData {
                 CompoundTag s = stallList.getCompound(i);
                 record.stalls.put(s.getString("Job"), s.contains("StandIn") ? Optional.of(BlockPos.of(s.getLong("StandIn"))) : Optional.empty());
             }
+            record.charted = tag.getBoolean("Charted");
+            record.chart = tag.contains("Chart") ? Chart.Drawn.load(tag.getCompound("Chart")) : null;
             return record;
         }
     }

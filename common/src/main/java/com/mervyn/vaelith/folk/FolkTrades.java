@@ -16,6 +16,7 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -24,6 +25,7 @@ public class FolkTrades extends SimpleJsonResourceReloadListener {
 
     public static final FolkTrades INSTANCE = new FolkTrades();
     private static final Codec<List<MerchantOffer>> CODEC = MerchantOffer.CODEC.listOf().fieldOf("offers").codec();
+    private static final Codec<Optional<Chart>> CHART = Chart.CODEC.optionalFieldOf("chart").codec();
     private SortedMap<String, JsonElement> files = new TreeMap<>();
 
     private FolkTrades() {
@@ -57,6 +59,12 @@ public class FolkTrades extends SimpleJsonResourceReloadListener {
     private List<String> filesFor(String theme, String job) {
         String name = theme + "/" + job;
         return files.keySet().stream().filter(file -> file.equals(name) || file.startsWith(name + "/")).toList();
+    }
+
+    public Optional<Chart> chart(String theme, String job, HolderLookup.Provider registries) {
+        JsonElement file = files.get(theme + "/" + job);
+        return file == null ? Optional.empty() : CHART.parse(registries.createSerializationContext(JsonOps.INSTANCE), file)
+                .resultOrPartial(error -> Constants.LOG.warn("bad chart for {}: {}", job, error)).flatMap(chart -> chart);
     }
 
     public List<MerchantOffer> get(String theme, String job, HolderLookup.Provider registries) {

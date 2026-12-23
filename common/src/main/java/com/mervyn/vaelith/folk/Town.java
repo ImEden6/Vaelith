@@ -200,6 +200,10 @@ public final class Town {
         return places.stream().flatMap(p -> p.work().getOrDefault(job, List.of()).stream()).toList();
     }
 
+    public List<Stop> desks(Stop home, String job) {
+        return places.stream().filter(p -> p.homes().contains(home)).flatMap(p -> p.work().getOrDefault(job, List.of()).stream()).toList();
+    }
+
     public List<List<Stop>> rounds(String job) {
         return rounds.computeIfAbsent(job, j -> {
             Map<String, List<List<Stop>>> byQuarter = new LinkedHashMap<>();

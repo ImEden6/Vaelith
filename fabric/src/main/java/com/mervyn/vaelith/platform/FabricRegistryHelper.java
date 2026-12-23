@@ -29,6 +29,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
 import java.util.List;
@@ -144,6 +145,16 @@ public class FabricRegistryHelper implements IRegistryHelper {
     public <T extends Entity> Supplier<EntityType<T>> registerEntity(String name, Supplier<EntityType<T>> type) {
         EntityType<T> registered = Registry.register(
                 BuiltInRegistries.ENTITY_TYPE,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                type.get()
+        );
+        return () -> registered;
+    }
+
+    @Override
+    public Supplier<MapDecorationType> registerMapDecoration(String name, Supplier<MapDecorationType> type) {
+        MapDecorationType registered = Registry.register(
+                BuiltInRegistries.MAP_DECORATION_TYPE,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 type.get()
         );

@@ -5,6 +5,7 @@ import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkTheme.Job;
 import com.mervyn.vaelith.folk.Rota.Leg;
+import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -93,12 +94,15 @@ public final class FolkLife {
         int rounds = theme.jobs().stream().filter(Job::perQuarter).mapToInt(job -> town.rounds(job.id()).size()).max().orElse(0);
         if (record.folk() == null) {
             record.settle(settle(record.kingdomId(), town, theme));
-            staff(record.folk(), theme, rounds);
-            KingdomRevivalData.get(level).setDirty();
             KingdomRevival.refreshLoaded(level, record);
-        } else {
-            staff(record.folk(), theme, rounds);
         }
+        staff(record.folk(), theme, rounds);
+        fillDesks(record.folk(), record.kingdomId(), town, theme);
+        if (!record.isCharted()) {
+            theme.jobs().stream().flatMap(job -> FolkTrades.INSTANCE.chart(record.theme(), job.id(), level.registryAccess()).stream()).findFirst()
+                    .ifPresent(chart -> record.setChart(chart.draw(level, record.center())));
+        }
+        KingdomRevivalData.get(level).setDirty();
         String palette = start.getPieces().stream().filter(p -> p instanceof KingdomRoadPiece).map(p -> ((KingdomRoadPiece) p).palette()).findFirst().orElseThrow();
         return new FolkLife(record, theme, town, palette);
     }
@@ -130,10 +134,33 @@ public final class FolkLife {
         return folk;
     }
 
+    public static void fillDesks(List<Resident> folk, String kingdomId, Town town, FolkTheme theme) {
+        for (Job job : theme.jobs()) {
+            if (!job.liveIn()) {
+                continue;
+            }
+            for (Town.Place place : town.places()) {
+                if (count(folk, job.id()) >= job.count() || place.homes().isEmpty() || !place.work().containsKey(job.id())
+                        || folk.stream().anyMatch(r -> r.home().equals(place.homes().getFirst()))) {
+                    continue;
+                }
+                Stop home = place.homes().getFirst();
+                RandomSource random = RandomSource.create(kingdomId.hashCode() * 31L + home.spot().asLong());
+                folk.add(new Resident("", home, freeName(folk, theme, random), job.id(), random.nextInt()));
+            }
+        }
+    }
+
+    private static String freeName(List<Resident> folk, FolkTheme theme, RandomSource random) {
+        List<String> taken = folk.stream().map(Resident::name).toList();
+        List<String> free = theme.givenNames().stream().filter(name -> !taken.contains(name)).toList();
+        return Util.getRandom(free.isEmpty() ? theme.givenNames() : free, random);
+    }
+
     public static void staff(List<Resident> folk, FolkTheme theme, int rounds) {
         String spare = theme.jobs().getLast().id();
         for (Job job : theme.jobs()) {
-            while (count(folk, job.id()) < job.count() && (hire(folk, spare, job.id()) || hireExtra(folk, theme, job.id()))) {
+            while (!job.liveIn() && count(folk, job.id()) < job.count() && (hire(folk, spare, job.id()) || hireExtra(folk, theme, job.id()))) {
             }
         }
         for (Job job : theme.jobs()) {
@@ -276,6 +303,9 @@ public final class FolkLife {
         long today = today(level);
         MerchantOffers offers = new MerchantOffers();
         offers.addAll(FolkTrades.INSTANCE.get(record.theme(), resident.job(), level.registryAccess()));
+        if (record.chart() != null) {
+            FolkTrades.INSTANCE.chart(record.theme(), resident.job(), level.registryAccess()).ifPresent(chart -> offers.add(chart.offer(record.chart())));
+        }
         for (int i = 0; i < offers.size(); i++) {
             for (int used = resident.used(i, today); used > 0; used--) {
                 offers.get(i).increaseUses();
@@ -317,9 +347,7 @@ public final class FolkLife {
             return false;
         }
         RandomSource random = RandomSource.create(record.kingdomId().hashCode() * 31L + who * 7919L + resident.awayUntilDay());
-        List<String> taken = record.folk().stream().map(Resident::name).toList();
-        List<String> free = theme.givenNames().stream().filter(name -> !taken.contains(name)).toList();
-        resident.moveIn(Util.getRandom(free.isEmpty() ? theme.givenNames() : free, random), random.nextInt());
+        resident.moveIn(freeName(record.folk(), theme, random), random.nextInt());
         KingdomRevivalData.get(level).setDirty();
         return true;
     }

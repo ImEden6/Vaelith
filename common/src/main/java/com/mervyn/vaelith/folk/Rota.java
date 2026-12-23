@@ -128,6 +128,10 @@ public final class Rota {
 
     private List<Stop> work(int who, long day) {
         Job job = jobs.get(who);
+        if (job.liveIn()) {
+            List<Stop> desks = town.desks(folk.get(who).home(), job.id());
+            return List.of(desks.isEmpty() ? errand(who, day) : desks.get((int) Math.floorMod(day, desks.size())));
+        }
         List<List<Stop>> rounds = job.perQuarter() ? town.rounds(job.id()) : List.of(town.work(job.id()));
         int mine = (int) IntStream.range(0, who).filter(i -> jobs.get(i) == job).count();
         List<Stop> stops = rounds.get(mine % rounds.size());
@@ -155,7 +159,7 @@ public final class Rota {
                 if (jobs.get(who).schedule().stream().noneMatch(slot -> slot.where() == Where.PLAZA)) {
                     continue;
                 }
-                Stop from = errand(who, d);
+                Stop from = jobs.get(who).liveIn() ? work(who, d).getFirst() : errand(who, d);
                 List<Integer> free = IntStream.range(0, taken.length).filter(i -> !taken[i]).boxed()
                         .sorted(Comparator.comparingDouble(i -> plaza.get(i).spot().distSqr(from.spot())))
                         .limit(Math.max(1, taken.length / 4)).toList();

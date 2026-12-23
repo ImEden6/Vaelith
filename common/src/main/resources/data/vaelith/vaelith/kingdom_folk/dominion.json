@@ -10,6 +10,12 @@
   ],
   "jobs": [
     {
+      "id": "archivist",
+      "count": 1,
+      "live_in": true,
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
       "id": "provisioner",
       "count": 1,
       "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
@@ -28,6 +34,12 @@
     {
       "id": "stonecutter",
       "count": 1,
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
+      "id": "copyist",
+      "count": 2,
+      "live_in": true,
       "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
     },
     {

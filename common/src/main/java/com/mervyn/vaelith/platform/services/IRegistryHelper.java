@@ -20,6 +20,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
 import java.util.List;
@@ -57,6 +58,8 @@ public interface IRegistryHelper {
     <T extends Entity> Supplier<EntityType<T>> registerEntity(String name, Supplier<EntityType<T>> type);
 
     Supplier<SimpleParticleType> registerParticle(String name);
+
+    Supplier<MapDecorationType> registerMapDecoration(String name, Supplier<MapDecorationType> type);
 
     <T extends Mob> Supplier<Item> registerSpawnEgg(String name, Supplier<EntityType<T>> type, int background, int highlight);
 }
