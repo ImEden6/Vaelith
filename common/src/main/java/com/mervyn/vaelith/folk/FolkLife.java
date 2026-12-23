@@ -3,6 +3,7 @@ package com.mervyn.vaelith.folk;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.FolkTheme.Guest;
 import com.mervyn.vaelith.folk.FolkTheme.Job;
 import com.mervyn.vaelith.folk.Rota.Leg;
 import com.mervyn.vaelith.folk.Streets.Stop;
@@ -98,6 +99,7 @@ public final class FolkLife {
         }
         staff(record.folk(), theme, rounds);
         fillDesks(record.folk(), record.kingdomId(), town, theme);
+        seatGuests(record.folk(), record.kingdomId(), town, theme);
         if (!record.isCharted()) {
             theme.jobs().stream().flatMap(job -> FolkTrades.INSTANCE.chart(record.theme(), job.id(), level.registryAccess()).stream()).findFirst()
                     .ifPresent(chart -> record.setChart(chart.draw(level, record.center())));
@@ -147,6 +149,16 @@ public final class FolkLife {
                 Stop home = place.homes().getFirst();
                 RandomSource random = RandomSource.create(kingdomId.hashCode() * 31L + home.spot().asLong());
                 folk.add(new Resident("", home, freeName(folk, theme, random), job.id(), random.nextInt()));
+            }
+        }
+    }
+
+    public static void seatGuests(List<Resident> folk, String kingdomId, Town town, FolkTheme theme) {
+        List<Stop> free = town.places().stream().filter(p -> p.homes().size() >= HOUSEHOLD).skip(theme.households()).flatMap(p -> p.homes().stream()).toList();
+        for (int i = 0; i < Math.min(theme.guests().size(), free.size()); i++) {
+            Guest guest = theme.guests().get(i);
+            if (folk.stream().noneMatch(r -> r.job().equals(guest.job()) && r.name().equals(guest.name()))) {
+                folk.add(new Resident(guest.house(), free.get(i), guest.name(), guest.job(), kingdomId.hashCode() * 31 + guest.name().hashCode()));
             }
         }
     }
@@ -280,7 +292,7 @@ public final class FolkLife {
     private BlockPos standIn(ServerLevel level, Stall stall) {
         BlockPos stand = stall.stand().spot();
         return BlockPos.betweenClosedStream(stall.box().inflatedBy(STAND_IN_REACH)).filter(pos -> pos.getY() == stand.getY())
-                .filter(pos -> town.streets().isOpen(pos.getX(), pos.getZ()) && level.isLoaded(pos) && canStand(level, pos))
+                .filter(pos -> (stall.indoors() ? stall.box().isInside(pos) : town.streets().isOpen(pos.getX(), pos.getZ())) && level.isLoaded(pos) && canStand(level, pos))
                 .map(BlockPos::immutable).min(Comparator.comparingDouble(stand::distSqr)).orElse(stand);
     }
 
@@ -339,6 +351,9 @@ public final class FolkLife {
 
     private boolean movesIn(ServerLevel level, int who, long today) {
         Resident resident = record.folk().get(who);
+        if (theme.guests().stream().anyMatch(guest -> guest.job().equals(resident.job()))) {
+            return false;
+        }
         if (resident.awayUntilDay() > today + theme.awayDays()) {
             resident.leaveUntil(today + theme.awayDays());
             KingdomRevivalData.get(level).setDirty();

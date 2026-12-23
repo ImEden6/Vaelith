@@ -1,0 +1,9 @@
+{
+  "offers": [
+    { "buy": { "id": "minecraft:paper", "count": 24 }, "sell": { "id": "minecraft:gold_nugget", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": {"id": "minecraft:written_book", "count": 1, "components": {"minecraft:written_book_content": {"title": {"raw": "One Night Up"}, "author": "Nashira", "generation": 1, "pages": ["{\"translate\": \"book.vaelith.one_night.1\"}", "{\"translate\": \"book.vaelith.one_night.2\"}", "{\"translate\": \"book.vaelith.one_night.3\"}"], "resolved": true}}}, "maxUses": 4 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": {"id": "minecraft:written_book", "count": 1, "components": {"minecraft:written_book_content": {"title": {"raw": "Mind Your Head"}, "author": "Errai", "generation": 1, "pages": ["{\"translate\": \"book.vaelith.mind_your_head.1\"}", "{\"translate\": \"book.vaelith.mind_your_head.2\"}", "{\"translate\": \"book.vaelith.mind_your_head.3\"}"], "resolved": true}}}, "maxUses": 4 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": {"id": "minecraft:written_book", "count": 1, "components": {"minecraft:written_book_content": {"title": {"raw": "One Load, Unpaid"}, "author": "Sabik", "generation": 1, "pages": ["{\"translate\": \"book.vaelith.unpaid_load.1\"}", "{\"translate\": \"book.vaelith.unpaid_load.2\"}", "{\"translate\": \"book.vaelith.unpaid_load.3\"}"], "resolved": true}}}, "maxUses": 4 }
+  ],
+  "chart": { "structure": "#vaelith:charted/celestial", "marker": "vaelith:deep_kingdom", "name": "item.vaelith.deep_city_chart", "buy": { "id": "minecraft:gold_ingot", "count": 6 }, "maxUses": 1 }
+}

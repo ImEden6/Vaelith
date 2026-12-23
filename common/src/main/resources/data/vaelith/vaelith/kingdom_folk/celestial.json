@@ -19,10 +19,25 @@
       "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
     },
     {
+      "id": "mason",
+      "count": 1,
+      "schedule": [{ "at": 1500, "where": "home" }, { "at": 12500, "where": "work" }, { "at": 22000, "where": "plaza" }]
+    },
+    {
+      "id": "gardener",
+      "count": 1,
+      "schedule": [{ "at": 1500, "where": "home" }, { "at": 12500, "where": "work" }, { "at": 22000, "where": "plaza" }]
+    },
+    {
+      "id": "debtor",
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
       "id": "watcher",
       "schedule": [{ "at": 1500, "where": "home" }, { "at": 12500, "where": "work" }, { "at": 22000, "where": "plaza" }]
     }
   ],
+  "guests": [{ "name": "Joss", "house": "Brask", "job": "debtor" }, { "name": "Merrit", "house": "Brask", "job": "debtor" }],
   "bedroll": "vaelith:pale_bedroll",
   "sites": {
     "vaelith:kingdom/dwelling_row": {
@@ -37,10 +52,14 @@
       "door": [17, 1, 32],
       "homes": [{ "pos": [10, 1, 8], "facing": "east" }],
       "work": {
-        "astronomer": [{ "pos": [17, 1, 13], "facing": "north" }, { "pos": [17, 1, 8], "facing": "north" }],
-        "glassblower": [{ "pos": [10, 1, 15], "facing": "east" }]
+        "astronomer": [{ "pos": [17, 1, 13], "facing": "north" }, { "pos": [17, 1, 8], "facing": "north" }]
       },
-      "visit": [{ "pos": [13, 1, 19], "facing": "north" }, { "pos": [21, 1, 15], "facing": "west" }]
+      "visit": [{ "pos": [13, 1, 19], "facing": "north" }, { "pos": [21, 1, 15], "facing": "west" }],
+      "benches": {
+        "glassblower": { "template": "vaelith:kingdom/bench_glassblower", "from": [9, 1, 18], "to": [11, 4, 21], "stand": { "pos": [10, 1, 20], "facing": "east" } },
+        "mason": { "template": "vaelith:kingdom/bench_mason", "from": [23, 1, 18], "to": [25, 4, 21], "stand": { "pos": [24, 1, 19], "facing": "west" } },
+        "gardener": { "template": "vaelith:kingdom/bench_gardener", "from": [9, 1, 13], "to": [11, 4, 16], "stand": { "pos": [10, 1, 14], "facing": "east" } }
+      }
     },
     "vaelith:crypt/tier1_burial_chamber": {
       "door": [9, 1, 21],

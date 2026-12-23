@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites) {
+public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(0, 64).fieldOf("households").forGetter(FolkTheme::households),
@@ -31,6 +31,7 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("house_names").forGetter(FolkTheme::houseNames),
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("given_names").forGetter(FolkTheme::givenNames),
             ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(FolkTheme::jobs),
+            Guest.CODEC.listOf().optionalFieldOf("guests", List.of()).forGetter(FolkTheme::guests),
             ResourceLocation.CODEC.fieldOf("bedroll").forGetter(FolkTheme::bedroll),
             Market.CODEC.optionalFieldOf("market").forGetter(FolkTheme::market),
             Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites)
@@ -68,6 +69,14 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         return jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(jobs.getLast());
     }
 
+    public record Guest(String name, String house, String job) {
+        public static final Codec<Guest> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("name").forGetter(Guest::name),
+                Codec.STRING.fieldOf("house").forGetter(Guest::house),
+                Codec.STRING.fieldOf("job").forGetter(Guest::job)
+        ).apply(i, Guest::new));
+    }
+
     public record Spot(BlockPos pos, Direction facing, boolean outside) {
         public static final Codec<Spot> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Spot::pos),
@@ -85,18 +94,29 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         ).apply(i, Market::new));
     }
 
-    public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit) {
+    public record Bench(ResourceLocation template, BlockPos from, BlockPos to, Spot stand) {
+        public static final Codec<Bench> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("template").forGetter(Bench::template),
+                BlockPos.CODEC.fieldOf("from").forGetter(Bench::from),
+                BlockPos.CODEC.fieldOf("to").forGetter(Bench::to),
+                Spot.CODEC.fieldOf("stand").forGetter(Bench::stand)
+        ).apply(i, Bench::new));
+    }
+
+    public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit, Map<String, Bench> benches) {
         public static final Codec<Site> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("door").forGetter(Site::door),
                 Spot.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(Site::homes),
                 Codec.unboundedMap(Codec.STRING, Spot.CODEC.listOf()).optionalFieldOf("work", Map.of()).forGetter(Site::work),
-                Spot.CODEC.listOf().optionalFieldOf("visit", List.of()).forGetter(Site::visit)
+                Spot.CODEC.listOf().optionalFieldOf("visit", List.of()).forGetter(Site::visit),
+                Codec.unboundedMap(Codec.STRING, Bench.CODEC).optionalFieldOf("benches", Map.of()).forGetter(Site::benches)
         ).apply(i, Site::new));
 
         public List<Spot> allSpots() {
             List<Spot> all = new ArrayList<>(homes);
             work.values().forEach(all::addAll);
             all.addAll(visit);
+            benches.values().forEach(bench -> all.add(bench.stand()));
             return all;
         }
     }

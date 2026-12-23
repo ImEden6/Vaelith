@@ -1,0 +1,9 @@
+{
+  "offers": [
+    { "buy": { "id": "minecraft:amethyst_shard", "count": 4 }, "sell": { "id": "minecraft:gold_nugget", "count": 5 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 4 }, "sell": { "id": "vaelith:pale_stone_bricks", "count": 16 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": { "id": "vaelith:pale_stone_tiles", "count": 16 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 3 }, "sell": { "id": "vaelith:pale_stone_statue", "count": 1 }, "maxUses": 2 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": { "id": "vaelith:celestial_banner", "count": 1 }, "maxUses": 4 }
+  ]
+}

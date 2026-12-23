@@ -83,6 +83,8 @@ public class FolkLifeGameTests {
         add(tests, "scholars_move_in", 2400, true, FolkLifeGameTests::scholarsMoveIn);
         add(tests, "archivist_sells_the_chart", 2400, true, FolkLifeGameTests::sellTheChart);
         add(tests, "pale_folk_keep_their_own_hours", 4000, "celestial", false, FolkLifeGameTests::paleHours);
+        add(tests, "benches_go_up_in_the_citadel", 4000, "celestial", false, FolkLifeGameTests::benchesGoUp);
+        add(tests, "guests_are_not_replaced", 2400, "celestial", false, FolkLifeGameTests::guestsStayGone);
         return tests;
     }
 
@@ -471,11 +473,11 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON);
         FolkLife life = village.restore();
         List<Resident> folk = village.record.folk();
-        helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("glassblower", "watcher", "watcher", "watcher", "astronomer")),
+        helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("glassblower", "mason", "gardener", "watcher", "astronomer")),
                 "jobs are " + folk.stream().map(Resident::job).toList());
         KingdomRecord older = KingdomRecord.load(village.record.save());
         older.folk().removeLast();
-        older.folk().getFirst().takeJob("watcher");
+        older.folk().forEach(resident -> resident.takeJob("watcher"));
         FolkLife.open(village.level, older);
         helper.assertTrue(older.folk().stream().map(r -> r.fullName() + r.job()).toList().equals(folk.stream().map(r -> r.fullName() + r.job()).toList()), "an older save got other folk");
         village.bringPlayer();
@@ -496,10 +498,77 @@ public class FolkLifeGameTests {
                     helper.assertTrue(life.body(0).isLyingDown(), "the glassblower is still up");
                     helper.assertTrue(village.palace.isInside(life.body(4).blockPosition()) && !life.body(4).isWalking() && !life.body(4).isLyingDown(), "the astronomer isn't at work");
                     for (int who = 1; who < 4; who++) {
-                        helper.assertTrue(!life.body(who).isLyingDown() && !life.body(who).isWalking(), "a watcher is still in bed");
+                        helper.assertTrue(!life.body(who).isLyingDown() && !life.body(who).isWalking(), folk.get(who).job() + " is still in bed");
                     }
                 })
                 .thenExecute(village::sendPlayerAway)
+                .thenSucceed();
+    }
+
+    private static void benchesGoUp(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        Stall blocked = village.restore().town().stalls().stream().filter(stall -> stall.job().equals("gardener")).findFirst().orElseThrow();
+        List<Stall> stalls = village.life().town().stalls();
+        helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("glassblower", "mason", "gardener")), "benches are " + stalls);
+        village.level.setBlockAndUpdate(blocked.stand().spot(), Blocks.CRAFTING_TABLE.defaultBlockState());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " benches seen to"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.blocksIn(blocked.box()) == 1, "built over a block");
+                    BlockPos instead = village.record.stalls().get("gardener").orElseThrow();
+                    helper.assertTrue(blocked.box().isInside(instead) && !instead.equals(blocked.stand().spot()), "the gardener stands at " + instead);
+                    for (Stall stall : stalls.subList(0, 2)) {
+                        helper.assertTrue(village.record.stalls().get(stall.job()).isEmpty() && village.blocksIn(stall.box()) > 8, "no bench for the " + stall.job());
+                        helper.assertTrue(village.palace.isInside(stall.stand().spot()) && stall.box().isInside(stall.stand().spot()), "a bench outside the citadel");
+                        BlockPos ahead = stall.stand().spot().relative(stall.stand().facing(), 3);
+                        helper.assertTrue(village.level.getBlockState(ahead).isAir() && village.level.getBlockState(ahead.above()).isAir(), "no room for customers");
+                    }
+                    village.bringPlayer();
+                })
+                .thenWaitUntil(() -> village.isAtWork(0, "glassblower"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.opensTrades(village.life().body(0)), "the glassblower won't trade");
+                    village.player.closeContainer();
+                    village.level.setDayTime(NIGHT);
+                })
+                .thenWaitUntil(() -> {
+                    village.isAtWork(1, "mason");
+                    village.isAtWork(2, "gardener");
+                })
+                .thenExecute(() -> {
+                    for (int who : List.of(1, 2, 4)) {
+                        helper.assertTrue(village.opensTrades(village.life().body(who)), village.record.folk().get(who).job() + " won't trade");
+                        village.player.closeContainer();
+                    }
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void guestsStayGone(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        village.restore();
+        List<Resident> folk = village.record.folk();
+        int who = folk.size();
+        Resident joss = new Resident("Brask", folk.getFirst().home(), "Joss", "debtor", 1);
+        folk.add(joss);
+        KingdomRevivalData.get(village.level).closeLife(village.record);
+        village.bringPlayer();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.life() != null && village.life().body(who) != null, "nobody from Vaelith"))
+                .thenExecute(() -> {
+                    KingdomFolk body = village.life().body(who);
+                    helper.assertFalse(village.opensTrades(body), "a guest trades");
+                    helper.assertTrue(body.isTalking(), "a guest has nothing to say");
+                    body.hurt(village.level.damageSources().generic(), 100);
+                    village.level.setDayTime(NOON + 10 * Rota.DAY);
+                    village.bringPlayer();
+                })
+                .thenExecuteAfter(100, () -> {
+                    helper.assertTrue(village.life().body(0) != null, "nobody is about");
+                    helper.assertTrue(joss.isAway() && joss.name().equals("Joss") && village.life().body(who) == null, "somebody took the guest's place");
+                    village.sendPlayerAway();
+                })
                 .thenSucceed();
     }
 
@@ -569,6 +638,11 @@ public class FolkLifeGameTests {
             player.setPos(body.getX() + 2, body.getY(), body.getZ());
             player.interactOn(body, InteractionHand.MAIN_HAND);
             return player.containerMenu instanceof MerchantMenu && body.getTradingPlayer() == player;
+        }
+
+        private void isAtWork(int who, String job) {
+            KingdomFolk body = life().body(who);
+            helper.assertTrue(body != null && !body.isWalking() && body.blockPosition().closerThan(life().town().work(job).getFirst().spot(), 1.5), "the " + job + " isn't at work");
         }
 
         private AABB area() {

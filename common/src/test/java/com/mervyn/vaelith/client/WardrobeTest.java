@@ -76,7 +76,7 @@ class WardrobeTest {
             for (JsonElement job : JsonParser.parseReader(new InputStreamReader(WardrobeTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/" + city + ".json"),
                     StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("jobs")) {
                 String id = job.getAsJsonObject().get("id").getAsString();
-                assertTrue(wardrobe(city).jobs().containsKey(id), city + " has no clothes for the " + id);
+                assertTrue(wardrobe(id.equals("debtor") ? "dominion" : city).jobs().containsKey(id), city + " has no clothes for the " + id);
             }
         }
         assertEquals(8, PALE.trim().size());

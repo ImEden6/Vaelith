@@ -92,17 +92,25 @@ public class FolkGameTests {
 
     private static void tradesMakeSense(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        FolkTheme theme = FolkTheme.Loader.INSTANCE.get("dominion");
         Map<Item, Double> costs = new HashMap<>();
         Map<Item, Double> pays = new HashMap<>(Map.of(Items.GOLD_NUGGET, 1.0, Items.GOLD_INGOT, 9.0));
-        for (String job : theme.market().orElseThrow().stalls().keySet()) {
-            helper.assertTrue(FolkTrades.INSTANCE.names().contains("dominion/" + job), job + " has a stall and nothing to trade");
+        for (String city : List.of("dominion", "celestial")) {
+            FolkTheme theme = FolkTheme.Loader.INSTANCE.get(city);
+            Set<String> stands = new HashSet<>();
+            theme.market().ifPresent(market -> stands.addAll(market.stalls().keySet()));
+            theme.sites().values().forEach(site -> stands.addAll(site.benches().keySet()));
+            helper.assertTrue(stands.size() == 3, city + " has places for " + stands);
+            for (String job : stands) {
+                helper.assertTrue(FolkTrades.INSTANCE.names().contains(city + "/" + job), job + " has a stall and nothing to trade");
+            }
         }
-        for (String job : FolkTrades.INSTANCE.names().stream().map(name -> name.split("/")[1]).distinct().toList()) {
-            helper.assertTrue(theme.job(job).id().equals(job), "nobody works as " + job);
-            helper.assertTrue(FolkTrades.INSTANCE.chart("dominion", job, level.registryAccess()).isPresent() == job.equals("archivist"), job + " has the wrong charts");
-            List<MerchantOffer> offers = FolkTrades.INSTANCE.get("dominion", job, level.registryAccess());
-            helper.assertTrue(offers.size() == FolkTrades.INSTANCE.written("dominion", job), "only " + offers.size() + " trades of the " + job + " load");
+        for (String name : FolkTrades.INSTANCE.names().stream().map(name -> name.split("/")[0] + "/" + name.split("/")[1]).distinct().toList()) {
+            String city = name.substring(0, name.indexOf('/'));
+            String job = name.substring(name.indexOf('/') + 1);
+            helper.assertTrue(FolkTheme.Loader.INSTANCE.get(city).job(job).id().equals(job), "nobody works as " + job);
+            helper.assertTrue(FolkTrades.INSTANCE.chart(city, job, level.registryAccess()).isPresent() == (job.equals("archivist") || job.equals("astronomer")), job + " has the wrong charts");
+            List<MerchantOffer> offers = FolkTrades.INSTANCE.get(city, job, level.registryAccess());
+            helper.assertTrue(offers.size() == FolkTrades.INSTANCE.written(city, job), "only " + offers.size() + " trades of the " + job + " load");
             for (MerchantOffer offer : offers) {
                 ItemStack buy = offer.getCostA();
                 ItemStack sell = offer.getResult();
@@ -226,6 +234,11 @@ public class FolkGameTests {
                 helper.setBlock(pos, pos.getY() == 0 ? Blocks.STONE : Blocks.AIR);
             }
         }
+        site.benches().values().forEach(bench -> {
+            BoundingBox box = BoundingBox.fromCorners(world(helper, bench.from()), world(helper, bench.to()));
+            helper.assertTrue(BlockPos.betweenClosedStream(box).allMatch(pos -> helper.getLevel().getBlockState(pos).isAir()), "no room for " + bench.template());
+            KingdomBuildingPiece.put(helper.getLevel(), bench.template(), box, helper.getTestRotation(), Constants.MOD_ID + ":palette/" + theme);
+        });
         ChunkPos doorstep = new ChunkPos(helper.absolutePos(outside));
         helper.getLevel().setChunkForced(doorstep.x, doorstep.z, true);
         Deque<Trip> trips = new ArrayDeque<>();

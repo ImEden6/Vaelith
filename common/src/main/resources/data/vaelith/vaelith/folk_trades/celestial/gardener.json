@@ -1,0 +1,9 @@
+{
+  "offers": [
+    { "buy": { "id": "minecraft:bone_meal", "count": 16 }, "sell": { "id": "minecraft:gold_nugget", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 3 }, "sell": { "id": "minecraft:glow_lichen", "count": 8 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 4 }, "sell": { "id": "minecraft:moss_block", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": { "id": "minecraft:spore_blossom", "count": 1 }, "maxUses": 4 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 5 }, "sell": { "id": "minecraft:small_dripleaf", "count": 2 }, "maxUses": 8 }
+  ]
+}

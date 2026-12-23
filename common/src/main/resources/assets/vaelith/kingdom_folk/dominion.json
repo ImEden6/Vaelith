@@ -27,6 +27,11 @@
       "extras": ["apron_leather"]
     },
     "archivist": { "cloth": ["ink"], "options": { "body": { "robe": 1 }, "legs": { "hem": 1 }, "head": { "hood_down": 1 }, "sleeves": { "full": 1 } }, "extras": ["ink"] },
-    "copyist": { "cloth": ["ink"], "options": { "body": { "robe": 1 }, "legs": { "hem": 1 }, "head": { "cap": 1, "scarf": 1 }, "sleeves": { "rolled": 1 } }, "extras": ["ink"] }
+    "copyist": { "cloth": ["ink"], "options": { "body": { "robe": 1 }, "legs": { "hem": 1 }, "head": { "cap": 1, "scarf": 1 }, "sleeves": { "rolled": 1 } }, "extras": ["ink"] },
+    "debtor": {
+      "cloth": ["madder", "russet"],
+      "options": { "body": { "coat": 1 }, "head": { "cap": 1, "scarf": 1 }, "legs": { "wraps": 1 }, "wear": { "patches": 1, "mended": 1 } },
+      "extras": ["pouch"]
+    }
   }
 }

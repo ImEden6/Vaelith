@@ -50,7 +50,7 @@ class FolkTest {
     private static final List<City> CITIES = List.of(new City("dominion", THEME, KingdomPlannerTest::plan), new City("celestial", theme("celestial"), FolkTest::planCelestial));
     private static final int DAY = Rota.DAY;
     private static final int CITADEL = 11;
-    private static final String TRADES = "/data/vaelith/vaelith/folk_trades/dominion/";
+    private static final String TRADES = "/data/vaelith/vaelith/folk_trades/";
 
     private record City(String name, FolkTheme theme, LongFunction<KingdomLayout> plan) {
 
@@ -144,9 +144,18 @@ class FolkTest {
             String ctx = "seed " + seed;
             int homes = (int) town.places().stream().filter(p -> p.homes().size() == 2).count();
             assertTrue(homes > 0, ctx + " has no homes");
-            assertEquals(Math.min(8, homes) * 2 + 1, folk.size(), ctx);
-            for (String job : List.of("astronomer", "glassblower")) {
+            assertEquals(Math.min(8, homes) * 2 + 1 + (homes > 8 ? 2 : 0), folk.size(), ctx);
+            assertEquals(homes > 8 ? List.of("Joss Brask", "Merrit Brask") : List.of(), folk.stream().filter(r -> r.job().equals("debtor")).map(Resident::fullName).toList(), ctx);
+            for (String job : homes > 1 ? List.of("astronomer", "glassblower", "mason", "gardener") : List.of("astronomer", "glassblower", "mason")) {
                 assertEquals(1, folk.stream().filter(r -> r.job().equals(job)).count(), ctx + " " + job);
+            }
+            Rota rota = new Rota(town, city.theme(), folk);
+            for (long time = 5 * DAY; time < 6 * DAY; time += 100) {
+                long now = time;
+                assertTrue(IntStream.range(0, folk.size()).filter(who -> !Set.of("watcher", "debtor").contains(folk.get(who).job())).anyMatch(who -> {
+                    Leg leg = rota.legAt(who, now);
+                    return !leg.to().equals(folk.get(who).home()) || now < leg.arrives();
+                }), ctx + " every trader is in bed at " + now % DAY);
             }
             assertEquals(folk.size(), folk.stream().map(Resident::name).distinct().count(), ctx + " two people share a name");
             assertEquals(folk.size(), folk.stream().map(Resident::home).distinct().count(), ctx + " two people share a bed");
@@ -163,20 +172,24 @@ class FolkTest {
                 assertTrue(lang.has("folk.vaelith." + job + "." + line), job + " has no line " + line);
             }
         }
-        JsonObject chart = json(TRADES + "archivist.json").getAsJsonObject("chart");
-        assertTrue(lang.has(chart.get("name").getAsString()) && lang.has(chart.get("name").getAsString() + ".depth"), "the chart has no name");
+        for (String seller : List.of("dominion/archivist", "celestial/astronomer")) {
+            String chart = json(TRADES + seller + ".json").getAsJsonObject("chart").get("name").getAsString();
+            assertTrue(lang.has(chart) && lang.has(chart + ".depth"), "the chart has no name");
+        }
         Map<String, List<String>> onSale = new LinkedHashMap<>();
-        for (JsonElement offer : json(TRADES + "copyist.json").getAsJsonArray("offers")) {
-            JsonObject sell = offer.getAsJsonObject().getAsJsonObject("sell");
-            if (sell.has("components")) {
-                JsonObject book = sell.getAsJsonObject("components").getAsJsonObject("minecraft:written_book_content");
-                List<String> pages = book.getAsJsonArray("pages").asList().stream()
-                        .map(page -> JsonParser.parseString(page.getAsString()).getAsJsonObject().get("translate").getAsString()).toList();
-                pages.forEach(page -> assertTrue(lang.has(page) && lang.get(page).getAsString().length() < 256, page));
-                onSale.put(book.getAsJsonObject("title").get("raw").getAsString() + " by " + book.get("author").getAsString(), pages);
+        for (String seller : List.of("dominion/copyist", "celestial/astronomer")) {
+            for (JsonElement offer : json(TRADES + seller + ".json").getAsJsonArray("offers")) {
+                JsonObject sell = offer.getAsJsonObject().getAsJsonObject("sell");
+                if (sell.has("components")) {
+                    JsonObject book = sell.getAsJsonObject("components").getAsJsonObject("minecraft:written_book_content");
+                    List<String> pages = book.getAsJsonArray("pages").asList().stream()
+                            .map(page -> JsonParser.parseString(page.getAsString()).getAsJsonObject().get("translate").getAsString()).toList();
+                    pages.forEach(page -> assertTrue(lang.has(page) && lang.get(page).getAsString().length() < 256, page));
+                    onSale.put(book.getAsJsonObject("title").get("raw").getAsString() + " by " + book.get("author").getAsString(), pages);
+                }
             }
         }
-        assertEquals(6, onSale.size());
+        assertEquals(9, onSale.size());
         for (String name : List.of("lamp_oath", "ledger", "last_entry")) {
             JsonArray functions = json("/data/vaelith/loot_table/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
                     .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
@@ -328,6 +341,7 @@ class FolkTest {
         List<Resident> folk = FolkLife.settle(id, town, theme);
         FolkLife.staff(folk, theme, town.rounds("lampkeeper").size());
         FolkLife.fillDesks(folk, id, town, theme);
+        FolkLife.seatGuests(folk, id, town, theme);
         return folk;
     }
 
@@ -376,6 +390,7 @@ class FolkTest {
         Set<Integer> quarters = new HashSet<>();
         List<Lot> lots = new ArrayList<>(layout.lots());
         lots.add(layout.landmark());
+        List<Stall> stalls = new ArrayList<>();
         for (Lot lot : lots) {
             String name = name(lot.template());
             theme.sites().forEach((id, site) -> {
@@ -383,6 +398,8 @@ class FolkTest {
                     return;
                 }
                 BlockPos door = turn(lot, site.door());
+                site.benches().forEach((job, bench) -> stalls.add(new Stall(job, bench.template(), BoundingBox.fromCorners(turn(lot, bench.from()), turn(lot, bench.to())),
+                        Rotation.values()[lot.turns() & 3], stops(lot, door, List.of(bench.stand())).getFirst(), true)));
                 Map<String, List<Stop>> work = new LinkedHashMap<>();
                 site.work().forEach((job, spots) -> work.put(job, stops(lot, door, spots)));
                 places.add(new Place(lot == layout.landmark() ? "landmark" : "quarter#" + lot.district(), door, stops(lot, door, site.homes()), work,
@@ -390,9 +407,9 @@ class FolkTest {
             });
         }
         Streets streets = StreetsTest.streets(layout);
-        List<Stall> stalls = theme.market().map(market -> Town.planStalls(streets, StreetsTest.box(layout.landmark().rect()), 1,
+        theme.market().ifPresent(market -> stalls.addAll(Town.planStalls(streets, StreetsTest.box(layout.landmark().rect()), 1,
                 lots.stream().filter(lot -> name(lot.template()).equals("archive")).map(lot -> StreetsTest.box(lot.rect()).getCenter()).findFirst().orElseThrow(),
-                market, theme.jobs())).orElse(List.of());
+                market, theme.jobs())));
         return new Town(streets, StreetsTest.box(layout.plaza()), places, stalls, Map.of());
     }
 

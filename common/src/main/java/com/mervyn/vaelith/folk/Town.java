@@ -32,7 +32,7 @@ public final class Town {
     public record Place(String quarter, BlockPos door, List<Stop> homes, Map<String, List<Stop>> work, List<Stop> visit, @Nullable BlockPos yardAltar) {
     }
 
-    public record Stall(String job, ResourceLocation template, BoundingBox box, Rotation rotation, Stop stand) {
+    public record Stall(String job, ResourceLocation template, BoundingBox box, Rotation rotation, Stop stand, boolean indoors) {
     }
 
     private final Streets streets;
@@ -77,6 +77,7 @@ public final class Town {
         List<StructurePiece> built = pieces.stream().filter(p -> p instanceof KingdomRoadPiece || p instanceof KingdomBuildingPiece).toList();
         BoundingBox square = null;
         List<Place> places = new ArrayList<>();
+        List<Stall> planned = new ArrayList<>();
         for (StructurePiece piece : built) {
             if (piece instanceof KingdomRoadPiece road && road.kind() == KingdomLayout.RoadKind.PLAZA) {
                 square = road.getBoundingBox();
@@ -84,6 +85,10 @@ public final class Town {
                 FolkTheme.Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
                 if (site != null) {
                     places.add(place(building, site));
+                    BlockPos door = building.toWorld(site.door());
+                    site.benches().forEach((job, bench) -> planned.add(new Stall(job, bench.template(),
+                            BoundingBox.fromCorners(building.toWorld(bench.from()), building.toWorld(bench.to())), building.getRotation(),
+                            stops(building, door, List.of(bench.stand())).getFirst(), true)));
                 }
             }
         }
@@ -93,9 +98,10 @@ public final class Town {
         Streets streets = Streets.of(built, StructurePiece.createBoundingBox(built.stream()), square.minY() + 1);
         List<Stall> stalls = new ArrayList<>();
         Map<String, Stop> standIns = new HashMap<>();
-        for (Stall stall : planStalls(built, streets, square, theme)) {
+        planned.addAll(planStalls(built, streets, square, theme));
+        for (Stall stall : planned) {
             laid.getOrDefault(stall.job(), Optional.empty()).ifPresentOrElse(
-                    pos -> standIns.put(stall.job(), new Stop(pos, null, stall.stand().facing())), () -> stalls.add(stall));
+                    pos -> standIns.put(stall.job(), new Stop(pos, stall.indoors() ? stall.stand().door() : null, stall.stand().facing())), () -> stalls.add(stall));
         }
         Town town = new Town(streets, square, places, stalls, standIns);
         return town.plaza.isEmpty() ? null : town;
@@ -140,7 +146,7 @@ public final class Town {
             BoundingBox box = new BoundingBox(at).inflatedBy(STALL / 2).moved(0, STALL / 2, 0);
             if (streets.allOpen(box.inflatedBy(1))) {
                 stalls.add(new Stall(job.id(), template, box, rotation,
-                        new Stop(inStall(box, rotation, market.stand().pos()), inStall(box, rotation, market.door()), rotation.rotate(market.stand().facing()))));
+                        new Stop(inStall(box, rotation, market.stand().pos()), inStall(box, rotation, market.door()), rotation.rotate(market.stand().facing())), false));
             }
         }
         return stalls;
