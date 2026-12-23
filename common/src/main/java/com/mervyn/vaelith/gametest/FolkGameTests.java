@@ -3,6 +3,7 @@ package com.mervyn.vaelith.gametest;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkLife;
+import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.folk.Trip;
@@ -17,6 +18,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -123,6 +125,13 @@ public class FolkGameTests {
                 }
             }
         }
+        Map<Commission, String> works = new HashMap<>();
+        for (String quarter : List.of("residential", "scholars", "garrison", "necropolis", "palace")) {
+            Commission commission = Commission.Loader.INSTANCE.get("dominion/" + quarter, level.registryAccess()).orElseThrow();
+            works.put(commission, quarter);
+            helper.assertTrue(commission.wares().size() == 1 && commission.rows(1).size() == 1, quarter + " offers the wrong things");
+            commission.wares().forEach(ware -> costs.merge(ware.getResult().getItem(), (double) worth(ware.getCostA()) / ware.getResult().getCount(), Math::min));
+        }
         for (int step = 0; step < 4; step++) {
             for (var holder : level.getRecipeManager().getRecipes()) {
                 Recipe<?> recipe = holder.value();
@@ -139,6 +148,11 @@ public class FolkGameTests {
         }
         pays.forEach((item, pay) -> helper.assertTrue(costs.getOrDefault(item, Double.POSITIVE_INFINITY) >= pay,
                 item + " costs " + costs.get(item) + " nuggets to get and sells for " + pay));
+        works.forEach((commission, quarter) -> commission.rows(1).forEach(row -> {
+            double cost = row.getCostA().getCount() * costs.getOrDefault(row.getCostA().getItem(), Double.POSITIVE_INFINITY)
+                    + row.getCostB().getCount() * costs.getOrDefault(row.getCostB().getItem(), Double.POSITIVE_INFINITY);
+            helper.assertTrue(worth(row.getResult()) > 0 && cost >= worth(row.getResult()), "a load for the " + quarter + " costs " + cost + " and pays " + row.getResult());
+        }));
         helper.succeed();
     }
 
@@ -239,6 +253,8 @@ public class FolkGameTests {
             helper.assertTrue(BlockPos.betweenClosedStream(box).allMatch(pos -> helper.getLevel().getBlockState(pos).isAir()), "no room for " + bench.template());
             KingdomBuildingPiece.put(helper.getLevel(), bench.template(), box, helper.getTestRotation(), Constants.MOD_ID + ":palette/" + theme);
         });
+        FolkTheme.Loader.INSTANCE.get(theme).works().ifPresent(works -> works.adds().getOrDefault(id(template), List.of()).forEach(group -> group.forEach(fixture ->
+                helper.getLevel().setBlockAndUpdate(world(helper, fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(helper.getTestRotation())))));
         ChunkPos doorstep = new ChunkPos(helper.absolutePos(outside));
         helper.getLevel().setChunkForced(doorstep.x, doorstep.z, true);
         Deque<Trip> trips = new ArrayDeque<>();

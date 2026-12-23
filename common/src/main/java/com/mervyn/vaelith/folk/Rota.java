@@ -4,12 +4,14 @@ import com.mervyn.vaelith.folk.FolkTheme.Job;
 import com.mervyn.vaelith.folk.FolkTheme.Slot;
 import com.mervyn.vaelith.folk.FolkTheme.Where;
 import com.mervyn.vaelith.folk.Streets.Stop;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongFunction;
 import java.util.stream.IntStream;
 
 public final class Rota {
@@ -58,12 +60,20 @@ public final class Rota {
     private final List<Job> jobs;
     private final Shift[] shifts;
     private final Map<Long, Stop[]> evenings = new HashMap<>();
+    private final LongFunction<List<Stop>> sites;
+    private final Job spare;
 
     public Rota(Town town, FolkTheme theme, List<Resident> folk) {
+        this(town, theme, folk, day -> List.of());
+    }
+
+    public Rota(Town town, FolkTheme theme, List<Resident> folk, LongFunction<List<Stop>> sites) {
         this.town = town;
         this.folk = folk;
         this.jobs = folk.stream().map(r -> theme.job(r.job())).toList();
         this.shifts = new Shift[folk.size()];
+        this.sites = sites;
+        this.spare = theme.jobs().getLast();
     }
 
     public Leg legAt(int who, long dayTime) {
@@ -141,7 +151,25 @@ public final class Rota {
         return job.perQuarter() && day % 2 != 0 ? stops.reversed() : stops;
     }
 
+    public boolean isBuilding(int who, long day, Stop at) {
+        return at.equals(site(who, day));
+    }
+
+    @Nullable
+    private Stop site(int who, long day) {
+        if (jobs.get(who) != spare) {
+            return null;
+        }
+        List<Stop> spots = sites.apply(day);
+        int mine = (int) IntStream.range(0, who).filter(i -> jobs.get(i) == spare).count();
+        return mine < spots.size() ? spots.get(mine) : null;
+    }
+
     private Stop errand(int who, long day) {
+        Stop site = site(who, day);
+        if (site != null) {
+            return site;
+        }
         List<Stop> errands = town.errands();
         int turn = (int) Math.floorMod(who + day, Math.max(errands.size(), folk.size()));
         return turn < errands.size() ? errands.get(turn) : town.plaza().get(turn % town.plaza().size());

@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.command;
 
+import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
@@ -10,6 +11,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayoutRenderer;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -39,7 +41,10 @@ public class VaelithCommands {
                         .then(Commands.literal("status").executes(VaelithCommands::statusKingdom))
                         .then(Commands.literal("revive")
                                 .then(Commands.argument("target", StringArgumentType.word())
-                                        .executes(VaelithCommands::reviveKingdom)))));
+                                        .executes(VaelithCommands::reviveKingdom)))
+                        .then(Commands.literal("mend")
+                                .then(Commands.argument("loads", IntegerArgumentType.integer(1))
+                                        .executes(VaelithCommands::mendKingdom)))));
     }
 
     private static int statusKingdom(CommandContext<CommandSourceStack> ctx) {
@@ -93,6 +98,21 @@ public class VaelithCommands {
         }
         source.sendSuccess(() -> Component.literal("revived " + target), false);
         return 1;
+    }
+
+    private static int mendKingdom(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        ServerLevel level = source.getLevel();
+        KingdomRecord record = KingdomRevivalData.get(level).findAt(BlockPos.containing(source.getPosition()));
+        FolkLife life = record == null || !record.isRestored() ? null : KingdomRevivalData.get(level).life(level, record);
+        if (life == null || life.works() == null) {
+            source.sendFailure(Component.literal("nobody here to do the work"));
+            return 0;
+        }
+        int in = life.works().handInFree(IntegerArgumentType.getInteger(ctx, "loads"));
+        KingdomRevivalData.get(level).setDirty();
+        source.sendSuccess(() -> Component.literal("handed in " + in + " loads"), false);
+        return in;
     }
 
     private static int dumpKingdom(CommandContext<CommandSourceStack> ctx) {

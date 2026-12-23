@@ -3,6 +3,7 @@ package com.mervyn.vaelith;
 import com.mervyn.vaelith.command.VaelithCommands;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -36,6 +37,7 @@ public class VaelithFabric implements ModInitializer {
         reload("kingdom_engines", EngineRegistry.INSTANCE);
         reload("kingdom_folk", FolkTheme.Loader.INSTANCE);
         reload("folk_trades", FolkTrades.INSTANCE);
+        reload("commissions", Commission.Loader.INSTANCE);
         ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
         ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);

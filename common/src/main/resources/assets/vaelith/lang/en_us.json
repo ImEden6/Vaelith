@@ -233,5 +233,20 @@
   "lore.vaelith.quarter.scholars": "The Ledger closed the night %s broke its star-tracks.",
   "lore.vaelith.quarter.garrison": "No watchman stands the gate while %s holds the iron.",
   "lore.vaelith.quarter.residential": "The hearths went cold beneath the shadow of %s.",
-  "lore.vaelith.quarter.palace": "The Wardens seat waits for %s to answer the last oath."
+  "lore.vaelith.quarter.palace": "The Wardens seat waits for %s to answer the last oath.",
+  "container.vaelith.works": "%s, %s of %s",
+  "commission.vaelith.residential": "Residential works",
+  "commission.vaelith.scholars": "Scholars' works",
+  "commission.vaelith.garrison": "Garrison works",
+  "commission.vaelith.necropolis": "Necropolis works",
+  "commission.vaelith.palace": "Palace works",
+  "folk.vaelith.works.one": "%s next, %s loads to go. Bring me %s %s a load.",
+  "folk.vaelith.works.two": "%s next, %s loads to go. Bring me %s %s and %s %s a load.",
+  "message.vaelith.altar.works.stonecutter": "%s: %s of %s loads. The stonecutter at the market takes them.",
+  "message.vaelith.altar.works.archivist": "%s: %s of %s loads. The archivist takes them.",
+  "message.vaelith.altar.later": "%s: %s of %s loads. The %s come first.",
+  "message.vaelith.altar.mending": "%s: every load is in, and they're still at it.",
+  "message.vaelith.altar.mended": "%s: done.",
+  "message.vaelith.works.mended": "%s are done.",
+  "message.vaelith.works.rebuilt.dominion": "Vaelith Stands"
 }

@@ -1,0 +1,7 @@
+{
+  "wants": [{ "item": "minecraft:polished_deepslate", "count": 32 }, { "item": "minecraft:iron_ingot", "count": 4 }],
+  "pays": { "id": "minecraft:gold_nugget", "count": 6 },
+  "wares": [
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": { "id": "vaelith:ancient_metal_lamp", "count": 4 }, "maxUses": 4 }
+  ]
+}

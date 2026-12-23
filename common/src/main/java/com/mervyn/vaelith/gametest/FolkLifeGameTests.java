@@ -1,16 +1,22 @@
 package com.mervyn.vaelith.gametest;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.Chart;
+import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkLife;
+import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town.Stall;
+import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithMapDecorations;
@@ -44,6 +50,7 @@ import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -54,9 +61,13 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.stream.IntStream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.listener;
@@ -85,6 +96,10 @@ public class FolkLifeGameTests {
         add(tests, "pale_folk_keep_their_own_hours", 4000, "celestial", false, FolkLifeGameTests::paleHours);
         add(tests, "benches_go_up_in_the_citadel", 4000, "celestial", false, FolkLifeGameTests::benchesGoUp);
         add(tests, "guests_are_not_replaced", 2400, "celestial", false, FolkLifeGameTests::guestsStayGone);
+        add(tests, "loads_are_handed_in", 3000, true, FolkLifeGameTests::handInLoads);
+        add(tests, "the_city_gets_rebuilt", 2400, true, FolkLifeGameTests::rebuild);
+        add(tests, "works_wait_for_the_stonecutter", 2400, true, FolkLifeGameTests::noStonecutter);
+        add(tests, "extra_works_come_after_the_quarter", 400, true, FolkLifeGameTests::extraWorks);
         return tests;
     }
 
@@ -572,6 +587,152 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void handInLoads(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        ServerPlayer player = village.bringPlayer();
+        KingdomRecord record = village.record;
+        int who = record.folk().stream().map(Resident::job).toList().indexOf("stonecutter");
+        Resident stonecutter = record.folk().get(who);
+        int trades = life.offers(village.level, who).size() - 1;
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(life.body(who) != null && life.body(who).onGround(), "no stonecutter"))
+                .thenExecute(() -> {
+                    player.getInventory().add(new ItemStack(Items.POLISHED_DEEPSLATE, 64));
+                    player.getInventory().add(new ItemStack(Items.POLISHED_DEEPSLATE, 64));
+                    player.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64));
+                    helper.assertTrue(village.opensTrades(life.body(who)), "no trade screen");
+                    MerchantMenu menu = (MerchantMenu) player.containerMenu;
+                    MerchantOffer row = menu.getOffers().getFirst();
+                    helper.assertTrue(row.getCostA().is(Items.POLISHED_DEEPSLATE) && row.getCostB().is(Items.SPRUCE_PLANKS) && row.getMaxUses() == 2, "the first row is " + row.getCostA() + " and " + row.getCostB() + " " + row.getMaxUses() + " times");
+                    menu.setSelectionHint(0);
+                    menu.tryMoveItems(0);
+                    menu.clicked(2, 0, ClickType.QUICK_MOVE, player);
+                    helper.assertTrue(record.commission("residential#0", "dominion/residential").loads() == 2 && row.isOutOfStock(), "handed in " + record.commissions().size());
+                    helper.assertTrue(player.getInventory().countItem(Items.GOLD_NUGGET) == 12, player.getInventory().countItem(Items.GOLD_NUGGET) + " nuggets for two loads");
+                    player.closeContainer();
+                    helper.assertTrue(player.getInventory().countItem(Items.POLISHED_DEEPSLATE) == 64 && player.getInventory().countItem(Items.SPRUCE_PLANKS) == 48, "took too much");
+                    helper.assertTrue(KingdomRecord.load(record.save()).commission("residential#0", "dominion/residential").loads() == 2, "a reload forgets the loads");
+                    MerchantOffer next = life.offers(village.level, who).getFirst();
+                    helper.assertTrue(next.getCostB().is(Items.GLASS) && next.getMaxUses() == 5, "after the houses it's " + next.getCostB() + " " + next.getMaxUses() + " times");
+                    helper.assertTrue(life.offers(village.level, who).size() == trades + 1, "wares before the work is done");
+                    stonecutter.use(1, Math.floorDiv(village.level.getDayTime(), Rota.DAY));
+                    helper.assertTrue(life.offers(village.level, who).get(2).getUses() == 1, "the row counts as a trade");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "the houses aren't done"))
+                .thenExecute(() -> {
+                    List<MerchantOffer> offers = life.offers(village.level, who);
+                    helper.assertTrue(offers.size() == trades + 2 && offers.getLast().getResult().is(VaelithBlocks.DOMINION_BANNER.get().asItem()), "no banners for sale");
+                    helper.assertTrue(offers.get(2).getUses() == 1 && offers.getLast().getUses() == 0, "the new ware moved the daily uses");
+                    helper.assertTrue(record.palace().revivalStage() == KingdomRevivalData.POPULATED, "the palace is done already");
+                    helper.assertTrue(village.opensTrades(life.body(who)), "won't trade again");
+                    MerchantMenu menu = (MerchantMenu) player.containerMenu;
+                    menu.setSelectionHint(0);
+                    menu.tryMoveItems(0);
+                    menu.clicked(2, 0, ClickType.QUICK_MOVE, player);
+                    helper.assertTrue(record.commission("scholars#1", "dominion/scholars") == null, "took planks for glass");
+                    player.closeContainer();
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void rebuild(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        KingdomRecord record = village.record;
+        BlockPos hole = village.weathered().getFirst();
+        village.level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2);
+        helper.assertTrue(life.works().quarters().stream().map(Works.Quarter::id).toList().equals(List.of("residential#0", "scholars#1", "landmark")), "the order is " + life.works().quarters());
+        helper.assertTrue(life.works().handInFree(7) == 7, "didn't take seven loads");
+        for (int i = 0; i < 30; i++) {
+            life.works().mend(village.level);
+        }
+        int left = village.weathered().size();
+        helper.assertTrue(left > 0, "all done after thirty batches");
+        KingdomRevivalData data = KingdomRevivalData.get(village.level);
+        data.closeLife(record);
+        Works works = data.life(village.level, record).works();
+        for (int i = 0; i < 2000; i++) {
+            works.mend(village.level);
+        }
+        helper.assertTrue(record.quarter("scholars#1").revivalStage() == KingdomRevivalData.REBUILT, "the scholars' quarter isn't done");
+        helper.assertTrue(record.palace().revivalStage() == KingdomRevivalData.POPULATED && village.weathered().stream().anyMatch(village.palace::isInside), "the palace came early");
+        helper.assertTrue(works.handInFree(100) == 8 && works.open() == null && works.title() == null, "the palace takes eight");
+        for (int i = 0; i < 2000; i++) {
+            works.mend(village.level);
+        }
+        helper.assertTrue(village.weathered().isEmpty(), village.weathered().size() + " blocks still weathered, the first at " + village.weathered().stream().findFirst());
+        helper.assertTrue(record.allQuarters().stream().allMatch(quarter -> quarter.revivalStage() == KingdomRevivalData.REBUILT), "a quarter isn't rebuilt");
+        helper.assertTrue(village.level.getBlockState(hole).isAir(), "filled a hole");
+        BlockPos wall = hole.above();
+        village.level.setBlock(wall, VaelithBlocks.MOSSY_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2);
+        works.mend(village.level);
+        helper.assertTrue(village.level.getBlockState(wall).is(Mending.WEATHERED), "still mending a finished city");
+        List<String> wares = works.wares().stream().map(ware -> BuiltInRegistries.ITEM.getKey(ware.getResult().getItem()).getPath()).toList();
+        helper.assertTrue(wares.equals(List.of("dominion_banner", "dominion_relief", "dominion_armor_trim_smithing_template")), "for sale are " + wares);
+        helper.succeed();
+    }
+
+    private static void noStonecutter(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        village.bringPlayer();
+        List<Resident> folk = village.record.folk();
+        int who = folk.stream().map(Resident::job).toList().indexOf("stonecutter");
+        int archivist = folk.stream().map(Resident::job).toList().indexOf("archivist");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(life.body(who) != null, "no stonecutter"))
+                .thenExecute(() -> {
+                    life.body(who).hurt(village.level.damageSources().generic(), 100);
+                    helper.assertTrue(folk.get(who).isAway(), "still here");
+                    helper.assertTrue(IntStream.range(0, folk.size()).filter(life::posts).boxed().toList().equals(List.of(who)), "somebody else runs the works");
+                    folk.get(who).takeJob("householder");
+                    helper.assertTrue(life.posts(archivist), "nobody runs the works in a city without a stonecutter");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void extraWorks(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        KingdomRecord record = village.record;
+        BlockPos porch = new BlockPos(6, 7, 14);
+        BlockPos taken = new BlockPos(5, 7, 14);
+        String base = """
+                {"wants": [{"item": "minecraft:stick", "count": 1}], "pays": {"id": "minecraft:gold_nugget", "count": 1}}""";
+        String extra = """
+                {"title": "x", "loads": 2, "wants": [{"tag": "%s", "count": 2}, {"item": "minecraft:iron_ingot", "count": 1}], "pays": {"id": "minecraft:gold_ingot", "count": 1},
+                 "wares": [{"buy": {"id": "minecraft:gold_ingot", "count": 1}, "sell": {"id": "minecraft:bell", "count": 1}, "maxUses": 1}],
+                 "adds": {"vaelith:kingdom/dwelling_row": [[{"pos": [6, 7, 14], "block": {"Name": "minecraft:spruce_planks"}}], [{"pos": [5, 7, 14], "block": {"Name": "minecraft:spruce_planks"}}]]}}""";
+        Map<ResourceLocation, JsonElement> files = new HashMap<>();
+        files.put(id("dominion/residential"), JsonParser.parseString(base));
+        files.put(id("dominion/scholars"), JsonParser.parseString(base));
+        files.put(id("dominion/residential/vaelith"), JsonParser.parseString(extra.formatted("minecraft:stone_crafting_materials")));
+        files.put(id("dominion/residential/minecraft"), JsonParser.parseString(extra.formatted("vaelith:nothing_at_all")));
+        files.put(id("dominion/residential/not_a_mod"), JsonParser.parseString(extra.formatted("minecraft:planks")));
+        Works works = new Works(village.level, record, FolkTheme.Loader.INSTANCE.get("dominion"), village.pieces, new Commission.Loader(files));
+        helper.assertTrue(works.post().size() == 1 && works.post().getFirst().getMaxUses() == 2, "an extra before its quarter is done");
+        works.handInFree(2);
+        for (int i = 0; i < 500; i++) {
+            works.mend(village.level);
+        }
+        List<MerchantOffer> rows = works.post();
+        helper.assertTrue(rows.size() == 4 && rows.getFirst().getMaxUses() == 5, "posted " + rows.size() + " rows");
+        helper.assertTrue(rows.stream().skip(1).map(row -> row.getCostA().getItem()).toList().containsAll(List.of(Items.COBBLESTONE, Items.BLACKSTONE, Items.COBBLED_DEEPSLATE)), "wants " + rows.get(1).getCostA());
+        KingdomBuildingPiece row = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece b && b.templateName().endsWith("dwelling_row")).map(piece -> (KingdomBuildingPiece) piece).findFirst().orElseThrow();
+        village.level.setBlockAndUpdate(row.toWorld(porch), Blocks.AIR.defaultBlockState());
+        village.level.setBlockAndUpdate(row.toWorld(taken), Blocks.GLASS.defaultBlockState());
+        helper.assertTrue(works.handIn(2) && rows.get(1).getUses() == 1 && rows.get(3).getUses() == 1 && rows.getFirst().getUses() == 0, "the three rows don't share a count");
+        works.mend(village.level);
+        helper.assertTrue(village.level.getBlockState(row.toWorld(porch)).isAir() && works.post().get(1).getMaxUses() == 1, "went up with a load missing");
+        works.handIn(1);
+        works.mend(village.level);
+        helper.assertTrue(village.level.getBlockState(row.toWorld(porch)).is(Blocks.SPRUCE_PLANKS) && village.level.getBlockState(row.toWorld(taken)).is(Blocks.GLASS), "the extra didn't go up right");
+        helper.assertTrue(works.post().size() == 1 && works.wares().size() == 1 && works.wares().getFirst().getResult().is(Items.BELL), "sells " + works.wares().size() + " things");
+        helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT && works.quarters().getFirst().loads() == 2, "an extra counts towards the city");
+        helper.succeed();
+    }
+
     private static final class Village {
 
         private final GameTestHelper helper;
@@ -580,6 +741,7 @@ public class FolkLifeGameTests {
         private final String palette;
         private final BoundingBox palace;
         private final KingdomRecord record;
+        private final List<StructurePiece> pieces;
         private ServerPlayer player;
 
         private Village(GameTestHelper helper, int index, String city, boolean scholars) {
@@ -614,6 +776,7 @@ public class FolkLifeGameTests {
             StructureStart kingdom = new StructureStart(structure, start, 0, new PiecesContainer(pieces));
             level.getChunk(start.x, start.z).setStartForStructure(structure, kingdom);
             this.record = KingdomRevival.registerFromStructureStart(level, kingdom);
+            this.pieces = pieces;
         }
 
         private KingdomBuildingPiece building(String template, int x, int z, Rotation rotation, String district) {
@@ -641,8 +804,19 @@ public class FolkLifeGameTests {
         }
 
         private void isAtWork(int who, String job) {
+            helper.assertTrue(life() != null, "nobody is about");
             KingdomFolk body = life().body(who);
             helper.assertTrue(body != null && !body.isWalking() && body.blockPosition().closerThan(life().town().work(job).getFirst().spot(), 1.5), "the " + job + " isn't at work");
+        }
+
+        private List<BlockPos> weathered() {
+            List<BlockPos> worn = new ArrayList<>();
+            pieces.forEach(piece -> {
+                Set<Block> walls = Set.of(VaelithBlocks.PLACEHOLDER_WALL.get(), VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), VaelithBlocks.PLACEHOLDER_TRIM.get(), VaelithBlocks.PLACEHOLDER_ROOF.get());
+                Set<BlockPos> spots = piece instanceof KingdomBuildingPiece building ? building.placeholders(walls).keySet() : piece instanceof KingdomRoadPiece road ? road.placeholders(walls).keySet() : Set.of();
+                spots.stream().filter(pos -> level.getBlockState(pos).is(Mending.WEATHERED)).sorted().forEach(worn::add);
+            });
+            return worn;
         }
 
         private AABB area() {

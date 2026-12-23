@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +54,7 @@ public final class FolkLife {
     private static final int APPEARS_WITHIN = 64;
     private static final int LEAVES_BEYOND = 80;
     private static final int TICK_EVERY = 10;
+    private static final int SWING_EVERY = 5;
     private static final int STAND_IN_REACH = 8;
 
     private final KingdomRecord record;
@@ -61,14 +63,17 @@ public final class FolkLife {
     private final Rota rota;
     private final String palette;
     private final KingdomFolk[] bodies;
+    @Nullable
+    private final Works works;
 
-    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette) {
+    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works) {
         this.record = record;
         this.theme = theme;
         this.town = town;
-        this.rota = new Rota(town, theme, record.folk());
+        this.rota = new Rota(town, theme, record.folk(), day -> works == null ? List.of() : works.site(town.streets(), day));
         this.palette = palette;
         this.bodies = new KingdomFolk[record.folk().size()];
+        this.works = works;
     }
 
     public Rota rota() {
@@ -77,6 +82,11 @@ public final class FolkLife {
 
     public Town town() {
         return town;
+    }
+
+    @Nullable
+    public Works works() {
+        return works;
     }
 
     @Nullable
@@ -106,7 +116,8 @@ public final class FolkLife {
         }
         KingdomRevivalData.get(level).setDirty();
         String palette = start.getPieces().stream().filter(p -> p instanceof KingdomRoadPiece).map(p -> ((KingdomRoadPiece) p).palette()).findFirst().orElseThrow();
-        return new FolkLife(record, theme, town, palette);
+        List<StructurePiece> pieces = start.getPieces();
+        return new FolkLife(record, theme, town, palette, theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null);
     }
 
     @Nullable
@@ -215,6 +226,9 @@ public final class FolkLife {
                 data.closeLife(record);
             } else if (life != null) {
                 life.tick(level);
+                if (life.works != null) {
+                    life.works.mend(level);
+                }
             }
         }
     }
@@ -222,6 +236,9 @@ public final class FolkLife {
     private void tick(ServerLevel level) {
         long time = level.getDayTime();
         long today = today(level);
+        if (works != null) {
+            works.startDay(level, today);
+        }
         for (int who = 0; who < bodies.length; who++) {
             Resident resident = record.folk().get(who);
             layBed(level, resident);
@@ -242,6 +259,9 @@ public final class FolkLife {
                 body.follow(leg, town.streets());
                 if (rota.job(who).perQuarter()) {
                     body.tendBraziers();
+                }
+                if ((level.getGameTime() / TICK_EVERY + who * 2) % SWING_EVERY == 0 && rota.isBuilding(who, today, leg.to())) {
+                    body.hammer(leg.to().spot());
                 }
             }
         }
@@ -314,21 +334,39 @@ public final class FolkLife {
         Resident resident = record.folk().get(who);
         long today = today(level);
         MerchantOffers offers = new MerchantOffers();
+        if (posts(who)) {
+            offers.addAll(works.post());
+        }
+        int rows = offers.size();
         offers.addAll(FolkTrades.INSTANCE.get(record.theme(), resident.job(), level.registryAccess()));
         if (record.chart() != null) {
             FolkTrades.INSTANCE.chart(record.theme(), resident.job(), level.registryAccess()).ifPresent(chart -> offers.add(chart.offer(record.chart())));
         }
-        for (int i = 0; i < offers.size(); i++) {
-            for (int used = resident.used(i, today); used > 0; used--) {
+        if (posts(who)) {
+            offers.addAll(works.wares());
+        }
+        for (int i = rows; i < offers.size(); i++) {
+            for (int used = resident.used(i - rows, today); used > 0; used--) {
                 offers.get(i).increaseUses();
             }
         }
         return offers;
     }
 
-    public void sold(ServerLevel level, int who, int offer) {
-        record.folk().get(who).use(offer, today(level));
+    public boolean posts(int who) {
+        return works != null && record.folk().get(who).job().equals(works.poster(record.folk()));
+    }
+
+    public boolean sold(ServerLevel level, int who, int offer) {
         KingdomRevivalData.get(level).setDirty();
+        if (posts(who)) {
+            if (offer < works.rows()) {
+                return works.handIn(offer);
+            }
+            offer -= works.rows();
+        }
+        record.folk().get(who).use(offer, today(level));
+        return false;
     }
 
     private static long today(ServerLevel level) {

@@ -1,0 +1,7 @@
+{
+  "wants": [{ "item": "minecraft:polished_deepslate", "count": 32 }, { "item": "minecraft:copper_ingot", "count": 8 }],
+  "pays": { "id": "minecraft:gold_nugget", "count": 10 },
+  "wares": [
+    { "buy": { "id": "minecraft:gold_ingot", "count": 16 }, "sell": { "id": "vaelith:dominion_armor_trim_smithing_template", "count": 1 }, "maxUses": 1 }
+  ]
+}

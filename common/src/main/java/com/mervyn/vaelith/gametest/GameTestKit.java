@@ -33,6 +33,7 @@ final class GameTestKit {
             "catacomb/corridor_corner", "catacomb/corridor_straight", "catacomb/hub_rotunda", "catacomb/junction_cross",
             "catacomb/junction_t", "catacomb/room_ossuary", "catacomb/room_reliquary", "catacomb/room_treasury",
             "catacomb/term_alcove", "catacomb/term_collapsed", "crypt/tier1_burial_chamber", "kingdom/archive",
+            "kingdom/bench_gardener", "kingdom/bench_glassblower", "kingdom/bench_mason",
             "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/landmark_citadel", "kingdom/mausoleum",
             "kingdom/palace", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/stall_chandler", "kingdom/stall_provisioner",
             "kingdom/stall_stonecutter", "outpost/tier1_subterranean_outpost",

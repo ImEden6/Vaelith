@@ -44,6 +44,7 @@ import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -93,6 +94,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     public KingdomFolk(EntityType<? extends KingdomFolk> type, Level level) {
         super(type, level);
+        setPathfindingMalus(PathType.TRAPDOOR, -1);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -208,6 +210,12 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         return isLyingDown() ? Direction.fromYRot(getYRot()).getOpposite() : null;
     }
 
+    public void hammer(BlockPos spot) {
+        if (!isWalking() && !isBusy() && !isLyingDown() && alarm == 0 && blockPosition().closerThan(spot, 1.5)) {
+            swing(InteractionHand.MAIN_HAND);
+        }
+    }
+
     public void tendBraziers() {
         if (isLyingDown()) {
             return;
@@ -266,7 +274,8 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         stopTalking();
         getNavigation().stop();
         customer = player;
-        openTradingScreen(player, getName(), 0);
+        Component works = life.posts(who) ? life.works().title() : null;
+        openTradingScreen(player, works == null ? getName() : works, 0);
         return true;
     }
 
@@ -284,6 +293,10 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         customer = player;
         if (player == null && was != null && was.isAlive() && isAlive()) {
             talk(was);
+            Component works = life != null && life.posts(who) ? life.works().line() : null;
+            if (works != null) {
+                was.displayClientMessage(Component.translatable("folk.vaelith.says", getName(), works), true);
+            }
         }
     }
 
@@ -306,7 +319,9 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     public void notifyTrade(MerchantOffer offer) {
         offer.increaseUses();
         if (life != null && level() instanceof ServerLevel level) {
-            life.sold(level, who, offers.indexOf(offer));
+            if (life.sold(level, who, offers.indexOf(offer)) && customer != null) {
+                customer.sendMerchantOffers(customer.containerMenu.containerId, offers, 0, 0, false, false);
+            }
         }
         if (lastSale != tickCount) {
             lastSale = tickCount;

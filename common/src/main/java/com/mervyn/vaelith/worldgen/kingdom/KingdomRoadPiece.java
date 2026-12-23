@@ -14,6 +14,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -23,8 +24,10 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class KingdomRoadPiece extends StructurePiece {
 
@@ -131,6 +134,20 @@ public class KingdomRoadPiece extends StructurePiece {
             obstacles.add(new BlockPos(lamps[i], floorY, lamps[i + 1]));
         }
         return obstacles;
+    }
+
+    public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
+        Map<BlockPos, Block> found = new HashMap<>();
+        for (int x = boundingBox.minX(); x <= boundingBox.maxX(); x++) {
+            for (int z = boundingBox.minZ(); z <= boundingBox.maxZ(); z++) {
+                if (!inJunction(x, z)) {
+                    found.put(new BlockPos(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)));
+                }
+            }
+        }
+        obstacles().forEach(foot -> found.put(foot.atY(floorY), VaelithBlocks.PLACEHOLDER_WALL_ALT.get()));
+        found.values().retainAll(wanted);
+        return found;
     }
 
     private void statue(WorldGenLevel level, KingdomPalette paint, BoundingBox box, int x, int z, Direction facing) {

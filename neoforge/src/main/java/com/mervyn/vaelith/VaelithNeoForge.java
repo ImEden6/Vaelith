@@ -3,6 +3,7 @@ package com.mervyn.vaelith;
 import com.mervyn.vaelith.command.VaelithCommands;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -15,6 +16,7 @@ import com.mervyn.vaelith.gametest.RevivalGameTests;
 import com.mervyn.vaelith.gametest.AltarGameTests;
 import com.mervyn.vaelith.gametest.FolkGameTests;
 import com.mervyn.vaelith.gametest.FolkLifeGameTests;
+import com.mervyn.vaelith.gametest.WorksGameTests;
 import com.mervyn.vaelith.platform.NeoForgeRegistryHelper;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -48,6 +50,7 @@ public class VaelithNeoForge {
             e.register(AltarGameTests.class);
             e.register(FolkGameTests.class);
             e.register(FolkLifeGameTests.class);
+            e.register(WorksGameTests.class);
         });
         eventBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes().build());
@@ -61,6 +64,7 @@ public class VaelithNeoForge {
             e.addListener(EngineRegistry.INSTANCE);
             e.addListener(FolkTheme.Loader.INSTANCE);
             e.addListener(FolkTrades.INSTANCE);
+            e.addListener(Commission.Loader.INSTANCE);
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (e.getLevel() instanceof ServerLevel server && e.getChunk() instanceof LevelChunk chunk) {

@@ -20,13 +20,18 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 
 public class KingdomRevivalData extends SavedData {
 
     public static final String DATA_NAME = "vaelith_kingdom_revival";
     public static final int POPULATED = 3;
+    public static final int REBUILT = 4;
 
     public enum Resolution {
         NONE, KILLED, TAMED, MIXED
@@ -215,6 +220,63 @@ public class KingdomRevivalData extends SavedData {
         }
     }
 
+    public static final class WorkOrder {
+        private final String quarterId;
+        private final String file;
+        private int loads;
+        private final Set<Integer> mended = new TreeSet<>();
+        private boolean finished;
+
+        public WorkOrder(String quarterId, String file) {
+            this.quarterId = quarterId;
+            this.file = file;
+        }
+
+        public String quarterId() {
+            return quarterId;
+        }
+
+        public String file() {
+            return file;
+        }
+
+        public int loads() {
+            return loads;
+        }
+
+        public void addLoad() {
+            loads++;
+        }
+
+        public Set<Integer> mended() {
+            return mended;
+        }
+
+        public boolean isFinished() {
+            return finished;
+        }
+
+        public CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Quarter", quarterId);
+            tag.putString("File", file);
+            tag.putInt("Loads", loads);
+            tag.putIntArray("Mended", List.copyOf(mended));
+            tag.putBoolean("Finished", finished);
+            return tag;
+        }
+
+        public static WorkOrder load(CompoundTag tag) {
+            WorkOrder order = new WorkOrder(tag.getString("Quarter"), tag.getString("File"));
+            order.loads = tag.getInt("Loads");
+            for (int building : tag.getIntArray("Mended")) {
+                order.mended.add(building);
+            }
+            order.finished = tag.getBoolean("Finished");
+            return order;
+        }
+    }
+
     public static final class KingdomRecord {
         private final String kingdomId;
         private final String theme;
@@ -225,7 +287,8 @@ public class KingdomRevivalData extends SavedData {
         private final QuarterState palace;
         private final Map<String, QuarterState> quarters;
         private final Map<Long, Integer> chunkRevisions;
-        private final ListTag commissions;
+        private final List<WorkOrder> commissions = new ArrayList<>();
+        private final NavigableMap<Long, String> sites = new TreeMap<>();
         @Nullable
         private List<Resident> folk;
         private final Map<String, Optional<BlockPos>> stalls = new LinkedHashMap<>();
@@ -235,12 +298,12 @@ public class KingdomRevivalData extends SavedData {
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
-            this(kingdomId, theme, center, cavernBounds, false, 0, palace, new LinkedHashMap<>(quarters), new HashMap<>(), new ListTag());
+            this(kingdomId, theme, center, cavernBounds, false, 0, palace, new LinkedHashMap<>(quarters), new HashMap<>());
         }
 
         private KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                               boolean restored, int revision, QuarterState palace, Map<String, QuarterState> quarters,
-                              Map<Long, Integer> chunkRevisions, ListTag commissions) {
+                              Map<Long, Integer> chunkRevisions) {
             this.kingdomId = kingdomId;
             this.theme = theme;
             this.center = center;
@@ -250,7 +313,6 @@ public class KingdomRevivalData extends SavedData {
             this.palace = palace;
             this.quarters = quarters;
             this.chunkRevisions = chunkRevisions;
-            this.commissions = commissions;
         }
 
         public String kingdomId() {
@@ -297,8 +359,23 @@ public class KingdomRevivalData extends SavedData {
             return chunkRevisions;
         }
 
-        public ListTag commissions() {
+        public List<WorkOrder> commissions() {
             return commissions;
+        }
+
+        @Nullable
+        public WorkOrder commission(String quarterId, String file) {
+            return commissions.stream().filter(order -> order.quarterId.equals(quarterId) && order.file.equals(file)).findFirst().orElse(null);
+        }
+
+        public void finish(WorkOrder order) {
+            order.finished = true;
+            commissions.remove(order);
+            commissions.add((int) commissions.stream().filter(WorkOrder::isFinished).count(), order);
+        }
+
+        public NavigableMap<Long, String> sites() {
+            return sites;
         }
 
         @Nullable
@@ -387,7 +464,17 @@ public class KingdomRevivalData extends SavedData {
                 revList.add(r);
             }
             tag.put("ChunkRevisions", revList);
-            tag.put("Commissions", commissions.copy());
+            ListTag orders = new ListTag();
+            commissions.forEach(order -> orders.add(order.save()));
+            tag.put("Commissions", orders);
+            ListTag siteList = new ListTag();
+            sites.forEach((day, place) -> {
+                CompoundTag s = new CompoundTag();
+                s.putLong("Day", day);
+                s.putString("Place", place);
+                siteList.add(s);
+            });
+            tag.put("Sites", siteList);
             if (folk != null) {
                 ListTag folkList = new ListTag();
                 folk.forEach(r -> folkList.add(r.save()));
@@ -428,8 +515,9 @@ public class KingdomRevivalData extends SavedData {
                 CompoundTag r = revList.getCompound(i);
                 chunkRevs.put(r.getLong("Chunk"), r.getInt("Rev"));
             }
-            ListTag commissions = tag.getList("Commissions", Tag.TAG_COMPOUND);
-            KingdomRecord record = new KingdomRecord(id, theme, center, bounds, restored, revision, palace, quarters, chunkRevs, commissions);
+            KingdomRecord record = new KingdomRecord(id, theme, center, bounds, restored, revision, palace, quarters, chunkRevs);
+            tag.getList("Commissions", Tag.TAG_COMPOUND).forEach(order -> record.commissions.add(WorkOrder.load((CompoundTag) order)));
+            tag.getList("Sites", Tag.TAG_COMPOUND).forEach(site -> record.sites.put(((CompoundTag) site).getLong("Day"), ((CompoundTag) site).getString("Place")));
             if (tag.contains("Folk")) {
                 record.folk = new ArrayList<>();
                 tag.getList("Folk", Tag.TAG_COMPOUND).forEach(r -> record.folk.add(Resident.load((CompoundTag) r)));

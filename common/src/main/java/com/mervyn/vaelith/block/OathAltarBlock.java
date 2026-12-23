@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.block;
 
+import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.item.OathSealKeyItem;
 import com.mervyn.vaelith.registry.VaelithItems;
 import com.mervyn.vaelith.revival.EngineRegistry;
@@ -155,6 +156,11 @@ public class OathAltarBlock extends BaseEntityBlock {
                     }
                 }
             }
+        }
+        FolkLife life = record.isRestored() ? KingdomRevivalData.get(server).life(server, record) : null;
+        if (life != null && life.works() != null) {
+            player.displayClientMessage(life.works().status(quarter, record.folk()).copy().withStyle(ChatFormatting.GRAY), true);
+            return InteractionResult.SUCCESS;
         }
         long resolved = quarter.engines().values().stream().filter(EngineProgress::isResolved).count();
         player.displayClientMessage(Component.translatable("message.vaelith.altar.status", quarter.districtType(), resolved, quarter.engines().size()).withStyle(ChatFormatting.GRAY), true);

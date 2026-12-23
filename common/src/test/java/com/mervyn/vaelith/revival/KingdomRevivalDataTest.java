@@ -7,6 +7,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.EngineProgress;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
+import com.mervyn.vaelith.revival.KingdomRevivalData.WorkOrder;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -109,6 +110,27 @@ class KingdomRevivalDataTest {
         assertEquals(new ChunkPos(-3, 12), loaded.startChunk());
         record.settle(List.of());
         assertTrue(KingdomRecord.load(record.save()).folk().isEmpty(), "a settled kingdom with no homes counted as not settled");
+    }
+
+    @Test
+    void workOrdersSurviveASave() {
+        QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)));
+        KingdomRecord record = new KingdomRecord("dominion:-3:12", "dominion", BlockPos.ZERO, new BoundingBox(BlockPos.ZERO), palace, Map.of());
+        WorkOrder first = new WorkOrder("residential#0", "dominion/residential");
+        WorkOrder second = new WorkOrder("scholars#1", "dominion/scholars");
+        record.commissions().addAll(List.of(first, second));
+        first.addLoad();
+        second.addLoad();
+        second.addLoad();
+        second.mended().addAll(List.of(3, 0));
+        record.finish(second);
+        record.sites().put(4L, "residential#0/2");
+        KingdomRecord loaded = KingdomRecord.load(record.save());
+        assertEquals(List.of("dominion/scholars", "dominion/residential"), loaded.commissions().stream().map(WorkOrder::file).toList(), "the finished one goes first");
+        assertEquals(second.save(), loaded.commissions().getFirst().save());
+        assertEquals(1, loaded.commission("residential#0", "dominion/residential").loads());
+        assertTrue(loaded.commissions().getFirst().isFinished() && !loaded.commissions().getLast().isFinished());
+        assertEquals(record.sites(), loaded.sites());
     }
 
     @Test

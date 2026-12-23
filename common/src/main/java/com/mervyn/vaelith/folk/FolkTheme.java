@@ -8,6 +8,7 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -23,7 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites) {
+public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites, Optional<Upkeep> works) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(0, 64).fieldOf("households").forGetter(FolkTheme::households),
@@ -34,7 +35,8 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
             Guest.CODEC.listOf().optionalFieldOf("guests", List.of()).forGetter(FolkTheme::guests),
             ResourceLocation.CODEC.fieldOf("bedroll").forGetter(FolkTheme::bedroll),
             Market.CODEC.optionalFieldOf("market").forGetter(FolkTheme::market),
-            Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites)
+            Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites),
+            Upkeep.CODEC.optionalFieldOf("works").forGetter(FolkTheme::works)
     ).apply(i, FolkTheme::new));
 
     public enum Where implements StringRepresentable {
@@ -119,6 +121,23 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
             benches.values().forEach(bench -> all.add(bench.stand()));
             return all;
         }
+    }
+
+    public record Fixture(BlockPos pos, CompoundTag block) {
+        public static final Codec<Fixture> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("pos").forGetter(Fixture::pos),
+                CompoundTag.CODEC.fieldOf("block").forGetter(Fixture::block)
+        ).apply(i, Fixture::new));
+        public static final Codec<Map<ResourceLocation, List<List<Fixture>>>> ADDS = Codec.unboundedMap(ResourceLocation.CODEC, CODEC.listOf().listOf());
+    }
+
+    public record Upkeep(List<String> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds) {
+        public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
+                Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
+                Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
+                Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds)
+        ).apply(i, Upkeep::new));
     }
 
     public static class Loader extends SimpleJsonResourceReloadListener {

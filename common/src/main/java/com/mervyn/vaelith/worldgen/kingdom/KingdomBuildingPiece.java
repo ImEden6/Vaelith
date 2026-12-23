@@ -4,6 +4,7 @@ import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -25,8 +26,10 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class KingdomBuildingPiece extends TemplateStructurePiece {
@@ -106,6 +109,18 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
 
     private List<StructureTemplate.StructureBlockInfo> templateAltars(StructurePlaceSettings turned) {
         return template.filterBlocks(templatePosition, turned, VaelithBlocks.OATH_ALTAR.get());
+    }
+
+    public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
+        StructurePlaceSettings turned = new StructurePlaceSettings().setRotation(getRotation());
+        Map<BlockPos, Block> found = new HashMap<>();
+        wanted.forEach(block -> template.filterBlocks(templatePosition, turned, block).forEach(info -> found.put(info.pos(), block)));
+        if (hasYardAltar() && wanted.contains(VaelithBlocks.PLACEHOLDER_TRIM.get())) {
+            BlockPos pad = altarPos().below();
+            found.put(pad, VaelithBlocks.PLACEHOLDER_TRIM.get());
+            Direction.Plane.HORIZONTAL.forEach(side -> found.put(pad.relative(side), VaelithBlocks.PLACEHOLDER_TRIM.get()));
+        }
+        return found;
     }
 
     public static void markQuarters(List<KingdomBuildingPiece> buildings) {
