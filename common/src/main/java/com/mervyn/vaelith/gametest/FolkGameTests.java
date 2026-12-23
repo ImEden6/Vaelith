@@ -2,10 +2,13 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.folk.Trip;
+import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithEntities;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -28,6 +31,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -62,6 +66,8 @@ public class FolkGameTests {
         tests.add(test("folk_share_a_narrow_doorway", FLOOR, 300, FolkGameTests::shareDoorway));
         tests.add(test("mobs_path_around_our_blocks", FLOOR, 20, FolkGameTests::pathAroundOurBlocks));
         tests.add(test("folk_trades_make_sense", FLOOR, 20, FolkGameTests::tradesMakeSense));
+        tests.add(test("folk_trades_need_their_mod", FLOOR, 20, FolkGameTests::tradesNeedTheirMod));
+        tests.add(test("crates_go_on_the_stall", FLOOR, 20, FolkGameTests::cratesOnTheStall));
         for (String site : SITES) {
             for (Rotation rotation : Rotation.values()) {
                 String name = "vaelith.folk_walk_" + site.substring(site.indexOf('/') + 1) + "_" + rotation.getSerializedName();
@@ -86,11 +92,10 @@ public class FolkGameTests {
         for (String job : theme.market().orElseThrow().stalls().keySet()) {
             helper.assertTrue(FolkTrades.INSTANCE.names().contains("dominion/" + job), job + " has a stall and nothing to trade");
         }
-        for (String name : FolkTrades.INSTANCE.names()) {
-            String job = name.substring(name.indexOf('/') + 1);
+        for (String job : FolkTrades.INSTANCE.names().stream().map(name -> name.split("/")[1]).distinct().toList()) {
             helper.assertTrue(theme.job(job).id().equals(job), "nobody works as " + job);
             List<MerchantOffer> offers = FolkTrades.INSTANCE.get("dominion", job, level.registryAccess());
-            helper.assertTrue(offers.size() == FolkTrades.INSTANCE.written(name), "only " + offers.size() + " trades of " + name + " load");
+            helper.assertTrue(offers.size() == FolkTrades.INSTANCE.written("dominion", job), "only " + offers.size() + " trades of the " + job + " load");
             for (MerchantOffer offer : offers) {
                 ItemStack buy = offer.getCostA();
                 ItemStack sell = offer.getResult();
@@ -98,7 +103,7 @@ public class FolkGameTests {
                 if (gold > 0) {
                     costs.merge(sell.getItem(), (double) gold / sell.getCount(), Math::min);
                 } else {
-                    helper.assertTrue(worth(sell) > 0, name + " swaps " + buy + " for " + sell);
+                    helper.assertTrue(worth(sell) > 0, job + " swaps " + buy + " for " + sell);
                     pays.merge(buy.getItem(), (double) worth(sell) / buy.getCount(), Math::max);
                 }
             }
@@ -120,6 +125,43 @@ public class FolkGameTests {
         pays.forEach((item, pay) -> helper.assertTrue(costs.getOrDefault(item, Double.POSITIVE_INFINITY) >= pay,
                 item + " costs " + costs.get(item) + " nuggets to get and sells for " + pay));
         helper.succeed();
+    }
+
+    private static void tradesNeedTheirMod(GameTestHelper helper) {
+        helper.assertTrue(FolkTrades.isWanted("dominion/provisioner"), "the normal trades aren't wanted");
+        helper.assertTrue(FolkTrades.isWanted("dominion/provisioner/" + Constants.MOD_ID), "trades of a mod that's here aren't wanted");
+        helper.assertFalse(FolkTrades.isWanted("dominion/provisioner/not_a_mod"), "trades of a missing mod are wanted");
+        for (String mod : List.of("farmersdelight", "croptopia")) {
+            helper.assertTrue(FolkTrades.INSTANCE.names().contains("dominion/provisioner/" + mod) == Services.PLATFORM.isModLoaded(mod), mod + " trades are wrong");
+        }
+        MerchantOffer first = FolkTrades.INSTANCE.get("dominion", "provisioner", helper.getLevel().registryAccess()).getFirst();
+        helper.assertTrue(first.getCostA().is(Items.WHEAT), "the normal trades don't come first");
+        helper.succeed();
+    }
+
+    private static void cratesOnTheStall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(1, 2, 1));
+        BoundingBox box = BoundingBox.fromCorners(corner, corner.offset(4, 4, 4));
+        List<Block> produce = List.of(Blocks.MELON, Blocks.DRIED_KELP_BLOCK, Blocks.BONE_BLOCK, Blocks.MUSHROOM_STEM);
+        Map<BlockPos, BlockState> plain = provisionerStall(level, box, List.of());
+        List<BlockPos> bins = plain.keySet().stream().filter(pos -> plain.get(pos).is(Blocks.COMPOSTER) || plain.get(pos).is(Blocks.PUMPKIN)).toList();
+        helper.assertTrue(bins.size() == 3, bins.size() + " places for a crate");
+        Map<BlockPos, BlockState> stocked = provisionerStall(level, box, produce);
+        helper.assertTrue(bins.stream().map(pos -> stocked.get(pos).getBlock()).filter(produce::contains).distinct().count() == 3, "crates are " + bins.stream().map(stocked::get).toList());
+        plain.forEach((pos, state) -> helper.assertTrue(bins.contains(pos) || stocked.get(pos).is(state.getBlock()), state + " turned into " + stocked.get(pos)));
+        helper.assertTrue(provisionerStall(level, box, produce).equals(stocked), "different crates the second time");
+        Map<BlockPos, BlockState> one = provisionerStall(level, box, List.of(Blocks.MELON));
+        helper.assertTrue(bins.stream().filter(pos -> one.get(pos).is(Blocks.MELON)).count() == 1, "one kind of crate went up more than once");
+        helper.succeed();
+    }
+
+    private static Map<BlockPos, BlockState> provisionerStall(ServerLevel level, BoundingBox box, List<Block> produce) {
+        KingdomBuildingPiece.put(level, id("kingdom/stall_provisioner"), box, Rotation.NONE, Constants.MOD_ID + ":palette/dominion");
+        FolkLife.stock(level, box, produce);
+        Map<BlockPos, BlockState> blocks = new HashMap<>();
+        BlockPos.betweenClosedStream(box).forEach(pos -> blocks.put(pos.immutable(), level.getBlockState(pos)));
+        return blocks;
     }
 
     private static int worth(ItemStack stack) {
@@ -197,14 +239,10 @@ public class FolkGameTests {
         }
         KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), outside.above());
         BlockPos[] goal = new BlockPos[1];
-        long[] started = new long[1];
+        int[] started = new int[1];
         helper.onEachTick(() -> {
-            if (goal[0] == null && !helper.getLevel().isPositionEntityTicking(folk.blockPosition())) {
-                started[0] = helper.getTick();
-                return;
-            }
             if (folk.isWalking()) {
-                helper.assertTrue(helper.getTick() - started[0] < 2000, "still at " + folk.position() + " heading for " + goal[0]);
+                helper.assertTrue(folk.tickCount - started[0] < 2000, "still at " + folk.position() + " heading for " + goal[0]);
                 return;
             }
             helper.assertTrue(folk.stuckAt().isEmpty(), "stuck at " + folk.stuckAt() + " heading for " + goal[0]);
@@ -214,7 +252,7 @@ public class FolkGameTests {
                 return;
             }
             goal[0] = trips.peek().points().getLast();
-            started[0] = helper.getTick();
+            started[0] = folk.tickCount;
             folk.walk(trips.poll());
         });
     }

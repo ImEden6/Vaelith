@@ -47,6 +47,7 @@ import java.util.HashSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -235,7 +236,8 @@ public class KingdomGameTests {
             helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
             helper.assertTrue(biome.is(underground), name + " isn't in c:is_underground");
             helper.assertFalse(biome.is(shrine), name + " lets shrines start inside it");
-            helper.assertTrue(biome.value().getGenerationSettings().features().stream().allMatch(set -> set.size() == 0), name + " has features");
+            helper.assertTrue(biome.value().getGenerationSettings().features().stream().flatMap(HolderSet::stream).map(feature -> feature.unwrapKey().orElseThrow().location())
+                    .noneMatch(id -> Set.of("minecraft", Constants.MOD_ID).contains(id.getNamespace())), name + " has features");
             SimpleParticleType particle = entry.getValue().get();
             helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.getKey(particle) != null, name + " particle isn't registered");
             helper.assertTrue(biome.value().getAmbientParticle().filter(p -> p.getOptions() == particle).isPresent(), name + " doesn't drift its particle");

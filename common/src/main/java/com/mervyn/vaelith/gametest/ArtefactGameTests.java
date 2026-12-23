@@ -98,6 +98,7 @@ public class ArtefactGameTests {
         tests.add(test("loot_odds", FLOOR, 20, ArtefactGameTests::lootOdds));
         tests.add(test("focus_loot_stays_in_its_quarter", FLOOR, 20, ArtefactGameTests::focusLootStaysInItsQuarter));
         tests.add(test("focus_items_match_their_quarter", FLOOR, 20, ArtefactGameTests::focusItemsMatchTheirQuarter));
+        tests.add(test("ruins_hold_seeds", FLOOR, 20, ArtefactGameTests::seedsInTheRuins));
         tests.add(test("dwelling_row_has_a_chest", "vaelith:kingdom/dwelling_row", 20, ArtefactGameTests::dwellingRowHasAChest));
         tests.add(test("astrolabe_takes_focus_from_the_other_hand", FLOOR, 20, ArtefactGameTests::astrolabeTakesFocusFromTheOtherHand));
         return tests;
@@ -294,6 +295,17 @@ public class ArtefactGameTests {
             out.add(loot.getRandomItems(params, seed));
         }
         return out;
+    }
+
+    private static void seedsInTheRuins(GameTestHelper helper) {
+        TagKey<Item> seeds = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "old_seeds"));
+        for (List<ItemStack> roll : rolls(helper, "old_seeds", 64)) {
+            helper.assertTrue(roll.size() == 1 && roll.getFirst().is(seeds) && roll.getFirst().getCount() <= 3, "seeds rolled " + roll);
+        }
+        for (String table : List.of("dwelling", "outpost")) {
+            helper.assertTrue(rolls(helper, table, 256).stream().anyMatch(roll -> roll.stream().anyMatch(stack -> stack.is(seeds))), "no seeds in " + table);
+        }
+        helper.succeed();
     }
 
     private static void always(GameTestHelper helper, String table, Item... items) {

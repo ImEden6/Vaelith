@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.folk;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkTheme.Job;
@@ -16,12 +17,18 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -31,12 +38,15 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
 public final class FolkLife {
 
+    public static final TagKey<Block> PRODUCE = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "market_produce"));
     private static final int HOUSEHOLD = 2;
     private static final int APPEARS_WITHIN = 64;
     private static final int LEAVES_BEYOND = 80;
@@ -209,6 +219,7 @@ public final class FolkLife {
             Optional<BlockPos> standIn = Optional.empty();
             if (hasRoom(level, box)) {
                 KingdomBuildingPiece.put(level, stall.template(), box, stall.rotation(), palette);
+                stock(level, box, produce());
             } else {
                 standIn = Optional.of(standIn(level, stall));
                 allUp = false;
@@ -217,6 +228,21 @@ public final class FolkLife {
             KingdomRevivalData.get(level).setDirty();
         }
         return allUp;
+    }
+
+    public static List<Block> produce() {
+        Map<String, Block> crates = new LinkedHashMap<>();
+        BuiltInRegistries.BLOCK.getTagOrEmpty(PRODUCE).forEach(crate -> crates.putIfAbsent(crate.unwrapKey().orElseThrow().location().getPath(), crate.value()));
+        return List.copyOf(crates.values());
+    }
+
+    public static void stock(ServerLevel level, BoundingBox box, List<Block> produce) {
+        List<Block> crates = Util.toShuffledList(produce.stream(), RandomSource.create(Mth.getSeed(box.minX(), box.minY(), box.minZ())));
+        List<BlockPos> bins = BlockPos.betweenClosedStream(box).filter(pos -> level.getBlockState(pos).is(Blocks.COMPOSTER) || level.getBlockState(pos).is(Blocks.PUMPKIN))
+                .map(BlockPos::immutable).toList();
+        for (int i = 0; i < Math.min(bins.size(), crates.size()); i++) {
+            level.setBlockAndUpdate(bins.get(i), crates.get(i).defaultBlockState());
+        }
     }
 
     private static boolean hasRoom(ServerLevel level, BoundingBox box) {

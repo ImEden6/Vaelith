@@ -22,6 +22,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -269,6 +270,9 @@ public class FolkLifeGameTests {
                             helper.assertTrue(village.level.getBlockState(pos.above()).isAir() && (ahead == 1 || village.level.getBlockState(pos).isAir()), "can't reach over the counter of " + stall.job());
                         }
                     }
+                    long crates = BlockPos.betweenClosedStream(broken).map(village.level::getBlockState).filter(state -> state.is(FolkLife.PRODUCE))
+                            .map(state -> BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath()).distinct().count();
+                    helper.assertTrue(crates == Math.min(3, FolkLife.produce().size()), crates + " kinds of crate on the stall");
                     BlockPos.betweenClosedStream(broken).forEach(pos -> village.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16));
                     village.bringPlayer();
                 })

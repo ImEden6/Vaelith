@@ -1,0 +1,20 @@
+{
+  "values": [
+    "minecraft:beetroot_seeds",
+    "minecraft:melon_seeds",
+    "minecraft:pumpkin_seeds",
+    { "id": "farmersdelight:cabbage_seeds", "required": false },
+    { "id": "farmersdelight:tomato_seeds", "required": false },
+    { "id": "farmersdelight:rice", "required": false },
+    { "id": "croptopia:barley_seed", "required": false },
+    { "id": "croptopia:corn_seed", "required": false },
+    { "id": "croptopia:garlic_seed", "required": false },
+    { "id": "croptopia:grape_seed", "required": false },
+    { "id": "croptopia:hops_seed", "required": false },
+    { "id": "croptopia:leek_seed", "required": false },
+    { "id": "croptopia:lettuce_seed", "required": false },
+    { "id": "croptopia:onion_seed", "required": false },
+    { "id": "croptopia:squash_seed", "required": false },
+    { "id": "croptopia:turnip_seed", "required": false }
+  ]
+}
