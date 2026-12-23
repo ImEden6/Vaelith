@@ -96,7 +96,7 @@ class StreetsTest {
         return new Stop(new BlockPos(x, 1, z), door);
     }
 
-    private static Streets streets(KingdomLayout layout) {
+    static Streets streets(KingdomLayout layout) {
         int reach = KingdomPlanner.MAX_EXTENT + 4;
         Streets streets = new Streets(new BoundingBox(-reach, 0, -reach, reach, 0, reach), 0);
         layout.roads().forEach(r -> streets.set(box(r.rect()), true));
@@ -108,7 +108,7 @@ class StreetsTest {
         return streets;
     }
 
-    private static BoundingBox box(Rect r) {
+    static BoundingBox box(Rect r) {
         return new BoundingBox(r.minX(), 0, r.minZ(), r.maxX(), 0, r.maxZ());
     }
 }

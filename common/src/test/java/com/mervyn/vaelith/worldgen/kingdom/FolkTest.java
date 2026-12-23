@@ -1,0 +1,214 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.google.gson.JsonParser;
+import com.mervyn.vaelith.folk.FolkLife;
+import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTheme.Slot;
+import com.mervyn.vaelith.folk.FolkTheme.Spot;
+import com.mervyn.vaelith.folk.FolkTheme.Where;
+import com.mervyn.vaelith.folk.Resident;
+import com.mervyn.vaelith.folk.Rota;
+import com.mervyn.vaelith.folk.Rota.Leg;
+import com.mervyn.vaelith.folk.Streets.Stop;
+import com.mervyn.vaelith.folk.Town;
+import com.mervyn.vaelith.folk.Town.Place;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Rotation;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.LongStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class FolkTest {
+
+    private static final FolkTheme THEME = theme();
+    private static final int DAY = Rota.DAY;
+
+    @Test
+    void theSameKingdomGetsTheSamePeople() {
+        Town town = town(3);
+        List<Resident> folk = settle("dominion:4:-9", town);
+        assertEquals(describe(folk), describe(settle("dominion:4:-9", town)));
+        assertNotEquals(describe(folk), describe(settle("dominion:4:-8", town)));
+        for (int dwellings = 0; dwellings <= 14; dwellings++) {
+            List<Resident> some = settle("dominion:4:-9", fewer(town, dwellings));
+            int homes = Math.min(dwellings, (int) town.places().stream().filter(p -> p.homes().size() == 2).count());
+            assertEquals(Math.min(11, homes) * 2, some.size());
+            assertEquals(some.size() / 2, some.stream().map(Resident::house).distinct().count(), "a house name came twice");
+            assertEquals(some.size(), some.stream().map(Resident::name).distinct().count(), "two people share a name");
+            assertEquals(some.size(), some.stream().map(Resident::home).distinct().count(), "two people share a bed");
+        }
+    }
+
+    @Test
+    void jobsFillInOrder() {
+        Town town = town(3);
+        List<Resident> pair = settle("dominion:1:1", fewer(town, 1));
+        assertEquals(List.of("lampkeeper", "householder"), pair.stream().map(Resident::job).toList());
+        int rounds = town.rounds("lampkeeper").size();
+        List<Resident> folk = settle("dominion:1:1", town);
+        assertEquals(rounds, folk.stream().filter(r -> r.job().equals("lampkeeper")).count());
+        List<String> before = folk.stream().map(Resident::job).toList();
+        FolkLife.staff(folk, THEME, rounds);
+        assertEquals(before, folk.stream().map(Resident::job).toList(), "staffing twice moved people about");
+    }
+
+    @Test
+    void nobodyWalksLongerThanHalfTheirSlot() {
+        LongStream.range(0, 400).parallel().forEach(seed -> {
+            Town town = town(seed);
+            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+            Rota rota = new Rota(town, THEME, folk);
+            Set<Stop> beds = new HashSet<>();
+            for (int who = 0; who < folk.size(); who++) {
+                List<Slot> slots = rota.job(who).schedule();
+                for (int i = 0; i < slots.size(); i++) {
+                    int lasts = Math.floorMod(slots.get((i + 1) % slots.size()).at() - slots.get(i).at(), DAY);
+                    Leg before = rota.legAt(who, 5L * DAY + slots.get(i).at() - 1);
+                    Leg leg = rota.legAt(who, 5L * DAY + slots.get(i).at() + Rota.LATEST_START);
+                    String ctx = "seed " + seed + " " + folk.get(who).job() + " " + slots.get(i).where() + " " + leg.trip().ticks() + " ticks";
+                    assertTrue(leg.trip().points().size() > 1 || before.to().spot().equals(leg.to().spot()), ctx + " cut off");
+                    assertTrue(leg.trip().ticks() + Rota.LATEST_START < lasts / 2, ctx);
+                    if (slots.get(i).where() == Where.PLAZA) {
+                        assertTrue(beds.add(leg.to()), ctx + " shares a spot");
+                    }
+                }
+            }
+        });
+    }
+
+    @Test
+    void everyLegStartsWhereTheLastOneEnded() {
+        for (long seed = 0; seed < 6; seed++) {
+            Town town = town(seed);
+            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+            Rota rota = new Rota(town, THEME, folk);
+            for (int who = 0; who < folk.size(); who++) {
+                Leg last = null;
+                int legs = 0;
+                for (long time = 3L * DAY; time < 5L * DAY; time += 20) {
+                    Leg leg = rota.legAt(who, time);
+                    if (last != null && leg.leaves() != last.leaves()) {
+                        String ctx = "seed " + seed + " person " + who + " at " + time;
+                        legs++;
+                        assertEquals(last.to().spot(), leg.trip().points().getFirst(), ctx);
+                        assertTrue(leg.leaves() >= last.arrives(), ctx + " left before they got there");
+                        assertTrue(leg.leaves() <= time, ctx);
+                    }
+                    last = leg;
+                }
+                assertTrue(legs >= rota.job(who).schedule().size() * 2 - 1, "person " + who + " only made " + legs + " trips");
+            }
+        }
+    }
+
+    @Test
+    void theClockAloneSaysWhereTheyAre() {
+        Town town = town(5);
+        List<Resident> folk = settle("dominion:5:0", town);
+        Rota steady = new Rota(town, THEME, folk);
+        Rota jumpy = new Rota(town, THEME, folk);
+        long[] times = {0, 900, 1500, 11000, 13999, 14500, 23500, 9L * DAY + 18000, 10L * DAY, 2L * DAY + 1200, 20, 15000};
+        for (int who = 0; who < folk.size(); who++) {
+            for (long time : times) {
+                steady.legAt(who, time - 3L * DAY);
+                Leg leg = jumpy.legAt(who, time);
+                assertEquals(new Rota(town, THEME, folk).legAt(who, time).to(), leg.to(), "person " + who + " at " + time);
+                assertEquals(steady.legAt(who, time).leaves(), leg.leaves(), "person " + who + " at " + time);
+            }
+            Leg morning = jumpy.legAt(who, 10L * DAY + 500);
+            if (folk.get(who).job().equals("householder")) {
+                assertEquals(folk.get(who).home(), morning.to());
+                assertEquals(morning.trip().points().size() - 1, morning.reached(10L * DAY + 500), "not home after a night");
+                Leg out = jumpy.legAt(who, 10L * DAY + 1000 + Rota.LATEST_START);
+                assertEquals(0, out.reached(out.leaves()));
+                int half = out.reached(out.leaves() + out.trip().ticks() / 2);
+                assertTrue(half > 0 && half < out.trip().points().size() - 1, "halfway is " + half);
+            }
+        }
+    }
+
+    @Test
+    void errandsChangeEveryDay() {
+        Town town = town(5);
+        List<Resident> folk = settle("dominion:5:0", town);
+        Rota rota = new Rota(town, THEME, folk);
+        int who = folk.size() - 1;
+        for (long day = 0; day < 12; day++) {
+            assertNotEquals(rota.legAt(who, day * DAY + 5000).to(), rota.legAt(who, (day + 1) * DAY + 5000).to(), "day " + day);
+        }
+    }
+
+    private static List<Resident> settle(String id, Town town) {
+        List<Resident> folk = FolkLife.settle(id, town, THEME);
+        FolkLife.staff(folk, THEME, town.rounds("lampkeeper").size());
+        return folk;
+    }
+
+    private static List<String> describe(List<Resident> folk) {
+        return folk.stream().map(r -> r.fullName() + r.job() + r.look() + r.home()).toList();
+    }
+
+    private static Town fewer(Town town, int dwellings) {
+        List<Place> places = new ArrayList<>(town.places().stream().filter(p -> p.homes().size() < 2).toList());
+        town.places().stream().filter(p -> p.homes().size() == 2).limit(dwellings).forEach(places::add);
+        return new Town(town.streets(), town.square(), places);
+    }
+
+    private static Town town(long seed) {
+        KingdomLayout layout = KingdomPlannerTest.plan(seed);
+        List<Place> places = new ArrayList<>();
+        Set<Integer> quarters = new HashSet<>();
+        List<Lot> lots = new ArrayList<>(layout.lots());
+        lots.add(layout.landmark());
+        for (Lot lot : lots) {
+            String name = KingdomPlannerTest.NAMES.get(lot.template());
+            THEME.sites().forEach((id, site) -> {
+                if (!id.getPath().endsWith("/" + name) && !id.getPath().endsWith("_" + name)) {
+                    return;
+                }
+                BlockPos door = turn(lot, site.door());
+                Map<String, List<Stop>> work = new LinkedHashMap<>();
+                site.work().forEach((job, spots) -> work.put(job, stops(lot, door, spots)));
+                places.add(new Place(lot == layout.landmark() ? "landmark" : "quarter#" + lot.district(), door, stops(lot, door, site.homes()), work,
+                        stops(lot, door, site.visit()), quarters.add(lot.district()) && !name.equals("archive") && !name.equals("sanctuary") ? door : null));
+            });
+        }
+        return new Town(StreetsTest.streets(layout), StreetsTest.box(layout.plaza()), places);
+    }
+
+    private static List<Stop> stops(Lot lot, BlockPos door, List<Spot> spots) {
+        return spots.stream().map(s -> new Stop(turn(lot, s.pos()), door, Rotation.values()[lot.turns() & 3].rotate(s.facing()))).toList();
+    }
+
+    private static BlockPos turn(Lot lot, BlockPos pos) {
+        int width = lot.rect().maxX() - lot.rect().minX();
+        int depth = lot.rect().maxZ() - lot.rect().minZ();
+        int x = pos.getX();
+        int z = pos.getZ();
+        return switch (lot.turns() & 3) {
+            case 1 -> new BlockPos(lot.rect().minX() + width - z, 1, lot.rect().minZ() + x);
+            case 2 -> new BlockPos(lot.rect().minX() + width - x, 1, lot.rect().minZ() + depth - z);
+            case 3 -> new BlockPos(lot.rect().minX() + z, 1, lot.rect().minZ() + depth - x);
+            default -> new BlockPos(lot.rect().minX() + x, 1, lot.rect().minZ() + z);
+        };
+    }
+
+    private static FolkTheme theme() {
+        var file = FolkTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/dominion.json");
+        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8))).getOrThrow();
+    }
+}

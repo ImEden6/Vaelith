@@ -1,12 +1,15 @@
 package com.mervyn.vaelith.revival;
 
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.folk.Resident;
+import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineProgress;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -70,6 +73,30 @@ class KingdomRevivalDataTest {
         assertEquals(Resolution.TAMED, loadedNecro.resolution());
         assertEquals(uuid, loadedNecro.engines().get("necropolis_guardian").boundEntityUuid());
         assertTrue(loaded.allOuterQuartersRevived());
+    }
+
+    @Test
+    void residentsSurviveASaveAndOldSavesHaveNone() {
+        QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)));
+        KingdomRecord record = new KingdomRecord("dominion:-3:12", "dominion", BlockPos.ZERO, new BoundingBox(BlockPos.ZERO), palace, Map.of());
+        assertNull(KingdomRecord.load(record.save()).folk());
+
+        Stop home = new Stop(new BlockPos(-30, 12, 401), new BlockPos(-27, 12, 407), Direction.EAST);
+        Resident resident = new Resident("Hald", home, "Edda", "lampkeeper", 1);
+        resident.leaveUntil(7);
+        resident.setBedLaid();
+        record.settle(List.of(resident));
+        KingdomRecord loaded = KingdomRecord.load(record.save());
+        Resident back = loaded.folk().getFirst();
+        assertEquals(resident.save(), back.save());
+        assertEquals(home, back.home());
+        assertEquals("Edda Hald", back.fullName());
+        assertEquals(7, back.awayUntilDay());
+        assertTrue(back.bedLaid());
+        assertEquals(3, loaded.palace().revivalStage());
+        assertEquals(new ChunkPos(-3, 12), loaded.startChunk());
+        record.settle(List.of());
+        assertTrue(KingdomRecord.load(record.save()).folk().isEmpty(), "a settled kingdom with no homes counted as not settled");
     }
 
     @Test

@@ -4,6 +4,7 @@ public record KingdomCavern(int radiusX, int radiusZ, int domeHeight, int rimHei
 
     public static final int SHELL = 4;
     public static final int FOUNDATION = 4;
+    static final int BIOME_EDGE = 10;
     static final double WOBBLE = 0.06;
     static final double TALUS_START = 0.93;
     static final int WALL_CELL = 22;
@@ -70,6 +71,10 @@ public record KingdomCavern(int radiusX, int radiusZ, int domeHeight, int rimHei
 
     public double outsideDistance(int dx, int dz) {
         return (depth(dx, dz) - 1.0) * Math.min(radiusX, radiusZ);
+    }
+
+    public boolean hasBiome(int dx, int h, int dz) {
+        return outsideDistance(dx, dz) <= BIOME_EDGE && h >= -FOUNDATION && h <= ceiling(dx, dz) + SHELL;
     }
 
     static double noise(long seed, int x, int z, int cell) {

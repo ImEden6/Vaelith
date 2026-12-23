@@ -23,6 +23,10 @@ public final class Trip {
         return points;
     }
 
+    public Trip from(int index) {
+        return new Trip(points.subList(index, points.size()));
+    }
+
     public double length() {
         return marks[marks.length - 1];
     }

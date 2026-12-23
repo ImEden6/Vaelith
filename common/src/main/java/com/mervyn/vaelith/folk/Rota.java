@@ -1,0 +1,170 @@
+package com.mervyn.vaelith.folk;
+
+import com.mervyn.vaelith.folk.FolkTheme.Job;
+import com.mervyn.vaelith.folk.FolkTheme.Slot;
+import com.mervyn.vaelith.folk.FolkTheme.Where;
+import com.mervyn.vaelith.folk.Streets.Stop;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+public final class Rota {
+
+    public static final int DAY = 24000;
+    public static final int LATEST_START = 400;
+    private static final int PAUSE = 100;
+
+    public record Leg(Trip trip, Stop to, long leaves) {
+
+        public int reached(long time) {
+            return trip.reachedAfter(Math.max(0, time - leaves));
+        }
+
+        public long arrives() {
+            return leaves + trip.ticks();
+        }
+
+        private Leg later(long ticks) {
+            return ticks == 0 ? this : new Leg(trip, to, leaves + ticks);
+        }
+    }
+
+    private record Shift(long starts, Leg before, List<Leg> legs) {
+
+        Leg legAt(long time) {
+            if (time < legs.getFirst().leaves()) {
+                return before;
+            }
+            if (legs.size() == 1 || time < legs.get(1).leaves()) {
+                return legs.getFirst();
+            }
+            long again = legs.get(1).leaves();
+            long loop = legs.getLast().arrives() + PAUSE - again;
+            long rounds = (time - again) / loop * loop;
+            Leg leg = legs.get(1);
+            for (int i = 2; i < legs.size() && legs.get(i).leaves() <= time - rounds; i++) {
+                leg = legs.get(i);
+            }
+            return leg.later(rounds);
+        }
+    }
+
+    private final Town town;
+    private final List<Resident> folk;
+    private final List<Job> jobs;
+    private final Shift[] shifts;
+    private final Map<Long, Stop[]> evenings = new HashMap<>();
+
+    public Rota(Town town, FolkTheme theme, List<Resident> folk) {
+        this.town = town;
+        this.folk = folk;
+        this.jobs = folk.stream().map(r -> theme.job(r.job())).toList();
+        this.shifts = new Shift[folk.size()];
+    }
+
+    public Leg legAt(int who, long dayTime) {
+        long time = dayTime - lateness(who);
+        long day = Math.floorDiv(time, DAY);
+        List<Slot> schedule = jobs.get(who).schedule();
+        int slot = schedule.size() - 1;
+        while (slot >= 0 && day * DAY + schedule.get(slot).at() > time) {
+            slot--;
+        }
+        if (slot < 0) {
+            slot = schedule.size() - 1;
+            day--;
+        }
+        if (shifts[who] == null || shifts[who].starts() != day * DAY + schedule.get(slot).at()) {
+            shifts[who] = shift(who, day, slot, true);
+        }
+        return shifts[who].legAt(time).later(lateness(who));
+    }
+
+    public Job job(int who) {
+        return jobs.get(who);
+    }
+
+    private static int lateness(int who) {
+        return who * 37 % LATEST_START;
+    }
+
+    private Shift shift(int who, long day, int slot, boolean lookBack) {
+        List<Slot> schedule = jobs.get(who).schedule();
+        long starts = day * DAY + schedule.get(slot).at();
+        int slotBefore = slot == 0 ? schedule.size() - 1 : slot - 1;
+        long dayBefore = slot == 0 ? day - 1 : day;
+        List<Stop> were = stops(who, schedule.get(slotBefore).where(), dayBefore);
+        Leg before = new Leg(new Trip(List.of(were.getFirst().spot())), were.getFirst(), starts);
+        if (were.size() > 1 && lookBack) {
+            before = shift(who, dayBefore, slotBefore, false).legAt(starts);
+        }
+        List<Stop> stops = stops(who, schedule.get(slot).where(), day);
+        List<Leg> legs = new ArrayList<>();
+        legs.add(leg(before.to(), stops.getFirst(), Math.max(starts, before.arrives())));
+        if (stops.size() > 1) {
+            for (int i = 1; i <= stops.size(); i++) {
+                legs.add(leg(stops.get(i - 1), stops.get(i % stops.size()), legs.getLast().arrives() + PAUSE));
+            }
+        }
+        return new Shift(starts, before, legs);
+    }
+
+    private Leg leg(Stop from, Stop to, long leaves) {
+        Trip trip = from.spot().equals(to.spot()) ? null : town.streets().trip(from, to);
+        return new Leg(trip == null ? new Trip(List.of(to.spot())) : trip, to, leaves);
+    }
+
+    private List<Stop> stops(int who, Where where, long day) {
+        return switch (where) {
+            case HOME -> List.of(folk.get(who).home());
+            case PLAZA -> List.of(evening(day)[who]);
+            case WORK -> work(who, day);
+        };
+    }
+
+    private List<Stop> work(int who, long day) {
+        Job job = jobs.get(who);
+        List<List<Stop>> rounds = job.perQuarter() ? town.rounds(job.id()) : List.of(town.work(job.id()));
+        int mine = (int) IntStream.range(0, who).filter(i -> jobs.get(i) == job).count();
+        List<Stop> stops = rounds.get(mine % rounds.size());
+        return stops.isEmpty() ? List.of(errand(who, day)) : stops;
+    }
+
+    private Stop errand(int who, long day) {
+        List<Stop> errands = town.errands();
+        int turn = (int) Math.floorMod(who + day, Math.max(errands.size(), folk.size()));
+        return turn < errands.size() ? errands.get(turn) : town.plaza().get(turn % town.plaza().size());
+    }
+
+    private Stop[] evening(long day) {
+        if (evenings.size() > 4) {
+            evenings.clear();
+        }
+        return evenings.computeIfAbsent(day, d -> {
+            List<Stop> plaza = town.plaza();
+            boolean[] taken = new boolean[plaza.size()];
+            Stop[] evening = new Stop[folk.size()];
+            for (int who = 0; who < evening.length; who++) {
+                if (jobs.get(who).schedule().stream().noneMatch(slot -> slot.where() == Where.PLAZA)) {
+                    continue;
+                }
+                Stop from = errand(who, d);
+                List<Integer> free = IntStream.range(0, taken.length).filter(i -> !taken[i]).boxed()
+                        .sorted(Comparator.comparingDouble(i -> plaza.get(i).spot().distSqr(from.spot())))
+                        .limit(Math.max(1, taken.length / 4)).toList();
+                int spot = who % taken.length;
+                if (!free.isEmpty()) {
+                    int anywhere = free.get((int) Math.floorMod(who * 7 + d * 3, free.size()));
+                    spot = free.stream().filter(i -> taken[i ^ 1]).findFirst().orElse(anywhere);
+                }
+                taken[spot] = true;
+                evening[who] = plaza.get(spot);
+            }
+            return evening;
+        });
+    }
+}

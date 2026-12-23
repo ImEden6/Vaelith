@@ -164,9 +164,7 @@ public class KingdomCavernPiece extends StructurePiece {
             int dx = QuartPos.toBlock(x) + 2 - centerX;
             int dz = QuartPos.toBlock(z) + 2 - centerZ;
             int h = QuartPos.toBlock(y) + 2 - floorY;
-            return cavern.inside(dx, dz) && h >= cavern.floor(dx, dz) - 4 && h <= cavern.ceiling(dx, dz) + KingdomCavern.SHELL
-                    ? stamped
-                    : chunk.getNoiseBiome(x, y, z);
+            return cavern.hasBiome(dx, h, dz) ? stamped : chunk.getNoiseBiome(x, y, z);
         }, level.getLevel().getChunkSource().randomState().sampler());
     }
 

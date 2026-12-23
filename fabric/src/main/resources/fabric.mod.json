@@ -24,7 +24,8 @@
             "com.mervyn.vaelith.gametest.KingdomGameTests",
             "com.mervyn.vaelith.gametest.RevivalGameTests",
             "com.mervyn.vaelith.gametest.AltarGameTests",
-            "com.mervyn.vaelith.gametest.FolkGameTests"
+            "com.mervyn.vaelith.gametest.FolkGameTests",
+            "com.mervyn.vaelith.gametest.FolkLifeGameTests"
         ]
     },
     "mixins": [

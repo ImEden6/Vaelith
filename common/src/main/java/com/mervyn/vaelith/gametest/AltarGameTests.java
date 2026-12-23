@@ -233,7 +233,7 @@ public class AltarGameTests {
         }
         for (int dx = -1; dx <= 1; dx += 2) {
             BlockPos pos = altar.offset(dx, 0, 0);
-            KingdomRevival.applyQuarterPass(level, level.getChunkAt(pos), quarter);
+            KingdomRevival.applyQuarterPass(level, level.getChunkAt(pos), quarter, false);
             helper.assertTrue(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier stayed cold after revival");
         }
         helper.succeed();

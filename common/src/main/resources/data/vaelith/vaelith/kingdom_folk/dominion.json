@@ -1,4 +1,25 @@
 {
+  "households": 11,
+  "away_days": 3,
+  "house_names": ["Aldren", "Brask", "Corvane", "Dunmar", "Eskel", "Hald", "Ivarn", "Meron", "Orsk", "Tamsin", "Veyle"],
+  "given_names": [
+    "Alda", "Ansel", "Berrin", "Brida", "Cass", "Colm", "Corin", "Dara", "Dessa", "Edda", "Emrik", "Fenn",
+    "Frida", "Garrick", "Halla", "Hessa", "Ilsa", "Ivo", "Joran", "Kella", "Kort", "Linna", "Lorn", "Marek",
+    "Maren", "Nessa", "Odrin", "Oswin", "Perrin", "Petra", "Ravan", "Rusk", "Sela", "Signe", "Toma", "Tove",
+    "Ulla", "Ulric", "Varn", "Vesna", "Wenna", "Wick", "Yara", "Yorin"
+  ],
+  "jobs": [
+    {
+      "id": "lampkeeper",
+      "count": 1,
+      "per_quarter": true,
+      "schedule": [{ "at": 13000, "where": "work" }, { "at": 23000, "where": "home" }]
+    },
+    {
+      "id": "householder",
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    }
+  ],
   "sites": {
     "vaelith:kingdom/dwelling_row": {
       "door": [6, 1, 13],
@@ -11,23 +32,54 @@
     "vaelith:kingdom/archive": {
       "door": [12, 1, 32],
       "homes": [{ "pos": [10, 1, 5], "facing": "south" }],
-      "work": { "archivist": [{ "pos": [12, 1, 6], "facing": "north" }, { "pos": [10, 1, 22], "facing": "south" }] }
+      "work": {
+        "archivist": [{ "pos": [12, 1, 6], "facing": "north" }, { "pos": [10, 1, 22], "facing": "south" }],
+        "lampkeeper": [
+          { "pos": [12, 1, 21], "facing": "north" },
+          { "pos": [12, 1, 17], "facing": "north" },
+          { "pos": [12, 1, 6], "facing": "north" }
+        ]
+      }
     },
     "vaelith:kingdom/scriptorium": {
       "door": [7, 1, 17],
       "homes": [{ "pos": [5, 1, 4], "facing": "south" }],
-      "work": { "copyist": [{ "pos": [7, 1, 6], "facing": "north" }] }
+      "work": {
+        "copyist": [{ "pos": [7, 1, 6], "facing": "north" }],
+        "lampkeeper": [{ "pos": [7, 1, 6], "facing": "north" }]
+      }
     },
     "vaelith:kingdom/palace": {
       "door": [17, 1, 42],
+      "work": {
+        "lampkeeper": [
+          { "pos": [20, 1, 28], "facing": "east" },
+          { "pos": [20, 1, 22], "facing": "east" },
+          { "pos": [20, 1, 18], "facing": "east" },
+          { "pos": [14, 1, 18], "facing": "west" },
+          { "pos": [14, 1, 22], "facing": "west" },
+          { "pos": [14, 1, 28], "facing": "west" }
+        ]
+      },
       "visit": [{ "pos": [10, 1, 28], "facing": "east" }, { "pos": [22, 1, 19], "facing": "north" }]
     },
     "vaelith:kingdom/sanctuary": {
       "door": [13, 1, 32],
+      "work": {
+        "lampkeeper": [
+          { "pos": [15, 1, 18], "facing": "east" },
+          { "pos": [15, 1, 14], "facing": "east" },
+          { "pos": [14, 1, 9], "facing": "north" },
+          { "pos": [12, 1, 9], "facing": "north" },
+          { "pos": [11, 1, 14], "facing": "west" },
+          { "pos": [11, 1, 18], "facing": "west" }
+        ]
+      },
       "visit": [{ "pos": [13, 1, 22], "facing": "north" }, { "pos": [11, 1, 12], "facing": "north" }]
     },
     "vaelith:kingdom/mausoleum": {
       "door": [6, 1, 13],
+      "work": { "lampkeeper": [{ "pos": [5, 1, 5], "facing": "north" }] },
       "visit": [{ "pos": [4, 1, 9], "facing": "north" }]
     },
     "vaelith:outpost/tier1_subterranean_outpost": {

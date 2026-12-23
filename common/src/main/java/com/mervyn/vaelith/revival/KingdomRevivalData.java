@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.revival;
 
+import com.mervyn.vaelith.folk.FolkLife;
+import com.mervyn.vaelith.folk.Resident;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -17,11 +19,13 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public class KingdomRevivalData extends SavedData {
 
     public static final String DATA_NAME = "vaelith_kingdom_revival";
+    public static final int POPULATED = 3;
 
     public enum Resolution {
         NONE, KILLED, TAMED, MIXED
@@ -221,6 +225,8 @@ public class KingdomRevivalData extends SavedData {
         private final Map<String, QuarterState> quarters;
         private final Map<Long, Integer> chunkRevisions;
         private final ListTag commissions;
+        @Nullable
+        private List<Resident> folk;
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
@@ -291,6 +297,26 @@ public class KingdomRevivalData extends SavedData {
         }
 
         @Nullable
+        public List<Resident> folk() {
+            return folk;
+        }
+
+        public void settle(List<Resident> folk) {
+            this.folk = folk;
+            allQuarters().forEach(q -> q.setRevivalStage(POPULATED));
+            incrementRevision();
+        }
+
+        @Nullable
+        public ChunkPos startChunk() {
+            String[] parts = kingdomId.split(":");
+            if (parts.length != 3) {
+                return null;
+            }
+            return new ChunkPos(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+        }
+
+        @Nullable
         public QuarterState quarter(String quarterId) {
             if (palace.quarterId().equals(quarterId)) {
                 return palace;
@@ -339,6 +365,11 @@ public class KingdomRevivalData extends SavedData {
             }
             tag.put("ChunkRevisions", revList);
             tag.put("Commissions", commissions.copy());
+            if (folk != null) {
+                ListTag folkList = new ListTag();
+                folk.forEach(r -> folkList.add(r.save()));
+                tag.put("Folk", folkList);
+            }
             return tag;
         }
 
@@ -363,11 +394,17 @@ public class KingdomRevivalData extends SavedData {
                 chunkRevs.put(r.getLong("Chunk"), r.getInt("Rev"));
             }
             ListTag commissions = tag.getList("Commissions", Tag.TAG_COMPOUND);
-            return new KingdomRecord(id, theme, center, bounds, restored, revision, palace, quarters, chunkRevs, commissions);
+            KingdomRecord record = new KingdomRecord(id, theme, center, bounds, restored, revision, palace, quarters, chunkRevs, commissions);
+            if (tag.contains("Folk")) {
+                record.folk = new ArrayList<>();
+                tag.getList("Folk", Tag.TAG_COMPOUND).forEach(r -> record.folk.add(Resident.load((CompoundTag) r)));
+            }
+            return record;
         }
     }
 
     private final Map<String, KingdomRecord> kingdoms = new LinkedHashMap<>();
+    private final Map<KingdomRecord, Optional<FolkLife>> lives = new HashMap<>();
 
     public static String kingdomId(String theme, ChunkPos startChunk) {
         return theme + ":" + startChunk.x + ":" + startChunk.z;
@@ -392,6 +429,19 @@ public class KingdomRevivalData extends SavedData {
     public void put(KingdomRecord record) {
         kingdoms.put(record.kingdomId(), record);
         setDirty();
+    }
+
+    @Nullable
+    public FolkLife life(ServerLevel level, KingdomRecord record) {
+        if (!lives.containsKey(record)) {
+            lives.put(record, Optional.ofNullable(FolkLife.open(level, record)));
+        }
+        return lives.get(record).orElse(null);
+    }
+
+    @Nullable
+    public FolkLife lifeIfOpen(KingdomRecord record) {
+        return lives.getOrDefault(record, Optional.empty()).orElse(null);
     }
 
     @Nullable

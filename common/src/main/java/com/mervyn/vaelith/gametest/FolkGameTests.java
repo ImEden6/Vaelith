@@ -151,6 +151,7 @@ public class FolkGameTests {
                 return;
             }
             goal[0] = trips.peek().points().getLast();
+            started[0] = helper.getTick();
             folk.walk(trips.poll());
         });
     }

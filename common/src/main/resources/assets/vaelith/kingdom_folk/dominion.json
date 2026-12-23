@@ -1,0 +1,32 @@
+{
+  "skin": ["deep", "brown", "tan", "fair", "pale"],
+  "hair": ["black", "brown", "copper", "sand", "grey"],
+  "trim": ["aldren", "brask", "corvane", "dunmar", "eskel", "hald", "ivarn", "meron", "orsk", "tamsin", "veyle"],
+  "options": {
+    "face": { "plain": 3, "browed": 2, "narrow": 2, "lined": 2 },
+    "beard": { "none": 9, "stubble": 2, "moustache": 2, "short": 3, "long": 2 },
+    "hair": { "bald": 1, "cropped": 3, "long": 3, "tied": 3, "curly": 3 },
+    "legs": { "boots": 3, "wraps": 2 },
+    "body": { "coat": 3, "jacket": 2, "shawl": 2 },
+    "sleeves": { "full": 3, "rolled": 2, "wrapped": 2, "gloves": 1 },
+    "head": { "hood": 3, "hood_down": 3, "cap": 2, "scarf": 2 },
+    "wear": { "none": 3, "patches": 2, "soot": 1, "mended": 2 }
+  },
+  "jobs": {
+    "householder": { "cloth": ["madder", "russet", "plum"], "extras": ["pouch"] },
+    "lampkeeper": {
+      "cloth": ["flax"],
+      "options": { "body": { "coat": 1 }, "head": { "hood": 2, "hood_down": 1 }, "wear": { "none": 1, "soot": 2, "mended": 1 } },
+      "extras": ["lantern", "flask"]
+    },
+    "provisioner": { "cloth": ["moss"], "options": { "body": { "jacket": 1 }, "head": { "scarf": 1 } }, "extras": ["apron_cloth"] },
+    "chandler": { "cloth": ["wax"], "options": { "body": { "jacket": 1 }, "head": { "hood_down": 1, "scarf": 1 } }, "extras": ["apron_waxed"] },
+    "stonecutter": {
+      "cloth": ["slate"],
+      "options": { "body": { "jacket": 1 }, "head": { "cap": 1 }, "sleeves": { "gloves": 1 } },
+      "extras": ["apron_leather"]
+    },
+    "archivist": { "cloth": ["ink"], "options": { "body": { "robe": 1 }, "legs": { "hem": 1 }, "head": { "hood_down": 1 }, "sleeves": { "full": 1 } }, "extras": ["ink"] },
+    "copyist": { "cloth": ["ink"], "options": { "body": { "robe": 1 }, "legs": { "hem": 1 }, "head": { "cap": 1, "scarf": 1 }, "sleeves": { "rolled": 1 } }, "extras": ["ink"] }
+  }
+}

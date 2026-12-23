@@ -3,6 +3,7 @@ package com.mervyn.vaelith.folk;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +20,10 @@ public final class Streets {
     private static final int DIAGONAL = 14;
     private static final int BY_THE_EDGE = 6;
 
-    public record Stop(BlockPos spot, @Nullable BlockPos door) {
+    public record Stop(BlockPos spot, @Nullable BlockPos door, @Nullable Direction facing) {
+        public Stop(BlockPos spot, @Nullable BlockPos door) {
+            this(spot, door, null);
+        }
     }
 
     private record Step(int cell, int cost, int guess) {
@@ -68,6 +72,12 @@ public final class Streets {
 
     public boolean isOpen(int x, int z) {
         return x >= minX && z >= minZ && x < minX + sizeX && z < minZ + sizeZ && open[cell(x, z)];
+    }
+
+    @Nullable
+    public BlockPos nearestOpen(BlockPos pos) {
+        int cell = nearest(pos);
+        return cell < 0 ? null : at(cell);
     }
 
     @Nullable
@@ -133,7 +143,7 @@ public final class Streets {
         }
         List<BlockPos> route = new ArrayList<>();
         for (int c = goal; c >= 0; c = cameFrom[c]) {
-            route.add(new BlockPos(minX + c % sizeX, y, minZ + c / sizeX));
+            route.add(at(c));
         }
         Collections.reverse(route);
         return route;
@@ -171,6 +181,10 @@ public final class Streets {
             }
         }
         return best;
+    }
+
+    private BlockPos at(int cell) {
+        return new BlockPos(minX + cell % sizeX, y, minZ + cell / sizeX);
     }
 
     private int cell(int x, int z) {

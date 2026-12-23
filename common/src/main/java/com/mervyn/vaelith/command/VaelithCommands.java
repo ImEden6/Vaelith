@@ -55,6 +55,9 @@ public class VaelithCommands {
         for (QuarterState q : record.allQuarters()) {
             sb.append(" | ").append(q.quarterId()).append(":stage=").append(q.revivalStage()).append("(").append(q.resolution()).append(")");
         }
+        if (record.folk() != null) {
+            sb.append(" | folk=").append(record.folk().stream().filter(r -> !r.isAway()).count()).append("/").append(record.folk().size());
+        }
         source.sendSuccess(() -> Component.literal(sb.toString()), false);
         return 1;
     }

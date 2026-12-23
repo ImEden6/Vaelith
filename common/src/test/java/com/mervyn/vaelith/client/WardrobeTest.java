@@ -1,0 +1,70 @@
+package com.mervyn.vaelith.client;
+
+import com.google.gson.JsonParser;
+import com.mervyn.vaelith.client.Wardrobe.Look;
+import com.mojang.serialization.JsonOps;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class WardrobeTest {
+
+    private static final String ASSETS = "/assets/vaelith/";
+    private static final Wardrobe WARDROBE = Wardrobe.CODEC.parse(JsonOps.INSTANCE,
+            JsonParser.parseReader(new InputStreamReader(open("kingdom_folk/dominion.json"), StandardCharsets.UTF_8))).getOrThrow();
+
+    @Test
+    void everyPieceSomeoneCanWearHasAPicture() throws IOException {
+        Set<String> files = new HashSet<>(Set.of("palette/key"));
+        WARDROBE.skin().forEach(name -> files.add("palette/skin/" + name));
+        WARDROBE.hair().forEach(name -> files.add("palette/hair/" + name));
+        WARDROBE.trim().forEach(name -> files.add("palette/trim/" + name));
+        for (String job : WARDROBE.jobs().keySet()) {
+            WARDROBE.jobs().get(job).cloth().forEach(name -> files.add("palette/cloth/" + name));
+            for (int seed = 0; seed < 2000; seed++) {
+                files.addAll(WARDROBE.pick(job, 0, seed).layers());
+            }
+        }
+        for (String file : files) {
+            try (InputStream in = open("textures/entity/kingdom_folk/" + file + ".png")) {
+                assertNotNull(in, "no picture for " + file);
+            }
+        }
+    }
+
+    @Test
+    void theSeedKeepsAPersonTheSame() {
+        Look keeper = WARDROBE.pick("lampkeeper", 5, 1234);
+        assertEquals(keeper, WARDROBE.pick("lampkeeper", 5, 1234));
+        Look retired = WARDROBE.pick("householder", 5, 1234);
+        assertEquals(keeper.skin(), retired.skin());
+        assertEquals(keeper.hair(), retired.hair());
+        assertEquals(keeper.worn().get("face"), retired.worn().get("face"));
+        assertEquals("hald", keeper.trim());
+        assertTrue(keeper.wears("extra_lantern") && !retired.wears("extra_lantern"));
+    }
+
+    @Test
+    void aKingdomIsFullOfDifferentPeople() {
+        Set<Look> looks = new HashSet<>();
+        for (int seed = 0; seed < 1000; seed++) {
+            Look look = WARDROBE.pick("householder", 0, seed * 7919);
+            looks.add(look);
+            assertEquals("robe".equals(look.worn().get("body")), "hem".equals(look.worn().get("legs")));
+        }
+        assertTrue(looks.size() > 990, "only " + looks.size() + " different people in 1000");
+    }
+
+    private static InputStream open(String file) {
+        return WardrobeTest.class.getResourceAsStream(ASSETS + file);
+    }
+}

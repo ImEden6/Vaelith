@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.registry;
 
+import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
 import com.mervyn.vaelith.block.OathAltarBlock;
@@ -147,6 +148,7 @@ public class VaelithBlocks {
     public static final Supplier<Block> INSCRIBED_TABLET = register("inscribed_tablet", () -> new InscribedTabletBlock(ancientStoneProps().noOcclusion()));
     public static final Supplier<Block> DOMINION_BANNER = register("dominion_banner", () -> new TapestryBlock(bannerProps()));
     public static final Supplier<Block> CELESTIAL_BANNER = register("celestial_banner", () -> new TapestryBlock(bannerProps()));
+    public static final Supplier<Block> BEDROLL = register("bedroll", () -> new BedrollBlock(bannerProps().strength(0.2f)));
     public static final Supplier<Block> ANCIENT_METAL_BRAZIER = register(
             "ancient_metal_brazier",
             () -> new BrazierBlock(ParticleTypes.FLAME, ancientMetalProps().noOcclusion().lightLevel(state -> state.getValue(BrazierBlock.LIT) ? 15 : 0))

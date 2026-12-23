@@ -5,6 +5,7 @@ import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.OathAltarBlockEntity;
 import com.mervyn.vaelith.block.VaultSealBlock;
+import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.registry.VaelithStructures;
@@ -42,6 +43,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -164,7 +166,6 @@ public final class KingdomRevival {
         if (data.all().isEmpty()) {
             return;
         }
-        long chunkLong = chunkPos.toLong();
         int minX = chunkPos.getMinBlockX();
         int maxX = chunkPos.getMaxBlockX();
         int minZ = chunkPos.getMinBlockZ();
@@ -181,18 +182,35 @@ public final class KingdomRevival {
                     ensureAltar(level, record, q);
                 }
             }
-            int lastRev = record.chunkRevisions().getOrDefault(chunkLong, 0);
-            if (lastRev < record.revision()) {
-                for (QuarterState q : record.allQuarters()) {
-                    if (q.isRevived() && q.intersectsChunk(chunkPos)) {
-                        applyQuarterPass(level, chunk, q);
-                    }
+            refresh(level, chunk, record);
+        }
+    }
+
+    private static void refresh(ServerLevel level, LevelChunk chunk, KingdomRecord record) {
+        long chunkLong = chunk.getPos().toLong();
+        if (record.chunkRevisions().getOrDefault(chunkLong, 0) >= record.revision()) {
+            return;
+        }
+        for (QuarterState q : record.allQuarters()) {
+            if (q.isRevived() && q.intersectsChunk(chunk.getPos())) {
+                applyQuarterPass(level, chunk, q, record.isRestored());
+            }
+        }
+        if (record.isRestored()) {
+            applyBiomeSwap(level, chunk, record);
+        }
+        record.chunkRevisions().put(chunkLong, record.revision());
+        KingdomRevivalData.get(level).setDirty();
+    }
+
+    public static void refreshLoaded(ServerLevel level, KingdomRecord record) {
+        BoundingBox cb = record.cavernBounds();
+        for (int cx = cb.minX() >> 4; cx <= cb.maxX() >> 4; cx++) {
+            for (int cz = cb.minZ() >> 4; cz <= cb.maxZ() >> 4; cz++) {
+                LevelChunk loaded = level.getChunkSource().getChunkNow(cx, cz);
+                if (loaded != null) {
+                    refresh(level, loaded, record);
                 }
-                if (record.isRestored()) {
-                    applyBiomeSwap(level, chunk, record);
-                }
-                record.chunkRevisions().put(chunkLong, record.revision());
-                data.setDirty();
             }
         }
     }
@@ -210,7 +228,7 @@ public final class KingdomRevival {
         }
     }
 
-    public static void applyQuarterPass(ServerLevel level, LevelChunk chunk, QuarterState quarter) {
+    public static void applyQuarterPass(ServerLevel level, LevelChunk chunk, QuarterState quarter, boolean restored) {
         ChunkPos cp = chunk.getPos();
         int cMinX = cp.getMinBlockX();
         int cMaxX = cp.getMaxBlockX();
@@ -238,6 +256,8 @@ public final class KingdomRevival {
                             level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
                         } else if (state.getBlock() instanceof VaultSealBlock && !state.getValue(VaultSealBlock.UNLOCKED)) {
                             VaultSealBlock.unlock(level, pos.immutable());
+                        } else if (restored && state.is(Blocks.SPAWNER)) {
+                            level.removeBlock(pos.immutable(), false);
                         }
                     }
                 }
@@ -292,7 +312,7 @@ public final class KingdomRevival {
                     for (int cz = minCz; cz <= maxCz; cz++) {
                         LevelChunk loaded = level.getChunkSource().getChunkNow(cx, cz);
                         if (loaded != null) {
-                            applyQuarterPass(level, loaded, quarter);
+                            applyQuarterPass(level, loaded, quarter, record.isRestored());
                             record.chunkRevisions().put(loaded.getPos().toLong(), record.revision());
                         }
                     }
@@ -324,20 +344,9 @@ public final class KingdomRevival {
     public static void triggerFullRestoration(ServerLevel level, KingdomRecord record) {
         record.setRestored(true);
         record.incrementRevision();
+        KingdomRevivalData.get(level).life(level, record);
+        refreshLoaded(level, record);
         BoundingBox cb = record.cavernBounds();
-        int minCx = cb.minX() >> 4;
-        int maxCx = cb.maxX() >> 4;
-        int minCz = cb.minZ() >> 4;
-        int maxCz = cb.maxZ() >> 4;
-        for (int cx = minCx; cx <= maxCx; cx++) {
-            for (int cz = minCz; cz <= maxCz; cz++) {
-                LevelChunk loaded = level.getChunkSource().getChunkNow(cx, cz);
-                if (loaded != null) {
-                    applyBiomeSwap(level, loaded, record);
-                    record.chunkRevisions().put(loaded.getPos().toLong(), record.revision());
-                }
-            }
-        }
         ACTIVE_WAVES.add(new RestorationWave(level, record));
         Component title = Component.translatable("message.vaelith.revival.restored." + record.theme())
                 .withStyle(ChatFormatting.GOLD);
@@ -412,6 +421,7 @@ public final class KingdomRevival {
             }
         }
 
+        FolkLife.onLevelTick(level);
         if (level.getGameTime() % 20 == 0) {
             KingdomRevivalData data = KingdomRevivalData.get(level);
             for (KingdomRecord record : data.all()) {

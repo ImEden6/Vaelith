@@ -348,7 +348,7 @@ public class SealGameTests {
         BoundingBox box = BoundingBox.fromCorners(origin, origin.offset(34, 47, 44));
         QuarterState palace = new QuarterState("landmark", "palace", helper.absolutePos(altar), List.of(box));
         ChunkPos.rangeClosed(new ChunkPos(origin), new ChunkPos(origin.offset(34, 0, 44)))
-                .forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), palace));
+                .forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), palace, false));
         helper.assertBlockProperty(brazier, BrazierBlock.LIT, true);
         helper.assertBlockProperty(new BlockPos(11, 3, 10), VaultSealBlock.UNLOCKED, true);
         for (int y = 2; y <= 4; y++) {

@@ -1,0 +1,355 @@
+package com.mervyn.vaelith.client;
+
+import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.client.Wardrobe.Look;
+import com.mervyn.vaelith.entity.KingdomFolk;
+import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
+
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"), "main");
+
+    private final ModelPart root;
+    private final ModelPart body;
+    private final ModelPart head;
+    private final ModelPart rightArm;
+    private final ModelPart leftArm;
+    private final ModelPart rightLeg;
+    private final ModelPart leftLeg;
+    private final ModelPart beardLong;
+    private final ModelPart hairLong2;
+    private final ModelPart hairTied2;
+    private final ModelPart bodyCoat;
+    private final ModelPart bodyCoat2;
+    private final ModelPart bodyShawl;
+    private final ModelPart bodyShawl2;
+    private final ModelPart bodyRobe;
+    private final ModelPart bodyRobe2;
+    private final ModelPart extraApronCloth;
+    private final ModelPart extraApronWaxed;
+    private final ModelPart extraApronLeather;
+    private final ModelPart extraPouch;
+    private final ModelPart extraFlask;
+    private final ModelPart extraInk;
+    private final ModelPart extraLantern;
+    private final List<Option> options = new ArrayList<>();
+    public Look look;
+
+    private record Option(ModelPart part, String name) {
+    }
+
+    public KingdomFolkModel(ModelPart root) {
+        this.root = root;
+        this.body = root.getChild("body");
+        this.head = body.getChild("head");
+        this.rightArm = body.getChild("right_arm");
+        this.leftArm = body.getChild("left_arm");
+        this.rightLeg = root.getChild("right_leg");
+        this.leftLeg = root.getChild("left_leg");
+        this.beardLong = head.getChild("beard_long");
+        this.hairLong2 = head.getChild("hair_long_2");
+        this.hairTied2 = head.getChild("hair_tied_2");
+        this.bodyCoat = body.getChild("body_coat");
+        this.bodyCoat2 = body.getChild("body_coat_2");
+        this.bodyShawl = body.getChild("body_shawl");
+        this.bodyShawl2 = body.getChild("body_shawl_2");
+        this.bodyRobe = body.getChild("body_robe");
+        this.bodyRobe2 = body.getChild("body_robe_2");
+        this.extraApronCloth = body.getChild("extra_apron_cloth");
+        this.extraApronWaxed = body.getChild("extra_apron_waxed");
+        this.extraApronLeather = body.getChild("extra_apron_leather");
+        this.extraPouch = body.getChild("extra_pouch");
+        this.extraFlask = body.getChild("extra_flask");
+        this.extraInk = body.getChild("extra_ink");
+        this.extraLantern = rightArm.getChild("extra_lantern");
+        options(head, "hair_bald", "hair_cropped", "hair_tied", "hair_tied_2", "hair_long", "hair_long_2", "hair_curly", "beard_short", "beard_long", "head_hood",
+                "head_cap", "head_scarf");
+        options(body, "head_hood_down", "body_coat", "body_coat_2", "body_coat_3", "body_shawl", "body_shawl_2", "body_shawl_3", "body_robe", "body_robe_2",
+                "body_robe_3", "body_jacket", "extra_pouch", "extra_flask", "extra_ink", "extra_apron_cloth", "extra_apron_waxed", "extra_apron_waxed_2",
+                "extra_apron_leather", "extra_apron_leather_2");
+        options(rightArm, "body_shawl_4", "sleeves_full", "sleeves_gloves", "sleeves_rolled", "extra_lantern");
+        options(leftArm, "body_shawl_5", "sleeves_full_2", "sleeves_gloves_2", "sleeves_rolled_2");
+        options(rightLeg, "legs_boots");
+        options(leftLeg, "legs_boots_2");
+    }
+
+    private void options(ModelPart parent, String... names) {
+        for (String name : names) {
+            options.add(new Option(parent.getChild(name), name.replaceFirst("_\\d$", "")));
+        }
+    }
+
+    public static LayerDefinition createLayer() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition parts = mesh.getRoot();
+        PartDefinition body = parts.addOrReplaceChild("body", CubeListBuilder.create()
+                        .texOffs(84, 8).addBox(-2, -11.5f, -2, 4, 3, 4)
+                        .texOffs(24, 0).addBox(-4, -9, -2.5f, 8, 9, 5)
+                        .texOffs(50, 0).addBox(-5, -10, -3.5f, 10, 3, 7)
+                        .texOffs(84, 0).addBox(-4.5f, -2, -3, 9, 2, 6),
+                PartPose.offset(0, 13.5f, 0));
+        PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create()
+                        .texOffs(0, 0).addBox(-3, -7, -3, 6, 7, 6),
+                PartPose.offset(0, -10, 0));
+        PartDefinition rightArm = body.addOrReplaceChild("right_arm", CubeListBuilder.create()
+                        .texOffs(0, 14).addBox(-1.5f, -1, -2, 3, 9, 4)
+                        .texOffs(30, 14).addBox(-2, -2, -2.5f, 4, 3, 5, new CubeDeformation(0.1f))
+                        .texOffs(48, 14).addBox(-1.5f, 7.75f, -2, 3, 2, 4, new CubeDeformation(-0.25f)),
+                PartPose.offset(-5.25f, -7.3f, 0));
+        PartDefinition leftArm = body.addOrReplaceChild("left_arm", CubeListBuilder.create()
+                        .texOffs(0, 14).mirror().addBox(-1.5f, -1, -2, 3, 9, 4)
+                        .texOffs(30, 14).addBox(-2, -2, -2.5f, 4, 3, 5, new CubeDeformation(0.1f))
+                        .texOffs(48, 14).addBox(-1.5f, 7.75f, -2, 3, 2, 4, new CubeDeformation(-0.25f)),
+                PartPose.offset(5.25f, -7.3f, 0));
+        PartDefinition rightLeg = parts.addOrReplaceChild("right_leg", CubeListBuilder.create()
+                        .texOffs(14, 14).addBox(-2, 0, -2, 4, 7, 4)
+                        .texOffs(100, 8).addBox(-2, 7, -2, 4, 4, 4)
+                        .texOffs(62, 14).addBox(-2, 9, -3, 4, 2, 1),
+                PartPose.offset(-2, 13, 0));
+        PartDefinition leftLeg = parts.addOrReplaceChild("left_leg", CubeListBuilder.create()
+                        .texOffs(14, 14).mirror().addBox(-2, 0, -2, 4, 7, 4)
+                        .texOffs(100, 8).addBox(-2, 7, -2, 4, 4, 4)
+                        .texOffs(62, 14).addBox(-2, 9, -3, 4, 2, 1),
+                PartPose.offset(2, 13, 0));
+        head.addOrReplaceChild("hair_bald", CubeListBuilder.create()
+                        .texOffs(56, 36).addBox(-4, -8, -3, 8, 3, 7, new CubeDeformation(0.05f))
+                        .texOffs(56, 47).addBox(-4, -5, -2, 8, 5, 6),
+                PartPose.ZERO);
+        head.addOrReplaceChild("hair_cropped", CubeListBuilder.create()
+                        .texOffs(56, 36).addBox(-4, -8, -3, 8, 2, 7, new CubeDeformation(0.25f))
+                        .texOffs(56, 47).addBox(-4, -6, -2, 8, 6, 6),
+                PartPose.ZERO);
+        head.addOrReplaceChild("hair_tied", CubeListBuilder.create()
+                        .texOffs(56, 36).addBox(-4, -8, -3, 8, 2, 7, new CubeDeformation(0.25f))
+                        .texOffs(56, 47).addBox(-4, -6, -2, 8, 6, 6),
+                PartPose.ZERO);
+        head.addOrReplaceChild("hair_tied_2", CubeListBuilder.create()
+                        .texOffs(90, 36).addBox(-1.5f, -1, -0.5f, 3, 2, 2)
+                        .texOffs(90, 40).addBox(-1, 1, 0, 2, 5, 1),
+                PartPose.offset(0, -2, 4));
+        head.addOrReplaceChild("hair_long", CubeListBuilder.create()
+                        .texOffs(56, 36).addBox(-4, -8, -3, 8, 2, 7, new CubeDeformation(0.25f))
+                        .texOffs(56, 47).addBox(-4.5f, -6, -1.5f, 9, 6, 6),
+                PartPose.ZERO);
+        head.addOrReplaceChild("hair_long_2", CubeListBuilder.create()
+                        .texOffs(90, 36).addBox(-4, 0, 0, 8, 6, 1),
+                PartPose.offset(0, -1, 3.6f));
+        head.addOrReplaceChild("hair_curly", CubeListBuilder.create()
+                        .texOffs(56, 36).addBox(-4.5f, -9, -3.5f, 9, 3, 8)
+                        .texOffs(56, 47).addBox(-5, -6, -2, 10, 5, 7),
+                PartPose.ZERO);
+        head.addOrReplaceChild("beard_short", CubeListBuilder.create()
+                        .texOffs(114, 0).addBox(-2, -1, -4.1f, 4, 2, 1, new CubeDeformation(0.15f)),
+                PartPose.ZERO);
+        head.addOrReplaceChild("beard_long", CubeListBuilder.create()
+                        .texOffs(114, 0).addBox(-3, 0, -1, 6, 3, 1, new CubeDeformation(0.15f))
+                        .texOffs(114, 4).addBox(-2, 3.3f, -1, 4, 3, 1, new CubeDeformation(0.15f)),
+                PartPose.offset(0, -1, -3.1f));
+        head.addOrReplaceChild("head_hood", CubeListBuilder.create()
+                        .texOffs(0, 36).addBox(-4, -8, -4, 8, 1, 8)
+                        .texOffs(32, 36).addBox(-3, -9, -3, 6, 1, 6)
+                        .texOffs(18, 45).addBox(-3, -7, 3, 6, 7, 1)
+                        .texOffs(0, 45).addBox(-4, -7, -4, 1, 7, 8)
+                        .texOffs(0, 45).mirror().addBox(3, -7, -4, 1, 7, 8),
+                PartPose.ZERO);
+        body.addOrReplaceChild("head_hood_down", CubeListBuilder.create()
+                        .texOffs(0, 36).addBox(-4, -1, 1.2f, 8, 3, 3, new CubeDeformation(0.05f))
+                        .texOffs(24, 36).addBox(-5, -1, -2.5f, 2, 2, 5, new CubeDeformation(0.1f))
+                        .texOffs(24, 36).mirror().addBox(3, -1, -2.5f, 2, 2, 5, new CubeDeformation(0.1f)),
+                PartPose.offset(0, -10, 0));
+        head.addOrReplaceChild("head_cap", CubeListBuilder.create()
+                        .texOffs(0, 47).addBox(-4.5f, -10, -3.5f, 9, 2, 8, new CubeDeformation(0.1f))
+                        .texOffs(0, 36).addBox(-5, -8, -4, 10, 2, 9, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        head.addOrReplaceChild("head_scarf", CubeListBuilder.create()
+                        .texOffs(0, 36).addBox(-4.5f, -9, -3.5f, 9, 3, 8, new CubeDeformation(0.1f))
+                        .texOffs(0, 47).addBox(-5, -6, 0, 10, 3, 5, new CubeDeformation(0.1f))
+                        .texOffs(34, 36).addBox(5, -4, 1, 1, 4, 2, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        body.addOrReplaceChild("body_coat", CubeListBuilder.create()
+                        .texOffs(0, 60).addBox(-5, 0, -0.5f, 10, 7, 4),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("body_coat_2", CubeListBuilder.create()
+                        .texOffs(28, 60).addBox(-5, 0, -3.5f, 10, 7, 4, new CubeDeformation(-0.05f)),
+                PartPose.offset(0, 0, 3));
+        body.addOrReplaceChild("body_coat_3", CubeListBuilder.create()
+                        .texOffs(0, 71).addBox(-4.5f, 0, -2.5f, 9, 5, 5),
+                PartPose.ZERO);
+        body.addOrReplaceChild("body_shawl", CubeListBuilder.create()
+                        .texOffs(0, 60).addBox(-5, 0, -0.5f, 10, 5, 4),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("body_shawl_2", CubeListBuilder.create()
+                        .texOffs(28, 60).addBox(-5, 0, -3.5f, 10, 5, 4, new CubeDeformation(-0.05f)),
+                PartPose.offset(0, 0, 3));
+        body.addOrReplaceChild("body_shawl_3", CubeListBuilder.create()
+                        .texOffs(0, 71).addBox(-4.5f, 0, -2.5f, 9, 4, 5)
+                        .texOffs(28, 71).addBox(-5, -10, -4, 10, 4, 8, new CubeDeformation(0.1f))
+                        .texOffs(44, 84).addBox(-3, -5.8f, -4, 6, 3, 1, new CubeDeformation(0.1f))
+                        .texOffs(44, 88).addBox(-3, -5.8f, 3, 6, 3, 1, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        rightArm.addOrReplaceChild("body_shawl_4", CubeListBuilder.create()
+                        .texOffs(0, 94).addBox(-2.5f, -2.3f, -3, 5, 5, 6, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        leftArm.addOrReplaceChild("body_shawl_5", CubeListBuilder.create()
+                        .texOffs(0, 94).mirror().addBox(-2.5f, -2.3f, -3, 5, 5, 6, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        body.addOrReplaceChild("body_robe", CubeListBuilder.create()
+                        .texOffs(0, 60).addBox(-5, 0, -0.5f, 10, 7, 4)
+                        .texOffs(28, 71).addBox(-5.5f, 7, -1, 11, 2, 4),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("body_robe_2", CubeListBuilder.create()
+                        .texOffs(28, 60).addBox(-5, 0, -3.5f, 10, 7, 4, new CubeDeformation(-0.05f))
+                        .texOffs(28, 77).addBox(-5.5f, 7, -3, 11, 2, 4),
+                PartPose.offset(0, 0, 3));
+        body.addOrReplaceChild("body_robe_3", CubeListBuilder.create()
+                        .texOffs(0, 71).addBox(-4.5f, 0, -2.5f, 9, 8, 5),
+                PartPose.ZERO);
+        body.addOrReplaceChild("body_jacket", CubeListBuilder.create()
+                        .texOffs(0, 84).addBox(-5, 0, -3.5f, 10, 3, 7),
+                PartPose.ZERO);
+        rightArm.addOrReplaceChild("sleeves_full", CubeListBuilder.create()
+                        .texOffs(64, 17).addBox(-2, 5, -2.5f, 4, 3, 5, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        rightArm.addOrReplaceChild("sleeves_gloves", CubeListBuilder.create()
+                        .texOffs(64, 17).addBox(-2, 5, -2.5f, 4, 3, 5, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        rightArm.addOrReplaceChild("sleeves_rolled", CubeListBuilder.create()
+                        .texOffs(64, 17).addBox(-2, 2, -2.5f, 4, 2, 5, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        rightLeg.addOrReplaceChild("legs_boots", CubeListBuilder.create()
+                        .texOffs(48, 20).addBox(-2.2f, 5, -2, 4, 2, 4, new CubeDeformation(0.2f)),
+                PartPose.ZERO);
+        leftArm.addOrReplaceChild("sleeves_full_2", CubeListBuilder.create()
+                        .texOffs(64, 17).mirror().addBox(-2, 5, -2.5f, 4, 3, 5, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        leftArm.addOrReplaceChild("sleeves_gloves_2", CubeListBuilder.create()
+                        .texOffs(64, 17).mirror().addBox(-2, 5, -2.5f, 4, 3, 5, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        leftArm.addOrReplaceChild("sleeves_rolled_2", CubeListBuilder.create()
+                        .texOffs(64, 17).mirror().addBox(-2, 2, -2.5f, 4, 2, 5, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        leftLeg.addOrReplaceChild("legs_boots_2", CubeListBuilder.create()
+                        .texOffs(48, 20).mirror().addBox(-1.8f, 5, -2, 4, 2, 4, new CubeDeformation(0.2f)),
+                PartPose.ZERO);
+        rightArm.addOrReplaceChild("extra_lantern", CubeListBuilder.create()
+                        .texOffs(112, 16).addBox(-0.5f, 0, -0.5f, 1, 2, 1)
+                        .texOffs(116, 8).addBox(-1.5f, 2, -1.5f, 3, 1, 3)
+                        .texOffs(112, 19).addBox(-2, 3, -2, 4, 4, 4)
+                        .texOffs(92, 22).addBox(-2.5f, 7, -2.5f, 5, 1, 5),
+                PartPose.offset(0, 9, 0));
+        body.addOrReplaceChild("extra_pouch", CubeListBuilder.create()
+                        .texOffs(84, 16).addBox(-1.5f, 0, -2, 3, 4, 2),
+                PartPose.offset(2.5f, 0, -3.5f));
+        body.addOrReplaceChild("extra_flask", CubeListBuilder.create()
+                        .texOffs(94, 16).addBox(-1.5f, 0, -2, 3, 4, 2),
+                PartPose.offset(2.5f, 0, -3.5f));
+        body.addOrReplaceChild("extra_ink", CubeListBuilder.create()
+                        .texOffs(104, 16).addBox(-1, 0, -1.8f, 2, 3, 2),
+                PartPose.offset(-3, 0, -3.5f));
+        body.addOrReplaceChild("extra_apron_cloth", CubeListBuilder.create()
+                        .texOffs(0, 27).addBox(-4, 0, -1.1f, 8, 6, 1),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("extra_apron_waxed", CubeListBuilder.create()
+                        .texOffs(0, 27).addBox(-4, 0, -1.1f, 8, 7, 1),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("extra_apron_waxed_2", CubeListBuilder.create()
+                        .texOffs(30, 22).addBox(-3, -8, -3.3f, 6, 8, 1),
+                PartPose.ZERO);
+        body.addOrReplaceChild("extra_apron_leather", CubeListBuilder.create()
+                        .texOffs(0, 27).addBox(-4, 0, -1.1f, 8, 5, 1),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("extra_apron_leather_2", CubeListBuilder.create()
+                        .texOffs(30, 22).addBox(-3, -8, -3.3f, 6, 8, 1),
+                PartPose.ZERO);
+        return LayerDefinition.create(mesh, 128, 128);
+    }
+
+    @Override
+    public ModelPart root() {
+        return root;
+    }
+
+    @Override
+    public void setupAnim(KingdomFolk entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+        root.getAllParts().forEach(ModelPart::resetPose);
+        boolean lying = entity.isLyingDown();
+        boolean robe = "robe".equals(look.worn().get("body"));
+        boolean lantern = look.extras().contains("lantern");
+        for (Option option : options) {
+            option.part().visible = look.wears(option.name()) && !(lying && option.name().equals("extra_lantern"));
+        }
+        rightArm.zRot = 0.08f;
+        leftArm.zRot = -0.08f;
+
+        if (lying) {
+            root.z = -6;
+            rightArm.zRot = 0.05f;
+            leftArm.xRot = -0.35f;
+            leftArm.yRot = 0.55f;
+            leftArm.zRot = -0.05f;
+            hairLong2.z -= 0.5f;
+            hairTied2.z -= 1.4f;
+            return;
+        }
+
+        float gait = Math.min(limbSwingAmount * 0.9f, robe ? 0.28f : 0.5f);
+        float stride = Mth.cos(limbSwing) * gait;
+        float flare = Math.abs(stride) * 1.15f;
+        float breath = Mth.sin(ageInTicks * 0.07f);
+        rightLeg.xRot = stride;
+        leftLeg.xRot = -stride;
+
+        bodyCoat.xRot = -flare;
+        bodyShawl.xRot = -flare;
+        bodyRobe.xRot = -flare;
+        bodyCoat2.xRot = flare;
+        bodyShawl2.xRot = flare;
+        bodyRobe2.xRot = flare;
+        extraApronCloth.xRot = -flare;
+        extraApronWaxed.xRot = -flare;
+        extraApronLeather.xRot = -flare;
+        extraPouch.xRot = -flare;
+        extraFlask.xRot = -flare;
+        extraInk.xRot = -flare;
+
+        body.xRot = 0.1f * gait;
+        body.yRot = Mth.cos(limbSwing) * 0.1f * gait;
+        head.yRot = Mth.clamp(netHeadYaw * Mth.DEG_TO_RAD, -0.87f, 0.87f) - body.yRot;
+        head.xRot = headPitch * Mth.DEG_TO_RAD - body.xRot;
+        rightArm.xRot = -stride * 0.7f + breath * 0.02f;
+        leftArm.xRot = stride * 0.7f - breath * 0.02f;
+
+        if (lantern) {
+            rightArm.xRot = -1.3f + breath * 0.02f;
+            rightArm.yRot = -0.25f;
+            rightArm.zRot = 0;
+            extraLantern.xRot = -rightArm.xRot - body.xRot + Mth.sin(limbSwing * 2) * 0.16f * gait;
+        }
+
+        if (entity.isTalking()) {
+            leftArm.xRot = -0.95f + Mth.sin(ageInTicks * 0.22f) * 0.18f;
+            leftArm.yRot = 0.1f + Mth.sin(ageInTicks * 0.11f) * 0.15f;
+            leftArm.zRot = -0.12f;
+            head.xRot += Mth.sin(ageInTicks * 0.3f) * 0.06f;
+        }
+
+        float turn = Math.abs(head.yRot);
+        beardLong.xRot = -Math.max(head.xRot, 0) - turn * 0.35f;
+        float hang = -head.xRot + Math.abs(head.xRot) * 0.6f + turn * 0.5f;
+        hairLong2.xRot = hang + flare * 0.2f;
+        hairTied2.xRot = hang + flare * 0.4f;
+    }
+}

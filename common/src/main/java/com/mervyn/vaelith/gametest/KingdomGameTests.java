@@ -261,13 +261,14 @@ public class KingdomGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos min = helper.absolutePos(new BlockPos(3, 1, 3));
         ResourceLocation biome = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom");
-        KingdomCavernPiece piece = new KingdomCavernPiece(min.getX(), min.getY(), min.getZ(), new KingdomCavern(4, 4, 12, 8, 1),
+        BlockPos corner = new BlockPos(min.getX() & ~15, min.getY(), min.getZ() & ~15);
+        KingdomCavernPiece piece = new KingdomCavernPiece(corner.getX(), corner.getY(), corner.getZ(), new KingdomCavern(4, 4, 12, 8, 1),
                 new int[0], new int[0], NO_PALETTE, biome);
         paintReloaded(helper, piece, new BoundingBox(min), min);
-        int away = (min.getX() & 15) < 8 ? 8 : -8;
-        helper.assertTrue(biomeAt(level, min.above(2)).is(biome), "inside the footprint is " + biomeAt(level, min.above(2)));
-        helper.assertFalse(biomeAt(level, min.offset(away, 2, 0)).is(biome), "stamped outside the footprint");
-        helper.assertFalse(biomeAt(level, min.above(32)).is(biome), "stamped above the cavern");
+        helper.assertTrue(biomeAt(level, corner.above(2)).is(biome), "inside the footprint is " + biomeAt(level, corner.above(2)));
+        helper.assertTrue(biomeAt(level, corner.offset(8, 2, 0)).is(biome), "the edge of the dome is " + biomeAt(level, corner.offset(8, 2, 0)));
+        helper.assertFalse(biomeAt(level, corner.offset(15, 2, 15)).is(biome), "stamped outside the footprint");
+        helper.assertFalse(biomeAt(level, corner.above(32)).is(biome), "stamped above the cavern");
         helper.succeed();
     }
 

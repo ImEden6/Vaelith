@@ -1,0 +1,132 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "textures": {
+    "foot": "vaelith:block/bedroll_foot",
+    "head": "vaelith:block/bedroll_head",
+    "edge": "vaelith:block/bedroll_edge",
+    "roll": "vaelith:block/bedroll_roll",
+    "particle": "vaelith:block/bedroll_foot"
+  },
+  "elements": [
+    {
+      "from": [2, 0, -13],
+      "to": [14, 2, 0],
+      "faces": {
+        "up": {
+          "texture": "#foot",
+          "uv": [0, 0, 12, 13]
+        },
+        "north": {
+          "texture": "#edge",
+          "uv": [0, 2, 12, 4]
+        },
+        "west": {
+          "texture": "#edge",
+          "uv": [0, 0, 13, 2]
+        },
+        "east": {
+          "texture": "#edge",
+          "uv": [0, 0, 13, 2]
+        }
+      }
+    },
+    {
+      "from": [2, 0, 0],
+      "to": [14, 2, 8],
+      "faces": {
+        "up": {
+          "texture": "#head",
+          "uv": [0, 8, 12, 16]
+        },
+        "south": {
+          "texture": "#edge",
+          "uv": [0, 6, 12, 8]
+        },
+        "west": {
+          "texture": "#edge",
+          "uv": [0, 4, 8, 6]
+        },
+        "east": {
+          "texture": "#edge",
+          "uv": [0, 4, 8, 6]
+        }
+      }
+    },
+    {
+      "from": [3, 0, 8],
+      "to": [13, 1, 16],
+      "faces": {
+        "up": {
+          "texture": "#head",
+          "uv": [0, 0, 10, 8]
+        },
+        "south": {
+          "texture": "#edge",
+          "uv": [0, 9, 10, 10]
+        },
+        "west": {
+          "texture": "#edge",
+          "uv": [0, 8, 8, 9]
+        },
+        "east": {
+          "texture": "#edge",
+          "uv": [0, 8, 8, 9]
+        }
+      }
+    },
+    {
+      "from": [3, 1, 10],
+      "to": [13, 3, 15],
+      "faces": {
+        "up": {
+          "texture": "#roll",
+          "uv": [0, 0, 10, 5]
+        },
+        "north": {
+          "texture": "#roll",
+          "uv": [0, 8, 10, 10]
+        },
+        "south": {
+          "texture": "#roll",
+          "uv": [0, 10, 10, 12]
+        },
+        "west": {
+          "texture": "#roll",
+          "uv": [11, 0, 16, 2]
+        },
+        "east": {
+          "texture": "#roll",
+          "uv": [11, 2, 16, 4]
+        }
+      }
+    },
+    {
+      "from": [3, 3, 11],
+      "to": [13, 4, 14],
+      "faces": {
+        "up": {
+          "texture": "#roll",
+          "uv": [0, 5, 10, 8]
+        },
+        "north": {
+          "texture": "#roll",
+          "uv": [0, 12, 10, 13]
+        },
+        "south": {
+          "texture": "#roll",
+          "uv": [0, 13, 10, 14]
+        },
+        "west": {
+          "texture": "#roll",
+          "uv": [11, 4, 14, 5]
+        },
+        "east": {
+          "texture": "#roll",
+          "uv": [11, 5, 14, 6]
+        }
+      }
+    }
+  ]
+}

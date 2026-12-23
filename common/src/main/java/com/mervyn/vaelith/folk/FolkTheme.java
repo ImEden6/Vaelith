@@ -11,19 +11,58 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
-public record FolkTheme(Map<ResourceLocation, Site> sites) {
+public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, Map<ResourceLocation, Site> sites) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.intRange(0, 64).fieldOf("households").forGetter(FolkTheme::households),
+            Codec.intRange(1, 1000).fieldOf("away_days").forGetter(FolkTheme::awayDays),
+            ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("house_names").forGetter(FolkTheme::houseNames),
+            ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("given_names").forGetter(FolkTheme::givenNames),
+            ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(FolkTheme::jobs),
             Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites)
     ).apply(i, FolkTheme::new));
+
+    public enum Where implements StringRepresentable {
+        HOME, WORK, PLAZA;
+
+        public static final Codec<Where> CODEC = StringRepresentable.fromEnum(Where::values);
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record Slot(int at, Where where) {
+        public static final Codec<Slot> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(0, 23999).fieldOf("at").forGetter(Slot::at),
+                Where.CODEC.fieldOf("where").forGetter(Slot::where)
+        ).apply(i, Slot::new));
+    }
+
+    public record Job(String id, int count, boolean perQuarter, List<Slot> schedule) {
+        public static final Codec<Job> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("id").forGetter(Job::id),
+                Codec.INT.optionalFieldOf("count", 0).forGetter(Job::count),
+                Codec.BOOL.optionalFieldOf("per_quarter", false).forGetter(Job::perQuarter),
+                ExtraCodecs.nonEmptyList(Slot.CODEC.listOf()).fieldOf("schedule").forGetter(Job::schedule)
+        ).apply(i, Job::new));
+    }
+
+    public Job job(String id) {
+        return jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(jobs.getLast());
+    }
 
     public record Spot(BlockPos pos, Direction facing) {
         public static final Codec<Spot> CODEC = RecordCodecBuilder.create(i -> i.group(

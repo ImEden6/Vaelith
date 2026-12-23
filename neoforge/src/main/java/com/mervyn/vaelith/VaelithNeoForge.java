@@ -13,6 +13,7 @@ import com.mervyn.vaelith.gametest.KingdomGameTests;
 import com.mervyn.vaelith.gametest.RevivalGameTests;
 import com.mervyn.vaelith.gametest.AltarGameTests;
 import com.mervyn.vaelith.gametest.FolkGameTests;
+import com.mervyn.vaelith.gametest.FolkLifeGameTests;
 import com.mervyn.vaelith.platform.NeoForgeRegistryHelper;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -45,6 +46,7 @@ public class VaelithNeoForge {
             e.register(RevivalGameTests.class);
             e.register(AltarGameTests.class);
             e.register(FolkGameTests.class);
+            e.register(FolkLifeGameTests.class);
         });
         eventBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes().build());

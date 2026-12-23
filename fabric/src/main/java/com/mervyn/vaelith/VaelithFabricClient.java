@@ -3,12 +3,13 @@ package com.mervyn.vaelith;
 import com.mervyn.vaelith.client.BronzeSentinelModel;
 import com.mervyn.vaelith.client.BronzeSentinelRenderer;
 import com.mervyn.vaelith.client.EmberParticle;
+import com.mervyn.vaelith.client.KingdomFolkModel;
+import com.mervyn.vaelith.client.KingdomFolkRenderer;
 import com.mervyn.vaelith.client.MoteParticle;
 import com.mervyn.vaelith.client.OathAltarRenderer;
 import com.mervyn.vaelith.registry.VaelithBlockEntities;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
-import net.minecraft.client.renderer.entity.NoopRenderer;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
@@ -25,8 +26,9 @@ public class VaelithFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EntityModelLayerRegistry.registerModelLayer(BronzeSentinelModel.LAYER, BronzeSentinelModel::createLayer);
+        EntityModelLayerRegistry.registerModelLayer(KingdomFolkModel.LAYER, KingdomFolkModel::createLayer);
         EntityRendererRegistry.register(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinelRenderer::new);
-        EntityRendererRegistry.register(VaelithEntities.KINGDOM_FOLK.get(), NoopRenderer::new);
+        EntityRendererRegistry.register(VaelithEntities.KINGDOM_FOLK.get(), KingdomFolkRenderer::new);
         BlockEntityRenderers.register(VaelithBlockEntities.OATH_ALTAR.get(), OathAltarRenderer::new);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.EMBER.get(), EmberParticle::provider);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.MOTE.get(), MoteParticle::provider);
@@ -44,7 +46,7 @@ public class VaelithFabricClient implements ClientModInitializer {
         for (var block : List.of(
                 VaelithBlocks.DOMINION_BANNER, VaelithBlocks.CELESTIAL_BANNER, VaelithBlocks.PLACEHOLDER_BANNER,
                 VaelithBlocks.ANCIENT_METAL_BRAZIER, VaelithBlocks.PALE_STONE_BRAZIER, VaelithBlocks.PLACEHOLDER_BRAZIER,
-                VaelithBlocks.SEAL_GRATE, VaelithBlocks.PLACEHOLDER_SEAL_GRATE, VaelithBlocks.WARD_FLAME)) {
+                VaelithBlocks.SEAL_GRATE, VaelithBlocks.BEDROLL, VaelithBlocks.PLACEHOLDER_SEAL_GRATE, VaelithBlocks.WARD_FLAME)) {
             BlockRenderLayerMap.INSTANCE.putBlock(block.get(), RenderType.cutout());
         }
     }

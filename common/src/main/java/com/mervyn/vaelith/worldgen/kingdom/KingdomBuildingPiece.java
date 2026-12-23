@@ -69,7 +69,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
 
     // rotation pivots on the template origin, so the rotated box can start at negative x/z;
     // shift the origin until the rotated box's min corner sits on the lot's min corner
-    static BlockPos anchor(StructureTemplateManager templates, ResourceLocation template, Rotation rotation, int minX, int y, int minZ) {
+    public static BlockPos anchor(StructureTemplateManager templates, ResourceLocation template, Rotation rotation, int minX, int y, int minZ) {
         BoundingBox at0 = templates.getOrCreate(template)
                 .getBoundingBox(new StructurePlaceSettings().setRotation(rotation), BlockPos.ZERO);
         return new BlockPos(minX - at0.minX(), y, minZ - at0.minZ());
