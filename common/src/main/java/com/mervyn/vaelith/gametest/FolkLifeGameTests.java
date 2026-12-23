@@ -100,6 +100,7 @@ public class FolkLifeGameTests {
         add(tests, "the_city_gets_rebuilt", 2400, true, FolkLifeGameTests::rebuild);
         add(tests, "works_wait_for_the_stonecutter", 2400, true, FolkLifeGameTests::noStonecutter);
         add(tests, "extra_works_come_after_the_quarter", 400, true, FolkLifeGameTests::extraWorks);
+        add(tests, "works_skip_unloaded_buildings", 2400, true, FolkLifeGameTests::unloadedBuildings);
         return tests;
     }
 
@@ -733,6 +734,32 @@ public class FolkLifeGameTests {
         helper.succeed();
     }
 
+    private static void unloadedBuildings(GameTestHelper helper, Village village) {
+        Works works = village.restore().works();
+        KingdomRecord record = village.record;
+        BlockPos houses = village.corner.offset(8, 0, 8);
+        works.handInFree(7);
+        village.forceHouses(false);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertFalse(village.level.hasChunkAt(houses), "the houses are still loaded"))
+                .thenExecute(() -> {
+                    for (int i = 0; i < 2000; i++) {
+                        works.mend(village.level);
+                    }
+                    helper.assertTrue(record.quarter("scholars#1").revivalStage() == KingdomRevivalData.REBUILT, "the scholars waited for the houses");
+                    helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.POPULATED && !village.level.hasChunkAt(houses), "mended houses that aren't loaded");
+                    village.forceHouses(true);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(village.level.hasChunkAt(houses), "the houses don't load"))
+                .thenExecute(() -> {
+                    for (int i = 0; i < 2000; i++) {
+                        works.mend(village.level);
+                    }
+                    helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "forgot the houses");
+                })
+                .thenSucceed();
+    }
+
     private static final class Village {
 
         private final GameTestHelper helper;
@@ -777,6 +804,15 @@ public class FolkLifeGameTests {
             level.getChunk(start.x, start.z).setStartForStructure(structure, kingdom);
             this.record = KingdomRevival.registerFromStructureStart(level, kingdom);
             this.pieces = pieces;
+        }
+
+        private void forceHouses(boolean forced) {
+            ChunkPos start = new ChunkPos(corner);
+            for (int x = -2; x <= 4; x++) {
+                for (int z = -2; z <= 3; z++) {
+                    level.setChunkForced(start.x + x, start.z + z, forced);
+                }
+            }
         }
 
         private KingdomBuildingPiece building(String template, int x, int z, Rotation rotation, String district) {

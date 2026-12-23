@@ -399,8 +399,8 @@
         ]
       ],
       "vaelith:outpost/tier1_subterranean_outpost": [
-        [{ "pos": [11, 7, 15], "block": { "Name": "vaelith:ancient_metal_lamp" } }],
-        [{ "pos": [17, 7, 15], "block": { "Name": "vaelith:ancient_metal_lamp" } }],
+        [{ "pos": [12, 5, 15], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
+        [{ "pos": [16, 5, 15], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
         [
           { "pos": [5, 12, 11], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
           { "pos": [5, 11, 11], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
@@ -418,8 +418,8 @@
         ]
       ],
       "vaelith:vault/tier1_sealed_vault": [
-        [{ "pos": [4, 5, 15], "block": { "Name": "vaelith:ancient_metal_lamp" } }],
-        [{ "pos": [14, 5, 15], "block": { "Name": "vaelith:ancient_metal_lamp" } }],
+        [{ "pos": [5, 8, 17], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [13, 8, 17], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
         [{ "pos": [3, 10, 13], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
         [{ "pos": [15, 10, 13], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
         [
