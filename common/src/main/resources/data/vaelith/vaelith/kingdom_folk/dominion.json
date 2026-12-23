@@ -57,6 +57,7 @@
       "stonecutter": "vaelith:kingdom/stall_stonecutter"
     }
   },
+  "bedroll": "vaelith:bedroll",
   "sites": {
     "vaelith:kingdom/dwelling_row": {
       "door": [6, 1, 13],

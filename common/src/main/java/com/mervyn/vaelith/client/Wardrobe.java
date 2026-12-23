@@ -36,7 +36,7 @@ public record Wardrobe(List<String> skin, List<String> hair, List<String> trim, 
             int split = part.indexOf('_');
             String slot = part.substring(0, split);
             String option = part.substring(split + 1);
-            if (slot.equals("hair") && "hood".equals(worn.get("head"))) {
+            if (slot.equals("hair") && ("hood".equals(worn.get("head")) || "veil".equals(worn.get("head")))) {
                 return false;
             }
             return slot.equals("extra") ? extras.contains(option) : option.equals(worn.get(slot));

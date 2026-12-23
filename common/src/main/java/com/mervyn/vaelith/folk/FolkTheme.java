@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, Optional<Market> market, Map<ResourceLocation, Site> sites) {
+public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(0, 64).fieldOf("households").forGetter(FolkTheme::households),
@@ -31,6 +31,7 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("house_names").forGetter(FolkTheme::houseNames),
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("given_names").forGetter(FolkTheme::givenNames),
             ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(FolkTheme::jobs),
+            ResourceLocation.CODEC.fieldOf("bedroll").forGetter(FolkTheme::bedroll),
             Market.CODEC.optionalFieldOf("market").forGetter(FolkTheme::market),
             Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites)
     ).apply(i, FolkTheme::new));

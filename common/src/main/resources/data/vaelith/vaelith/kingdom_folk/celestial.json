@@ -14,10 +14,16 @@
       "schedule": [{ "at": 1500, "where": "home" }, { "at": 12500, "where": "work" }, { "at": 22000, "where": "plaza" }]
     },
     {
+      "id": "glassblower",
+      "count": 1,
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
       "id": "watcher",
       "schedule": [{ "at": 1500, "where": "home" }, { "at": 12500, "where": "work" }, { "at": 22000, "where": "plaza" }]
     }
   ],
+  "bedroll": "vaelith:pale_bedroll",
   "sites": {
     "vaelith:kingdom/dwelling_row": {
       "door": [6, 1, 13],
@@ -31,7 +37,8 @@
       "door": [17, 1, 32],
       "homes": [{ "pos": [10, 1, 8], "facing": "east" }],
       "work": {
-        "astronomer": [{ "pos": [17, 1, 13], "facing": "north" }, { "pos": [17, 1, 8], "facing": "north" }]
+        "astronomer": [{ "pos": [17, 1, 13], "facing": "north" }, { "pos": [17, 1, 8], "facing": "north" }],
+        "glassblower": [{ "pos": [10, 1, 15], "facing": "east" }]
       },
       "visit": [{ "pos": [13, 1, 19], "facing": "north" }, { "pos": [21, 1, 15], "facing": "west" }]
     },

@@ -1,0 +1,44 @@
+{
+  "skin": ["ivory", "rose", "dove"],
+  "hair": ["frost", "midnight", "heather"],
+  "trim": ["anvil", "ferry", "gate", "harrow", "kestrel", "lantern", "plough", "weir"],
+  "options": {
+    "face": { "plain": 3, "browed": 2, "narrow": 2, "lined": 2 },
+    "beard": { "none": 9, "stubble": 2, "moustache": 1, "short": 3, "long": 1 },
+    "hair": { "bald": 1, "cropped": 2, "long": 4, "tied": 3, "curly": 2 },
+    "legs": { "boots": 2, "wraps": 3 },
+    "body": { "mantle": 1 },
+    "sleeves": { "full": 3, "wrapped": 2, "gloves": 2 },
+    "head": { "veil": 4, "circlet": 4, "hood_down": 2, "none": 1 },
+    "wear": { "none": 1 }
+  },
+  "jobs": {
+    "astronomer": {
+      "cloth": ["dusk"],
+      "options": { "hair": { "long": 2, "tied": 1 }, "head": { "circlet": 1 }, "sleeves": { "full": 1 } },
+      "extras": ["star_chart"]
+    },
+    "glassblower": {
+      "cloth": ["mist"],
+      "options": {
+        "hair": { "cropped": 2, "tied": 2, "curly": 1 },
+        "body": { "jacket": 1 },
+        "head": { "circlet": 2, "none": 1 },
+        "sleeves": { "gloves": 1 },
+        "wear": { "none": 1, "mended": 1 }
+      },
+      "extras": ["glass_case"]
+    },
+    "mason": {
+      "cloth": ["chalk"],
+      "options": { "head": { "veil": 1, "hood_down": 1 }, "legs": { "wraps": 1 }, "sleeves": { "gloves": 1 } },
+      "extras": ["apron_leather"]
+    },
+    "gardener": {
+      "cloth": ["lichen"],
+      "options": { "head": { "veil": 1, "circlet": 1 }, "sleeves": { "wrapped": 1 } },
+      "extras": ["apron_cloth"]
+    },
+    "watcher": { "cloth": ["chalk", "dusk", "mist", "lichen"] }
+  }
+}

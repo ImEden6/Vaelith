@@ -145,7 +145,9 @@ class FolkTest {
             int homes = (int) town.places().stream().filter(p -> p.homes().size() == 2).count();
             assertTrue(homes > 0, ctx + " has no homes");
             assertEquals(Math.min(8, homes) * 2 + 1, folk.size(), ctx);
-            assertEquals(1, folk.stream().filter(r -> r.job().equals("astronomer")).count(), ctx);
+            for (String job : List.of("astronomer", "glassblower")) {
+                assertEquals(1, folk.stream().filter(r -> r.job().equals(job)).count(), ctx + " " + job);
+            }
             assertEquals(folk.size(), folk.stream().map(Resident::name).distinct().count(), ctx + " two people share a name");
             assertEquals(folk.size(), folk.stream().map(Resident::home).distinct().count(), ctx + " two people share a bed");
         });

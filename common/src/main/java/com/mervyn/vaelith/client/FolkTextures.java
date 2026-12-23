@@ -25,23 +25,26 @@ public final class FolkTextures {
     private static final Map<Integer, ResourceLocation> UPLOADED = new HashMap<>();
 
     private final ResourceManager resources;
-    private final Wardrobe wardrobe;
+    private final Map<String, Wardrobe> wardrobes = new HashMap<>();
     private final Map<String, int[]> images = new HashMap<>();
     private final Map<Integer, Look> looks = new HashMap<>();
 
     public FolkTextures(ResourceManager resources) {
         this.resources = resources;
-        try (Reader reader = resources.openAsReader(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk/dominion.json"))) {
-            this.wardrobe = Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
-        } catch (IOException e) {
-            throw new IllegalStateException("kingdom folk have nothing to wear", e);
-        }
+        resources.listResources("kingdom_folk", id -> id.getNamespace().equals(Constants.MOD_ID) && id.getPath().endsWith(".json")).forEach((id, file) -> {
+            try (Reader reader = file.openAsReader()) {
+                Wardrobe wardrobe = Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
+                wardrobe.jobs().keySet().forEach(job -> wardrobes.put(job, wardrobe));
+            } catch (IOException e) {
+                throw new IllegalStateException("kingdom folk have nothing to wear", e);
+            }
+        });
         UPLOADED.values().forEach(Minecraft.getInstance().getTextureManager()::release);
         UPLOADED.clear();
     }
 
     public Look look(String job, int house, int seed) {
-        return looks.computeIfAbsent(key(job, house, seed), k -> wardrobe.pick(job, house, seed));
+        return looks.computeIfAbsent(key(job, house, seed), k -> wardrobes.getOrDefault(job, wardrobes.get("householder")).pick(job, house, seed));
     }
 
     public ResourceLocation texture(String job, int house, int seed) {

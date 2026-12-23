@@ -63,7 +63,6 @@ import static com.mervyn.vaelith.gametest.GameTestKit.listener;
 
 public class FolkLifeGameTests {
 
-    private static final String PALETTE = Constants.MOD_ID + ":palette/dominion";
     private static final int NOON = 6000;
     private static final int NIGHT = 20000;
     private static final int[] TRADERS = {0, 2, 3};
@@ -83,6 +82,7 @@ public class FolkLifeGameTests {
         add(tests, "traders_trade_in_the_street", 3000, FolkLifeGameTests::tradeInTheStreet);
         add(tests, "scholars_move_in", 2400, true, FolkLifeGameTests::scholarsMoveIn);
         add(tests, "archivist_sells_the_chart", 2400, true, FolkLifeGameTests::sellTheChart);
+        add(tests, "pale_folk_keep_their_own_hours", 4000, "celestial", false, FolkLifeGameTests::paleHours);
         return tests;
     }
 
@@ -91,8 +91,12 @@ public class FolkLifeGameTests {
     }
 
     private static void add(List<TestFunction> tests, String name, int ticks, boolean scholars, BiConsumer<GameTestHelper, Village> body) {
+        add(tests, name, ticks, "dominion", scholars, body);
+    }
+
+    private static void add(List<TestFunction> tests, String name, int ticks, String city, boolean scholars, BiConsumer<GameTestHelper, Village> body) {
         int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, scholars))));
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, scholars))));
     }
 
     private static void settleOnce(GameTestHelper helper, Village village) {
@@ -463,18 +467,56 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void paleHours(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        List<Resident> folk = village.record.folk();
+        helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("glassblower", "watcher", "watcher", "watcher", "astronomer")),
+                "jobs are " + folk.stream().map(Resident::job).toList());
+        KingdomRecord older = KingdomRecord.load(village.record.save());
+        older.folk().removeLast();
+        older.folk().getFirst().takeJob("watcher");
+        FolkLife.open(village.level, older);
+        helper.assertTrue(older.folk().stream().map(r -> r.fullName() + r.job()).toList().equals(folk.stream().map(r -> r.fullName() + r.job()).toList()), "an older save got other folk");
+        village.bringPlayer();
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(life.body(0) != null && life.body(0).blockPosition().closerThan(life.town().work("glassblower").getFirst().spot(), 2), "nobody at the furnace");
+                    for (int who = 1; who < 5; who++) {
+                        helper.assertTrue(life.body(who) != null && life.body(who).isLyingDown(), folk.get(who).job() + " is up at noon");
+                    }
+                })
+                .thenExecute(() -> {
+                    for (Resident resident : folk) {
+                        helper.assertTrue(village.level.getBlockState(resident.home().spot()).is(VaelithBlocks.PALE_BEDROLL.get()), "wrong bed for " + resident.fullName());
+                    }
+                    village.level.setDayTime(15000);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(life.body(0).isLyingDown(), "the glassblower is still up");
+                    helper.assertTrue(village.palace.isInside(life.body(4).blockPosition()) && !life.body(4).isWalking() && !life.body(4).isLyingDown(), "the astronomer isn't at work");
+                    for (int who = 1; who < 4; who++) {
+                        helper.assertTrue(!life.body(who).isLyingDown() && !life.body(who).isWalking(), "a watcher is still in bed");
+                    }
+                })
+                .thenExecute(village::sendPlayerAway)
+                .thenSucceed();
+    }
+
     private static final class Village {
 
         private final GameTestHelper helper;
         private final ServerLevel level;
         private final BlockPos corner;
+        private final String palette;
         private final BoundingBox palace;
         private final KingdomRecord record;
         private ServerPlayer player;
 
-        private Village(GameTestHelper helper, int index, boolean scholars) {
+        private Village(GameTestHelper helper, int index, String city, boolean scholars) {
             this.helper = helper;
             this.level = helper.getLevel();
+            this.palette = Constants.MOD_ID + ":palette/" + city;
             this.corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(2048 + index * 1024, 0, 0);
             ChunkPos start = new ChunkPos(corner);
             for (int x = -2; x <= 4; x++) {
@@ -483,12 +525,12 @@ public class FolkLifeGameTests {
                 }
             }
             BoundingBox square = new BoundingBox(corner.getX() - 14, corner.getY(), corner.getZ() + 16, corner.getX() + 48, corner.getY() + 5, corner.getZ() + 78);
-            KingdomBuildingPiece landmark = building("kingdom/palace", 0, 25, Rotation.CLOCKWISE_180, "landmark");
+            KingdomBuildingPiece landmark = building(city.equals("dominion") ? "kingdom/palace" : "kingdom/landmark_citadel", 0, 25, Rotation.CLOCKWISE_180, "landmark");
             this.palace = landmark.getBoundingBox();
             List<StructurePiece> pieces = new ArrayList<>(List.of(
                     new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 47, new KingdomCavern(100, 90, 60, 10, 1),
-                            new int[0], new int[0], PALETTE, id("dominion_kingdom")),
-                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], PALETTE, RoadSet.DEFAULT, new int[0]),
+                            new int[0], new int[0], palette, id(city + "_kingdom")),
+                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], palette, RoadSet.DEFAULT, new int[0]),
                     landmark,
                     building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
                     building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0")));
@@ -499,7 +541,7 @@ public class FolkLifeGameTests {
             for (StructurePiece piece : pieces.subList(1, pieces.size())) {
                 piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
             }
-            var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id("dominion_kingdom")));
+            var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(city + "_kingdom")));
             StructureStart kingdom = new StructureStart(structure, start, 0, new PiecesContainer(pieces));
             level.getChunk(start.x, start.z).setStartForStructure(structure, kingdom);
             this.record = KingdomRevival.registerFromStructureStart(level, kingdom);
@@ -507,7 +549,7 @@ public class FolkLifeGameTests {
 
         private KingdomBuildingPiece building(String template, int x, int z, Rotation rotation, String district) {
             BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), id(template), rotation, corner.getX() + x, corner.getY(), corner.getZ() + z);
-            return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template), pos, rotation, PALETTE, district);
+            return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template), pos, rotation, palette, district);
         }
 
         private FolkLife restore() {

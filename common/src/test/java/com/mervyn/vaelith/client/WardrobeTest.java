@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.client;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.client.Wardrobe.Look;
 import com.mojang.serialization.JsonOps;
@@ -9,7 +10,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,19 +22,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WardrobeTest {
 
     private static final String ASSETS = "/assets/vaelith/";
-    private static final Wardrobe WARDROBE = Wardrobe.CODEC.parse(JsonOps.INSTANCE,
-            JsonParser.parseReader(new InputStreamReader(open("kingdom_folk/dominion.json"), StandardCharsets.UTF_8))).getOrThrow();
+    private static final Wardrobe WARDROBE = wardrobe("dominion");
+    private static final Wardrobe PALE = wardrobe("celestial");
 
     @Test
     void everyPieceSomeoneCanWearHasAPicture() throws IOException {
         Set<String> files = new HashSet<>(Set.of("palette/key"));
-        WARDROBE.skin().forEach(name -> files.add("palette/skin/" + name));
-        WARDROBE.hair().forEach(name -> files.add("palette/hair/" + name));
-        WARDROBE.trim().forEach(name -> files.add("palette/trim/" + name));
-        for (String job : WARDROBE.jobs().keySet()) {
-            WARDROBE.jobs().get(job).cloth().forEach(name -> files.add("palette/cloth/" + name));
-            for (int seed = 0; seed < 2000; seed++) {
-                files.addAll(WARDROBE.pick(job, 0, seed).layers());
+        for (Wardrobe wardrobe : List.of(WARDROBE, PALE)) {
+            wardrobe.skin().forEach(name -> files.add("palette/skin/" + name));
+            wardrobe.hair().forEach(name -> files.add("palette/hair/" + name));
+            wardrobe.trim().forEach(name -> files.add("palette/trim/" + name));
+            for (String job : wardrobe.jobs().keySet()) {
+                wardrobe.jobs().get(job).cloth().forEach(name -> files.add("palette/cloth/" + name));
+                for (int seed = 0; seed < 2000; seed++) {
+                    files.addAll(wardrobe.pick(job, 0, seed).layers());
+                }
             }
         }
         for (String file : files) {
@@ -62,6 +67,23 @@ class WardrobeTest {
             assertEquals("robe".equals(look.worn().get("body")), "hem".equals(look.worn().get("legs")));
         }
         assertTrue(looks.size() > 990, "only " + looks.size() + " different people in 1000");
+    }
+
+    @Test
+    void everyJobHasItsOwnCitysClothes() {
+        assertTrue(Collections.disjoint(WARDROBE.jobs().keySet(), PALE.jobs().keySet()), "two cities dress the same job");
+        for (String city : List.of("dominion", "celestial")) {
+            for (JsonElement job : JsonParser.parseReader(new InputStreamReader(WardrobeTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/" + city + ".json"),
+                    StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("jobs")) {
+                String id = job.getAsJsonObject().get("id").getAsString();
+                assertTrue(wardrobe(city).jobs().containsKey(id), city + " has no clothes for the " + id);
+            }
+        }
+        assertEquals(8, PALE.trim().size());
+    }
+
+    private static Wardrobe wardrobe(String city) {
+        return Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(new InputStreamReader(open("kingdom_folk/" + city + ".json"), StandardCharsets.UTF_8))).getOrThrow();
     }
 
     private static InputStream open(String file) {

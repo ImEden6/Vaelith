@@ -46,7 +46,7 @@ public class VaelithFabricClient implements ClientModInitializer {
         for (var block : List.of(
                 VaelithBlocks.DOMINION_BANNER, VaelithBlocks.CELESTIAL_BANNER, VaelithBlocks.PLACEHOLDER_BANNER,
                 VaelithBlocks.ANCIENT_METAL_BRAZIER, VaelithBlocks.PALE_STONE_BRAZIER, VaelithBlocks.PLACEHOLDER_BRAZIER,
-                VaelithBlocks.SEAL_GRATE, VaelithBlocks.BEDROLL, VaelithBlocks.PLACEHOLDER_SEAL_GRATE, VaelithBlocks.WARD_FLAME)) {
+                VaelithBlocks.SEAL_GRATE, VaelithBlocks.BEDROLL, VaelithBlocks.PALE_BEDROLL, VaelithBlocks.PLACEHOLDER_SEAL_GRATE, VaelithBlocks.WARD_FLAME)) {
             BlockRenderLayerMap.INSTANCE.putBlock(block.get(), RenderType.cutout());
         }
     }

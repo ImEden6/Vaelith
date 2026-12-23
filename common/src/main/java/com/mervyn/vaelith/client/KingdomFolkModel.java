@@ -38,6 +38,10 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
     private final ModelPart bodyShawl2;
     private final ModelPart bodyRobe;
     private final ModelPart bodyRobe2;
+    private final ModelPart bodyMantle;
+    private final ModelPart bodyMantle2;
+    private final ModelPart bodyMantle4;
+    private final ModelPart headVeil2;
     private final ModelPart extraApronCloth;
     private final ModelPart extraApronWaxed;
     private final ModelPart extraApronLeather;
@@ -45,6 +49,8 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
     private final ModelPart extraFlask;
     private final ModelPart extraInk;
     private final ModelPart extraLantern;
+    private final ModelPart extraGlassCase;
+    private final ModelPart extraStarChart;
     private final List<Option> options = new ArrayList<>();
     public Look look;
 
@@ -68,6 +74,10 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         this.bodyShawl2 = body.getChild("body_shawl_2");
         this.bodyRobe = body.getChild("body_robe");
         this.bodyRobe2 = body.getChild("body_robe_2");
+        this.bodyMantle = body.getChild("body_mantle");
+        this.bodyMantle2 = body.getChild("body_mantle_2");
+        this.bodyMantle4 = body.getChild("body_mantle_4");
+        this.headVeil2 = head.getChild("head_veil_2");
         this.extraApronCloth = body.getChild("extra_apron_cloth");
         this.extraApronWaxed = body.getChild("extra_apron_waxed");
         this.extraApronLeather = body.getChild("extra_apron_leather");
@@ -75,13 +85,16 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         this.extraFlask = body.getChild("extra_flask");
         this.extraInk = body.getChild("extra_ink");
         this.extraLantern = rightArm.getChild("extra_lantern");
+        this.extraGlassCase = body.getChild("extra_glass_case");
+        this.extraStarChart = body.getChild("extra_star_chart");
         options(head, "hair_bald", "hair_cropped", "hair_tied", "hair_tied_2", "hair_long", "hair_long_2", "hair_curly", "beard_short", "beard_long", "head_hood",
-                "head_cap", "head_scarf");
+                "head_cap", "head_scarf", "head_veil", "head_veil_2", "head_circlet");
         options(body, "head_hood_down", "body_coat", "body_coat_2", "body_coat_3", "body_shawl", "body_shawl_2", "body_shawl_3", "body_robe", "body_robe_2",
                 "body_robe_3", "body_jacket", "extra_pouch", "extra_flask", "extra_ink", "extra_apron_cloth", "extra_apron_waxed", "extra_apron_waxed_2",
-                "extra_apron_leather", "extra_apron_leather_2");
-        options(rightArm, "body_shawl_4", "sleeves_full", "sleeves_gloves", "sleeves_rolled", "extra_lantern");
-        options(leftArm, "body_shawl_5", "sleeves_full_2", "sleeves_gloves_2", "sleeves_rolled_2");
+                "extra_apron_leather", "extra_apron_leather_2", "body_mantle", "body_mantle_2", "body_mantle_3", "body_mantle_4",
+                "extra_glass_case", "extra_star_chart");
+        options(rightArm, "body_shawl_4", "sleeves_full", "sleeves_gloves", "sleeves_rolled", "extra_lantern", "body_mantle_5");
+        options(leftArm, "body_shawl_5", "sleeves_full_2", "sleeves_gloves_2", "sleeves_rolled_2", "body_mantle_6");
         options(rightLeg, "legs_boots");
         options(leftLeg, "legs_boots_2");
     }
@@ -274,6 +287,50 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         body.addOrReplaceChild("extra_apron_leather_2", CubeListBuilder.create()
                         .texOffs(30, 22).addBox(-3, -8, -3.3f, 6, 8, 1),
                 PartPose.ZERO);
+        body.addOrReplaceChild("body_mantle", CubeListBuilder.create()
+                        .texOffs(64, 60).addBox(-5, 0, -0.5f, 10, 9, 4),
+                PartPose.offset(0, 0, -3));
+        body.addOrReplaceChild("body_mantle_2", CubeListBuilder.create()
+                        .texOffs(92, 60).addBox(-5, 0, -3.5f, 10, 9, 4, new CubeDeformation(-0.05f)),
+                PartPose.offset(0, 0, 3));
+        body.addOrReplaceChild("body_mantle_3", CubeListBuilder.create()
+                        .texOffs(64, 73).addBox(-4.5f, 0, -2.5f, 9, 8, 5)
+                        .texOffs(64, 97).addBox(-6, -10, -4, 12, 3, 8, new CubeDeformation(0.1f))
+                        .texOffs(104, 97).addBox(-2, -7, -3.2f, 4, 7, 1),
+                PartPose.ZERO);
+        body.addOrReplaceChild("body_mantle_4", CubeListBuilder.create()
+                        .texOffs(64, 86).addBox(-6, 0, 0, 12, 8, 1)
+                        .texOffs(90, 86).addBox(-8, 8, 0, 16, 9, 2),
+                PartPose.offset(0, -7.5f, 3));
+        rightArm.addOrReplaceChild("body_mantle_5", CubeListBuilder.create()
+                        .texOffs(92, 73).addBox(-2.5f, -2.3f, -3, 5, 6, 6, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        leftArm.addOrReplaceChild("body_mantle_6", CubeListBuilder.create()
+                        .texOffs(92, 73).mirror().addBox(-2.5f, -2.3f, -3, 5, 6, 6, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        head.addOrReplaceChild("head_veil", CubeListBuilder.create()
+                        .texOffs(0, 36).addBox(-4, -8, -3.5f, 8, 1, 8, new CubeDeformation(0.05f))
+                        .texOffs(32, 36).addBox(-3, -9, -2.5f, 6, 1, 6)
+                        .texOffs(0, 45).addBox(-4, -7, -1.6f, 1, 3, 6)
+                        .texOffs(0, 45).mirror().addBox(3, -7, -1.6f, 1, 3, 6)
+                        .texOffs(14, 45).mirror(false).addBox(-5, -4, -1.6f, 2, 4, 6)
+                        .texOffs(14, 45).mirror().addBox(3, -4, -1.6f, 2, 4, 6)
+                        .texOffs(30, 45).mirror(false).addBox(-4, -7, 3.3f, 8, 7, 1),
+                PartPose.ZERO);
+        head.addOrReplaceChild("head_veil_2", CubeListBuilder.create()
+                        .texOffs(0, 106).addBox(-6, 0, 0, 12, 9, 1),
+                PartPose.offset(0, -1, 4.45f));
+        head.addOrReplaceChild("head_circlet", CubeListBuilder.create()
+                        .texOffs(0, 36).addBox(-4.5f, -7.5f, -3.5f, 9, 1, 8, new CubeDeformation(0.15f))
+                        .texOffs(34, 36).addBox(-1, -10, -4.6f, 2, 4, 1),
+                PartPose.ZERO);
+        body.addOrReplaceChild("extra_glass_case", CubeListBuilder.create()
+                        .texOffs(64, 116).addBox(-3, 0, -3, 6, 5, 3),
+                PartPose.offset(0, 0, -3.5f));
+        body.addOrReplaceChild("extra_star_chart", CubeListBuilder.create()
+                        .texOffs(64, 108).addBox(-3, -1, -2.5f, 6, 2, 2)
+                        .texOffs(84, 108).addBox(-3, 1, -1.6f, 6, 6, 1),
+                PartPose.offset(0, 0, -3));
         return LayerDefinition.create(mesh, 128, 128);
     }
 
@@ -287,6 +344,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         root.getAllParts().forEach(ModelPart::resetPose);
         boolean lying = entity.isLyingDown();
         boolean robe = "robe".equals(look.worn().get("body"));
+        boolean mantle = "mantle".equals(look.worn().get("body"));
         boolean lantern = look.extras().contains("lantern");
         for (Option option : options) {
             option.part().visible = look.wears(option.name()) && !(lying && option.name().equals("extra_lantern"));
@@ -302,10 +360,12 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
             leftArm.zRot = -0.05f;
             hairLong2.z -= 0.5f;
             hairTied2.z -= 1.4f;
+            headVeil2.z -= 1.2f;
+            bodyMantle4.visible = false;
             return;
         }
 
-        float gait = Math.min(limbSwingAmount * 0.9f, robe ? 0.28f : 0.5f);
+        float gait = Math.min(limbSwingAmount * 0.9f, robe || mantle ? 0.28f : 0.5f);
         float stride = Mth.cos(limbSwing) * gait;
         float flare = Math.abs(stride) * 1.15f;
         float breath = Mth.sin(ageInTicks * 0.07f);
@@ -315,15 +375,20 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         bodyCoat.xRot = -flare;
         bodyShawl.xRot = -flare;
         bodyRobe.xRot = -flare;
+        bodyMantle.xRot = -flare;
         bodyCoat2.xRot = flare;
         bodyShawl2.xRot = flare;
         bodyRobe2.xRot = flare;
+        bodyMantle2.xRot = flare;
+        bodyMantle4.xRot = 0.05f + flare * 0.4f;
         extraApronCloth.xRot = -flare;
         extraApronWaxed.xRot = -flare;
         extraApronLeather.xRot = -flare;
         extraPouch.xRot = -flare;
         extraFlask.xRot = -flare;
         extraInk.xRot = -flare;
+        extraGlassCase.xRot = -flare;
+        extraStarChart.xRot = -flare;
 
         body.xRot = 0.1f * gait;
         body.yRot = Mth.cos(limbSwing) * 0.1f * gait;
@@ -351,5 +416,6 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         float hang = -head.xRot + Math.abs(head.xRot) * 0.6f + turn * 0.5f;
         hairLong2.xRot = hang + flare * 0.2f;
         hairTied2.xRot = hang + flare * 0.4f;
+        headVeil2.xRot = hang + flare * 0.2f;
     }
 }

@@ -329,7 +329,7 @@ public final class FolkLife {
         if (resident.bedLaid() || !level.isLoaded(head) || !level.isLoaded(foot)) {
             return;
         }
-        BlockState bed = VaelithBlocks.BEDROLL.get().defaultBlockState().setValue(BedrollBlock.FACING, resident.home().facing());
+        BlockState bed = BuiltInRegistries.BLOCK.get(theme.bedroll()).defaultBlockState().trySetValue(BedrollBlock.FACING, resident.home().facing());
         if (level.getBlockState(head).isAir() && level.getBlockState(foot).isAir() && bed.canSurvive(level, head)) {
             level.setBlock(head, bed, Block.UPDATE_ALL);
         }
