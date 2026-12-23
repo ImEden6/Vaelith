@@ -6,19 +6,32 @@ import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithCreativeTabs;
 import com.mervyn.vaelith.registry.VaelithEntities;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.PALETTES;
@@ -29,6 +42,7 @@ import static com.mervyn.vaelith.gametest.GameTestKit.test;
 public class TemplateGameTests {
 
     private static final BlockPos ARCHIVE_ALTAR = new BlockPos(12, 2, 15);
+    private static final List<String> STALLS = List.of("provisioner", "chandler", "stonecutter");
     private static final List<Altar> ALTARS = List.of(
             new Altar("kingdom/sanctuary", new BlockPos(13, 2, 16), false),
             new Altar("kingdom/archive", ARCHIVE_ALTAR, false),
@@ -54,10 +68,36 @@ public class TemplateGameTests {
                         helper -> altarInPlace(helper, altar, palette)));
             }
         }
+        for (String stall : STALLS) {
+            for (Rotation rotation : Rotation.values()) {
+                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 2000, helper -> stallHoldsTogether(helper, stall, rotation)));
+            }
+        }
         tests.add(test("citadel_chests_clear_the_dais", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelChestsClearTheDais));
         tests.add(test("archive_sentinel_leaves_altar", Constants.MOD_ID + ":kingdom/archive", 200, TemplateGameTests::archiveSentinelLeavesAltar));
         tests.add(test("creative_tab_hides_placeholders", FLOOR, 20, TemplateGameTests::creativeTabHidesPlaceholders));
         return tests;
+    }
+
+    private static void stallHoldsTogether(GameTestHelper helper, String stall, Rotation rotation) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/stall_" + stall);
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(1, 2, 1));
+        BoundingBox box = BoundingBox.fromCorners(corner, corner.offset(4, 4, 4));
+        KingdomBuildingPiece.put(level, id, box, rotation, Constants.MOD_ID + ":palette/dominion");
+        int written = level.getStructureManager().getOrCreate(id).save(new CompoundTag()).getList("blocks", Tag.TAG_COMPOUND).size();
+        Map<BlockPos, BlockState> before = new HashMap<>();
+        BlockPos.betweenClosedStream(box).filter(pos -> !level.getBlockState(pos).isAir() && !level.getBlockState(pos).is(Blocks.BARRIER)).forEach(pos -> before.put(pos.immutable(), level.getBlockState(pos)));
+        helper.assertTrue(written > 40 && before.size() == written, before.size() + " blocks placed of " + written);
+        BlockPos middle = corner.offset(2, 0, 2);
+        BlockPos front = middle.relative(rotation.rotate(Direction.SOUTH), 4);
+        helper.startSequence().thenIdle(200).thenExecute(() -> {
+            before.forEach((pos, state) -> helper.assertTrue(level.getBlockState(pos) == state, state + " turned into " + level.getBlockState(pos)));
+            helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, AABB.of(box).inflate(2)).isEmpty(), "something fell off");
+        }).thenWaitUntil(() -> {
+            int light = level.getBrightness(LightLayer.BLOCK, front);
+            helper.assertTrue(light >= 10, "light in front is " + light);
+        }).thenSucceed();
     }
 
     private static void noPlaceholdersLeft(GameTestHelper helper, String template, String palette) {

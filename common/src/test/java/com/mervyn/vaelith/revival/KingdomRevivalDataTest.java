@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,6 +86,8 @@ class KingdomRevivalDataTest {
         Resident resident = new Resident("Hald", home, "Edda", "lampkeeper", 1);
         resident.leaveUntil(7);
         resident.setBedLaid();
+        resident.use(2, 6);
+        resident.use(2, 6);
         record.settle(List.of(resident));
         KingdomRecord loaded = KingdomRecord.load(record.save());
         Resident back = loaded.folk().getFirst();
@@ -93,6 +96,15 @@ class KingdomRevivalDataTest {
         assertEquals("Edda Hald", back.fullName());
         assertEquals(7, back.awayUntilDay());
         assertTrue(back.bedLaid());
+        assertEquals(2, back.used(2, 6));
+        assertEquals(0, back.used(1, 6));
+        assertEquals(0, back.used(2, 7), "didn't restock the next day");
+        back.use(0, 7);
+        assertEquals(0, back.used(2, 7), "yesterday's trades still count");
+        assertTrue(loaded.stalls().isEmpty());
+        record.stalls().put("chandler", Optional.empty());
+        record.stalls().put("stonecutter", Optional.of(new BlockPos(-31, 12, 390)));
+        assertEquals(record.stalls(), KingdomRecord.load(record.save()).stalls());
         assertEquals(3, loaded.palace().revivalStage());
         assertEquals(new ChunkPos(-3, 12), loaded.startChunk());
         record.settle(List.of());

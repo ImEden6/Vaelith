@@ -131,7 +131,10 @@ public final class Rota {
         List<List<Stop>> rounds = job.perQuarter() ? town.rounds(job.id()) : List.of(town.work(job.id()));
         int mine = (int) IntStream.range(0, who).filter(i -> jobs.get(i) == job).count();
         List<Stop> stops = rounds.get(mine % rounds.size());
-        return stops.isEmpty() ? List.of(errand(who, day)) : stops;
+        if (stops.isEmpty()) {
+            return List.of(errand(who, day));
+        }
+        return job.perQuarter() && day % 2 != 0 ? stops.reversed() : stops;
     }
 
     private Stop errand(int who, long day) {

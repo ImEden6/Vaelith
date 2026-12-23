@@ -7,37 +7,53 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 
 public final class Town {
 
     private static final int PLAZA_MARGIN = 3;
+    private static final int STALL = 5;
+    private static final int STALL_GAP = 2;
+    private static final int FROM_HALL = 4;
+    private static final int FROM_AVENUE = 6;
 
     public record Place(String quarter, BlockPos door, List<Stop> homes, Map<String, List<Stop>> work, List<Stop> visit, @Nullable BlockPos yardAltar) {
+    }
+
+    public record Stall(String job, ResourceLocation template, BoundingBox box, Rotation rotation, Stop stand) {
     }
 
     private final Streets streets;
     private final BoundingBox square;
     private final List<Place> places;
+    private final List<Stall> stalls;
+    private final Map<String, Stop> market;
     private final List<Stop> plaza = new ArrayList<>();
     private final List<Stop> errands = new ArrayList<>();
     private final Map<String, List<List<Stop>>> rounds = new HashMap<>();
 
-    public Town(Streets streets, BoundingBox square, List<Place> places) {
+    public Town(Streets streets, BoundingBox square, List<Place> places, List<Stall> stalls, Map<String, Stop> standIns) {
         this.streets = streets;
         this.square = square;
         this.places = places.stream().sorted(Comparator.comparingDouble(p -> distance(square, p.door()))).toList();
+        this.stalls = stalls;
+        this.market = new HashMap<>(standIns);
+        for (Stall stall : stalls) {
+            streets.set(stall.box(), false);
+            market.put(stall.job(), stall.stand());
+        }
         for (int x = square.minX() + PLAZA_MARGIN; x + 2 <= square.maxX() - PLAZA_MARGIN; x += 5) {
             for (int z = square.minZ() + PLAZA_MARGIN; z <= square.maxZ() - PLAZA_MARGIN; z += 3) {
                 if (streets.isOpen(x, z) && streets.isOpen(x + 1, z) && streets.isOpen(x + 2, z)) {
@@ -57,7 +73,7 @@ public final class Town {
     }
 
     @Nullable
-    public static Town of(List<StructurePiece> pieces, FolkTheme theme) {
+    public static Town of(List<StructurePiece> pieces, FolkTheme theme, Map<String, Optional<BlockPos>> laid) {
         List<StructurePiece> built = pieces.stream().filter(p -> p instanceof KingdomRoadPiece || p instanceof KingdomBuildingPiece).toList();
         BoundingBox square = null;
         List<Place> places = new ArrayList<>();
@@ -75,8 +91,64 @@ public final class Town {
             return null;
         }
         Streets streets = Streets.of(built, StructurePiece.createBoundingBox(built.stream()), square.minY() + 1);
-        Town town = new Town(streets, square, places);
+        List<Stall> stalls = new ArrayList<>();
+        Map<String, Stop> standIns = new HashMap<>();
+        for (Stall stall : planStalls(built, streets, square, theme)) {
+            laid.getOrDefault(stall.job(), Optional.empty()).ifPresentOrElse(
+                    pos -> standIns.put(stall.job(), new Stop(pos, null, stall.stand().facing())), () -> stalls.add(stall));
+        }
+        Town town = new Town(streets, square, places, stalls, standIns);
         return town.plaza.isEmpty() ? null : town;
+    }
+
+    private static List<Stall> planStalls(List<StructurePiece> built, Streets streets, BoundingBox square, FolkTheme theme) {
+        if (theme.market().isEmpty()) {
+            return List.of();
+        }
+        BoundingBox hall = null;
+        BlockPos near = square.getCenter();
+        for (StructurePiece piece : built) {
+            if (piece instanceof KingdomBuildingPiece building) {
+                BlockPos middle = building.getBoundingBox().getCenter();
+                if (square.isInside(middle.atY(square.minY()))) {
+                    hall = building.getBoundingBox();
+                } else if (building.templateName().equals(theme.market().get().near().toString())) {
+                    near = middle;
+                }
+            }
+        }
+        return hall == null ? List.of() : planStalls(streets, hall, square.minY() + 1, near, theme.market().get(), theme.jobs());
+    }
+
+    public static List<Stall> planStalls(Streets streets, BoundingBox hall, int y, BlockPos near, FolkTheme.Market market, List<FolkTheme.Job> jobs) {
+        boolean alongX = hall.getXSpan() > hall.getZSpan();
+        BlockPos middle = hall.getCenter().atY(y);
+        Direction east = near.getX() < middle.getX() ? Direction.WEST : Direction.EAST;
+        Direction south = near.getZ() < middle.getZ() ? Direction.NORTH : Direction.SOUTH;
+        Direction front = alongX ? south : east;
+        Direction row = alongX ? east : south;
+        Rotation rotation = Arrays.stream(Rotation.values()).filter(r -> r.rotate(Direction.SOUTH) == front).findFirst().orElseThrow();
+        BlockPos first = middle.relative(front, Math.min(hall.getXSpan(), hall.getZSpan()) / 2 + FROM_HALL + 1 + STALL / 2)
+                .relative(row, FROM_AVENUE + STALL / 2);
+        List<Stall> stalls = new ArrayList<>();
+        for (FolkTheme.Job job : jobs) {
+            ResourceLocation template = market.stalls().get(job.id());
+            if (template == null) {
+                continue;
+            }
+            BlockPos at = first.relative(row, stalls.size() * (STALL + STALL_GAP));
+            BoundingBox box = new BoundingBox(at).inflatedBy(STALL / 2).moved(0, STALL / 2, 0);
+            if (streets.allOpen(box.inflatedBy(1))) {
+                stalls.add(new Stall(job.id(), template, box, rotation,
+                        new Stop(inStall(box, rotation, market.stand().pos()), inStall(box, rotation, market.door()), rotation.rotate(market.stand().facing()))));
+            }
+        }
+        return stalls;
+    }
+
+    private static BlockPos inStall(BoundingBox box, Rotation rotation, BlockPos pos) {
+        BoundingBox turned = BoundingBox.fromCorners(BlockPos.ZERO, new BlockPos(STALL - 1, 0, STALL - 1).rotate(rotation));
+        return pos.rotate(rotation).offset(box.minX() - turned.minX(), box.minY(), box.minZ() - turned.minZ());
     }
 
     private static Place place(KingdomBuildingPiece building, FolkTheme.Site site) {
@@ -88,7 +160,7 @@ public final class Town {
     }
 
     private static List<Stop> stops(KingdomBuildingPiece building, BlockPos door, List<FolkTheme.Spot> spots) {
-        return spots.stream().map(s -> new Stop(building.toWorld(s.pos()), door, building.getRotation().rotate(s.facing()))).toList();
+        return spots.stream().map(s -> new Stop(building.toWorld(s.pos()), s.outside() ? null : door, building.getRotation().rotate(s.facing()))).toList();
     }
 
     private static double distance(BoundingBox box, BlockPos pos) {
@@ -109,6 +181,10 @@ public final class Town {
         return places;
     }
 
+    public List<Stall> stalls() {
+        return stalls;
+    }
+
     public List<Stop> plaza() {
         return plaza;
     }
@@ -118,24 +194,35 @@ public final class Town {
     }
 
     public List<Stop> work(String job) {
+        if (market.containsKey(job)) {
+            return List.of(market.get(job));
+        }
         return places.stream().flatMap(p -> p.work().getOrDefault(job, List.of()).stream()).toList();
     }
 
     public List<List<Stop>> rounds(String job) {
         return rounds.computeIfAbsent(job, j -> {
-            Map<String, Set<Stop>> byQuarter = new LinkedHashMap<>();
+            Map<String, List<List<Stop>>> byQuarter = new LinkedHashMap<>();
             for (Place place : places) {
-                Set<Stop> round = byQuarter.computeIfAbsent(place.quarter(), q -> new LinkedHashSet<>());
+                List<List<Stop>> quarter = byQuarter.computeIfAbsent(place.quarter(), q -> new ArrayList<>());
                 if (place.yardAltar() != null) {
-                    round.add(new Stop(streets.nearestOpen(place.yardAltar()), null));
+                    quarter.add(List.of(new Stop(streets.nearestOpen(place.yardAltar()), null)));
                 }
                 List<Stop> inside = place.work().getOrDefault(j, List.of());
-                if (inside.isEmpty()) {
-                    round.add(new Stop(streets.nearestOpen(place.door()), null));
-                }
-                round.addAll(inside);
+                quarter.add(inside.isEmpty() ? List.of(new Stop(streets.nearestOpen(place.door()), null)) : inside);
             }
-            return byQuarter.values().stream().map(List::copyOf).toList();
+            return byQuarter.values().stream().map(Town::nearestNext).toList();
         });
+    }
+
+    private static List<Stop> nearestNext(List<List<Stop>> buildings) {
+        List<Stop> round = new ArrayList<>(buildings.removeFirst());
+        while (!buildings.isEmpty()) {
+            BlockPos from = round.getLast().spot();
+            List<Stop> next = buildings.stream().min(Comparator.comparingDouble(b -> b.getFirst().spot().distSqr(from))).orElseThrow();
+            buildings.remove(next);
+            round.addAll(next);
+        }
+        return round.stream().distinct().toList();
     }
 }

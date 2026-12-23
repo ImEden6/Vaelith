@@ -3,6 +3,7 @@ package com.mervyn.vaelith.gametest;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -27,10 +35,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -50,6 +61,7 @@ public class FolkGameTests {
         tests.add(test("folk_are_never_saved", FLOOR, 20, FolkGameTests::neverSaved));
         tests.add(test("folk_share_a_narrow_doorway", FLOOR, 300, FolkGameTests::shareDoorway));
         tests.add(test("mobs_path_around_our_blocks", FLOOR, 20, FolkGameTests::pathAroundOurBlocks));
+        tests.add(test("folk_trades_make_sense", FLOOR, 20, FolkGameTests::tradesMakeSense));
         for (String site : SITES) {
             for (Rotation rotation : Rotation.values()) {
                 String name = "vaelith.folk_walk_" + site.substring(site.indexOf('/') + 1) + "_" + rotation.getSerializedName();
@@ -64,6 +76,54 @@ public class FolkGameTests {
         SITES.forEach(site -> walked.add(id(site)));
         helper.assertTrue(walked.equals(FolkTheme.Loader.INSTANCE.get("dominion").sites().keySet()), "sites without a walk test");
         helper.succeed();
+    }
+
+    private static void tradesMakeSense(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        FolkTheme theme = FolkTheme.Loader.INSTANCE.get("dominion");
+        Map<Item, Double> costs = new HashMap<>();
+        Map<Item, Double> pays = new HashMap<>(Map.of(Items.GOLD_NUGGET, 1.0, Items.GOLD_INGOT, 9.0));
+        for (String job : theme.market().orElseThrow().stalls().keySet()) {
+            helper.assertTrue(FolkTrades.INSTANCE.names().contains("dominion/" + job), job + " has a stall and nothing to trade");
+        }
+        for (String name : FolkTrades.INSTANCE.names()) {
+            String job = name.substring(name.indexOf('/') + 1);
+            helper.assertTrue(theme.job(job).id().equals(job), "nobody works as " + job);
+            List<MerchantOffer> offers = FolkTrades.INSTANCE.get("dominion", job, level.registryAccess());
+            helper.assertTrue(offers.size() == FolkTrades.INSTANCE.written(name), "only " + offers.size() + " trades of " + name + " load");
+            for (MerchantOffer offer : offers) {
+                ItemStack buy = offer.getCostA();
+                ItemStack sell = offer.getResult();
+                int gold = worth(buy);
+                if (gold > 0) {
+                    costs.merge(sell.getItem(), (double) gold / sell.getCount(), Math::min);
+                } else {
+                    helper.assertTrue(worth(sell) > 0, name + " swaps " + buy + " for " + sell);
+                    pays.merge(buy.getItem(), (double) worth(sell) / buy.getCount(), Math::max);
+                }
+            }
+        }
+        for (int step = 0; step < 4; step++) {
+            for (var holder : level.getRecipeManager().getRecipes()) {
+                Recipe<?> recipe = holder.value();
+                ItemStack made = recipe.getResultItem(level.registryAccess());
+                List<Ingredient> needs = recipe.getIngredients().stream().filter(i -> !i.isEmpty()).toList();
+                if (!made.isEmpty() && !needs.isEmpty()) {
+                    double cost = needs.stream().mapToDouble(i -> Arrays.stream(i.getItems())
+                            .mapToDouble(stack -> costs.getOrDefault(stack.getItem(), Double.POSITIVE_INFINITY)).min().orElse(Double.POSITIVE_INFINITY)).sum();
+                    if (cost < Double.POSITIVE_INFINITY) {
+                        costs.merge(made.getItem(), cost / made.getCount(), Math::min);
+                    }
+                }
+            }
+        }
+        pays.forEach((item, pay) -> helper.assertTrue(costs.getOrDefault(item, Double.POSITIVE_INFINITY) >= pay,
+                item + " costs " + costs.get(item) + " nuggets to get and sells for " + pay));
+        helper.succeed();
+    }
+
+    private static int worth(ItemStack stack) {
+        return stack.is(Items.GOLD_INGOT) ? stack.getCount() * 9 : stack.is(Items.GOLD_NUGGET) ? stack.getCount() : 0;
     }
 
     private static void neverSaved(GameTestHelper helper) {
@@ -121,13 +181,16 @@ public class FolkGameTests {
         helper.getLevel().setChunkForced(doorstep.x, doorstep.z, true);
         Deque<Trip> trips = new ArrayDeque<>();
         for (FolkTheme.Spot spot : site.allSpots()) {
+            if (spot.outside()) {
+                continue;
+            }
             List<BlockPos> in = List.of(world(helper, outside), world(helper, site.door()), world(helper, spot.pos()));
             trips.add(new Trip(in));
             trips.add(new Trip(in.reversed()));
         }
         if (!site.homes().isEmpty() && !site.work().isEmpty()) {
             BlockPos bed = world(helper, site.homes().getFirst().pos());
-            BlockPos work = world(helper, site.work().values().iterator().next().getFirst().pos());
+            BlockPos work = world(helper, site.work().values().iterator().next().getLast().pos());
             trips.add(new Trip(List.of(world(helper, outside), world(helper, site.door()), bed)));
             trips.add(new Trip(List.of(bed, work)));
             trips.add(new Trip(List.of(work, bed)));

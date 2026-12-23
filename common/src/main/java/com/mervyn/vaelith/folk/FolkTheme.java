@@ -21,8 +21,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
-public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, Map<ResourceLocation, Site> sites) {
+public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, Optional<Market> market, Map<ResourceLocation, Site> sites) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(0, 64).fieldOf("households").forGetter(FolkTheme::households),
@@ -30,6 +31,7 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("house_names").forGetter(FolkTheme::houseNames),
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("given_names").forGetter(FolkTheme::givenNames),
             ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(FolkTheme::jobs),
+            Market.CODEC.optionalFieldOf("market").forGetter(FolkTheme::market),
             Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites)
     ).apply(i, FolkTheme::new));
 
@@ -64,11 +66,21 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         return jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(jobs.getLast());
     }
 
-    public record Spot(BlockPos pos, Direction facing) {
+    public record Spot(BlockPos pos, Direction facing, boolean outside) {
         public static final Codec<Spot> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Spot::pos),
-                Direction.CODEC.fieldOf("facing").forGetter(Spot::facing)
+                Direction.CODEC.fieldOf("facing").forGetter(Spot::facing),
+                Codec.BOOL.optionalFieldOf("outside", false).forGetter(Spot::outside)
         ).apply(i, Spot::new));
+    }
+
+    public record Market(ResourceLocation near, BlockPos door, Spot stand, Map<String, ResourceLocation> stalls) {
+        public static final Codec<Market> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("near").forGetter(Market::near),
+                BlockPos.CODEC.fieldOf("door").forGetter(Market::door),
+                Spot.CODEC.fieldOf("stand").forGetter(Market::stand),
+                Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).fieldOf("stalls").forGetter(Market::stalls)
+        ).apply(i, Market::new));
     }
 
     public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit) {

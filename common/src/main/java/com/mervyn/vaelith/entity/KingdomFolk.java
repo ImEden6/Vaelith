@@ -18,6 +18,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
@@ -37,6 +38,11 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.Merchant;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -46,14 +52,15 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
-public class KingdomFolk extends PathfinderMob {
+public class KingdomFolk extends PathfinderMob implements Merchant {
 
     private static final int STUCK_TICKS = 100;
     private static final double LOOK_AHEAD = 8.0;
     private static final int TALK_TICKS = 60;
     private static final int ALARM_TICKS = 100;
     private static final int LINES = 4;
-    private static final int LAMP_REACH = 4;
+    private static final int LAMP_REACH = 5;
+    private static final int TRADE_REACH = 8;
     public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"));
     private static final EntityDataAccessor<String> DATA_JOB = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_LOOK = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
@@ -72,6 +79,10 @@ public class KingdomFolk extends PathfinderMob {
     @Nullable
     private Player listener;
     private int talkTicks;
+    @Nullable
+    private Player customer;
+    private MerchantOffers offers = new MerchantOffers();
+    private int lastSale;
     private int alarm;
     @Nullable
     private Trip trip;
@@ -150,7 +161,7 @@ public class KingdomFolk extends PathfinderMob {
     }
 
     public void follow(Leg leg, Streets streets) {
-        if (isWalking() || talkTicks > 0 || alarm > 0) {
+        if (isWalking() || isBusy() || alarm > 0) {
             return;
         }
         if (heading != null) {
@@ -214,16 +225,127 @@ public class KingdomFolk extends PathfinderMob {
         if (hand != InteractionHand.MAIN_HAND || !isAlive() || isLyingDown()) {
             return InteractionResult.PASS;
         }
-        if (!level().isClientSide) {
-            long day = Math.floorDiv(level().getDayTime(), Rota.DAY);
-            Component line = Component.translatable("folk.vaelith." + job() + "." + Math.floorMod(day + who, LINES));
-            player.displayClientMessage(Component.translatable("folk.vaelith.says", getName(), line), true);
-            listener = player;
-            talkTicks = TALK_TICKS;
-            entityData.set(DATA_TALKING, true);
-            getNavigation().stop();
+        if (level() instanceof ServerLevel level) {
+            if (customer != null) {
+                say(player);
+            } else if (!trade(level, player)) {
+                talk(player);
+            }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    private void say(Player player) {
+        long day = Math.floorDiv(level().getDayTime(), Rota.DAY);
+        Component line = Component.translatable("folk.vaelith." + job() + "." + Math.floorMod(day + who, LINES));
+        player.displayClientMessage(Component.translatable("folk.vaelith.says", getName(), line), true);
+    }
+
+    private void talk(Player player) {
+        say(player);
+        listener = player;
+        talkTicks = TALK_TICKS;
+        entityData.set(DATA_TALKING, true);
+        getNavigation().stop();
+    }
+
+    private void stopTalking() {
+        talkTicks = 0;
+        listener = null;
+        entityData.set(DATA_TALKING, false);
+    }
+
+    private boolean trade(ServerLevel level, Player player) {
+        if (life == null || alarm > 0) {
+            return false;
+        }
+        offers = life.offers(level, who);
+        if (offers.isEmpty()) {
+            return false;
+        }
+        stopTalking();
+        getNavigation().stop();
+        customer = player;
+        openTradingScreen(player, getName(), 0);
+        return true;
+    }
+
+    private boolean isBusy() {
+        return talkTicks > 0 || customer != null;
+    }
+
+    private boolean customerLeft() {
+        return alarm > 0 || !customer.isAlive() || distanceToSqr(customer) > TRADE_REACH * TRADE_REACH || !(customer.containerMenu instanceof MerchantMenu);
+    }
+
+    @Override
+    public void setTradingPlayer(@Nullable Player player) {
+        Player was = customer;
+        customer = player;
+        if (player == null && was != null && was.isAlive() && isAlive()) {
+            talk(was);
+        }
+    }
+
+    @Nullable
+    @Override
+    public Player getTradingPlayer() {
+        return customer;
+    }
+
+    @Override
+    public MerchantOffers getOffers() {
+        return offers;
+    }
+
+    @Override
+    public void overrideOffers(MerchantOffers offers) {
+    }
+
+    @Override
+    public void notifyTrade(MerchantOffer offer) {
+        offer.increaseUses();
+        if (life != null && level() instanceof ServerLevel level) {
+            life.sold(level, who, offers.indexOf(offer));
+        }
+        if (lastSale != tickCount) {
+            lastSale = tickCount;
+            playSound(getNotifyTradeSound(), 0.6f, 1.2f);
+        }
+    }
+
+    @Override
+    public void notifyTradeUpdated(ItemStack stack) {
+    }
+
+    @Override
+    public int getVillagerXp() {
+        return 0;
+    }
+
+    @Override
+    public void overrideXp(int xp) {
+    }
+
+    @Override
+    public boolean showProgressBar() {
+        return false;
+    }
+
+    @Override
+    public SoundEvent getNotifyTradeSound() {
+        return SoundEvents.ARMOR_EQUIP_GOLD.value();
+    }
+
+    @Override
+    public boolean isClientSide() {
+        return level().isClientSide;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        customer = null;
+        super.remove(reason);
     }
 
     @Override
@@ -232,16 +354,17 @@ public class KingdomFolk extends PathfinderMob {
         if (alarm > 0) {
             alarm--;
         }
-        if (talkTicks > 0) {
-            if (--talkTicks == 0 || alarm > 0 || !listener.isAlive()) {
-                talkTicks = 0;
-                listener = null;
-                entityData.set(DATA_TALKING, false);
-            } else {
-                Vec3 to = listener.position().subtract(position());
-                setYBodyRot(Mth.rotLerp(0.3f, yBodyRot, (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90));
-                getLookControl().setLookAt(listener);
-            }
+        if (customer != null && customerLeft()) {
+            customer = null;
+        }
+        if (talkTicks > 0 && (--talkTicks == 0 || alarm > 0 || !listener.isAlive())) {
+            stopTalking();
+        }
+        Player facing = customer != null ? customer : listener;
+        if (facing != null) {
+            Vec3 to = facing.position().subtract(position());
+            setYBodyRot(Mth.rotLerp(0.3f, yBodyRot, (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90));
+            getLookControl().setLookAt(facing);
         }
     }
 
@@ -258,6 +381,7 @@ public class KingdomFolk extends PathfinderMob {
     @Override
     public void die(DamageSource source) {
         super.die(source);
+        customer = null;
         if (life != null && level() instanceof ServerLevel level) {
             life.died(level, who);
             life = null;
@@ -321,7 +445,7 @@ public class KingdomFolk extends PathfinderMob {
 
         @Override
         public boolean canUse() {
-            return trip != null && talkTicks == 0;
+            return trip != null && !isBusy();
         }
 
         @Override

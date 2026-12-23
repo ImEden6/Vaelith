@@ -227,6 +227,7 @@ public class KingdomRevivalData extends SavedData {
         private final ListTag commissions;
         @Nullable
         private List<Resident> folk;
+        private final Map<String, Optional<BlockPos>> stalls = new LinkedHashMap<>();
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
@@ -301,6 +302,10 @@ public class KingdomRevivalData extends SavedData {
             return folk;
         }
 
+        public Map<String, Optional<BlockPos>> stalls() {
+            return stalls;
+        }
+
         public void settle(List<Resident> folk) {
             this.folk = folk;
             allQuarters().forEach(q -> q.setRevivalStage(POPULATED));
@@ -370,6 +375,14 @@ public class KingdomRevivalData extends SavedData {
                 folk.forEach(r -> folkList.add(r.save()));
                 tag.put("Folk", folkList);
             }
+            ListTag stallList = new ListTag();
+            stalls.forEach((job, standIn) -> {
+                CompoundTag s = new CompoundTag();
+                s.putString("Job", job);
+                standIn.ifPresent(pos -> s.putLong("StandIn", pos.asLong()));
+                stallList.add(s);
+            });
+            tag.put("Stalls", stallList);
             return tag;
         }
 
@@ -398,6 +411,11 @@ public class KingdomRevivalData extends SavedData {
             if (tag.contains("Folk")) {
                 record.folk = new ArrayList<>();
                 tag.getList("Folk", Tag.TAG_COMPOUND).forEach(r -> record.folk.add(Resident.load((CompoundTag) r)));
+            }
+            ListTag stallList = tag.getList("Stalls", Tag.TAG_COMPOUND);
+            for (int i = 0; i < stallList.size(); i++) {
+                CompoundTag s = stallList.getCompound(i);
+                record.stalls.put(s.getString("Job"), s.contains("StandIn") ? Optional.of(BlockPos.of(s.getLong("StandIn"))) : Optional.empty());
             }
             return record;
         }
@@ -437,6 +455,10 @@ public class KingdomRevivalData extends SavedData {
             lives.put(record, Optional.ofNullable(FolkLife.open(level, record)));
         }
         return lives.get(record).orElse(null);
+    }
+
+    public void closeLife(KingdomRecord record) {
+        lives.remove(record);
     }
 
     @Nullable

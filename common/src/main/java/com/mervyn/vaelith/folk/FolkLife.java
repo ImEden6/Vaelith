@@ -4,26 +4,35 @@ import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkTheme.Job;
 import com.mervyn.vaelith.folk.Rota.Leg;
-import com.mervyn.vaelith.folk.Streets.Stop;
+import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 public final class FolkLife {
@@ -32,18 +41,21 @@ public final class FolkLife {
     private static final int APPEARS_WITHIN = 64;
     private static final int LEAVES_BEYOND = 80;
     private static final int TICK_EVERY = 10;
+    private static final int STAND_IN_REACH = 8;
 
     private final KingdomRecord record;
     private final FolkTheme theme;
     private final Town town;
     private final Rota rota;
+    private final String palette;
     private final KingdomFolk[] bodies;
 
-    private FolkLife(KingdomRecord record, FolkTheme theme, Town town) {
+    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette) {
         this.record = record;
         this.theme = theme;
         this.town = town;
         this.rota = new Rota(town, theme, record.folk());
+        this.palette = palette;
         this.bodies = new KingdomFolk[record.folk().size()];
     }
 
@@ -64,7 +76,7 @@ public final class FolkLife {
     public static FolkLife open(ServerLevel level, KingdomRecord record) {
         FolkTheme theme = FolkTheme.Loader.INSTANCE.get(record.theme());
         StructureStart start = theme == null ? null : start(level, record);
-        Town town = start == null ? null : Town.of(start.getPieces(), theme);
+        Town town = start == null ? null : Town.of(start.getPieces(), theme, record.stalls());
         if (town == null) {
             return null;
         }
@@ -77,7 +89,8 @@ public final class FolkLife {
         } else {
             staff(record.folk(), theme, rounds);
         }
-        return new FolkLife(record, theme, town);
+        String palette = start.getPieces().stream().filter(p -> p instanceof KingdomRoadPiece).map(p -> ((KingdomRoadPiece) p).palette()).findFirst().orElseThrow();
+        return new FolkLife(record, theme, town, palette);
     }
 
     @Nullable
@@ -110,7 +123,7 @@ public final class FolkLife {
     public static void staff(List<Resident> folk, FolkTheme theme, int rounds) {
         String spare = theme.jobs().getLast().id();
         for (Job job : theme.jobs()) {
-            while (count(folk, job.id()) < job.count() && hire(folk, spare, job.id())) {
+            while (count(folk, job.id()) < job.count() && (hire(folk, spare, job.id()) || hireExtra(folk, theme, job.id()))) {
             }
         }
         for (Job job : theme.jobs()) {
@@ -129,6 +142,10 @@ public final class FolkLife {
         return false;
     }
 
+    private static boolean hireExtra(List<Resident> folk, FolkTheme theme, String job) {
+        return theme.jobs().stream().anyMatch(other -> other.perQuarter() && count(folk, other.id()) > other.count() && hire(folk, other.id(), job));
+    }
+
     private static long count(List<Resident> folk, String job) {
         return folk.stream().filter(r -> r.job().equals(job)).count();
     }
@@ -144,7 +161,10 @@ public final class FolkLife {
             }
             boolean visited = level.players().stream().anyMatch(p -> record.cavernBounds().inflatedBy(LEAVES_BEYOND).isInside(p.blockPosition()));
             FolkLife life = visited ? data.life(level, record) : data.lifeIfOpen(record);
-            if (life != null) {
+            if (life != null && !life.layStalls(level)) {
+                life.leave();
+                data.closeLife(record);
+            } else if (life != null) {
                 life.tick(level);
             }
         }
@@ -152,7 +172,7 @@ public final class FolkLife {
 
     private void tick(ServerLevel level) {
         long time = level.getDayTime();
-        long today = Math.floorDiv(time, Rota.DAY);
+        long today = today(level);
         for (int who = 0; who < bodies.length; who++) {
             Resident resident = record.folk().get(who);
             layBed(level, resident);
@@ -176,6 +196,75 @@ public final class FolkLife {
                 }
             }
         }
+    }
+
+    private boolean layStalls(ServerLevel level) {
+        boolean allUp = true;
+        for (Stall stall : town.stalls()) {
+            BoundingBox box = stall.box();
+            if (record.stalls().containsKey(stall.job()) || !level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ())
+                    || !level.getEntitiesOfClass(Player.class, AABB.of(box)).isEmpty()) {
+                continue;
+            }
+            Optional<BlockPos> standIn = Optional.empty();
+            if (hasRoom(level, box)) {
+                KingdomBuildingPiece.put(level, stall.template(), box, stall.rotation(), palette);
+            } else {
+                standIn = Optional.of(standIn(level, stall));
+                allUp = false;
+            }
+            record.stalls().put(stall.job(), standIn);
+            KingdomRevivalData.get(level).setDirty();
+        }
+        return allUp;
+    }
+
+    private static boolean hasRoom(ServerLevel level, BoundingBox box) {
+        return BlockPos.betweenClosedStream(box).allMatch(pos -> level.getBlockState(pos).canBeReplaced()
+                && (pos.getY() > box.minY() || level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)));
+    }
+
+    private BlockPos standIn(ServerLevel level, Stall stall) {
+        BlockPos stand = stall.stand().spot();
+        return BlockPos.betweenClosedStream(stall.box().inflatedBy(STAND_IN_REACH)).filter(pos -> pos.getY() == stand.getY())
+                .filter(pos -> town.streets().isOpen(pos.getX(), pos.getZ()) && level.isLoaded(pos) && canStand(level, pos))
+                .map(BlockPos::immutable).min(Comparator.comparingDouble(stand::distSqr)).orElse(stand);
+    }
+
+    private static boolean canStand(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
+                && level.noCollision(VaelithEntities.KINGDOM_FOLK.get().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
+    }
+
+    private void leave() {
+        for (int who = 0; who < bodies.length; who++) {
+            if (bodies[who] != null) {
+                bodies[who].discard();
+                bodies[who] = null;
+            }
+        }
+    }
+
+    public MerchantOffers offers(ServerLevel level, int who) {
+        Resident resident = record.folk().get(who);
+        long today = today(level);
+        MerchantOffers offers = new MerchantOffers();
+        offers.addAll(FolkTrades.INSTANCE.get(record.theme(), resident.job(), level.registryAccess()));
+        for (int i = 0; i < offers.size(); i++) {
+            for (int used = resident.used(i, today); used > 0; used--) {
+                offers.get(i).increaseUses();
+            }
+        }
+        return offers;
+    }
+
+    public void sold(ServerLevel level, int who, int offer) {
+        record.folk().get(who).use(offer, today(level));
+        KingdomRevivalData.get(level).setDirty();
+    }
+
+    private static long today(ServerLevel level) {
+        return Math.floorDiv(level.getDayTime(), Rota.DAY);
     }
 
     private void layBed(ServerLevel level, Resident resident) {
@@ -239,7 +328,7 @@ public final class FolkLife {
     }
 
     public void died(ServerLevel level, int who) {
-        record.folk().get(who).leaveUntil(Math.floorDiv(level.getDayTime(), Rota.DAY) + theme.awayDays());
+        record.folk().get(who).leaveUntil(today(level) + theme.awayDays());
         bodies[who] = null;
         KingdomRevivalData.get(level).setDirty();
     }

@@ -74,6 +74,17 @@ public final class Streets {
         return x >= minX && z >= minZ && x < minX + sizeX && z < minZ + sizeZ && open[cell(x, z)];
     }
 
+    public boolean allOpen(BoundingBox box) {
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                if (!isOpen(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     @Nullable
     public BlockPos nearestOpen(BlockPos pos) {
         int cell = nearest(pos);

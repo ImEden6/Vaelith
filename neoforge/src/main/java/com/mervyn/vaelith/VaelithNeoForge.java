@@ -4,6 +4,7 @@ import com.mervyn.vaelith.command.VaelithCommands;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.gametest.TemplateGameTests;
 import com.mervyn.vaelith.gametest.DominionGameTests;
@@ -59,6 +60,7 @@ public class VaelithNeoForge {
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> {
             e.addListener(EngineRegistry.INSTANCE);
             e.addListener(FolkTheme.Loader.INSTANCE);
+            e.addListener(FolkTrades.INSTANCE);
         });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load e) -> {
             if (e.getLevel() instanceof ServerLevel server && e.getChunk() instanceof LevelChunk chunk) {

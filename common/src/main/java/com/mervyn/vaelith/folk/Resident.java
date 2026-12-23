@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 
+import java.util.Arrays;
+
 public final class Resident {
 
     private final String house;
@@ -14,6 +16,8 @@ public final class Resident {
     private int look;
     private long awayUntilDay;
     private boolean bedLaid;
+    private int[] uses = {};
+    private long tradedOn;
 
     public Resident(String house, Stop home, String name, String job, int look) {
         this.house = house;
@@ -67,6 +71,7 @@ public final class Resident {
         this.name = name;
         this.look = look;
         this.awayUntilDay = 0;
+        this.uses = new int[0];
     }
 
     public boolean bedLaid() {
@@ -75,6 +80,21 @@ public final class Resident {
 
     public void setBedLaid() {
         bedLaid = true;
+    }
+
+    public int used(int offer, long day) {
+        return day == tradedOn && offer < uses.length ? uses[offer] : 0;
+    }
+
+    public void use(int offer, long day) {
+        if (day != tradedOn) {
+            uses = new int[0];
+            tradedOn = day;
+        }
+        if (offer >= uses.length) {
+            uses = Arrays.copyOf(uses, offer + 1);
+        }
+        uses[offer]++;
     }
 
     public CompoundTag save() {
@@ -88,6 +108,8 @@ public final class Resident {
         tag.putInt("Look", look);
         tag.putLong("AwayUntilDay", awayUntilDay);
         tag.putBoolean("BedLaid", bedLaid);
+        tag.putIntArray("Uses", uses);
+        tag.putLong("TradedOn", tradedOn);
         return tag;
     }
 
@@ -96,6 +118,8 @@ public final class Resident {
         Resident resident = new Resident(tag.getString("House"), home, tag.getString("Name"), tag.getString("Job"), tag.getInt("Look"));
         resident.awayUntilDay = tag.getLong("AwayUntilDay");
         resident.bedLaid = tag.getBoolean("BedLaid");
+        resident.uses = tag.getIntArray("Uses");
+        resident.tradedOn = tag.getLong("TradedOn");
         return resident;
     }
 }

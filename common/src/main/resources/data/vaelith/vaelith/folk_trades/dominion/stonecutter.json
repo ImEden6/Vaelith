@@ -1,0 +1,9 @@
+{
+  "offers": [
+    { "buy": { "id": "minecraft:copper_ingot", "count": 8 }, "sell": { "id": "minecraft:gold_nugget", "count": 5 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 4 }, "sell": { "id": "vaelith:ancient_stone_bricks", "count": 16 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": { "id": "vaelith:dark_marble_tiles", "count": 16 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 5 }, "sell": { "id": "vaelith:amber_leaded_glass", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_ingot", "count": 3 }, "sell": { "id": "vaelith:ancient_stone_statue", "count": 1 }, "maxUses": 2 }
+  ]
+}

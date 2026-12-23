@@ -9,6 +9,7 @@ import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
 import com.mervyn.vaelith.folk.Streets.Stop;
+import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -31,6 +32,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -43,6 +48,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -53,6 +59,7 @@ public class FolkLifeGameTests {
     private static final String PALETTE = Constants.MOD_ID + ":palette/dominion";
     private static final int NOON = 6000;
     private static final int NIGHT = 20000;
+    private static final int[] TRADERS = {0, 2, 3};
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -60,9 +67,13 @@ public class FolkLifeGameTests {
         add(tests, "folk_settle_once", 200, FolkLifeGameTests::settleOnce);
         add(tests, "folk_appear_near_players", 2400, FolkLifeGameTests::appearNearPlayers);
         add(tests, "folk_sleep_die_and_are_replaced", 3000, FolkLifeGameTests::sleepAndDie);
-        add(tests, "lampkeeper_relights_the_palace", 4000, FolkLifeGameTests::relight);
+        add(tests, "lampkeeper_relights_the_palace", 8000, FolkLifeGameTests::relight);
         add(tests, "restored_kingdoms_are_safe", 400, FolkLifeGameTests::safe);
         add(tests, "folk_talk_then_carry_on", 1500, FolkLifeGameTests::talk);
+        add(tests, "stalls_go_up", 2400, FolkLifeGameTests::stallsGoUp);
+        add(tests, "blocked_stall_is_skipped", 2400, FolkLifeGameTests::blockedStall);
+        add(tests, "trades_count_and_restock", 2400, FolkLifeGameTests::tradeAtTheStall);
+        add(tests, "traders_trade_in_the_street", 3000, FolkLifeGameTests::tradeInTheStreet);
         return tests;
     }
 
@@ -78,14 +89,14 @@ public class FolkLifeGameTests {
         FolkLife life = village.restore();
         List<Resident> folk = village.record.folk();
         helper.assertTrue(folk.size() == 4, folk.size() + " folk in two dwellings");
-        helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("lampkeeper", "lampkeeper", "householder", "householder")),
+        helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("provisioner", "lampkeeper", "chandler", "stonecutter")),
                 "jobs are " + folk.stream().map(Resident::job).toList());
         helper.assertTrue(village.record.allQuarters().stream().allMatch(q -> q.revivalStage() == KingdomRevivalData.POPULATED), "a quarter isn't populated");
         helper.assertTrue(village.level.getBlockState(spawner).isAir(), "spawner still there");
         List<String> before = folk.stream().map(Resident::fullName).toList();
         KingdomRecord loaded = KingdomRecord.load(village.record.save());
         FolkLife again = FolkLife.open(village.level, loaded);
-        helper.assertTrue(again.rota().legAt(0, NOON).to().equals(life.rota().legAt(0, NOON).to()), "a reload changed the round");
+        helper.assertTrue(again.rota().legAt(1, NIGHT).to().equals(life.rota().legAt(1, NIGHT).to()), "a reload changed the round");
         helper.assertTrue(loaded.folk().stream().map(Resident::fullName).toList().equals(before), "a reload settled other folk");
         KingdomRecord old = KingdomRecord.load(village.record.save());
         old.settle(null);
@@ -177,7 +188,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON * 2 + 1200);
         village.restore();
         List<BlockPos> braziers = village.palaceBraziers();
-        helper.assertTrue(braziers.size() == 6, braziers.size() + " braziers on the round");
+        helper.assertTrue(braziers.size() == 20, braziers.size() + " braziers on the round");
         for (BlockPos pos : braziers) {
             village.level.setBlockAndUpdate(pos, village.level.getBlockState(pos).setValue(BrazierBlock.LIT, false));
         }
@@ -219,22 +230,149 @@ public class FolkLifeGameTests {
     }
 
     private static void talk(GameTestHelper helper, Village village) {
-        village.level.setDayTime(NOON);
+        village.level.setDayTime(NIGHT);
         FolkLife life = village.restore();
         ServerPlayer player = village.bringPlayer();
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(life.body(3) != null && life.body(3).onGround(), "nobody to talk to"))
+                .thenWaitUntil(() -> helper.assertTrue(life.body(1) != null && life.body(1).onGround(), "nobody to talk to"))
                 .thenExecute(() -> {
-                    KingdomFolk body = life.body(3);
+                    KingdomFolk body = life.body(1);
                     player.setPos(body.getX() + 2, body.getY(), body.getZ());
                     helper.assertTrue(player.interactOn(body, InteractionHand.MAIN_HAND).consumesAction(), "ignored a right click");
                     helper.assertTrue(body.isTalking(), "not talking");
                     village.level.setDayTime(Rota.DAY - 100);
                 })
-                .thenWaitUntil(() -> helper.assertFalse(life.body(3).isTalking(), "never stops talking"))
-                .thenWaitUntil(() -> helper.assertTrue(life.body(3).isLyingDown(), "never went home after a talk"))
-                .thenExecute(() -> helper.assertFalse(player.interactOn(life.body(3), InteractionHand.MAIN_HAND).consumesAction(), "talks in their sleep"))
+                .thenWaitUntil(() -> helper.assertFalse(life.body(1).isTalking(), "never stops talking"))
+                .thenWaitUntil(() -> helper.assertTrue(life.body(1).isLyingDown(), "never went home after a talk"))
+                .thenExecute(() -> helper.assertFalse(player.interactOn(life.body(1), InteractionHand.MAIN_HAND).consumesAction(), "talks in their sleep"))
                 .thenExecute(village::sendPlayerAway)
+                .thenSucceed();
+    }
+
+    private static void stallsGoUp(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        List<Stall> stalls = life.town().stalls();
+        helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("provisioner", "chandler", "stonecutter")), "stalls are " + stalls);
+        BoundingBox broken = stalls.getFirst().box();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls up"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.record.stalls().values().stream().allMatch(Optional::isEmpty), "somebody needs a stand-in spot");
+                    for (Stall stall : stalls) {
+                        helper.assertTrue(village.blocksIn(stall.box()) > 10, stall.job() + " only got " + village.blocksIn(stall.box()) + " blocks");
+                        for (BlockPos pos : List.of(stall.stand().spot(), stall.stand().door())) {
+                            helper.assertTrue(village.level.getBlockState(pos).isAir() && village.level.getBlockState(pos.above()).isAir(), "no room for the trader at " + stall.job());
+                        }
+                        for (int ahead = 1; ahead <= 3; ahead++) {
+                            BlockPos pos = stall.stand().spot().relative(stall.stand().facing(), ahead);
+                            helper.assertTrue(village.level.getBlockState(pos.above()).isAir() && (ahead == 1 || village.level.getBlockState(pos).isAir()), "can't reach over the counter of " + stall.job());
+                        }
+                    }
+                    BlockPos.betweenClosedStream(broken).forEach(pos -> village.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16));
+                    village.bringPlayer();
+                })
+                .thenWaitUntil(() -> {
+                    for (int who : TRADERS) {
+                        Stop stand = life.rota().legAt(who, NOON).to();
+                        helper.assertTrue(life.body(who) != null && life.body(who).blockPosition().equals(stand.spot()), "nobody at " + stand);
+                    }
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(village.blocksIn(broken) == 0, "a broken stall came back");
+                    helper.assertTrue(village.opensTrades(life.body(0)), "no trades without a stall");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void blockedStall(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        Stall blocked = village.restore().town().stalls().get(1);
+        BlockPos table = blocked.stand().spot();
+        village.level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls seen to"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.blocksIn(blocked.box()) == 1 && village.level.getBlockState(table).is(Blocks.CRAFTING_TABLE), "built over a block");
+                    helper.assertTrue(village.record.stalls().get("chandler").isPresent(), "nowhere to stand instead");
+                    village.bringPlayer();
+                })
+                .thenWaitUntil(() -> {
+                    FolkLife life = village.life();
+                    helper.assertTrue(life != null && life.town().stalls().size() == 2, "still walking round a stall that isn't there");
+                    KingdomFolk body = life.body(2);
+                    helper.assertTrue(body != null && body.blockPosition().equals(village.record.stalls().get("chandler").get()), "nobody at the stand-in spot");
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(village.opensTrades(village.life().body(2)), "no trades at the stand-in spot");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void tradeAtTheStall(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        ServerPlayer player = village.bringPlayer();
+        Resident baker = village.record.folk().getFirst();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(life.body(0) != null && life.body(0).onGround(), "no provisioner"))
+                .thenExecute(() -> {
+                    player.getInventory().add(new ItemStack(Items.GOLD_NUGGET, 5));
+                    helper.assertTrue(village.opensTrades(life.body(0)), "no trade screen");
+                    MerchantMenu menu = (MerchantMenu) player.containerMenu;
+                    int bread = menu.getOffers().stream().map(o -> o.getResult().getItem()).toList().indexOf(Items.BREAD);
+                    menu.setSelectionHint(bread);
+                    menu.tryMoveItems(bread);
+                    menu.clicked(2, 0, ClickType.QUICK_MOVE, player);
+                    helper.assertTrue(player.getInventory().countItem(Items.BREAD) == 4, player.getInventory().countItem(Items.BREAD) + " bread");
+                    helper.assertTrue(menu.getOffers().get(bread).getUses() == 1 && baker.used(bread, 0) == 1, "the trade wasn't counted");
+                    player.closeContainer();
+                    helper.assertTrue(player.getInventory().countItem(Items.GOLD_NUGGET) == 2, player.getInventory().countItem(Items.GOLD_NUGGET) + " nuggets left");
+                    helper.assertTrue(life.body(0).isTalking() && life.body(0).getTradingPlayer() == null, "no word after a trade");
+                    helper.assertTrue(KingdomRecord.load(village.record.save()).folk().getFirst().used(bread, 0) == 1, "a reload restocks");
+                    helper.assertTrue(life.offers(village.level, 0).get(bread).getUses() == 1, "opening it again restocks");
+                    village.level.setDayTime(Rota.DAY + NOON);
+                    helper.assertTrue(life.offers(village.level, 0).get(bread).getUses() == 0, "no fresh bread the next day");
+                    helper.assertTrue(village.opensTrades(life.body(0)), "won't trade twice");
+                    player.setPos(player.getX() + 12, player.getY(), player.getZ());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(life.body(0).getTradingPlayer() == null && player.containerMenu == player.inventoryMenu, "still trading from 12 blocks away"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.opensTrades(life.body(0)), "won't trade a third time");
+                    life.body(0).hurt(village.level.damageSources().generic(), 1);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(life.body(0).getTradingPlayer() == null && player.containerMenu == player.inventoryMenu, "trades while running away"))
+                .thenExecute(village::sendPlayerAway)
+                .thenSucceed();
+    }
+
+    private static void tradeInTheStreet(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        ServerPlayer player = village.bringPlayer();
+        BlockPos[] stopped = new BlockPos[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(life.body(3) != null && life.body(3).blockPosition().equals(life.rota().legAt(3, NOON).to().spot()), "no stonecutter at work"))
+                .thenExecute(() -> village.level.setDayTime(14500))
+                .thenWaitUntil(() -> helper.assertTrue(life.body(3).isWalking() && !life.town().stalls().getLast().box().isInside(life.body(3).blockPosition()), "hasn't set off"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.opensTrades(life.body(3)), "won't trade in the street");
+                    stopped[0] = life.body(3).blockPosition();
+                })
+                .thenExecuteAfter(300, () -> {
+                    helper.assertTrue(life.body(3).blockPosition().closerThan(stopped[0], 1.5), "walked off in the middle of a trade");
+                    helper.assertTrue(life.body(3).stuckAt().isEmpty(), "trading counted as being stuck");
+                    helper.assertTrue(player.containerMenu instanceof MerchantMenu, "the screen closed by itself");
+                    player.closeContainer();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(life.body(3).isLyingDown(), "never got home after a trade"))
+                .thenExecute(() -> {
+                    helper.assertTrue(life.body(3).stuckAt().isEmpty(), "got stuck on the way home");
+                    helper.assertFalse(village.opensTrades(life.body(3)), "trades in their sleep");
+                    village.sendPlayerAway();
+                })
                 .thenSucceed();
     }
 
@@ -257,16 +395,16 @@ public class FolkLifeGameTests {
                     level.setChunkForced(start.x + x, start.z + z, true);
                 }
             }
-            BoundingBox square = new BoundingBox(corner.getX(), corner.getY(), corner.getZ(), corner.getX() + 34, corner.getY() + 5, corner.getZ() + 24);
+            BoundingBox square = new BoundingBox(corner.getX() - 14, corner.getY(), corner.getZ() + 16, corner.getX() + 48, corner.getY() + 5, corner.getZ() + 78);
             KingdomBuildingPiece landmark = building("kingdom/palace", 0, 25, Rotation.CLOCKWISE_180, "landmark");
             this.palace = landmark.getBoundingBox();
             List<StructurePiece> pieces = List.of(
-                    new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 25, new KingdomCavern(100, 90, 60, 10, 1),
+                    new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 47, new KingdomCavern(100, 90, 60, 10, 1),
                             new int[0], new int[0], PALETTE, id("dominion_kingdom")),
-                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY(), new int[0], PALETTE, RoadSet.DEFAULT, new int[0]),
+                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], PALETTE, RoadSet.DEFAULT, new int[0]),
                     landmark,
-                    building("kingdom/dwelling_row", 2, -15, Rotation.NONE, "residential#0"),
-                    building("kingdom/dwelling_tower", 20, -14, Rotation.NONE, "residential#0"));
+                    building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
+                    building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0"));
             for (StructurePiece piece : pieces.subList(1, pieces.size())) {
                 piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
             }
@@ -283,7 +421,21 @@ public class FolkLifeGameTests {
 
         private FolkLife restore() {
             KingdomRevival.triggerFullRestoration(level, record);
+            return life();
+        }
+
+        private FolkLife life() {
             return KingdomRevivalData.get(level).lifeIfOpen(record);
+        }
+
+        private long blocksIn(BoundingBox box) {
+            return BlockPos.betweenClosedStream(box).filter(pos -> !level.getBlockState(pos).isAir()).count();
+        }
+
+        private boolean opensTrades(KingdomFolk body) {
+            player.setPos(body.getX() + 2, body.getY(), body.getZ());
+            player.interactOn(body, InteractionHand.MAIN_HAND);
+            return player.containerMenu instanceof MerchantMenu && body.getTradingPlayer() == player;
         }
 
         private AABB area() {
@@ -295,7 +447,7 @@ public class FolkLifeGameTests {
         }
 
         private List<BlockPos> palaceBraziers() {
-            List<Stop> round = KingdomRevivalData.get(level).lifeIfOpen(record).town().rounds("lampkeeper").stream().flatMap(List::stream).toList();
+            List<Stop> round = life().town().rounds("lampkeeper").stream().flatMap(List::stream).toList();
             return BlockPos.betweenClosedStream(palace).filter(pos -> level.getBlockState(pos).getBlock() instanceof BrazierBlock)
                     .filter(pos -> round.stream().anyMatch(stop -> stop.spot().closerThan(pos, 4))).map(BlockPos::immutable).toList();
         }

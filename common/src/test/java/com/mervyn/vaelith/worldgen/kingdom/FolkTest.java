@@ -9,13 +9,16 @@ import com.mervyn.vaelith.folk.FolkTheme.Where;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
 import com.mervyn.vaelith.folk.Rota.Leg;
+import com.mervyn.vaelith.folk.Streets;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.folk.Town.Place;
+import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -26,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,13 +61,72 @@ class FolkTest {
     void jobsFillInOrder() {
         Town town = town(3);
         List<Resident> pair = settle("dominion:1:1", fewer(town, 1));
-        assertEquals(List.of("lampkeeper", "householder"), pair.stream().map(Resident::job).toList());
+        assertEquals(List.of("provisioner", "lampkeeper"), pair.stream().map(Resident::job).toList());
         int rounds = town.rounds("lampkeeper").size();
         List<Resident> folk = settle("dominion:1:1", town);
         assertEquals(rounds, folk.stream().filter(r -> r.job().equals("lampkeeper")).count());
         List<String> before = folk.stream().map(Resident::job).toList();
         FolkLife.staff(folk, THEME, rounds);
         assertEquals(before, folk.stream().map(Resident::job).toList(), "staffing twice moved people about");
+    }
+
+    @Test
+    void aTownFromBeforeTheMarketGetsItsTraders() {
+        List<Resident> folk = settle("dominion:1:1", fewer(town(3), 2));
+        List<String> before = List.of("lampkeeper", "lampkeeper", "householder", "householder");
+        for (int i = 0; i < before.size(); i++) {
+            folk.get(i).takeJob(before.get(i));
+        }
+        FolkLife.staff(folk, THEME, 3);
+        assertEquals(Set.of("provisioner", "lampkeeper", "chandler", "stonecutter"), new HashSet<>(folk.stream().map(Resident::job).toList()));
+    }
+
+    @Test
+    void threeStallsFitBesideThePalace() {
+        LongStream.range(0, 400).parallel().forEach(seed -> {
+            Town town = town(seed);
+            BoundingBox hall = StreetsTest.box(KingdomPlannerTest.plan(seed).landmark().rect());
+            BoundingBox square = town.square();
+            assertEquals(3, town.stalls().size(), "seed " + seed);
+            for (Stall stall : town.stalls()) {
+                String ctx = "seed " + seed + " " + stall;
+                BoundingBox room = stall.box().inflatedBy(3);
+                assertTrue(room.minX() > hall.maxX() || room.maxX() < hall.minX() || room.minZ() > hall.maxZ() || room.maxZ() < hall.minZ(), ctx + " too close to the palace");
+                assertTrue(room.minX() >= square.minX() && room.maxX() <= square.maxX() && room.minZ() >= square.minZ() && room.maxZ() <= square.maxZ(), ctx + " too close to the edge");
+                assertTrue(stall.box().isInside(stall.stand().spot()) && stall.box().isInside(stall.stand().door()), ctx);
+                BlockPos ahead = stall.stand().spot().relative(stall.stand().facing(), 5);
+                assertTrue(ahead.distSqr(hall.getCenter()) > stall.stand().spot().distSqr(hall.getCenter()), ctx + " faces the palace");
+                assertTrue(town.streets().isOpen(ahead.getX(), ahead.getZ()), ctx + " no room for customers");
+                assertTrue(town.plaza().stream().noneMatch(stop -> stall.box().isInside(stop.spot())), ctx + " somebody spends the evening in it");
+                assertEquals(List.of(stall.stand()), town.work(stall.job()), ctx);
+            }
+        });
+    }
+
+    @Test
+    void lampkeepersMissNothingForTwoNights() {
+        LongStream.range(0, 400).parallel().forEach(seed -> {
+            Town town = town(seed);
+            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+            Rota rota = new Rota(town, THEME, folk);
+            List<List<Stop>> rounds = town.rounds("lampkeeper");
+            assertEquals(18, rounds.getFirst().size(), "seed " + seed);
+            assertTrue(rounds.getFirst().stream().filter(stop -> stop.door() == null).allMatch(stop -> town.streets().isOpen(stop.spot().getX(), stop.spot().getZ())), "seed " + seed + " a stop is off the plaza");
+            List<Integer> keepers = IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals("lampkeeper")).boxed().toList();
+            for (int i = 0; i < keepers.size(); i++) {
+                Set<Stop> reached = new HashSet<>();
+                for (long day = 5; day < 7; day++) {
+                    for (long time = day * DAY + 13000; time < day * DAY + 23000; time += 20) {
+                        Leg leg = rota.legAt(keepers.get(i), time);
+                        if (time >= leg.arrives()) {
+                            reached.add(leg.to());
+                        }
+                    }
+                    assertTrue(i > 0 || reached.containsAll(rounds.getFirst()), "seed " + seed + " didn't finish the palace");
+                }
+                assertTrue(reached.containsAll(rounds.get(i)), "seed " + seed + " round " + i + " missed " + rounds.get(i).stream().filter(stop -> !reached.contains(stop)).count());
+            }
+        });
     }
 
     @Test
@@ -165,7 +228,7 @@ class FolkTest {
     private static Town fewer(Town town, int dwellings) {
         List<Place> places = new ArrayList<>(town.places().stream().filter(p -> p.homes().size() < 2).toList());
         town.places().stream().filter(p -> p.homes().size() == 2).limit(dwellings).forEach(places::add);
-        return new Town(town.streets(), town.square(), places);
+        return new Town(town.streets(), town.square(), places, town.stalls(), Map.of());
     }
 
     private static Town town(long seed) {
@@ -184,14 +247,18 @@ class FolkTest {
                 Map<String, List<Stop>> work = new LinkedHashMap<>();
                 site.work().forEach((job, spots) -> work.put(job, stops(lot, door, spots)));
                 places.add(new Place(lot == layout.landmark() ? "landmark" : "quarter#" + lot.district(), door, stops(lot, door, site.homes()), work,
-                        stops(lot, door, site.visit()), quarters.add(lot.district()) && !name.equals("archive") && !name.equals("sanctuary") ? door : null));
+                        stops(lot, door, site.visit()), quarters.add(lot.district()) && lot != layout.landmark() && !name.equals("archive") && !name.equals("sanctuary") ? door : null));
             });
         }
-        return new Town(StreetsTest.streets(layout), StreetsTest.box(layout.plaza()), places);
+        Streets streets = StreetsTest.streets(layout);
+        BlockPos archive = lots.stream().filter(lot -> KingdomPlannerTest.NAMES.get(lot.template()).equals("archive"))
+                .map(lot -> StreetsTest.box(lot.rect()).getCenter()).findFirst().orElseThrow();
+        List<Stall> stalls = Town.planStalls(streets, StreetsTest.box(layout.landmark().rect()), 1, archive, THEME.market().orElseThrow(), THEME.jobs());
+        return new Town(streets, StreetsTest.box(layout.plaza()), places, stalls, Map.of());
     }
 
     private static List<Stop> stops(Lot lot, BlockPos door, List<Spot> spots) {
-        return spots.stream().map(s -> new Stop(turn(lot, s.pos()), door, Rotation.values()[lot.turns() & 3].rotate(s.facing()))).toList();
+        return spots.stream().map(s -> new Stop(turn(lot, s.pos()), s.outside() ? null : door, Rotation.values()[lot.turns() & 3].rotate(s.facing()))).toList();
     }
 
     private static BlockPos turn(Lot lot, BlockPos pos) {

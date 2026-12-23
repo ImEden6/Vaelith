@@ -10,16 +10,41 @@
   ],
   "jobs": [
     {
+      "id": "provisioner",
+      "count": 1,
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
       "id": "lampkeeper",
       "count": 1,
       "per_quarter": true,
       "schedule": [{ "at": 13000, "where": "work" }, { "at": 23000, "where": "home" }]
     },
     {
+      "id": "chandler",
+      "count": 1,
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
+      "id": "stonecutter",
+      "count": 1,
+      "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
+    },
+    {
       "id": "householder",
       "schedule": [{ "at": 1000, "where": "work" }, { "at": 10500, "where": "plaza" }, { "at": 14000, "where": "home" }]
     }
   ],
+  "market": {
+    "near": "vaelith:kingdom/archive",
+    "door": [2, 0, 0],
+    "stand": { "pos": [2, 0, 1], "facing": "south" },
+    "stalls": {
+      "provisioner": "vaelith:kingdom/stall_provisioner",
+      "chandler": "vaelith:kingdom/stall_chandler",
+      "stonecutter": "vaelith:kingdom/stall_stonecutter"
+    }
+  },
   "sites": {
     "vaelith:kingdom/dwelling_row": {
       "door": [6, 1, 13],
@@ -53,6 +78,18 @@
       "door": [17, 1, 42],
       "work": {
         "lampkeeper": [
+          { "pos": [30, 1, 45], "facing": "north", "outside": true },
+          { "pos": [35, 1, 32], "facing": "west", "outside": true },
+          { "pos": [35, 1, 26], "facing": "west", "outside": true },
+          { "pos": [35, 1, 20], "facing": "west", "outside": true },
+          { "pos": [35, 1, 14], "facing": "west", "outside": true },
+          { "pos": [23, 1, -1], "facing": "south", "outside": true },
+          { "pos": [11, 1, -1], "facing": "south", "outside": true },
+          { "pos": [-1, 1, 14], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 20], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 26], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 32], "facing": "east", "outside": true },
+          { "pos": [4, 1, 45], "facing": "north", "outside": true },
           { "pos": [20, 1, 28], "facing": "east" },
           { "pos": [20, 1, 22], "facing": "east" },
           { "pos": [20, 1, 18], "facing": "east" },

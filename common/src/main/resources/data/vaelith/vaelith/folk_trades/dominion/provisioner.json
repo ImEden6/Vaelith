@@ -1,0 +1,9 @@
+{
+  "offers": [
+    { "buy": { "id": "minecraft:wheat", "count": 20 }, "sell": { "id": "minecraft:gold_nugget", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:carrot", "count": 24 }, "sell": { "id": "minecraft:gold_nugget", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 3 }, "sell": { "id": "minecraft:bread", "count": 4 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 4 }, "sell": { "id": "minecraft:glow_berries", "count": 8 }, "maxUses": 8 },
+    { "buy": { "id": "minecraft:gold_nugget", "count": 3 }, "sell": { "id": "minecraft:baked_potato", "count": 4 }, "maxUses": 8 }
+  ]
+}

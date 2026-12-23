@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -73,6 +74,12 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         BoundingBox at0 = templates.getOrCreate(template)
                 .getBoundingBox(new StructurePlaceSettings().setRotation(rotation), BlockPos.ZERO);
         return new BlockPos(minX - at0.minX(), y, minZ - at0.minZ());
+    }
+
+    public static void put(ServerLevel level, ResourceLocation template, BoundingBox box, Rotation rotation, String palette) {
+        BlockPos pos = anchor(level.getStructureManager(), template, rotation, box.minX(), box.minY(), box.minZ());
+        level.getStructureManager().getOrCreate(template)
+                .placeInWorld(level, pos, pos, settings(level.registryAccess(), rotation, palette), level.getRandom(), Block.UPDATE_ALL);
     }
 
     public String templateName() {

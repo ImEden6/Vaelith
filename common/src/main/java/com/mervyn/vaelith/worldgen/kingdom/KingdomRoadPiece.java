@@ -62,6 +62,10 @@ public class KingdomRoadPiece extends StructurePiece {
         return kind;
     }
 
+    public String palette() {
+        return palette;
+    }
+
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.putInt("Kind", kind.ordinal());
