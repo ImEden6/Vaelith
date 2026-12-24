@@ -300,6 +300,7 @@ public class KingdomRevivalData extends SavedData {
         private Chart.Drawn chart;
         @Nullable
         private Optional<Hut> hut;
+        private int taken;
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
@@ -419,6 +420,14 @@ public class KingdomRevivalData extends SavedData {
             this.hut = hut;
         }
 
+        public int taken() {
+            return taken;
+        }
+
+        public void setTaken(int taken) {
+            this.taken = taken;
+        }
+
         public void settle(List<Resident> folk) {
             this.folk = folk;
             allQuarters().forEach(q -> q.setRevivalStage(POPULATED));
@@ -518,6 +527,7 @@ public class KingdomRevivalData extends SavedData {
                 hut.ifPresent(stands -> {
                     h.put("Box", writeBox(stands.box()));
                     h.putString("Rot", stands.rotation().name());
+                    h.putInt("Taken", taken);
                 });
                 tag.put("Hut", h);
             }
@@ -568,6 +578,7 @@ public class KingdomRevivalData extends SavedData {
             if (tag.contains("Hut")) {
                 CompoundTag h = tag.getCompound("Hut");
                 record.hut = h.isEmpty() ? Optional.empty() : Optional.of(new Hut(readBox(h.getCompound("Box")), Rotation.valueOf(h.getString("Rot"))));
+                record.taken = h.getInt("Taken");
             }
             return record;
         }

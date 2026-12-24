@@ -15,6 +15,9 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -23,6 +26,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.jetbrains.annotations.Nullable;
@@ -285,7 +291,36 @@ public final class Works {
         long today = FolkLife.today(level);
         boolean wasDone = record.doneAt().containsKey(today);
         mendNext(level);
+        takeStacks(level);
         return !wasDone && record.doneAt().containsKey(today);
+    }
+
+    private void takeStacks(ServerLevel level) {
+        Lodge lodge = lodge();
+        if (lodge == null || record.hut() == null || record.hut().isEmpty()) {
+            return;
+        }
+        Hut hut = record.hut().get();
+        int gone = lodge.stacks().size() * (int) quarters.stream().filter(this::isMended).count() / quarters.size();
+        if (record.taken() >= gone || !isLoaded(level, hut.box().inflatedBy(1))) {
+            return;
+        }
+        for (Fixture fixture : lodge.stacks().subList(record.taken(), gone).stream().flatMap(List::stream).toList()) {
+            BlockPos pos = hut.toWorld(fixture.pos());
+            BlockState state = NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), fixture.block()).rotate(hut.rotation());
+            if (level.getBlockState(pos) == state && level.isEmptyBlock(pos.above()) && !holdsSomething(level, pos, state)) {
+                level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+            }
+        }
+        record.setTaken(gone);
+        KingdomRevivalData.get(level).setDirty();
+    }
+
+    private static boolean holdsSomething(ServerLevel level, BlockPos pos, BlockState state) {
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+        boolean holds = Direction.Plane.HORIZONTAL.stream().map(pos::relative).anyMatch(side -> !level.getBlockState(side).canSurvive(level, side));
+        level.setBlock(pos, state, Block.UPDATE_KNOWN_SHAPE);
+        return holds;
     }
 
     private void mendNext(ServerLevel level) {

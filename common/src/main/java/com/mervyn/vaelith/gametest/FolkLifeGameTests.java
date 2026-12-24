@@ -34,17 +34,21 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
@@ -57,6 +61,8 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -113,6 +119,10 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "no_room_for_a_hut", 2400, FolkLifeGameTests::noRoom);
         addWithCrew(tests, "the_hut_waits_for_its_lot", 2400, FolkLifeGameTests::hutWaits);
         addWithCrew(tests, "builders_go_to_the_hut", 16000, FolkLifeGameTests::goToTheHut);
+        addWithCrew(tests, "the_piles_go_as_quarters_get_done", 4800, FolkLifeGameTests::pilesGo);
+        addWithCrew(tests, "the_piles_leave_what_a_player_put_there", 2400, FolkLifeGameTests::pilesSpareThePlayer);
+        addWithCrew(tests, "a_late_hut_has_fewer_piles", 2400, FolkLifeGameTests::lateHut);
+        addWithCrew(tests, "the_piles_wait_for_their_chunk", 2400, FolkLifeGameTests::pilesWait);
         return tests;
     }
 
@@ -966,6 +976,101 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void pilesGo(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        List<List<Fixture>> stacks = life.works().lodge().stacks();
+        KingdomRevivalData data = KingdomRevivalData.get(village.level);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
+                .thenExecute(() -> {
+                    stacks.forEach(stack -> helper.assertTrue(village.left(stack) == stack.size(), "a pile is missing at the start, " + stack));
+                    helper.assertTrue(life.works().handInFree(4) == 4 && life.works().open().id().equals("landmark"), "four loads aren't the houses");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(village.record.taken() == 2, village.record.taken() + " piles gone"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "gone before the houses were done");
+                    helper.assertTrue(village.left(stacks.get(0)) == 0 && village.left(stacks.get(1)) == 0, "planks or deepslate left");
+                    helper.assertTrue(village.blocksIn(village.record.hut().orElseThrow().box()) == 119, "more than two piles went, " + village.blocksIn(village.record.hut().orElseThrow().box()) + " blocks");
+                    stacks.getFirst().reversed().forEach(village::putBack);
+                    data.closeLife(village.record);
+                    data.life(village.level, village.record);
+                })
+                .thenExecuteAfter(40, () -> {
+                    helper.assertTrue(village.left(stacks.getFirst()) == 3, "took a pile that was put back");
+                    village.finishEverything();
+                })
+                .thenExecuteAfter(40, () -> {
+                    BoundingBox box = village.record.hut().orElseThrow().box();
+                    helper.assertTrue(village.left(stacks.getFirst()) == 3, "took a pile that was put back when the city was done");
+                    helper.assertTrue(stacks.stream().skip(1).allMatch(stack -> village.left(stack) == 0) && village.blocksIn(box) == 114, village.blocksIn(box) + " blocks in a finished city");
+                    helper.assertTrue(BlockPos.betweenClosedStream(box).filter(pos -> village.level.getBlockState(pos).is(Blocks.SCAFFOLDING)).count() == 5, "the scaffolding went too");
+                    village.nothingFell(box);
+                })
+                .thenSucceed();
+    }
+
+    private static void pilesSpareThePlayer(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        List<List<Fixture>> stacks = life.works().lodge().stacks();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
+                .thenExecute(() -> {
+                    Hut hut = village.record.hut().orElseThrow();
+                    BlockPos table = hut.toWorld(new BlockPos(8, 1, 2));
+                    BlockPos sand = hut.toWorld(new BlockPos(10, 2, 2));
+                    BlockPos torch = hut.toWorld(new BlockPos(9, 0, 6));
+                    village.level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+                    village.level.setBlockAndUpdate(sand, Blocks.SAND.defaultBlockState());
+                    village.level.setBlockAndUpdate(torch, Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, hut.rotation().rotate(Direction.EAST)));
+                    village.finishEverything();
+                    helper.assertTrue(village.record.taken() == 4, village.record.taken() + " piles gone");
+                })
+                .thenExecuteAfter(40, () -> {
+                    Hut hut = village.record.hut().orElseThrow();
+                    helper.assertTrue(village.level.getBlockState(hut.toWorld(new BlockPos(8, 1, 2))).is(Blocks.CRAFTING_TABLE), "the table is gone");
+                    helper.assertTrue(village.level.getBlockState(hut.toWorld(new BlockPos(10, 2, 2))).is(Blocks.SAND), "the sand fell");
+                    helper.assertTrue(village.level.getBlockState(hut.toWorld(new BlockPos(9, 0, 6))).is(Blocks.WALL_TORCH), "the torch fell off");
+                    helper.assertTrue(stacks.stream().map(village::left).toList().equals(List.of(1L, 1L, 2L, 0L)), "left of the piles: " + stacks.stream().map(village::left).toList());
+                    village.nothingFell(hut.box());
+                })
+                .thenSucceed();
+    }
+
+    private static void lateHut(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        village.finishEverything();
+        helper.assertTrue(village.record.hut() == null, "the hut was there first");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
+                .thenExecuteAfter(10, () -> {
+                    BoundingBox box = village.record.hut().orElseThrow().box();
+                    helper.assertTrue(life.works().lodge().stacks().stream().allMatch(stack -> village.left(stack) == 0) && village.blocksIn(box) == 111, village.blocksIn(box) + " blocks in a finished city");
+                    village.nothingFell(box);
+                })
+                .thenSucceed();
+    }
+
+    private static void pilesWait(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        BlockPos middle = village.lots().getFirst().box().getCenter();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
+                .thenExecute(() -> village.force(1, 8, false))
+                .thenWaitUntil(() -> helper.assertFalse(village.level.hasChunkAt(middle), "the hut is still loaded"))
+                .thenExecute(() -> {
+                    life.works().handInFree(4);
+                    village.record.finish(village.record.commission("residential#0", "dominion/residential"));
+                })
+                .thenExecuteAfter(60, () -> {
+                    helper.assertTrue(village.record.taken() == 0, "counted piles nobody could take");
+                    helper.assertFalse(village.level.hasChunkAt(middle), "loaded the hut");
+                    village.force(1, 8, true);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(village.record.taken() == 2, village.record.taken() + " piles gone"))
+                .thenExecute(() -> helper.assertTrue(life.works().lodge().stacks().stream().map(village::left).toList().equals(List.of(0L, 0L, 5L, 3L)), "the wrong piles went"))
+                .thenSucceed();
+    }
+
     private static final class Village {
 
         private final GameTestHelper helper;
@@ -1078,6 +1183,32 @@ public class FolkLifeGameTests {
                 spots.stream().filter(pos -> level.getBlockState(pos).is(Mending.WEATHERED)).sorted().forEach(worn::add);
             });
             return worn;
+        }
+
+        private void finishEverything() {
+            Works works = life().works();
+            works.handInFree(100);
+            for (int i = 0; i < 5000 && record.palace().revivalStage() < KingdomRevivalData.REBUILT; i++) {
+                works.mend(level);
+            }
+            helper.assertTrue(record.palace().revivalStage() == KingdomRevivalData.REBUILT, "the palace isn't done");
+        }
+
+        private long left(List<Fixture> stack) {
+            return stack.stream().filter(fixture -> level.getBlockState(record.hut().orElseThrow().toWorld(fixture.pos())) == stateOf(fixture)).count();
+        }
+
+        private void putBack(Fixture fixture) {
+            level.setBlockAndUpdate(record.hut().orElseThrow().toWorld(fixture.pos()), stateOf(fixture));
+        }
+
+        private BlockState stateOf(Fixture fixture) {
+            return NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), fixture.block()).rotate(record.hut().orElseThrow().rotation());
+        }
+
+        private void nothingFell(BoundingBox box) {
+            List<Entity> fallen = level.getEntitiesOfClass(Entity.class, AABB.of(box).inflate(3), entity -> entity instanceof ItemEntity || entity instanceof FallingBlockEntity);
+            helper.assertTrue(fallen.isEmpty(), "on the ground: " + fallen);
         }
 
         private List<Integer> crew() {

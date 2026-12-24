@@ -27,6 +27,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -155,21 +156,43 @@ class WorksTest {
         assertTrue(solid.contains(lodge.spots().getFirst().pos().relative(lodge.spots().getFirst().facing())), "no grindstone in front of the first");
     }
 
+    @Test
+    void thePilesAreTheOnesInTheTemplate() throws IOException {
+        Lodge lodge = THEME.works().orElseThrow().hut().orElseThrow();
+        CompoundTag template = template(lodge.template());
+        Map<BlockPos, CompoundTag> yard = blocks(template);
+        yard.entrySet().removeIf(block -> block.getKey().getX() < 7 || block.getValue().getString("Name").equals("minecraft:scaffolding"));
+        assertEquals(4, lodge.stacks().size());
+        for (List<Fixture> stack : lodge.stacks()) {
+            Set<BlockPos> left = new HashSet<>(stack.stream().map(Fixture::pos).toList());
+            for (Fixture fixture : stack) {
+                assertEquals(yard.remove(fixture.pos()), fixture.block(), "at " + fixture.pos());
+                left.remove(fixture.pos());
+                assertFalse(left.contains(fixture.pos().above()), "takes " + fixture.pos() + " from under another");
+            }
+        }
+        assertEquals(Map.of(), yard, "in no pile");
+    }
+
     private static CompoundTag template(ResourceLocation id) throws IOException {
         return NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
     }
 
     private static Set<BlockPos> solid(CompoundTag template) {
+        return blocks(template).keySet();
+    }
+
+    private static Map<BlockPos, CompoundTag> blocks(CompoundTag template) {
         ListTag palette = template.getList("palette", Tag.TAG_COMPOUND);
-        Set<BlockPos> solid = new HashSet<>();
+        Map<BlockPos, CompoundTag> blocks = new HashMap<>();
         for (Tag tag : template.getList("blocks", Tag.TAG_COMPOUND)) {
             CompoundTag block = (CompoundTag) tag;
             ListTag at = block.getList("pos", Tag.TAG_INT);
             if (!palette.getCompound(block.getInt("state")).getString("Name").equals("minecraft:air")) {
-                solid.add(new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2)));
+                blocks.put(new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2)), palette.getCompound(block.getInt("state")));
             }
         }
-        return solid;
+        return blocks;
     }
 
     private static List<Quarter> plan(long seed) {

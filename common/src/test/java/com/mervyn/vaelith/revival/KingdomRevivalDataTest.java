@@ -151,6 +151,17 @@ class KingdomRevivalDataTest {
     }
 
     @Test
+    void theTakenPilesSurviveASave() {
+        KingdomRecord record = kingdom("dominion:1:0", 16, "necropolis");
+        record.setHut(Optional.of(new Hut(new BoundingBox(-40, -32, 7, -30, -28, 13), Rotation.NONE)));
+        record.setTaken(3);
+        CompoundTag saved = record.save();
+        assertEquals(3, KingdomRecord.load(saved).taken());
+        saved.getCompound("Hut").remove("Taken");
+        assertEquals(0, KingdomRecord.load(saved).taken(), "a hut from before has all its piles");
+    }
+
+    @Test
     void engineRegistryParsesSingleAndMultiBossJson() {
         String json = """
                 {

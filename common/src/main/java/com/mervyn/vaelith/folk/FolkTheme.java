@@ -132,12 +132,13 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         public static final Codec<Map<ResourceLocation, List<List<Fixture>>>> ADDS = Codec.unboundedMap(ResourceLocation.CODEC, CODEC.listOf().listOf());
     }
 
-    public record Lodge(ResourceLocation template, Vec3i size, BlockPos door, List<Spot> spots) {
+    public record Lodge(ResourceLocation template, Vec3i size, BlockPos door, List<Spot> spots, List<List<Fixture>> stacks) {
         public static final Codec<Lodge> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("template").forGetter(Lodge::template),
                 Vec3i.CODEC.fieldOf("size").forGetter(Lodge::size),
                 BlockPos.CODEC.fieldOf("door").forGetter(Lodge::door),
-                ExtraCodecs.nonEmptyList(Spot.CODEC.listOf()).fieldOf("spots").forGetter(Lodge::spots)
+                ExtraCodecs.nonEmptyList(Spot.CODEC.listOf()).fieldOf("spots").forGetter(Lodge::spots),
+                Fixture.CODEC.listOf().listOf().optionalFieldOf("stacks", List.of()).forGetter(Lodge::stacks)
         ).apply(i, Lodge::new));
     }
 
