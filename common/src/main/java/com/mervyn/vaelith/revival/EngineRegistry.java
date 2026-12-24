@@ -56,7 +56,8 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
             String district,
             String theme,
             TagKey<Item> focusItemTag,
-            List<EngineEntry> engines
+            List<EngineEntry> engines,
+            boolean fallback
     ) {
         @Nullable
         public EngineEntry find(Entity entity) {
@@ -80,17 +81,26 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
         byThemeDistrict.clear();
         byDistrict.clear();
+        List<DistrictEngines> fallbacks = new ArrayList<>();
         for (var entry : objects.entrySet()) {
             try {
                 if (!entry.getValue().isJsonObject()) {
                     continue;
                 }
                 DistrictEngines parsed = parse(entry.getValue().getAsJsonObject());
+                if (parsed.fallback()) {
+                    fallbacks.add(parsed);
+                    continue;
+                }
                 byThemeDistrict.put(parsed.theme() + ":" + parsed.district(), parsed);
                 byDistrict.putIfAbsent(parsed.district(), parsed);
             } catch (Exception e) {
                 Constants.LOG.warn("Failed to parse kingdom engine mapping {}: {}", entry.getKey(), e.getMessage());
             }
+        }
+        for (DistrictEngines mapping : fallbacks) {
+            byThemeDistrict.putIfAbsent(mapping.theme() + ":" + mapping.district(), mapping);
+            byDistrict.putIfAbsent(mapping.district(), mapping);
         }
         Constants.LOG.info("Loaded {} kingdom engine district mappings", byThemeDistrict.size());
     }
@@ -117,7 +127,7 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
             boolean tameable = !e.has("tameable") || e.get("tameable").getAsBoolean();
             engines.add(new EngineEntry(id, entityType, displayName, siteTag, relicItem, tameable));
         }
-        return new DistrictEngines(district, theme, focusTag, List.copyOf(engines));
+        return new DistrictEngines(district, theme, focusTag, List.copyOf(engines), obj.has("fallback") && obj.get("fallback").getAsBoolean());
     }
 
     public void put(DistrictEngines engines) {

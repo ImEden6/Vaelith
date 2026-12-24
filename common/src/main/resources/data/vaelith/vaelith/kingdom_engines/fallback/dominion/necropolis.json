@@ -1,6 +1,7 @@
 {
   "district": "necropolis",
   "theme": "dominion",
+  "fallback": true,
   "focus_item_tag": "vaelith:quarter_focus/necropolis",
   "engines": [
     {

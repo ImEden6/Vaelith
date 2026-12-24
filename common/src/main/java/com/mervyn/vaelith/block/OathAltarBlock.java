@@ -141,6 +141,7 @@ public class OathAltarBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!quarter.isRevived()) {
+            KingdomRevival.followBosses(record, quarter);
             EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(record.theme(), quarter.districtType());
             if (mapping != null) {
                 for (EngineRegistry.EngineEntry entry : mapping.engines()) {

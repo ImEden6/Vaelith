@@ -62,7 +62,9 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 public final class KingdomRevival {
 
@@ -281,6 +283,16 @@ public final class KingdomRevival {
         level.getChunkSource().chunkMap.resendBiomesForChunks(List.of(chunk));
     }
 
+    public static void followBosses(KingdomRecord record, QuarterState quarter) {
+        EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(record.theme(), quarter.districtType());
+        if (mapping == null || quarter.isRevived()) {
+            return;
+        }
+        Set<String> current = mapping.engines().stream().map(EngineRegistry.EngineEntry::id).collect(Collectors.toSet());
+        quarter.engines().entrySet().removeIf(entry -> !entry.getValue().isResolved() && !current.contains(entry.getKey()));
+        current.forEach(id -> quarter.engines().computeIfAbsent(id, k -> new EngineProgress()));
+    }
+
     public static boolean resolveEngine(
             ServerLevel level,
             KingdomRecord record,
@@ -289,6 +301,7 @@ public final class KingdomRevival {
             EngineStatus status,
             @Nullable UUID boundUuid
     ) {
+        followBosses(record, quarter);
         EngineProgress progress = quarter.engines().computeIfAbsent(engineId, k -> new EngineProgress());
         if (progress.isResolved()) {
             return false;

@@ -78,13 +78,9 @@ public class VaelithCommands {
         String target = StringArgumentType.getString(ctx, "target");
         if ("all".equals(target)) {
             for (QuarterState q : record.quarters().values()) {
-                for (String engId : new ArrayList<>(q.engines().keySet())) {
-                    KingdomRevival.resolveEngine(level, record, q, engId, EngineStatus.KILLED, null);
-                }
+                killBosses(level, record, q);
             }
-            for (String engId : new ArrayList<>(record.palace().engines().keySet())) {
-                KingdomRevival.resolveEngine(level, record, record.palace(), engId, EngineStatus.KILLED, null);
-            }
+            killBosses(level, record, record.palace());
             source.sendSuccess(() -> Component.literal("revived all quarters of " + record.kingdomId()), false);
             return 1;
         }
@@ -93,11 +89,16 @@ public class VaelithCommands {
             source.sendFailure(Component.literal("unknown quarter: " + target));
             return 0;
         }
-        for (String engId : new ArrayList<>(q.engines().keySet())) {
-            KingdomRevival.resolveEngine(level, record, q, engId, EngineStatus.KILLED, null);
-        }
+        killBosses(level, record, q);
         source.sendSuccess(() -> Component.literal("revived " + target), false);
         return 1;
+    }
+
+    private static void killBosses(ServerLevel level, KingdomRecord record, QuarterState quarter) {
+        KingdomRevival.followBosses(record, quarter);
+        for (String engId : new ArrayList<>(quarter.engines().keySet())) {
+            KingdomRevival.resolveEngine(level, record, quarter, engId, EngineStatus.KILLED, null);
+        }
     }
 
     private static int mendKingdom(CommandContext<CommandSourceStack> ctx) {

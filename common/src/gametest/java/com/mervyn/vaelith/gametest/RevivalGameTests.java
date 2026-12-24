@@ -8,6 +8,7 @@ import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.item.OathSealKeyItem;
+import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
@@ -67,6 +68,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.listener;
@@ -77,16 +79,20 @@ public class RevivalGameTests {
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
+        if (!Services.PLATFORM.isModLoaded("beastwright")) {
+            tests.add(test("tame_path_attunes_and_binds", FLOOR, 20, RevivalGameTests::tamePathAttunesAndBinds));
+            tests.add(test("untameable_engine_refuses_key", FLOOR, 20, RevivalGameTests::untameableEngineRefusesKey));
+            tests.add(test("summoned_guardian_drops_its_relic", FLOOR, 20, RevivalGameTests::summonedGuardianDropsItsRelic));
+            tests.add(test("site_engine_matches_by_type", FLOOR, 20, RevivalGameTests::siteEngineMatchesByType));
+            tests.add(alone("tamed_sentinel_stops_targeting_players", RevivalGameTests::tamedSentinelStopsTargetingPlayers));
+        }
         tests.add(test("kill_path_relights_and_unseals", FLOOR, 20, RevivalGameTests::killPathRelightsAndUnseals));
         tests.add(test("celestial_altar_key_relic_seal", FLOOR, 20, RevivalGameTests::celestialAltarKeyRelicSeal));
-        tests.add(test("tame_path_attunes_and_binds", FLOOR, 20, RevivalGameTests::tamePathAttunesAndBinds));
-        tests.add(test("untameable_engine_refuses_key", FLOOR, 20, RevivalGameTests::untameableEngineRefusesKey));
-        tests.add(test("summoned_guardian_drops_its_relic", FLOOR, 20, RevivalGameTests::summonedGuardianDropsItsRelic));
         tests.add(test("ordinary_sentinel_drops_no_relic", FLOOR, 20, RevivalGameTests::ordinarySentinelDropsNoRelic));
-        tests.add(test("site_engine_matches_by_type", FLOOR, 20, RevivalGameTests::siteEngineMatchesByType));
         tests.add(test("seal_key_refuses_ordinary_sentinel", FLOOR, 20, RevivalGameTests::sealKeyRefusesOrdinarySentinel));
         tests.add(test("seal_key_refuses_other_quarters_guardian", FLOOR, 20, RevivalGameTests::sealKeyRefusesOtherQuartersGuardian));
         tests.add(test("multi_boss_quarter_requires_all", FLOOR, 20, RevivalGameTests::multiBossQuarterRequiresAll));
+        tests.add(test("quarter_follows_its_new_bosses", FLOOR, 20, RevivalGameTests::quarterFollowsItsNewBosses));
         tests.add(test("palace_gating_and_full_restoration", FLOOR, 20, RevivalGameTests::palaceGatingAndFullRestoration));
         tests.add(test("astrolabe_mode2_targets_quarter_anchor", FLOOR, 20, RevivalGameTests::astrolabeMode2TargetsQuarterAnchor));
         tests.add(test("quarter_lore_tablet_substitutes_engine_name", FLOOR, 20, RevivalGameTests::quarterLoreTabletSubstitutesEngineName));
@@ -97,7 +103,6 @@ public class RevivalGameTests {
         tests.add(alone("tamed_guardian_targets_zombie", RevivalGameTests::tamedGuardianTargetsZombie));
         tests.add(alone("tamed_guardian_moves_on_after_a_kill", RevivalGameTests::tamedGuardianMovesOnAfterAKill));
         tests.add(alone("tamed_guardians_leave_each_other_alone", RevivalGameTests::tamedGuardiansLeaveEachOtherAlone));
-        tests.add(alone("tamed_sentinel_stops_targeting_players", RevivalGameTests::tamedSentinelStopsTargetingPlayers));
         tests.add(alone("tamed_slam_spares_players", helper -> slamBesidePlayer(helper, true)));
         tests.add(alone("tamed_slam_spares_tamed_guardians", RevivalGameTests::tamedSlamSparesTamedGuardians));
         tests.add(alone("untamed_slam_hits_players", helper -> slamBesidePlayer(helper, false)));
@@ -250,12 +255,37 @@ public class RevivalGameTests {
         EngineRegistry.DistrictEngines shipped = EngineRegistry.INSTANCE.get("dominion", "necropolis");
         EngineRegistry.EngineEntry entry = shipped.engines().getFirst();
         EngineRegistry.INSTANCE.put(new EngineRegistry.DistrictEngines(shipped.district(), shipped.theme(), shipped.focusItemTag(),
-                List.of(new EngineRegistry.EngineEntry(entry.id(), entry.entityType(), entry.displayName(), site, entry.relicItem(), tameable))));
+                List.of(new EngineRegistry.EngineEntry(entry.id(), entry.entityType(), entry.displayName(), site, entry.relicItem(), tameable)), false));
         try {
             body.run();
         } finally {
             EngineRegistry.INSTANCE.put(shipped);
         }
+    }
+
+    private static void withTwinEngines(Runnable body) {
+        EngineRegistry.DistrictEngines shipped = EngineRegistry.INSTANCE.get("dominion", "necropolis");
+        EngineRegistry.EngineEntry old = shipped.engines().getFirst();
+        EngineRegistry.INSTANCE.put(new EngineRegistry.DistrictEngines(shipped.district(), shipped.theme(), shipped.focusItemTag(),
+                Stream.of("first_twin", "second_twin").map(id -> new EngineRegistry.EngineEntry(id, old.entityType(), old.displayName(), null, old.relicItem(), true)).toList(), false));
+        try {
+            body.run();
+        } finally {
+            EngineRegistry.INSTANCE.put(shipped);
+        }
+    }
+
+    private static void quarterFollowsItsNewBosses(GameTestHelper helper) {
+        KingdomRecord record = setupTestKingdom(helper, "dominion", "new_bosses_test");
+        QuarterState necro = record.quarter("necropolis#0");
+        withTwinEngines(() -> {
+            helper.assertTrue(necro.engines().keySet().equals(Set.of("necropolis_guardian")), "the kingdom should start with its old guardian");
+            KingdomRevival.followBosses(record, necro);
+            helper.assertTrue(necro.engines().keySet().equals(Set.of("first_twin", "second_twin")), "the quarter waits for " + necro.engines().keySet());
+        });
+        KingdomRevival.followBosses(record, necro);
+        helper.assertTrue(necro.engines().keySet().equals(Set.of("necropolis_guardian")), "without the twins it should want its guardian back, not " + necro.engines().keySet());
+        helper.succeed();
     }
 
     private static void assertRefused(GameTestHelper helper, ItemStack key, QuarterState quarter, String what) {
@@ -354,13 +384,13 @@ public class RevivalGameTests {
         ServerLevel level = helper.getLevel();
         KingdomRecord record = setupTestKingdom(helper, "dominion", "multi_test");
         QuarterState necro = record.quarter("necropolis#0");
-        necro.engines().put("second_guardian", new EngineProgress());
+        withTwinEngines(() -> {
+            KingdomRevival.resolveEngine(level, record, necro, "first_twin", EngineStatus.KILLED, null);
+            helper.assertFalse(necro.isRevived(), "1/2 engines should not revive quarter");
 
-        KingdomRevival.resolveEngine(level, record, necro, "necropolis_guardian", EngineStatus.KILLED, null);
-        helper.assertFalse(necro.isRevived(), "1/2 engines should not revive quarter");
-
-        KingdomRevival.resolveEngine(level, record, necro, "second_guardian", EngineStatus.TAMED, null);
-        helper.assertTrue(necro.isRevived(), "2/2 engines should revive quarter");
+            KingdomRevival.resolveEngine(level, record, necro, "second_twin", EngineStatus.TAMED, null);
+            helper.assertTrue(necro.isRevived(), "2/2 engines should revive quarter");
+        });
         helper.assertTrue(necro.resolution() == Resolution.MIXED, "resolution should be MIXED");
         helper.succeed();
     }

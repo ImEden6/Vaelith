@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.revival;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Resident;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -171,16 +173,16 @@ class KingdomRevivalDataTest {
                   "engines": [
                     {
                       "id": "prima_marionette",
-                      "entity_type": "victorian_dragon:prima_marionette",
-                      "display_name": "entity.victorian_dragon.prima_marionette",
-                      "site_structure_tag": "victorian_dragon:marionette_theatre",
-                      "relic_item": "victorian_dragon:prima_mainspring"
+                      "entity_type": "beastwright:prima_marionette",
+                      "display_name": "entity.beastwright.prima_marionette",
+                      "site_structure_tag": "beastwright:marionette_theatre",
+                      "relic_item": "beastwright:prima_mainspring"
                     },
                     {
                       "id": "harlequin_marionette",
-                      "entity_type": "victorian_dragon:harlequin_marionette",
-                      "display_name": "entity.victorian_dragon.harlequin_marionette",
-                      "relic_item": "victorian_dragon:harlequin_mask",
+                      "entity_type": "beastwright:harlequin_marionette",
+                      "display_name": "entity.beastwright.harlequin_marionette",
+                      "relic_item": "beastwright:harlequin_mask",
                       "tameable": false
                     }
                   ]
@@ -220,12 +222,35 @@ class KingdomRevivalDataTest {
     void registryKeepsThemesApart() {
         EngineRegistry.EngineEntry bell = new EngineRegistry.EngineEntry("bell", ResourceLocation.parse("vaelith:bronze_sentinel"), "bell", null, ResourceLocation.parse("vaelith:bell_clapper_relic"), true);
         TagKey<Item> focus = TagKey.create(Registries.ITEM, ResourceLocation.parse("vaelith:quarter_focus/necropolis"));
-        EngineRegistry.DistrictEngines dominion = new EngineRegistry.DistrictEngines("necropolis", "dominion", focus, List.of(bell));
-        EngineRegistry.DistrictEngines celestial = new EngineRegistry.DistrictEngines("necropolis", "celestial", focus, List.of(bell));
+        EngineRegistry.DistrictEngines dominion = new EngineRegistry.DistrictEngines("necropolis", "dominion", focus, List.of(bell), false);
+        EngineRegistry.DistrictEngines celestial = new EngineRegistry.DistrictEngines("necropolis", "celestial", focus, List.of(bell), false);
         EngineRegistry registry = new EngineRegistry();
         registry.put(dominion);
         registry.put(celestial);
         assertEquals(dominion, registry.get("dominion", "necropolis"));
         assertEquals(celestial, registry.get("celestial", "necropolis"));
+    }
+
+    @Test
+    void anotherModsBossBeatsTheFallback() {
+        String mapping = """
+                {
+                  "district": "necropolis",
+                  "theme": "dominion",
+                  "fallback": %s,
+                  "focus_item_tag": "vaelith:quarter_focus/necropolis",
+                  "engines": [{ "id": "%s", "entity_type": "vaelith:bronze_sentinel", "display_name": "x", "relic_item": "vaelith:bell_clapper_relic" }]
+                }
+                """;
+        JsonElement ours = JsonParser.parseString(mapping.formatted(true, "ours"));
+        JsonElement theirs = JsonParser.parseString(mapping.formatted(false, "theirs"));
+        for (List<JsonElement> order : List.of(List.of(ours, theirs), List.of(theirs, ours))) {
+            Map<ResourceLocation, JsonElement> files = new LinkedHashMap<>();
+            order.forEach(file -> files.put(ResourceLocation.parse("vaelith:" + files.size()), file));
+            EngineRegistry registry = new EngineRegistry();
+            registry.apply(files, null, null);
+            assertEquals("theirs", registry.get("dominion", "necropolis").engines().getFirst().id());
+            assertEquals("theirs", registry.get("celestial", "necropolis").engines().getFirst().id());
+        }
     }
 }
