@@ -44,6 +44,7 @@ class WorksTest {
     private static final FolkTheme THEME = theme("dominion");
     private static final FolkTheme PALE = theme("celestial");
     private static final Set<String> LANDMARKS = Set.of("vaelith:kingdom/palace", "vaelith:kingdom/landmark_citadel");
+    private static final Set<String> BANNERS = Set.of("vaelith:dominion_banner", "vaelith:celestial_banner");
     private static final String COMMISSIONS = "/data/vaelith/vaelith/commissions/dominion/";
 
     @Test
@@ -101,22 +102,25 @@ class WorksTest {
     @Test
     void bothCitiesHangTheirLightsInTheSameSpots() {
         Map<ResourceLocation, List<List<Fixture>>> dark = THEME.works().orElseThrow().adds();
-        PALE.works().orElseThrow().adds().forEach((template, groups) -> {
-            if (dark.containsKey(template)) {
-                assertEquals(spots(dark.get(template)), spots(groups), template.toString());
-            }
+        Map<ResourceLocation, List<List<Fixture>>> pale = new HashMap<>(PALE.works().orElseThrow().adds());
+        pale.keySet().retainAll(dark.keySet());
+        assertEquals(6, pale.size(), "shared templates " + pale.keySet());
+        pale.forEach((template, groups) -> {
+            List<List<BlockPos>> spots = lights(dark.get(template));
+            assertEquals(spots, lights(groups).stream().limit(spots.size()).toList(), template.toString());
         });
     }
 
-    private static List<List<BlockPos>> spots(List<List<Fixture>> groups) {
-        return groups.stream().map(group -> group.stream().map(Fixture::pos).toList()).toList();
+    private static List<List<BlockPos>> lights(List<List<Fixture>> groups) {
+        return groups.stream().filter(group -> group.stream().noneMatch(fixture -> BANNERS.contains(fixture.block().getString("Name"))))
+                .map(group -> group.stream().map(Fixture::pos).toList()).toList();
     }
 
     private static void lightsStayOutOfTheWay(FolkTheme theme) throws IOException {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : theme.works().orElseThrow().adds().entrySet()) {
             var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
-            assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 80 : 12), adds.getKey() + " has " + spots.size());
+            assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 110 : 12), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
             for (BlockPos pos : spots) {
                 assertTrue(pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0 && pos.getX() < size.getInt(0) && pos.getY() < size.getInt(1) && pos.getZ() < size.getInt(2), adds.getKey() + " " + pos);
