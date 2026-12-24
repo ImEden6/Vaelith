@@ -2,6 +2,7 @@ package com.mervyn.vaelith.revival;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.OathAltarBlockEntity;
 import com.mervyn.vaelith.block.VaultSealBlock;
@@ -254,6 +255,8 @@ public final class KingdomRevival {
                         } else if ((state.getBlock() instanceof CandleBlock || state.getBlock() instanceof CampfireBlock)
                                 && state.hasProperty(BlockStateProperties.LIT) && !state.getValue(BlockStateProperties.LIT)) {
                             level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
+                        } else if (LampBlock.canLight(state)) {
+                            level.setBlock(pos, state.setValue(LampBlock.LIT, true), Block.UPDATE_ALL);
                         } else if (state.getBlock() instanceof VaultSealBlock && !state.getValue(VaultSealBlock.UNLOCKED)) {
                             VaultSealBlock.unlock(level, pos.immutable());
                         } else if (restored && state.is(Blocks.SPAWNER)) {

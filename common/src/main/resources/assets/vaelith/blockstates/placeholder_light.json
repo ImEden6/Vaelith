@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "vaelith:block/placeholder_light"
+    },
+    "lit=false": {
+      "model": "vaelith:block/placeholder_light_unlit"
     }
   }
 }

@@ -3,6 +3,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
@@ -48,14 +49,14 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
             String district
     ) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), 2, templates, template, template.toString(),
-                settings(access, rotation, palette), pos);
+                dead(access, rotation, palette), pos);
         this.palette = palette;
         this.district = district;
     }
 
     public KingdomBuildingPiece(StructurePieceSerializationContext context, CompoundTag tag) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), tag, context.structureTemplateManager(),
-                id -> settings(context.registryAccess(), Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette")));
+                id -> dead(context.registryAccess(), Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette")));
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
         this.yardAltar = tag.getBoolean("YardAltar");
@@ -69,6 +70,10 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
             settings.addProcessor(p);
         }
         return settings;
+    }
+
+    private static StructurePlaceSettings dead(RegistryAccess access, Rotation rotation, String palette) {
+        return settings(access, rotation, palette).addProcessor(LightsOutProcessor.INSTANCE);
     }
 
     // rotation pivots on the template origin, so the rotated box can start at negative x/z;

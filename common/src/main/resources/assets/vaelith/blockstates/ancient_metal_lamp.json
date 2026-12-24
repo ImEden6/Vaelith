@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "vaelith:block/ancient_metal_lamp"
+    },
+    "lit=false": {
+      "model": "vaelith:block/ancient_metal_lamp_unlit"
     }
   }
 }

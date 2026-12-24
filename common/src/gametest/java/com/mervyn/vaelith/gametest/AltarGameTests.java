@@ -2,6 +2,8 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.KingdomLanternBlock;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.OathAltarBlockEntity;
 import com.mervyn.vaelith.block.VaultSealBlock;
@@ -88,6 +90,8 @@ public class AltarGameTests {
         tests.add(test("astrolabe_picks_the_dead_twin", FLOOR, 20, AltarGameTests::astrolabePicksDeadTwin));
         tests.add(test("altar_yard_first_building_only", FLOOR, 20, AltarGameTests::yardMarks));
         for (String theme : PALETTES) {
+            tests.add(test("dead_building_is_dark_" + theme, Constants.MOD_ID + ":kingdom/" + (theme.equals("dominion") ? "palace" : "landmark_citadel"), 20,
+                    helper -> deadBuilding(helper, theme)));
             tests.add(test("altar_yard_lights_" + theme, Constants.MOD_ID + ":kingdom/dwelling_tower", 20, helper -> yardLights(helper, theme)));
         }
         for (String theme : PALETTES) {
@@ -235,6 +239,31 @@ public class AltarGameTests {
             BlockPos pos = altar.offset(dx, 0, 0);
             KingdomRevival.applyQuarterPass(level, level.getChunkAt(pos), quarter, false);
             helper.assertTrue(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier stayed cold after revival");
+        }
+        helper.succeed();
+    }
+
+    private static void deadBuilding(GameTestHelper helper, String theme) {
+        ServerLevel level = helper.getLevel();
+        String template = theme.equals("dominion") ? "kingdom/palace" : "kingdom/landmark_citadel";
+        KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template),
+                helper.absolutePos(new BlockPos(0, 1, 0)), Rotation.NONE, Constants.MOD_ID + ":palette/" + theme, "palace#0");
+        paintYard(level, piece);
+        BoundingBox box = piece.getBoundingBox();
+        List<BlockPos> lights = BlockPos.betweenClosedStream(box).filter(pos -> {
+            Block block = level.getBlockState(pos).getBlock();
+            return block instanceof LampBlock || block instanceof KingdomLanternBlock || block instanceof BrazierBlock;
+        }).map(BlockPos::immutable).toList();
+        helper.assertTrue(lights.size() > 90, template + " only has " + lights.size() + " lights");
+        for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            BlockState state = level.getBlockState(pos);
+            helper.assertTrue(state.getLightEmission() == 0, template + " starts with " + state + " at " + pos.subtract(helper.absolutePos(new BlockPos(0, 1, 0))));
+        }
+        QuarterState palace = new QuarterState("palace#0", "palace", piece.altarPos(), List.of(box));
+        ChunkPos.rangeClosed(new ChunkPos(new BlockPos(box.minX(), 0, box.minZ())), new ChunkPos(new BlockPos(box.maxX(), 0, box.maxZ())))
+                .forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), palace, false));
+        for (BlockPos pos : lights) {
+            helper.assertTrue(level.getBlockState(pos).getLightEmission() > 0, template + " has " + level.getBlockState(pos) + " after its quarter came back");
         }
         helper.succeed();
     }

@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.client.KingdomMusic;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithParticles;
@@ -86,6 +87,7 @@ public class KingdomGameTests {
         loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_PARAPET.get(), new BlockPos(3, 5, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_LANTERN.get(), new BlockPos(3, 6, 3));
+        helper.assertBlockProperty(new BlockPos(3, 6, 3), LampBlock.LIT, true);
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));

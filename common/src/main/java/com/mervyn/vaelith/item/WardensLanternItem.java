@@ -2,6 +2,7 @@ package com.mervyn.vaelith.item;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -50,7 +51,7 @@ public class WardensLanternItem extends Item {
                 BrazierBlock.light(level, pos, player);
             }
             cost = 1;
-        } else if (CampfireBlock.canLight(state) || CandleBlock.canLight(state) || CandleCakeBlock.canLight(state)) {
+        } else if (CampfireBlock.canLight(state) || CandleBlock.canLight(state) || CandleCakeBlock.canLight(state) || LampBlock.canLight(state)) {
             if (!level.isClientSide) {
                 level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL_IMMEDIATE);
                 level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);

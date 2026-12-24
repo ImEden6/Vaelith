@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=true": {
       "model": "vaelith:block/pale_stone_lamp"
+    },
+    "lit=false": {
+      "model": "vaelith:block/pale_stone_lamp_unlit"
     }
   }
 }

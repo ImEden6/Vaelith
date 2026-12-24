@@ -2,6 +2,7 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.item.DominionHalberdItem;
@@ -168,17 +169,21 @@ public class ArtefactGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, lantern);
         BlockPos brazier = new BlockPos(1, 2, 1);
         BlockPos campfire = new BlockPos(3, 2, 1);
+        BlockPos lamp = new BlockPos(5, 2, 1);
         BlockPos floor = new BlockPos(5, 1, 5);
+        helper.setBlock(lamp, VaelithBlocks.PALE_STONE_LAMP.get().defaultBlockState().setValue(LampBlock.LIT, false));
         helper.setBlock(brazier, VaelithBlocks.ANCIENT_METAL_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
         helper.setBlock(campfire, Blocks.CAMPFIRE.defaultBlockState().setValue(BlockStateProperties.LIT, false));
         lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, brazier)));
         helper.assertBlockProperty(brazier, BrazierBlock.LIT, true);
         lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, campfire)));
         helper.assertBlockProperty(campfire, BlockStateProperties.LIT, true);
+        lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, lamp)));
+        helper.assertBlockProperty(lamp, LampBlock.LIT, true);
         lantern.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit(helper, floor)));
         helper.assertBlockPresent(VaelithBlocks.WARD_FLAME.get(), floor.above());
         helper.assertTrue(helper.getBlockState(floor.above()).getLightEmission() == 14, "ward flame light " + helper.getBlockState(floor.above()).getLightEmission());
-        helper.assertTrue(lantern.getDamageValue() == 4, "lantern took " + lantern.getDamageValue() + " damage, expected 1 + 1 + 2");
+        helper.assertTrue(lantern.getDamageValue() == 5, "lantern took " + lantern.getDamageValue() + " damage, expected 1 + 1 + 1 + 2");
         helper.assertTrue(lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.COAL)) && lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.GOLD_INGOT))
                 && !lantern.getItem().isValidRepairItem(lantern, new ItemStack(Items.STICK)), "lantern repair items wrong");
         helper.succeed();

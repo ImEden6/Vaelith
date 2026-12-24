@@ -3,6 +3,8 @@ package com.mervyn.vaelith.registry;
 import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
+import com.mervyn.vaelith.block.KingdomLanternBlock;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.ReliefBlock;
 import com.mervyn.vaelith.block.SealGrateBlock;
@@ -17,7 +19,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
@@ -76,15 +77,15 @@ public class VaelithBlocks {
     public static final Supplier<Block> ANCIENT_METAL_BRICK_WALL = register("ancient_metal_brick_wall", () -> new WallBlock(ancientMetalProps()));
     public static final Supplier<Block> ANCIENT_METAL_LAMP = register(
             "ancient_metal_lamp",
-            () -> new Block(ancientMetalProps().sound(SoundType.LANTERN).lightLevel(state -> 12))
+            () -> new LampBlock(ancientMetalProps().sound(SoundType.LANTERN).lightLevel(state -> state.getValue(LampBlock.LIT) ? 12 : 0))
     );
     public static final Supplier<Block> ANCIENT_METAL_LANTERN = register(
             "ancient_metal_lantern",
-            () -> new LanternBlock(BlockBehaviour.Properties.of()
+            () -> new KingdomLanternBlock(BlockBehaviour.Properties.of()
                     .requiresCorrectToolForDrops()
                     .strength(3.5f)
                     .sound(SoundType.LANTERN)
-                    .lightLevel(state -> 15)
+                    .lightLevel(state -> state.getValue(LampBlock.LIT) ? 15 : 0)
                     .noOcclusion()
                     .pushReaction(PushReaction.DESTROY))
     );
@@ -103,15 +104,15 @@ public class VaelithBlocks {
     public static final Supplier<Block> PALE_STONE_BRICK_WALL = register("pale_stone_brick_wall", () -> new WallBlock(paleStoneProps()));
     public static final Supplier<Block> PALE_STONE_LAMP = register(
             "pale_stone_lamp",
-            () -> new Block(paleStoneProps().sound(SoundType.LANTERN).lightLevel(state -> 11))
+            () -> new LampBlock(paleStoneProps().sound(SoundType.LANTERN).lightLevel(state -> state.getValue(LampBlock.LIT) ? 11 : 0))
     );
     public static final Supplier<Block> PALE_STONE_LANTERN = register(
             "pale_stone_lantern",
-            () -> new LanternBlock(BlockBehaviour.Properties.of()
+            () -> new KingdomLanternBlock(BlockBehaviour.Properties.of()
                     .requiresCorrectToolForDrops()
                     .strength(2.5f)
                     .sound(SoundType.LANTERN)
-                    .lightLevel(state -> 14)
+                    .lightLevel(state -> state.getValue(LampBlock.LIT) ? 14 : 0)
                     .noOcclusion()
                     .pushReaction(PushReaction.DESTROY))
     );
@@ -182,7 +183,7 @@ public class VaelithBlocks {
     public static final Supplier<Block> PLACEHOLDER_PARAPET = register("placeholder_parapet", () -> new WallBlock(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_LIGHT = register(
             "placeholder_light",
-            () -> new Block(placeholderProps().lightLevel(state -> 12))
+            () -> new LampBlock(placeholderProps().lightLevel(state -> state.getValue(LampBlock.LIT) ? 12 : 0))
     );
     public static final Supplier<Block> PLACEHOLDER_ROOF = register("placeholder_roof", () -> new Block(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_ROOF_STAIRS = register(
@@ -197,10 +198,10 @@ public class VaelithBlocks {
     public static final Supplier<Block> PLACEHOLDER_TRIM_SLAB = register("placeholder_trim_slab", () -> new SlabBlock(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_LANTERN = register(
             "placeholder_lantern",
-            () -> new LanternBlock(BlockBehaviour.Properties.of()
+            () -> new KingdomLanternBlock(BlockBehaviour.Properties.of()
                     .strength(1.5f, 6.0f)
                     .sound(SoundType.LANTERN)
-                    .lightLevel(state -> 14)
+                    .lightLevel(state -> state.getValue(LampBlock.LIT) ? 14 : 0)
                     .noOcclusion()
                     .pushReaction(PushReaction.DESTROY))
     );
