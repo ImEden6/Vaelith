@@ -30,43 +30,46 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 
 public class WorksGameTests {
 
-    private static final List<String> BUILDINGS = List.of("kingdom/palace", "kingdom/archive", "kingdom/sanctuary", "kingdom/scriptorium",
-            "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/mausoleum", "crypt/tier1_burial_chamber", "shrine/tier1_shrine",
-            "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault");
+    private record Site(String city, String building) {
+    }
+
+    private static final List<Site> SITES = Stream.concat(
+            Stream.of("kingdom/palace", "kingdom/archive", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/mausoleum",
+                    "crypt/tier1_burial_chamber", "shrine/tier1_shrine", "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("dominion", building)),
+            Stream.of("kingdom/landmark_citadel", "kingdom/dwelling_row", "kingdom/dwelling_tower", "crypt/tier1_burial_chamber", "shrine/tier1_shrine",
+                    "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("celestial", building))).toList();
     private static final int SHARES = 4;
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
-        for (String building : BUILDINGS) {
+        for (Site site : SITES) {
             for (Rotation rotation : Rotation.values()) {
-                tests.add(new TestFunction("vaelith_mending", "vaelith.mend_" + building.substring(building.indexOf('/') + 1) + "_" + rotation.getSerializedName(),
-                        FLOOR, 200, 0, true, helper -> mend(helper, building, rotation)));
+                tests.add(new TestFunction("vaelith_mending", "vaelith.mend_" + site.city() + "_" + site.building().substring(site.building().indexOf('/') + 1) + "_" + rotation.getSerializedName(),
+                        FLOOR, 200, 0, true, helper -> mend(helper, site, rotation)));
             }
         }
         return tests;
     }
 
-    private static Upkeep upkeep() {
-        return FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow();
-    }
-
-    private static void mend(GameTestHelper helper, String building, Rotation rotation) {
+    private static void mend(GameTestHelper helper, Site site, Rotation rotation) {
         ServerLevel level = helper.getLevel();
-        ResourceLocation template = id(building);
-        BlockPos corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(0, 0, -512 - (BUILDINGS.indexOf(building) * 4 + rotation.ordinal()) * 64);
+        ResourceLocation template = id(site.building());
+        String palette = Constants.MOD_ID + ":palette/" + site.city();
+        BlockPos corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(0, 0, -512 - (SITES.indexOf(site) * 4 + rotation.ordinal()) * 64);
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), template, rotation, corner.getX(), corner.getY(), corner.getZ());
-        KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, Constants.MOD_ID + ":palette/dominion", "residential#0");
+        KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, palette, "residential#0");
         KingdomBuildingPiece.markQuarters(List.of(piece));
         BoundingBox box = piece.getBoundingBox();
-        KingdomBuildingPiece.put(level, template, box, rotation, Constants.MOD_ID + ":palette/dominion");
+        KingdomBuildingPiece.put(level, template, box, rotation, palette);
 
-        Upkeep upkeep = upkeep();
+        Upkeep upkeep = FolkTheme.Loader.INSTANCE.get(site.city()).works().orElseThrow();
         Set<Block> weatherable = new HashSet<>();
         upkeep.clean().keySet().forEach(block -> weatherable.add(BuiltInRegistries.BLOCK.get(block)));
         Map<BlockPos, Block> walls = piece.placeholders(weatherable);
@@ -120,7 +123,7 @@ public class WorksGameTests {
                 hung.put(piece.toWorld(fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(rotation)));
         before.forEach((spot, was) -> {
             BlockState now = level.getBlockState(spot);
-            String ctx = building + " " + rotation + " " + spot.subtract(corner) + " was " + was + ", is " + now;
+            String ctx = site + " " + rotation + " " + spot.subtract(corner) + " was " + was + ", is " + now;
             if (hung.containsKey(spot)) {
                 helper.assertTrue(now.is(hung.get(spot).getBlock()), ctx + ", wanted " + hung.get(spot));
             } else if (walls.containsKey(spot) && was.is(Mending.WEATHERED)) {
@@ -132,7 +135,7 @@ public class WorksGameTests {
         contents.forEach((spot, was) -> helper.assertTrue(was.equals(level.getBlockEntity(spot).saveWithFullMetadata(level.registryAccess())), "touched what's in " + spot.subtract(corner)));
         helper.assertTrue(level.getBlockState(own).is(Mending.WEATHERED), "cleaned a brick that isn't the city's");
         pads.forEach(pad -> {
-            helper.assertTrue(level.getBlockState(pad).is(VaelithBlocks.ANCIENT_METAL_BRICKS.get()), "the altar stands on " + level.getBlockState(pad));
+            helper.assertTrue(level.getBlockState(pad).is(BuiltInRegistries.BLOCK.get(upkeep.clean().get(BuiltInRegistries.BLOCK.getKey(walls.get(pad))))), "the altar stands on " + level.getBlockState(pad));
             level.setBlock(pad, Blocks.AIR.defaultBlockState(), 2);
         });
         BlockPos.betweenClosedStream(box).forEach(spot -> {
