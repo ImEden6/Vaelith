@@ -285,8 +285,8 @@ public class FolkGameTests {
         });
         FolkTheme.Loader.INSTANCE.get(theme).works().ifPresent(works -> works.adds().getOrDefault(id(template), List.of()).forEach(group -> group.forEach(fixture ->
                 helper.getLevel().setBlockAndUpdate(world(helper, fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(helper.getTestRotation())))));
-        ChunkPos doorstep = new ChunkPos(helper.absolutePos(outside));
-        helper.getLevel().setChunkForced(doorstep.x, doorstep.z, true);
+        ChunkPos.rangeClosed(new ChunkPos(world(helper, new BlockPos(0, 0, 0))), new ChunkPos(world(helper, new BlockPos(size.getX() - 1, 0, front + 2))))
+                .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
         Deque<Trip> trips = new ArrayDeque<>();
         for (FolkTheme.Spot spot : site.allSpots()) {
             if (spot.outside()) {
