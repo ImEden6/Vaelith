@@ -33,6 +33,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -44,6 +45,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -251,11 +253,16 @@ public final class FolkLife {
                 data.closeLife(record);
             } else if (life != null) {
                 life.tick(level);
-                if (life.works != null && life.works.mend(level)) {
+                if (life.works != null && life.works.mend(level, () -> life.areBuildersOnTheWay(level))) {
                     life.rota.forget();
                 }
             }
         }
+    }
+
+    private boolean areBuildersOnTheWay(ServerLevel level) {
+        return level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT) && Arrays.stream(bodies).noneMatch(body -> body != null && body.isHammering())
+                && rota.areBuildersOnTheWay(level.getDayTime());
     }
 
     private void tick(ServerLevel level) {

@@ -72,6 +72,7 @@ public final class Rota {
     private final Map<Long, Stop[]> evenings = new HashMap<>();
     private final LongFunction<Worksite> sites;
     private final Job spare;
+    private final int shiftStarts;
 
     public Rota(Town town, FolkTheme theme, List<Resident> folk) {
         this(town, theme, folk, day -> Worksite.NONE);
@@ -84,6 +85,7 @@ public final class Rota {
         this.shifts = new Shift[folk.size()];
         this.sites = sites;
         this.spare = theme.jobs().getLast();
+        this.shiftStarts = theme.shiftStarts();
     }
 
     public Leg legAt(int who, long dayTime) {
@@ -194,6 +196,17 @@ public final class Rota {
 
     public boolean isBuilding(int who, long day, Stop at) {
         return at.equals(site(who, day));
+    }
+
+    public boolean areBuildersOnTheWay(long dayTime) {
+        long day = Math.floorDiv(dayTime, DAY);
+        List<Integer> builders = IntStream.range(0, jobs.size()).filter(who -> site(who, day) != null && !folk.get(who).isAway()).boxed().toList();
+        return !builders.isEmpty() && builders.stream().allMatch(who -> isOnTheWay(who, day, dayTime));
+    }
+
+    private boolean isOnTheWay(int who, long day, long dayTime) {
+        Leg leg = legAt(who, dayTime);
+        return isBuilding(who, day, leg.to()) ? leg.arrives() > dayTime : leg.leaves() < day * DAY + shiftStarts + lateness(who);
     }
 
     @Nullable

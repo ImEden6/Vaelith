@@ -449,7 +449,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         extraHammer.xRot = 0.5f;
 
         float partial = ageInTicks - entity.tickCount;
-        float work = entity.work(partial);
+        float work = eased(entity.work(partial));
         if (work > 0) {
             swing(HammerSwing.at(entity.beatAt(partial), entity.strokes()), work);
         }
@@ -486,9 +486,17 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         float hang = -head.xRot + Math.abs(head.xRot) * 0.6f + turn * 0.5f;
         hairLong2.xRot = hang + flare * 0.2f;
         hairTied2.xRot = hang + flare * 0.4f;
-        headVeil2.xRot = hang - turn * 0.25f + flare * 0.2f;
-        headVeil2.yRot = -0.4f * head.yRot;
-        headVeil2.z += 2 * turn;
+        float lag = 0.7f * head.yRot;
+        float out = headVeil2.z + 0.6f * turn;
+        headVeil2.x = -out * Mth.sin(lag);
+        headVeil2.z = out * Mth.cos(lag);
+        headVeil2.xRot = hang - turn * 0.5f + flare * 0.2f;
+        headVeil2.yRot = -lag;
+        headVeil2.zRot = head.xRot * Mth.sin(lag) + 0.15f * head.yRot;
+    }
+
+    static float eased(float work) {
+        return work * work * (2 - work);
     }
 
     void swing(HammerSwing swing, float work) {
@@ -505,9 +513,12 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         extraHammer.xRot = Mth.lerp(work, extraHammer.xRot, mix(swing, -0.75f, 0.25f, -0.72f, 0.5f));
         float hanging = 1 - work * (1 - resting);
         float pull = 4 * hanging * (1 - hanging);
-        rightArm.xRot += 0.5f * pull;
-        extraHammer.xRot -= pull;
-        extraHammer.x -= 0.15f * pull;
+        float aside = pull - Mth.square(Mth.square(work)) * 4 * resting * (1 - resting);
+        rightArm.xRot += 0.5f * pull - 0.3f * aside;
+        rightArm.yRot += 0.8f * aside;
+        rightArm.zRot += 0.8f * aside * (1 - swing.raised());
+        extraHammer.xRot += 0.65f * aside - pull;
+        extraHammer.x -= 0.15f * pull + 0.25f * aside;
         if (look.wears("body_mantle")) {
             extraHammer.xRot += 0.6f * work * 4 * resting * (1 - resting);
         }

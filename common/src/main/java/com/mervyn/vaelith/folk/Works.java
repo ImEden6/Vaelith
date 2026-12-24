@@ -38,6 +38,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 public final class Works {
 
@@ -297,9 +298,13 @@ public final class Works {
     }
 
     public boolean mend(ServerLevel level) {
+        return mend(level, () -> false);
+    }
+
+    public boolean mend(ServerLevel level, BooleanSupplier buildersOnTheWay) {
         long today = FolkLife.today(level);
         boolean wasDone = record.doneAt().containsKey(today);
-        mendNext(level);
+        mendNext(level, buildersOnTheWay);
         takeStacks(level);
         return !wasDone && record.doneAt().containsKey(today);
     }
@@ -332,11 +337,11 @@ public final class Works {
         return holds;
     }
 
-    private void mendNext(ServerLevel level) {
+    private void mendNext(ServerLevel level, BooleanSupplier buildersOnTheWay) {
         for (Quarter quarter : quarters) {
             String file = quarter.file(record.theme());
             WorkOrder order = record.commission(quarter.id(), file);
-            if (order != null && !order.isFinished() && mend(level, quarter, order)) {
+            if (order != null && !order.isFinished() && mend(level, quarter, order, buildersOnTheWay)) {
                 return;
             }
             for (String extra : extras.get(file)) {
@@ -348,7 +353,8 @@ public final class Works {
         }
     }
 
-    private boolean mend(ServerLevel level, Quarter quarter, WorkOrder order) {
+    private boolean mend(ServerLevel level, Quarter quarter, WorkOrder order, BooleanSupplier buildersOnTheWay) {
+        long today = FolkLife.today(level);
         int left = order.loads();
         for (Building building : quarter.buildings()) {
             int shares = Math.max(1, building.loads());
@@ -364,6 +370,10 @@ public final class Works {
             if (share < shares && mending.isDone(share, shares)) {
                 continue;
             }
+            boolean picked = address(quarter, building).equals(record.sites().get(today));
+            if (picked && buildersOnTheWay.getAsBoolean()) {
+                continue;
+            }
             mending.clean(level, share, shares);
             if (mending.isDone(share, shares)) {
                 List<List<Fixture>> groups = upkeep.adds().getOrDefault(building.template(), List.of());
@@ -372,8 +382,7 @@ public final class Works {
             if (share == shares && mending.isDone(share, shares)) {
                 underWay.remove(building);
                 order.mended().add(building.place());
-                long today = FolkLife.today(level);
-                if (address(quarter, building).equals(record.sites().get(today))) {
+                if (picked) {
                     record.doneAt().put(today, level.getDayTime());
                 }
                 if (quarter.buildings().stream().allMatch(b -> order.mended().contains(b.place()))) {

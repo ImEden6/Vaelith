@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -374,6 +375,33 @@ class FolkTest {
                     assertTrue(leg.trip().points().size() > 1 && leg.trip().ticks() + Rota.LATEST_START < 4750, ctx + " walks " + leg.trip().ticks() + " ticks");
                 }
             }
+        }));
+    }
+
+    @Test
+    void theBuildingWaitsForTheFirstBuilder() {
+        CITIES.forEach(city -> LongStream.range(0, 100).parallel().forEach(seed -> {
+            KingdomLayout layout = city.plan().apply(seed);
+            Town town = town(layout, city.theme());
+            List<Resident> folk = city.settle(seed, town);
+            List<List<Stop>> fronts = fronts(layout, city.theme());
+            Worksite site = new Worksite(fronts.get((int) (seed % fronts.size())), Worksite.NOT_YET, List.of());
+            Rota rota = new Rota(town, city.theme(), folk, day -> day == 5 ? site : Worksite.NONE);
+            List<Integer> builders = builders(folk, city.theme());
+            long shift = 5L * DAY + city.theme().shiftStarts();
+            long[] arrivals = builders.stream().mapToLong(who -> rota.legAt(who, shift + Rota.LATEST_START).arrives()).sorted().toArray();
+            for (long time = shift; time < 6L * DAY + city.theme().shiftStarts() + 1000; time += 10) {
+                String ctx = city.name() + " seed " + seed + " at " + time + ", they arrive at " + Arrays.toString(arrivals);
+                assertEquals(arrivals.length > 0 && time < arrivals[0], rota.areBuildersOnTheWay(time), ctx);
+            }
+            if (arrivals.length == 0) {
+                return;
+            }
+            String ctx = city.name() + " seed " + seed;
+            assertTrue(rota.areBuildersOnTheWay(shift), ctx + " doesn't wait after the time is set back");
+            assertTrue(!new Rota(town, city.theme(), folk).areBuildersOnTheWay(shift), ctx + " waits without a spot at the wall");
+            builders.forEach(who -> folk.get(who).leaveUntil(9));
+            assertTrue(!rota.areBuildersOnTheWay(shift), ctx + " waits for people who are gone");
         }));
     }
 

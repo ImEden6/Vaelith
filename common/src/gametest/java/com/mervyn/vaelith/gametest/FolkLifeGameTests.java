@@ -61,6 +61,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -131,6 +132,10 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "loads_at_noon_leave_a_wall_for_the_night", 8000, "celestial", FolkLifeGameTests::wallForTheNight);
         addWithCrew(tests, "the_building_is_picked_when_the_shift_starts", 200, "celestial", FolkLifeGameTests::pickAtTheShift);
         addWithCrew(tests, "the_evening_is_planned_again_after_the_pick", 200, "celestial", FolkLifeGameTests::eveningAfterThePick);
+        addWithCrew(tests, "the_building_waits_for_the_builders", 4000, FolkLifeGameTests::waitForTheBuilders);
+        addWithCrew(tests, "the_building_waits_for_the_watchers", 4000, "celestial", FolkLifeGameTests::waitForTheBuilders);
+        addWithCrew(tests, "nobody_waits_for_a_stopped_clock", 200, FolkLifeGameTests::stoppedClock);
+        add(tests, "loads_go_in_without_builders", 1000, FolkLifeGameTests::nobodyToWaitFor);
         addWithCrew(tests, "the_piles_go_as_quarters_get_done", 4800, FolkLifeGameTests::pilesGo);
         addWithCrew(tests, "the_piles_leave_what_a_player_put_there", 2400, FolkLifeGameTests::pilesSpareThePlayer);
         addWithCrew(tests, "a_late_hut_has_fewer_piles", 2400, FolkLifeGameTests::lateHut);
@@ -1052,6 +1057,77 @@ public class FolkLifeGameTests {
         helper.succeed();
     }
 
+    private static void waitForTheBuilders(GameTestHelper helper, Village village) {
+        int shift = village.shiftStarts();
+        village.level.setDayTime(shift - 20);
+        FolkLife life = village.restore();
+        KingdomRecord record = village.record;
+        List<Integer> crew = village.crew();
+        village.bringPlayer();
+        helper.assertTrue(life.works().handInFree(2) == 2, "didn't take two loads");
+        List<BoundingBox> paid = life.works().quarters().getFirst().buildings().stream().limit(2).map(Works.Building::box).toList();
+        long[] first = new long[1];
+        List<Long> worn = new ArrayList<>();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(record.sites().containsKey(0L), "no building picked"))
+                .thenExecute(() -> {
+                    helper.assertTrue(record.sites().get(0L).equals("residential#0/" + life.works().quarters().getFirst().buildings().getFirst().place()), "picked " + record.sites());
+                    first[0] = crew.stream().mapToLong(who -> life.rota().legAt(who, shift + Rota.LATEST_START).arrives()).min().orElseThrow();
+                    paid.forEach(box -> worn.add(village.wornIn(box)));
+                    helper.assertTrue(worn.getFirst() > 0 && village.level.getDayTime() < first[0] - 50, "nothing to wait for, " + worn + " blocks, somebody arrives at " + first[0]);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(village.level.getDayTime() >= first[0] - 10, "still on the way"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.wornIn(paid.getFirst()) == worn.getFirst(), "worked on the wall with nobody there, " + village.wornIn(paid.getFirst()) + " of " + worn.getFirst() + " blocks left");
+                    helper.assertTrue(village.wornIn(paid.getLast()) < worn.getLast(), "the other building waited too");
+                    helper.assertTrue(record.doneAt().isEmpty() && record.quarter("residential#0").revivalStage() == KingdomRevivalData.POPULATED, "done with nobody there");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(crew.stream().anyMatch(who -> life.body(who) != null && life.body(who).isHammering()), "nobody hammers"))
+                .thenWaitUntil(() -> helper.assertTrue(record.doneAt().containsKey(0L), "the building isn't done"))
+                .thenExecute(() -> {
+                    helper.assertTrue(record.doneAt().get(0L) >= first[0], "done at " + record.doneAt().get(0L) + ", the first got there at " + first[0]);
+                    helper.assertTrue(village.wornIn(paid.getFirst()) == 0, village.wornIn(paid.getFirst()) + " blocks still weathered");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void stoppedClock(GameTestHelper helper, Village village) {
+        village.level.setDayTime(village.shiftStarts());
+        FolkLife life = village.restore();
+        KingdomRecord record = village.record;
+        GameRules.BooleanValue daylight = village.level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
+        helper.assertTrue(life.works().handInFree(1) == 1, "didn't take a load");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(record.sites().containsKey(0L) && village.level.getGameTime() % 10 == 0, "no building picked"))
+                .thenExecute(() -> {
+                    for (int i = 0; i < 100; i++) {
+                        FolkLife.onLevelTick(village.level);
+                    }
+                    helper.assertTrue(record.doneAt().isEmpty(), "done before anybody set off");
+                    daylight.set(false, null);
+                    try {
+                        for (int i = 0; i < 100; i++) {
+                            FolkLife.onLevelTick(village.level);
+                        }
+                    } finally {
+                        daylight.set(true, null);
+                    }
+                    helper.assertTrue(record.doneAt().containsKey(0L), "waits for builders who never get there");
+                })
+                .thenSucceed();
+    }
+
+    private static void nobodyToWaitFor(GameTestHelper helper, Village village) {
+        village.level.setDayTime(village.shiftStarts() - 20);
+        FolkLife life = village.restore();
+        helper.assertTrue(life.rota().isCrewless(), "somebody could build");
+        helper.assertTrue(life.works().handInFree(1) == 1, "didn't take a load");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.doneAt().containsKey(0L), "the load is still waiting"))
+                .thenSucceed();
+    }
+
     private static void eveningAfterThePick(GameTestHelper helper, Village village) {
         int shift = village.shiftStarts();
         FolkLife life = village.restore();
@@ -1358,6 +1434,10 @@ public class FolkLifeGameTests {
                 spots.stream().filter(pos -> level.getBlockState(pos).is(Mending.WEATHERED)).sorted().forEach(worn::add);
             });
             return worn;
+        }
+
+        private long wornIn(BoundingBox box) {
+            return weathered().stream().filter(box::isInside).count();
         }
 
         private void finishEverything() {

@@ -189,10 +189,58 @@ class KingdomFolkModelTest {
                 for (int work = beat % 5 == 0 ? 1 : 8; work <= 8; work++) {
                     String when = "at beat " + beat + " of " + strokes + " strokes, work " + work / 8f;
                     stand(1, "mantle");
-                    model.swing(HammerSwing.at(beat, strokes), work / 8f);
+                    model.swing(HammerSwing.at(beat, strokes), KingdomFolkModel.eased(work / 8f));
                     assertBelow(0.15, legsOutOfTheFront(), "leg out through the front " + when);
-                    assertBelow(work == 8 ? 0.7 : 2.6, inTheMantle("extra_hammer"), "hammer in the mantle " + when);
-                    assertStaysOutside(when);
+                    assertBelow(work == 8 ? 0.7 : 0.25, inTheMantle("extra_hammer"), "hammer in the mantle " + when);
+                    assertStaysOutside(when, work == 8 ? 0.35 : 0.5);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theHammerStaysOutOfTheSleeveWhenASwingStartsOrStops() {
+        for (String clothes : List.of("coat", "shawl")) {
+            for (int strokes = 3; strokes <= 5; strokes++) {
+                for (int beat = 0; beat < LONGEST_SWING; beat++) {
+                    for (int work = 1; work < 8; work++) {
+                        stand(1, clothes);
+                        model.swing(HammerSwing.at(beat, strokes), KingdomFolkModel.eased(work / 8f));
+                        assertBelow(0.75, hammerInTheSleeve(clothes), "hammer in the sleeve of a " + clothes + " at beat " + beat + " of " + strokes + " strokes, work " + work / 8f);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void theHammerStaysOffTheHeadwearWhenASwingStartsOrStops() {
+        List<String> headwear = List.of("head_cap", "head_scarf", "head_circlet", "hair_curly");
+        for (int strokes = 3; strokes <= 5; strokes++) {
+            for (int beat = 0; beat < LONGEST_SWING; beat++) {
+                for (int work = 1; work < 8; work++) {
+                    for (float yaw : new float[]{-0.87f, 0, 0.87f}) {
+                        stand(1, "coat");
+                        root.getChild("body").getChild("head").yRot = yaw;
+                        model.swing(HammerSwing.at(beat, strokes), KingdomFolkModel.eased(work / 8f));
+                        List<Box> worn = boxes(path -> headwear.stream().anyMatch(path::contains));
+                        assertBelow(0, deepest("extra_hammer", worn), "hammer in the headwear at beat " + beat + " of " + strokes + " strokes, work " + work / 8f + ", head at " + yaw);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void theHammerNeverJumpsWhenASwingStartsOrStops() {
+        for (String clothes : List.of("coat", "mantle")) {
+            for (int strokes = 3; strokes <= 5; strokes++) {
+                for (int beat = 0; beat < LONGEST_SWING; beat++) {
+                    for (int work = 0; work < 8; work++) {
+                        String when = " in a " + clothes + " after beat " + beat + " of " + strokes + " strokes, work " + work / 8f;
+                        assertStep(clothes, strokes, beat, work, work + 1, "starting" + when);
+                        assertStep(clothes, strokes, beat, work + 1, work, "stopping" + when);
+                    }
                 }
             }
         }
@@ -218,7 +266,7 @@ class KingdomFolkModelTest {
     void theVeilGoesRoundTheShoulder() {
         for (float height : HEIGHTS) {
             for (int posture = -1; posture < KingdomFolkModel.SEATS.length; posture++) {
-                for (float yaw = -0.785f; yaw < 0.8f; yaw += 0.157f) {
+                for (float yaw = -0.87f; yaw < 0.9f; yaw += 0.174f) {
                     for (float pitch = -0.3f; pitch < 0.4f; pitch += 0.3f) {
                         stand(height, "mantle");
                         ModelPart head = root.getChild("body").getChild("head");
@@ -228,7 +276,9 @@ class KingdomFolkModelTest {
                             model.sit(KingdomFolkModel.SEATS[posture], 1, 40, 0, false);
                         }
                         model.dangle(0, posture < 0 ? 0 : 1, 0);
-                        assertBelow(0.8, inTheMantle("head_veil_2"), "veil in the mantle, posture " + posture + ", head at " + yaw + " and " + pitch);
+                        String when = ", posture " + posture + ", head at " + yaw + " and " + pitch;
+                        assertBelow(0.5, inTheMantle("head_veil_2"), "veil in the mantle" + when);
+                        assertBelow(0, veilPastTheSleeves(), "veil past the sleeve" + when);
                     }
                 }
             }
@@ -316,12 +366,35 @@ class KingdomFolkModelTest {
     }
 
     private void assertStaysOutside(String when) {
+        assertStaysOutside(when, 0.35);
+    }
+
+    private void assertStaysOutside(String when, double arm) {
         assertBelow(FLOOR + 0.01, worst(path -> path.contains("mantle"), point -> point.y), "mantle under the floor " + when);
         Box cape = boxes(path -> path.equals("/body/body_mantle_4#0")).getFirst();
-        assertBelow(0.35, worst(KingdomFolkModelTest::isArm, point -> {
+        assertBelow(arm, worst(KingdomFolkModelTest::isArm, point -> {
             Vector3f at = cape.local(point);
             return Math.abs(at.x) < 6 && at.y > 0 && at.y < 8 ? at.z - 1 : 0;
         }), "arm out through the cape " + when);
+    }
+
+    private void assertStep(String clothes, int strokes, int beat, int from, int to, String when) {
+        stand(1, clothes);
+        model.swing(HammerSwing.at(beat, strokes), KingdomFolkModel.eased(from / 8f));
+        List<Vector3f> hammer = points(path -> path.contains("extra_hammer"));
+        List<Vector3f> arm = points(path -> path.startsWith("/body/right_arm#"));
+        stand(1, clothes);
+        model.swing(HammerSwing.at(beat + 1, strokes), KingdomFolkModel.eased(to / 8f));
+        assertBelow(Math.min(from, to) == 0 ? 4 : 11.5, furthest(hammer, points(path -> path.contains("extra_hammer"))), "hammer jumps " + when);
+        assertBelow(10.3, furthest(arm, points(path -> path.startsWith("/body/right_arm#"))), "arm jumps " + when);
+    }
+
+    private static double furthest(List<Vector3f> from, List<Vector3f> to) {
+        double furthest = 0;
+        for (int i = 0; i < from.size(); i++) {
+            furthest = Math.max(furthest, from.get(i).distance(to.get(i)));
+        }
+        return furthest;
     }
 
     private static void assertBelow(double limit, double actual, String message) {
@@ -359,8 +432,24 @@ class KingdomFolkModelTest {
     }
 
     private double inTheMantle(String part) {
-        List<Box> mantle = boxes(path -> path.contains("mantle"));
-        return worst(path -> path.contains(part), point -> mantle.stream().mapToDouble(box -> box.depth(point)).max().orElseThrow());
+        return deepest(part, boxes(path -> path.contains("mantle")));
+    }
+
+    private double deepest(String part, List<Box> in) {
+        return worst(path -> path.contains(part), point -> in.stream().mapToDouble(box -> box.depth(point)).max().orElseThrow());
+    }
+
+    private double hammerInTheSleeve(String clothes) {
+        List<String> sleeve = List.of("/body/right_arm#0", "/body/right_arm#1", "/body/right_arm/sleeves_full#0", "/body/right_arm/sleeves_rolled#0", "/body/right_arm/body_" + clothes + "_4#0");
+        List<Box> sleeves = boxes(sleeve::contains);
+        return worst(path -> path.endsWith("extra_hammer#1") || path.endsWith(BLADE), point -> sleeves.stream().mapToDouble(box -> box.depth(point)).max().orElseThrow());
+    }
+
+    private double veilPastTheSleeves() {
+        Box body = boxes(path -> path.equals("/body#0")).getFirst();
+        double right = worst(path -> path.contains("right_arm/body_mantle"), point -> -body.local(point).x);
+        double left = worst(path -> path.contains("left_arm/body_mantle"), point -> body.local(point).x);
+        return worst(path -> path.contains("head_veil_2"), point -> Math.max(-body.local(point).x - right, body.local(point).x - left));
     }
 
     private double worst(Predicate<String> wanted, ToDoubleFunction<Vector3f> by) {
