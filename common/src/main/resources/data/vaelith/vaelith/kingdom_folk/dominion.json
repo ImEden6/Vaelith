@@ -166,6 +166,12 @@
       "vaelith:outpost/tier1_subterranean_outpost": [{ "pos": [5, 0, 12], "facing": "north" }, { "pos": [8, 0, 11], "facing": "north" }, { "pos": [19, 0, 15], "facing": "north" }],
       "vaelith:shrine/tier1_shrine": [{ "pos": [6, 0, 16], "facing": "north" }, { "pos": [14, 0, 16], "facing": "north" }, { "pos": [16, 0, 15], "facing": "north" }]
     },
+    "hut": {
+      "template": "vaelith:kingdom/builders_hut",
+      "size": [11, 5, 7],
+      "door": [3, 0, 6],
+      "spots": [{ "pos": [5, 0, 3], "facing": "south" }, { "pos": [1, 0, 3], "facing": "south" }, { "pos": [3, 0, 3], "facing": "south" }]
+    },
     "adds": {
       "vaelith:kingdom/palace": [
         [{ "pos": [14, 6, 43], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],

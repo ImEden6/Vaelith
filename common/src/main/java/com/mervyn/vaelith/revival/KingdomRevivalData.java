@@ -2,6 +2,7 @@ package com.mervyn.vaelith.revival;
 
 import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.FolkLife;
+import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Resident;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -10,6 +11,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
@@ -289,12 +291,15 @@ public class KingdomRevivalData extends SavedData {
         private final Map<Long, Integer> chunkRevisions;
         private final List<WorkOrder> commissions = new ArrayList<>();
         private final NavigableMap<Long, String> sites = new TreeMap<>();
+        private final Map<Long, Long> doneAt = new HashMap<>();
         @Nullable
         private List<Resident> folk;
         private final Map<String, Optional<BlockPos>> stalls = new LinkedHashMap<>();
         private boolean charted;
         @Nullable
         private Chart.Drawn chart;
+        @Nullable
+        private Optional<Hut> hut;
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
@@ -378,6 +383,10 @@ public class KingdomRevivalData extends SavedData {
             return sites;
         }
 
+        public Map<Long, Long> doneAt() {
+            return doneAt;
+        }
+
         @Nullable
         public List<Resident> folk() {
             return folk;
@@ -399,6 +408,15 @@ public class KingdomRevivalData extends SavedData {
         public void setChart(@Nullable Chart.Drawn chart) {
             this.chart = chart;
             this.charted = true;
+        }
+
+        @Nullable
+        public Optional<Hut> hut() {
+            return hut;
+        }
+
+        public void setHut(Optional<Hut> hut) {
+            this.hut = hut;
         }
 
         public void settle(List<Resident> folk) {
@@ -472,6 +490,9 @@ public class KingdomRevivalData extends SavedData {
                 CompoundTag s = new CompoundTag();
                 s.putLong("Day", day);
                 s.putString("Place", place);
+                if (doneAt.containsKey(day)) {
+                    s.putLong("Done", doneAt.get(day));
+                }
                 siteList.add(s);
             });
             tag.put("Sites", siteList);
@@ -491,6 +512,14 @@ public class KingdomRevivalData extends SavedData {
             tag.putBoolean("Charted", charted);
             if (chart != null) {
                 tag.put("Chart", chart.save());
+            }
+            if (hut != null) {
+                CompoundTag h = new CompoundTag();
+                hut.ifPresent(stands -> {
+                    h.put("Box", writeBox(stands.box()));
+                    h.putString("Rot", stands.rotation().name());
+                });
+                tag.put("Hut", h);
             }
             return tag;
         }
@@ -517,7 +546,14 @@ public class KingdomRevivalData extends SavedData {
             }
             KingdomRecord record = new KingdomRecord(id, theme, center, bounds, restored, revision, palace, quarters, chunkRevs);
             tag.getList("Commissions", Tag.TAG_COMPOUND).forEach(order -> record.commissions.add(WorkOrder.load((CompoundTag) order)));
-            tag.getList("Sites", Tag.TAG_COMPOUND).forEach(site -> record.sites.put(((CompoundTag) site).getLong("Day"), ((CompoundTag) site).getString("Place")));
+            ListTag siteList = tag.getList("Sites", Tag.TAG_COMPOUND);
+            for (int i = 0; i < siteList.size(); i++) {
+                CompoundTag s = siteList.getCompound(i);
+                record.sites.put(s.getLong("Day"), s.getString("Place"));
+                if (s.contains("Done")) {
+                    record.doneAt.put(s.getLong("Day"), s.getLong("Done"));
+                }
+            }
             if (tag.contains("Folk")) {
                 record.folk = new ArrayList<>();
                 tag.getList("Folk", Tag.TAG_COMPOUND).forEach(r -> record.folk.add(Resident.load((CompoundTag) r)));
@@ -529,6 +565,10 @@ public class KingdomRevivalData extends SavedData {
             }
             record.charted = tag.getBoolean("Charted");
             record.chart = tag.contains("Chart") ? Chart.Drawn.load(tag.getCompound("Chart")) : null;
+            if (tag.contains("Hut")) {
+                CompoundTag h = tag.getCompound("Hut");
+                record.hut = h.isEmpty() ? Optional.empty() : Optional.of(new Hut(readBox(h.getCompound("Box")), Rotation.valueOf(h.getString("Rot"))));
+            }
             return record;
         }
     }

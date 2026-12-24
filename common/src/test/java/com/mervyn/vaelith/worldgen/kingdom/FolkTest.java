@@ -6,12 +6,15 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTheme.Lodge;
 import com.mervyn.vaelith.folk.FolkTheme.Slot;
 import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.FolkTheme.Where;
+import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
 import com.mervyn.vaelith.folk.Rota.Leg;
+import com.mervyn.vaelith.folk.Rota.Worksite;
 import com.mervyn.vaelith.folk.Streets;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town;
@@ -22,6 +25,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -338,17 +342,9 @@ class FolkTest {
         LongStream.range(0, 400).parallel().forEach(seed -> {
             Town town = town(seed);
             List<Resident> folk = settle("dominion:" + seed + ":0", town);
-            KingdomLayout layout = KingdomPlannerTest.plan(seed);
-            List<Lot> lots = new ArrayList<>(layout.lots());
-            lots.add(layout.landmark());
-            List<List<Stop>> fronts = new ArrayList<>();
-            for (Lot lot : lots) {
-                String name = name(lot.template());
-                THEME.works().orElseThrow().builders().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name)).findFirst()
-                        .ifPresent(e -> fronts.add(e.getValue().stream().map(spot -> new Stop(turn(lot, spot.pos()), null, Rotation.values()[lot.turns() & 3].rotate(spot.facing()))).toList()));
-            }
-            Rota rota = new Rota(town, THEME, folk, day -> fronts.get((int) (day % fronts.size())));
-            List<Integer> builders = IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals("householder")).limit(3).boxed().toList();
+            List<List<Stop>> fronts = fronts(KingdomPlannerTest.plan(seed));
+            Rota rota = new Rota(town, THEME, folk, day -> new Worksite(fronts.get((int) (day % fronts.size())), Worksite.NOT_YET, List.of()));
+            List<Integer> builders = builders(folk);
             for (long day = 5; day < 5 + fronts.size(); day++) {
                 for (int i = 0; i < Math.min(builders.size(), fronts.get((int) (day % fronts.size())).size()); i++) {
                     Leg leg = rota.legAt(builders.get(i), day * DAY + 1000 + Rota.LATEST_START);
@@ -359,6 +355,138 @@ class FolkTest {
                 }
             }
         });
+    }
+
+    @Test
+    void buildersSpendTheRestOfTheDayInTheHut() {
+        LongStream.range(0, 150).parallel().forEach(seed -> {
+            KingdomLayout layout = KingdomPlannerTest.plan(seed);
+            Town town = town(layout, THEME);
+            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+            List<List<Stop>> fronts = fronts(layout);
+            List<Stop> wall = fronts.get((int) (seed % fronts.size()));
+            List<Stop> seats = seats(layout, town);
+            Rota plain = new Rota(town, THEME, folk, day -> new Worksite(wall, Worksite.NOT_YET, seats));
+            for (int hour : new int[]{200, 3000, 6000, 9000, 12000}) {
+                long done = 5L * DAY + hour;
+                long[] known = {Worksite.NOT_YET};
+                Rota running = new Rota(town, THEME, folk, day -> new Worksite(wall, day == 5 ? known[0] : Worksite.NOT_YET, seats));
+                Rota opened = new Rota(town, THEME, folk, day -> new Worksite(wall, day == 5 ? done : Worksite.NOT_YET, seats));
+                List<Integer> builders = builders(folk);
+                for (int i = 0; i < builders.size(); i++) {
+                    int who = builders.get(i);
+                    known[0] = Worksite.NOT_YET;
+                    running.forget();
+                    Leg last = null;
+                    Leg rest = null;
+                    for (long time = 5L * DAY; time < 6L * DAY + 2000; time += 20) {
+                        String ctx = "seed " + seed + " builder " + i + " done at " + hour + ", at " + time;
+                        if (time >= done && known[0] != done) {
+                            known[0] = done;
+                            running.forget();
+                        }
+                        Leg leg = running.legAt(who, time);
+                        assertTrue(same(leg, opened.legAt(who, time)), ctx + " a kingdom that was just opened says something else");
+                        assertTrue(time >= done || same(leg, plain.legAt(who, time)), ctx + " the plan changed before the wall was done");
+                        if (last != null && leg.leaves() != last.leaves()) {
+                            assertEquals(last.to().spot(), leg.trip().points().getFirst(), ctx);
+                            assertTrue(leg.leaves() >= last.arrives(), ctx + " left before they got there");
+                        }
+                        if (rest != null && last.to().equals(seats.get(i)) && !leg.to().equals(seats.get(i))) {
+                            assertTrue(leg.leaves() - rest.arrives() >= 1000, ctx + " only had " + (leg.leaves() - rest.arrives()) + " ticks");
+                        }
+                        if (leg.to().equals(seats.get(i))) {
+                            rest = leg;
+                            assertTrue(leg.leaves() >= done + 100, ctx + " didn't look at the wall");
+                        }
+                        assertTrue(time != 5L * DAY + 13500 || leg.to().equals(plain.legAt(who, time).to()), ctx + " has another evening spot");
+                        last = leg;
+                    }
+                    assertTrue(hour > 6000 || rest != null, "seed " + seed + " builder " + i + " done at " + hour + " never went");
+                    assertTrue(hour < 12000 || rest == null, "seed " + seed + " builder " + i + " went in the evening");
+                }
+            }
+        });
+    }
+
+    @Test
+    void theHutIsMindedByTurnsWhenTheCityIsDone() {
+        LongStream.range(0, 100).parallel().forEach(seed -> {
+            KingdomLayout layout = KingdomPlannerTest.plan(seed);
+            Town town = town(layout, THEME);
+            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+            List<Stop> seats = seats(layout, town);
+            Rota rota = new Rota(town, THEME, folk, day -> new Worksite(List.of(), Worksite.NOT_YET, seats));
+            List<Integer> builders = builders(folk);
+            for (long day = 6; day < 9; day++) {
+                long noon = day * DAY + 6000;
+                List<Integer> inside = IntStream.range(0, folk.size()).filter(who -> seats.contains(rota.legAt(who, noon).to())).boxed().toList();
+                assertEquals(builders.stream().skip(day - 6).limit(1).toList(), inside, "seed " + seed + " day " + day);
+                assertTrue(inside.isEmpty() || rota.legAt(inside.getFirst(), noon).to().equals(seats.getFirst()), "seed " + seed + " day " + day);
+            }
+        });
+    }
+
+    private static boolean same(Leg a, Leg b) {
+        return a.to().equals(b.to()) && a.leaves() == b.leaves();
+    }
+
+    private static List<Integer> builders(List<Resident> folk) {
+        return IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals("householder")).limit(3).boxed().toList();
+    }
+
+    private static List<List<Stop>> fronts(KingdomLayout layout) {
+        List<Lot> lots = new ArrayList<>(layout.lots());
+        lots.add(layout.landmark());
+        List<List<Stop>> fronts = new ArrayList<>();
+        for (Lot lot : lots) {
+            String name = name(lot.template());
+            THEME.works().orElseThrow().builders().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name)).findFirst()
+                    .ifPresent(e -> fronts.add(e.getValue().stream().map(spot -> new Stop(turn(lot, spot.pos()), null, Rotation.values()[lot.turns() & 3].rotate(spot.facing()))).toList()));
+        }
+        return fronts;
+    }
+
+    private static List<Stop> seats(KingdomLayout layout, Town town) {
+        Lodge lodge = THEME.works().orElseThrow().hut().orElseThrow();
+        Hut hut = lots(layout, town).getFirst();
+        return lodge.spots().stream().map(spot -> new Stop(hut.toWorld(spot.pos()), hut.toWorld(lodge.door()), hut.rotation().rotate(spot.facing()))).toList();
+    }
+
+    @Test
+    void everyCityHasRoomForTheHut() {
+        LongStream.range(0, 400).parallel().forEach(seed -> {
+            KingdomLayout layout = KingdomPlannerTest.plan(seed);
+            Town town = town(layout, THEME);
+            List<Hut> lots = lots(layout, town);
+            assertEquals(lots, lots(layout, town), "seed " + seed);
+            assertTrue(lots.size() >= 3, "seed " + seed + " only has " + lots.size());
+            List<Lot> buildings = new ArrayList<>(layout.lots());
+            buildings.add(layout.landmark());
+            for (Hut hut : lots) {
+                String ctx = "seed " + seed + " " + hut;
+                BoundingBox room = hut.box().inflatedBy(1);
+                assertTrue(layout.roads().stream().map(road -> StreetsTest.box(road.rect())).noneMatch(road -> room.intersects(road.minX(), road.minZ(), road.maxX(), road.maxZ())), ctx + " is on a street");
+                assertTrue(buildings.stream().map(lot -> StreetsTest.box(lot.rect()).inflatedBy(1)).noneMatch(lot -> room.intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())), ctx + " leans on a building");
+                assertTrue(lots.stream().noneMatch(other -> other != hut && other.box().intersects(room)), ctx + " overlaps another");
+                assertTrue(layout.pillars().stream().allMatch(pillar -> Math.hypot(Math.max(0, Math.max(room.minX() - pillar.x(), pillar.x() - room.maxX())),
+                        Math.max(0, Math.max(room.minZ() - pillar.z(), pillar.z() - room.maxZ()))) > pillar.radius() + 3.6), ctx + " is on a pillar");
+                assertTrue(BlockPos.betweenClosedStream(room).allMatch(pos -> layout.cavern().floor(pos.getX(), pos.getZ()) == 0 && layout.cavern().depth(pos.getX(), pos.getZ()) < 0.8), ctx + " is on a slope or moss");
+                BlockPos door = hut.toWorld(THEME.works().orElseThrow().hut().orElseThrow().door());
+                Direction out = hut.rotation().rotate(Direction.SOUTH);
+                assertTrue(hut.box().isInside(door) && !hut.box().isInside(door.relative(out)), ctx + " has its way in at " + door);
+                assertTrue(town.streets().isOpen(door.relative(out, 2).getX(), door.relative(out, 2).getZ()), ctx + " faces something");
+            }
+        });
+    }
+
+    private static List<Hut> lots(KingdomLayout layout, Town town) {
+        Lodge lodge = THEME.works().orElseThrow().hut().orElseThrow();
+        List<Lot> buildings = new ArrayList<>(layout.lots());
+        buildings.add(layout.landmark());
+        return Hut.plan(town.square(), layout.roads().stream().map(road -> StreetsTest.box(road.rect())).toList(), buildings.stream().map(lot -> StreetsTest.box(lot.rect())).toList(), town.streets(),
+                pos -> layout.cavern().depth(pos.getX(), pos.getZ()) < 0.78 && layout.pillars().stream().noneMatch(p -> Math.abs(p.x() - pos.getX()) <= p.radius() + 4 && Math.abs(p.z() - pos.getZ()) <= p.radius() + 4),
+                town.work("stonecutter").getFirst().spot(), lodge.size(), lodge.door());
     }
 
     private static List<Resident> settle(String id, Town town) {

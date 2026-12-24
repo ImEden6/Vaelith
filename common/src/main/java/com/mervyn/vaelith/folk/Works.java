@@ -1,7 +1,9 @@
 package com.mervyn.vaelith.folk;
 
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
+import com.mervyn.vaelith.folk.FolkTheme.Lodge;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
+import com.mervyn.vaelith.folk.Rota.Worksite;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
@@ -102,6 +104,11 @@ public final class Works {
 
     public List<Quarter> quarters() {
         return quarters;
+    }
+
+    @Nullable
+    public Lodge lodge() {
+        return upkeep.hut().orElse(null);
     }
 
     public String poster(List<Resident> folk) {
@@ -233,10 +240,15 @@ public final class Works {
             return;
         }
         String next = quarters.stream().flatMap(quarter -> quarter.buildings().stream().filter(building -> upkeep.builders().containsKey(building.template()) && !isMended(quarter, building))
-                .map(building -> quarter.id() + "/" + building.place())).findFirst().orElse("");
+                .map(building -> address(quarter, building))).findFirst().orElse("");
         record.sites().keySet().removeIf(old -> Math.abs(old - day) > DAYS_KEPT);
+        record.doneAt().keySet().removeIf(old -> Math.abs(old - day) > DAYS_KEPT);
         record.sites().put(day, next);
         KingdomRevivalData.get(level).setDirty();
+    }
+
+    private static String address(Quarter quarter, Building building) {
+        return quarter.id() + "/" + building.place();
     }
 
     private boolean isMended(Quarter quarter, Building building) {
@@ -244,21 +256,39 @@ public final class Works {
         return order != null && order.mended().contains(building.place());
     }
 
-    public List<Stop> site(long day) {
+    public Worksite site(long day) {
+        List<Stop> hut = hut();
         String at = record.sites().getOrDefault(day, "");
         for (Quarter quarter : quarters) {
             for (Building building : quarter.buildings()) {
-                if (at.equals(quarter.id() + "/" + building.place()) && pieces.get(building.box()) instanceof KingdomBuildingPiece piece) {
-                    return upkeep.builders().getOrDefault(building.template(), List.of()).stream()
+                if (at.equals(address(quarter, building)) && pieces.get(building.box()) instanceof KingdomBuildingPiece piece) {
+                    List<Stop> wall = upkeep.builders().getOrDefault(building.template(), List.of()).stream()
                             .map(spot -> new Stop(piece.toWorld(spot.pos()), null, piece.getRotation().rotate(spot.facing())))
                             .filter(stop -> !piece.hasYardAltar() || stop.spot().distManhattan(piece.altarPos()) > 3).toList();
+                    return new Worksite(wall, record.doneAt().getOrDefault(day, Worksite.NOT_YET), hut);
                 }
             }
         }
-        return List.of();
+        return new Worksite(List.of(), Worksite.NOT_YET, hut);
     }
 
-    public void mend(ServerLevel level) {
+    private List<Stop> hut() {
+        Lodge lodge = lodge();
+        if (lodge == null || record.hut() == null || record.hut().isEmpty()) {
+            return List.of();
+        }
+        Hut hut = record.hut().get();
+        return lodge.spots().stream().map(spot -> new Stop(hut.toWorld(spot.pos()), hut.toWorld(lodge.door()), hut.rotation().rotate(spot.facing()))).toList();
+    }
+
+    public boolean mend(ServerLevel level) {
+        long today = FolkLife.today(level);
+        boolean wasDone = record.doneAt().containsKey(today);
+        mendNext(level);
+        return !wasDone && record.doneAt().containsKey(today);
+    }
+
+    private void mendNext(ServerLevel level) {
         for (Quarter quarter : quarters) {
             String file = quarter.file(record.theme());
             WorkOrder order = record.commission(quarter.id(), file);
@@ -298,6 +328,10 @@ public final class Works {
             if (share == shares && mending.isDone(share, shares)) {
                 underWay.remove(building);
                 order.mended().add(building.place());
+                long today = FolkLife.today(level);
+                if (address(quarter, building).equals(record.sites().get(today))) {
+                    record.doneAt().put(today, level.getDayTime());
+                }
                 if (quarter.buildings().stream().allMatch(b -> order.mended().contains(b.place()))) {
                     finish(level, quarter, order);
                 }

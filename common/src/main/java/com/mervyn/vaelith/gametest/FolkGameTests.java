@@ -6,6 +6,7 @@ import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
+import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.platform.Services;
@@ -76,6 +77,8 @@ public class FolkGameTests {
         tests.add(test("folk_hammer", FLOOR, 200, FolkGameTests::hammer));
         SITES.forEach(site -> tests.addAll(walks("dominion", site)));
         PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
+        Arrays.stream(Rotation.values()).forEach(rotation -> tests.add(new TestFunction("vaelith_folk", "vaelith.folk_walk_builders_hut_" + rotation.getSerializedName(),
+                "vaelith:kingdom/builders_hut", rotation, 20000, 0, true, FolkGameTests::walkTheHut)));
         return tests;
     }
 
@@ -318,6 +321,34 @@ public class FolkGameTests {
             trips.add(new Trip(List.of(bed, work)));
             trips.add(new Trip(List.of(work, bed)));
         }
+        walkAll(helper, outside, trips);
+    }
+
+    private static void walkTheHut(GameTestHelper helper) {
+        FolkTheme.Lodge lodge = FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().hut().orElseThrow();
+        Vec3i size = lodge.size();
+        BlockPos outside = lodge.door().south(2);
+        for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, size.getX(), size.getY(), size.getZ() + 2)) {
+            helper.setBlock(pos, pos.getY() == 0 ? Blocks.STONE : Blocks.AIR);
+        }
+        Hut hut = new Hut(BoundingBox.fromCorners(world(helper, BlockPos.ZERO), world(helper, new BlockPos(size.getX() - 1, size.getY() - 1, size.getZ() - 1))), helper.getTestRotation());
+        KingdomBuildingPiece.put(helper.getLevel(), lodge.template(), hut.box(), hut.rotation(), Constants.MOD_ID + ":palette/dominion");
+        helper.assertTrue(hut.toWorld(lodge.door()).equals(world(helper, lodge.door())), "the way in is at " + hut.toWorld(lodge.door()));
+        helper.assertTrue(helper.getLevel().getBlockState(hut.toWorld(new BlockPos(5, 0, 4))).is(Blocks.GRINDSTONE), "no grindstone");
+        long blocks = BlockPos.betweenClosedStream(hut.box()).filter(pos -> !helper.getLevel().getBlockState(pos).isAir()).count();
+        helper.assertTrue(blocks == 126, "has " + blocks + " blocks");
+        ChunkPos.rangeClosed(new ChunkPos(world(helper, new BlockPos(0, 0, 0))), new ChunkPos(world(helper, new BlockPos(size.getX() - 1, 0, size.getZ() + 2))))
+                .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
+        Deque<Trip> trips = new ArrayDeque<>();
+        for (FolkTheme.Spot spot : lodge.spots()) {
+            List<BlockPos> in = List.of(world(helper, outside), hut.toWorld(lodge.door()), hut.toWorld(spot.pos()));
+            trips.add(new Trip(in));
+            trips.add(new Trip(in.reversed()));
+        }
+        walkAll(helper, outside, trips);
+    }
+
+    private static void walkAll(GameTestHelper helper, BlockPos outside, Deque<Trip> trips) {
         KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), outside.above());
         BlockPos[] goal = new BlockPos[1];
         int[] started = new int[1];

@@ -8,6 +8,7 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -131,13 +132,23 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         public static final Codec<Map<ResourceLocation, List<List<Fixture>>>> ADDS = Codec.unboundedMap(ResourceLocation.CODEC, CODEC.listOf().listOf());
     }
 
-    public record Upkeep(List<String> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders) {
+    public record Lodge(ResourceLocation template, Vec3i size, BlockPos door, List<Spot> spots) {
+        public static final Codec<Lodge> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("template").forGetter(Lodge::template),
+                Vec3i.CODEC.fieldOf("size").forGetter(Lodge::size),
+                BlockPos.CODEC.fieldOf("door").forGetter(Lodge::door),
+                ExtraCodecs.nonEmptyList(Spot.CODEC.listOf()).fieldOf("spots").forGetter(Lodge::spots)
+        ).apply(i, Lodge::new));
+    }
+
+    public record Upkeep(List<String> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Optional<Lodge> hut) {
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
                 Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
                 Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
-                Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders)
+                Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders),
+                Lodge.CODEC.optionalFieldOf("hut").forGetter(Upkeep::hut)
         ).apply(i, Upkeep::new));
     }
 

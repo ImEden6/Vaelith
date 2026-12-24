@@ -5,7 +5,10 @@ import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkTheme.Guest;
 import com.mervyn.vaelith.folk.FolkTheme.Job;
+import com.mervyn.vaelith.folk.FolkTheme.Lodge;
+import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.folk.Rota.Leg;
+import com.mervyn.vaelith.folk.Rota.Worksite;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.registry.VaelithBlocks;
@@ -15,6 +18,7 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -55,6 +59,7 @@ public final class FolkLife {
     private static final int LEAVES_BEYOND = 80;
     private static final int TICK_EVERY = 10;
     private static final int STAND_IN_REACH = 8;
+    private static final double BARE_FLOOR = 0.78;
 
     private final KingdomRecord record;
     private final FolkTheme theme;
@@ -64,15 +69,17 @@ public final class FolkLife {
     private final KingdomFolk[] bodies;
     @Nullable
     private final Works works;
+    private final List<Hut> lots;
 
-    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works) {
+    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works, List<Hut> lots) {
         this.record = record;
         this.theme = theme;
         this.town = town;
-        this.rota = new Rota(town, theme, record.folk(), day -> works == null ? List.of() : works.site(day));
+        this.rota = new Rota(town, theme, record.folk(), day -> works == null ? Worksite.NONE : works.site(day));
         this.palette = palette;
         this.bodies = new KingdomFolk[record.folk().size()];
         this.works = works;
+        this.lots = lots;
     }
 
     public Rota rota() {
@@ -116,7 +123,24 @@ public final class FolkLife {
         KingdomRevivalData.get(level).setDirty();
         String palette = start.getPieces().stream().filter(p -> p instanceof KingdomRoadPiece).map(p -> ((KingdomRoadPiece) p).palette()).findFirst().orElseThrow();
         List<StructurePiece> pieces = start.getPieces();
-        return new FolkLife(record, theme, town, palette, theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null);
+        List<Hut> lots = record.hut() == null ? theme.works().map(works -> lots(pieces, town, works)).orElse(List.of()) : List.of();
+        return new FolkLife(record, theme, town, palette, theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null, lots);
+    }
+
+    public static List<Hut> lots(List<StructurePiece> pieces, Town town, Upkeep works) {
+        KingdomCavernPiece cavern = pieces.stream().filter(KingdomCavernPiece.class::isInstance).map(KingdomCavernPiece.class::cast).findFirst().orElse(null);
+        if (cavern == null || works.hut().isEmpty()) {
+            return List.of();
+        }
+        Lodge lodge = works.hut().get();
+        List<BoundingBox> roads = pieces.stream().filter(KingdomRoadPiece.class::isInstance).map(StructurePiece::getBoundingBox).toList();
+        List<BoundingBox> buildings = pieces.stream().filter(KingdomBuildingPiece.class::isInstance).map(StructurePiece::getBoundingBox).toList();
+        BlockPos near = town.work(works.postedBy().getFirst()).stream().map(Stop::spot).findFirst().orElse(town.square().getCenter());
+        return Hut.plan(town.square(), roads, buildings, town.streets(), pos -> isBare(cavern, pos.getX() - cavern.centerX(), pos.getZ() - cavern.centerZ()), near, lodge.size(), lodge.door());
+    }
+
+    private static boolean isBare(KingdomCavernPiece cavern, int dx, int dz) {
+        return cavern.cavern().depth(dx, dz) < BARE_FLOOR && !cavern.pillarNear(dx, dz);
     }
 
     @Nullable
@@ -225,8 +249,8 @@ public final class FolkLife {
                 data.closeLife(record);
             } else if (life != null) {
                 life.tick(level);
-                if (life.works != null) {
-                    life.works.mend(level);
+                if (life.works != null && life.works.mend(level)) {
+                    life.rota.forget();
                 }
             }
         }
@@ -238,6 +262,7 @@ public final class FolkLife {
         if (works != null) {
             works.startDay(level, today);
         }
+        layHut(level);
         for (int who = 0; who < bodies.length; who++) {
             Resident resident = record.folk().get(who);
             layBed(level, resident);
@@ -284,6 +309,28 @@ public final class FolkLife {
             KingdomRevivalData.get(level).setDirty();
         }
         return allUp;
+    }
+
+    private void layHut(ServerLevel level) {
+        if (record.hut() != null || works == null || works.lodge() == null || rota.isCrewless()) {
+            return;
+        }
+        for (Hut lot : lots) {
+            BoundingBox box = lot.box();
+            BoundingBox room = new BoundingBox(box.minX() - 1, box.minY(), box.minZ() - 1, box.maxX() + 1, box.maxY(), box.maxZ() + 1);
+            if (!level.hasChunksAt(room.minX(), room.minZ(), room.maxX(), room.maxZ()) || !level.getEntitiesOfClass(Player.class, AABB.of(room)).isEmpty()) {
+                return;
+            }
+            if (hasRoom(level, room)) {
+                KingdomBuildingPiece.put(level, works.lodge().template(), box, lot.rotation(), palette);
+                record.setHut(Optional.of(lot));
+                rota.forget();
+                KingdomRevivalData.get(level).setDirty();
+                return;
+            }
+        }
+        record.setHut(Optional.empty());
+        KingdomRevivalData.get(level).setDirty();
     }
 
     public static List<Block> produce() {
@@ -366,7 +413,7 @@ public final class FolkLife {
         return false;
     }
 
-    private static long today(ServerLevel level) {
+    static long today(ServerLevel level) {
         return Math.floorDiv(level.getDayTime(), Rota.DAY);
     }
 

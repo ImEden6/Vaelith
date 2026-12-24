@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.revival;
 
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineProgress;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
@@ -125,12 +127,27 @@ class KingdomRevivalDataTest {
         second.mended().addAll(List.of(3, 0));
         record.finish(second);
         record.sites().put(4L, "residential#0/2");
+        record.sites().put(5L, "residential#0/0");
+        record.doneAt().put(4L, 104200L);
         KingdomRecord loaded = KingdomRecord.load(record.save());
         assertEquals(List.of("dominion/scholars", "dominion/residential"), loaded.commissions().stream().map(WorkOrder::file).toList(), "the finished one goes first");
         assertEquals(second.save(), loaded.commissions().getFirst().save());
         assertEquals(1, loaded.commission("residential#0", "dominion/residential").loads());
         assertTrue(loaded.commissions().getFirst().isFinished() && !loaded.commissions().getLast().isFinished());
         assertEquals(record.sites(), loaded.sites());
+        assertEquals(Map.of(4L, 104200L), loaded.doneAt());
+    }
+
+    @Test
+    void theHutSurvivesASave() {
+        KingdomRecord record = kingdom("dominion:1:0", 16, "necropolis");
+        assertNull(KingdomRecord.load(record.save()).hut(), "an old save has been looked at");
+        record.setHut(Optional.empty());
+        assertEquals(Optional.empty(), KingdomRecord.load(record.save()).hut());
+        for (Rotation rotation : Rotation.values()) {
+            record.setHut(Optional.of(new Hut(new BoundingBox(-40, -32, 7, -30, -28, 13), rotation)));
+            assertEquals(record.hut(), KingdomRecord.load(record.save()).hut());
+        }
     }
 
     @Test

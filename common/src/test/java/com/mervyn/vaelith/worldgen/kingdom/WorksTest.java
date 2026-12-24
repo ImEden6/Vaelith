@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
+import com.mervyn.vaelith.folk.FolkTheme.Lodge;
 import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.folk.Works.Building;
@@ -12,6 +13,7 @@ import com.mervyn.vaelith.folk.Works.Quarter;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -111,16 +113,8 @@ class WorksTest {
     void buildersStandAtTheWall() throws IOException {
         assertEquals(THEME.sites().keySet(), THEME.works().orElseThrow().builders().keySet());
         for (Map.Entry<ResourceLocation, List<Spot>> builders : THEME.works().orElseThrow().builders().entrySet()) {
-            CompoundTag template = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + builders.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
-            ListTag palette = template.getList("palette", Tag.TAG_COMPOUND);
-            Set<BlockPos> solid = new HashSet<>();
-            for (Tag tag : template.getList("blocks", Tag.TAG_COMPOUND)) {
-                CompoundTag block = (CompoundTag) tag;
-                ListTag at = block.getList("pos", Tag.TAG_INT);
-                if (!palette.getCompound(block.getInt("state")).getString("Name").equals("minecraft:air")) {
-                    solid.add(new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2)));
-                }
-            }
+            CompoundTag template = template(builders.getKey());
+            Set<BlockPos> solid = solid(template);
             Set<BlockPos> hung = new HashSet<>();
             THEME.works().orElseThrow().adds().getOrDefault(builders.getKey(), List.of()).forEach(group -> group.forEach(fixture -> hung.add(fixture.pos())));
             List<BlockPos> spots = builders.getValue().stream().map(Spot::pos).toList();
@@ -137,6 +131,45 @@ class WorksTest {
                 assertFalse(hung.contains(pos) || hung.contains(pos.above()), ctx + " has a light in it");
             }
         }
+    }
+
+    @Test
+    void nothingStandsInTheWayInTheHut() throws IOException {
+        Lodge lodge = THEME.works().orElseThrow().hut().orElseThrow();
+        CompoundTag template = template(lodge.template());
+        ListTag size = template.getList("size", Tag.TAG_INT);
+        assertEquals(new Vec3i(size.getInt(0), size.getInt(1), size.getInt(2)), lodge.size());
+        Set<BlockPos> solid = solid(template);
+        List<BlockPos> walked = new ArrayList<>(lodge.spots().stream().map(Spot::pos).toList());
+        assertEquals(3, new HashSet<>(walked).size());
+        walked.add(lodge.door());
+        for (BlockPos pos : walked) {
+            for (int up = 0; up < 3; up++) {
+                assertFalse(solid.contains(pos.above(up)), "something at " + pos.above(up));
+            }
+        }
+        assertEquals(lodge.size().getZ() - 1, lodge.door().getZ(), "the way in isn't on the street side");
+        for (Spot spot : lodge.spots().subList(1, 3)) {
+            assertTrue(solid.contains(spot.pos().relative(spot.facing().getOpposite())), "no bench behind " + spot.pos());
+        }
+        assertTrue(solid.contains(lodge.spots().getFirst().pos().relative(lodge.spots().getFirst().facing())), "no grindstone in front of the first");
+    }
+
+    private static CompoundTag template(ResourceLocation id) throws IOException {
+        return NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
+    }
+
+    private static Set<BlockPos> solid(CompoundTag template) {
+        ListTag palette = template.getList("palette", Tag.TAG_COMPOUND);
+        Set<BlockPos> solid = new HashSet<>();
+        for (Tag tag : template.getList("blocks", Tag.TAG_COMPOUND)) {
+            CompoundTag block = (CompoundTag) tag;
+            ListTag at = block.getList("pos", Tag.TAG_INT);
+            if (!palette.getCompound(block.getInt("state")).getString("Name").equals("minecraft:air")) {
+                solid.add(new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2)));
+            }
+        }
+        return solid;
     }
 
     private static List<Quarter> plan(long seed) {
