@@ -3,6 +3,15 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+sourceSets {
+    gametest {
+        java.srcDir project(':common').file('src/gametest/java')
+        resources.srcDir project(':common').file('src/gametest/resources')
+        compileClasspath += main.output
+        runtimeClasspath += main.output
+    }
+}
+
 // copied into the client's mods folder, on the run classpath it would also load into the servers and crash them
 configurations {
     clientMods {
@@ -35,6 +44,7 @@ neoForge {
         minecraftVersion = parchment_minecraft
         mappingsVersion = parchment_version
     }
+    addModdingDependenciesTo(sourceSets.gametest)
     runs {
         configureEach {
             systemProperty('neoforge.enabledGameTestNamespaces', mod_id)
@@ -63,6 +73,7 @@ neoForge {
     mods {
         "${mod_id}" {
             sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
         }
     }
 }

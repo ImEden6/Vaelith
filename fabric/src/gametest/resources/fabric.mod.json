@@ -1,0 +1,19 @@
+{
+    "schemaVersion": 1,
+    "id": "vaelith_gametest",
+    "version": "1",
+    "entrypoints": {
+        "fabric-gametest": [
+            "com.mervyn.vaelith.gametest.TemplateGameTests",
+            "com.mervyn.vaelith.gametest.DominionGameTests",
+            "com.mervyn.vaelith.gametest.SealGameTests",
+            "com.mervyn.vaelith.gametest.ArtefactGameTests",
+            "com.mervyn.vaelith.gametest.KingdomGameTests",
+            "com.mervyn.vaelith.gametest.RevivalGameTests",
+            "com.mervyn.vaelith.gametest.AltarGameTests",
+            "com.mervyn.vaelith.gametest.FolkGameTests",
+            "com.mervyn.vaelith.gametest.FolkLifeGameTests",
+            "com.mervyn.vaelith.gametest.WorksGameTests"
+        ]
+    }
+}
