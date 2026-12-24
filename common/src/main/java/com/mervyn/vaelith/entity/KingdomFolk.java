@@ -104,6 +104,8 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     @Nullable
     private Stop wall;
     private int settling;
+    @Nullable
+    private Vec3 settledAt;
     private int beat;
     private float work;
     private float workBefore;
@@ -292,23 +294,30 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private boolean isAtTheWall() {
         if (wall == null || isWalking() || isBusy() || isLyingDown() || alarm > 0 || !blockPosition().closerThan(wall.spot(), 1.5)) {
             settling = 0;
+            settledAt = null;
             return false;
         }
         Vec3 stand = wall.spot().getBottomCenter().relative(wall.facing(), -FROM_WALL);
-        if (settling < SETTLE_TICKS && position().distanceToSqr(stand) > 0.01) {
-            settling++;
-            getMoveControl().setWantedPosition(stand.x, stand.y, stand.z, 0.6);
-            return false;
+        if (settledAt != null && position().distanceToSqr(settledAt) > 0.04) {
+            settledAt = null;
+            settling = 0;
         }
-        settling = SETTLE_TICKS;
+        if (settledAt == null) {
+            if (settling < SETTLE_TICKS && position().distanceToSqr(stand) > 0.01) {
+                settling++;
+                getMoveControl().setWantedPosition(stand.x, stand.y, stand.z, 0.6);
+                return false;
+            }
+            settledAt = position();
+        }
         face(wall.facing().toYRot());
         getLookControl().setLookAt(getX() + wall.facing().getStepX(), getEyeY(), getZ() + wall.facing().getStepZ());
-        return true;
+        return Math.abs(Mth.wrapDegrees(getYHeadRot() - getYRot())) < 30;
     }
 
     private void chip() {
         Direction facing = getDirection();
-        Vec3 from = position().add(0, 1.1, 0).relative(facing.getClockWise(), 0.43);
+        Vec3 from = position().add(0, 1.1, 0).relative(facing.getClockWise(), 0.48);
         BlockHitResult hit = level().clip(new ClipContext(from, from.relative(facing, 1), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
         if (hit.getType() == HitResult.Type.MISS) {
             return;
@@ -476,6 +485,9 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         updateSwingTime();
         super.aiStep();
         if (level().isClientSide) {
+            if (isHammering()) {
+                yBodyRot = Mth.rotLerp(0.3f, yBodyRot, getYRot());
+            }
             workBefore = work;
             work = Mth.clamp(work + (isHammering() ? 0.125f : -0.125f), 0, 1);
             if (work == 0) {

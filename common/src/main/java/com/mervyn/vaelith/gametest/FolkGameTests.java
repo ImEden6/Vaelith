@@ -212,13 +212,23 @@ public class FolkGameTests {
         KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 4));
         folk.build(stop);
         helper.assertTrue(folk.hasHammer(), "set off without a hammer");
+        Runnable atWork = () -> helper.assertTrue(folk.isHammering(), "not at work, stands at " + folk.position());
+        Runnable inPlace = () -> {
+            double gap = folk.getZ() - stop.spot().getZ();
+            helper.assertTrue(Math.abs(gap - 0.7) < 0.12, "stands " + gap + " from the wall");
+            helper.assertTrue(folk.getDirection() == Direction.NORTH, "faces " + folk.getDirection());
+        };
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(folk.isHammering(), "not at work, stands at " + folk.position()))
+                .thenWaitUntil(atWork)
                 .thenExecute(() -> {
-                    double gap = folk.getZ() - stop.spot().getZ();
                     helper.assertTrue(folk.tickCount <= 50, "took " + folk.tickCount + " ticks to step up");
-                    helper.assertTrue(Math.abs(gap - 0.7) < 0.12, "stands " + gap + " from the wall");
-                    helper.assertTrue(folk.getDirection() == Direction.NORTH, "faces " + folk.getDirection());
+                    inPlace.run();
+                    folk.moveTo(folk.getX(), folk.getY(), folk.getZ() + 0.6);
+                })
+                .thenExecuteAfter(2, () -> helper.assertFalse(folk.isHammering(), "hammers at the air after a shove"))
+                .thenWaitUntil(atWork)
+                .thenExecute(() -> {
+                    inPlace.run();
                     folk.hurt(helper.getLevel().damageSources().generic(), 1);
                 })
                 .thenExecuteAfter(2, () -> {

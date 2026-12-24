@@ -412,16 +412,21 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         if (work > 0) {
             HammerSwing swing = HammerSwing.at(entity.beatAt(partial), entity.strokes());
             float resting = swing.resting();
-            float lean = mix(swing, 0.1f, -0.02f, 0.13f, 0.03f);
+            float lean = mix(swing, 0.1f, -0.02f, 0.13f, 0.12f);
             float twist = mix(swing, 0, 0.22f, -0.05f, 0);
             float feel = Mth.sin(swing.rest() * 9) * resting;
             float glance = Mth.sin(swing.rest() * Mth.TWO_PI) * resting;
             body.xRot = Mth.lerp(work, body.xRot, lean);
             body.yRot = Mth.lerp(work, body.yRot, twist);
             rightArm.xRot = Mth.lerp(work, rightArm.xRot, mix(swing, -1.15f, -2.55f + swing.aim(), -0.88f + swing.aim(), -0.1f));
-            rightArm.yRot = Mth.lerp(work, rightArm.yRot, mix(swing, 0.15f, 0, 0.22f, 0));
-            rightArm.zRot = Mth.lerp(work, rightArm.zRot, mix(swing, 0, -0.45f, 0, 0.08f));
+            rightArm.yRot = Mth.lerp(work, rightArm.yRot, mix(swing, 0.35f, 0, 0.36f, 0));
+            rightArm.zRot = Mth.lerp(work, rightArm.zRot, mix(swing, 0, -0.45f, 0, 0.08f) - swing.raised() * (1 - swing.raised()));
             extraHammer.xRot = Mth.lerp(work, extraHammer.xRot, mix(swing, -0.75f, 0.25f, -0.72f, 0.5f));
+            float hanging = 1 - work * (1 - resting);
+            float pull = 4 * hanging * (1 - hanging);
+            rightArm.xRot += 0.5f * pull;
+            extraHammer.xRot -= pull;
+            extraHammer.x -= 0.15f * pull;
             leftArm.xRot = Mth.lerp(work, leftArm.xRot, -1.42f - lean + 0.25f * feel);
             leftArm.yRot = Mth.lerp(work, leftArm.yRot, 0.02f - twist);
             leftArm.zRot = Mth.lerp(work, leftArm.zRot, -0.04f);
@@ -444,9 +449,9 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         }
 
         if (entity.isTalking()) {
-            leftArm.xRot = -0.95f + Mth.sin(ageInTicks * 0.22f) * 0.18f;
-            leftArm.yRot = 0.1f + Mth.sin(ageInTicks * 0.11f) * 0.15f;
-            leftArm.zRot = -0.12f;
+            leftArm.xRot = Mth.lerp(1 - work, leftArm.xRot, -0.95f + Mth.sin(ageInTicks * 0.22f) * 0.18f);
+            leftArm.yRot = Mth.lerp(1 - work, leftArm.yRot, 0.1f + Mth.sin(ageInTicks * 0.11f) * 0.15f);
+            leftArm.zRot = Mth.lerp(1 - work, leftArm.zRot, -0.12f);
             head.xRot += Mth.sin(ageInTicks * 0.3f) * 0.06f;
         }
 

@@ -2,9 +2,11 @@ package com.mervyn.vaelith.entity;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HammerSwingTest {
@@ -25,6 +27,7 @@ class HammerSwingTest {
                 }
             }
             assertEquals(16, hits[0]);
+            assertEquals(List.of(24, 26, 28).get(strokes - 3), hits[1] - hits[0]);
         }
     }
 
@@ -38,6 +41,28 @@ class HammerSwingTest {
                 step(now.raised(), next.raised(), ctx);
                 step(now.struck(), next.struck(), ctx);
                 step(now.resting(), next.resting(), ctx);
+            }
+        }
+    }
+
+    @Test
+    void nobodyStaysInStep() {
+        for (int mine = 3; mine <= 5; mine++) {
+            for (int theirs = 3; theirs <= 5; theirs++) {
+                if (mine == theirs) {
+                    continue;
+                }
+                int hit = -1;
+                for (int time = 0; time < HammerSwing.length(mine) * 2; time++) {
+                    if (!HammerSwing.isHit(time, mine)) {
+                        continue;
+                    }
+                    for (int start = 0; hit >= 0 && start < HammerSwing.length(theirs); start++) {
+                        assertFalse(HammerSwing.isHit(hit + start, theirs) && HammerSwing.isHit(time + start, theirs),
+                                mine + " and " + theirs + " strokes hit together at " + hit + " and " + time);
+                    }
+                    hit = time;
+                }
             }
         }
     }

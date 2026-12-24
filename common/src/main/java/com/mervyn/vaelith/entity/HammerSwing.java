@@ -11,24 +11,28 @@ public record HammerSwing(float raised, float struck, float resting, float rest,
     private static final int REST = 56;
 
     static int length(int strokes) {
-        return strokes * STROKE + REST;
+        return strokes * stroke(strokes) + REST;
     }
 
     static boolean isHit(float time, int strokes) {
         int at = (int) time % length(strokes);
-        return at < strokes * STROKE && at % STROKE == HIT;
+        return at < strokes * stroke(strokes) && at % stroke(strokes) == HIT;
+    }
+
+    private static int stroke(int strokes) {
+        return STROKE + strokes % 3 * 2;
     }
 
     public static HammerSwing at(float time, int strokes) {
         float t = time % length(strokes);
-        float rest = t - strokes * STROKE;
+        float rest = t - strokes * stroke(strokes);
         if (rest >= 0) {
             return new HammerSwing(0, 0, smooth(Math.min(rest, REST - rest) / 10), rest / REST, 0);
         }
-        float s = t % STROKE;
+        float s = t % stroke(strokes);
         float fall = Mth.square(Mth.clamp((s - FALL) / (HIT - FALL), 0, 1));
-        float aim = (((int) t / STROKE * 2 + strokes) % 3 - 1) * 0.06f;
-        return new HammerSwing(smooth(s / TOP) * (1 - fall), fall * (1 - smooth((s - HIT - 1) / 7)), 0, 0, aim);
+        float aim = (((int) t / stroke(strokes) * 2 + strokes) % 3 - 1) * 0.06f;
+        return new HammerSwing(smooth(s / TOP) * (1 - fall), fall * (1 - smooth((s - HIT - 1) / (stroke(strokes) - HIT - 1))), 0, 0, aim);
     }
 
     private static float smooth(float x) {
