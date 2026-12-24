@@ -11,6 +11,8 @@ import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Trip;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -20,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -45,12 +48,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,11 +74,15 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private static final int LINES = 4;
     private static final int LAMP_REACH = 5;
     private static final int TRADE_REACH = 8;
+    private static final double FROM_WALL = 0.2;
+    private static final int SETTLE_TICKS = 40;
     public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"));
     private static final EntityDataAccessor<String> DATA_JOB = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_LOOK = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_HOUSE = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_TALKING = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_HAMMER = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_HAMMERING = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
 
     @Nullable
     private FolkLife life;
@@ -90,6 +101,12 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private MerchantOffers offers = new MerchantOffers();
     private int lastSale;
     private int alarm;
+    @Nullable
+    private Stop wall;
+    private int settling;
+    private int beat;
+    private float work;
+    private float workBefore;
     @Nullable
     private Trip trip;
     private int next;
@@ -141,6 +158,8 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         builder.define(DATA_LOOK, 0);
         builder.define(DATA_HOUSE, 0);
         builder.define(DATA_TALKING, false);
+        builder.define(DATA_HAMMER, false);
+        builder.define(DATA_HAMMERING, false);
     }
 
     @Override
@@ -166,6 +185,31 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     public boolean isTalking() {
         return entityData.get(DATA_TALKING);
+    }
+
+    public boolean hasHammer() {
+        return entityData.get(DATA_HAMMER);
+    }
+
+    public boolean isHammering() {
+        return entityData.get(DATA_HAMMERING);
+    }
+
+    public void showHammer(boolean held, boolean working) {
+        entityData.set(DATA_HAMMER, held);
+        entityData.set(DATA_HAMMERING, working);
+    }
+
+    public float work(float partial) {
+        return Mth.lerp(partial, workBefore, work);
+    }
+
+    public int strokes() {
+        return 3 + Math.floorMod(getUUID().getMostSignificantBits(), 3);
+    }
+
+    public float beatAt(float partial) {
+        return Math.floorMod(getUUID().getLeastSignificantBits(), HammerSwing.length(strokes())) + beat + (isNoAi() ? 0 : partial);
     }
 
     public boolean isLyingDown() {
@@ -240,9 +284,43 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         return isLyingDown() ? Direction.fromYRot(getYRot()).getOpposite() : null;
     }
 
-    public void hammer(BlockPos spot) {
-        if (!isWalking() && !isBusy() && !isLyingDown() && alarm == 0 && blockPosition().closerThan(spot, 1.5)) {
-            swing(InteractionHand.MAIN_HAND);
+    public void build(@Nullable Stop wall) {
+        this.wall = wall;
+        entityData.set(DATA_HAMMER, wall != null || hasHammer() && (isWalking() || isBusy() || alarm > 0));
+    }
+
+    private boolean isAtTheWall() {
+        if (wall == null || isWalking() || isBusy() || isLyingDown() || alarm > 0 || !blockPosition().closerThan(wall.spot(), 1.5)) {
+            settling = 0;
+            return false;
+        }
+        Vec3 stand = wall.spot().getBottomCenter().relative(wall.facing(), -FROM_WALL);
+        if (settling < SETTLE_TICKS && position().distanceToSqr(stand) > 0.01) {
+            settling++;
+            getMoveControl().setWantedPosition(stand.x, stand.y, stand.z, 0.6);
+            return false;
+        }
+        settling = SETTLE_TICKS;
+        face(wall.facing().toYRot());
+        getLookControl().setLookAt(getX() + wall.facing().getStepX(), getEyeY(), getZ() + wall.facing().getStepZ());
+        return true;
+    }
+
+    private void chip() {
+        Direction facing = getDirection();
+        Vec3 from = position().add(0, 1.1, 0).relative(facing.getClockWise(), 0.43);
+        BlockHitResult hit = level().clip(new ClipContext(from, from.relative(facing, 1), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        if (hit.getType() == HitResult.Type.MISS) {
+            return;
+        }
+        BlockState state = level().getBlockState(hit.getBlockPos());
+        SoundType sound = state.getSoundType();
+        Vec3 at = hit.getLocation();
+        level().playLocalSound(at.x, at.y, at.z, sound.getHitSound(), SoundSource.NEUTRAL, 0.3f, sound.getPitch() * (0.95f + random.nextFloat() * 0.15f), false);
+        Vec3 off = at.relative(facing, -0.05);
+        for (int i = 0; i < 4; i++) {
+            Vec3 speed = Vec3.ZERO.relative(facing, -0.08).relative(facing.getClockWise(), (random.nextDouble() - 0.5) * 0.1);
+            level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), off.x, off.y, off.z, speed.x, 0.05, speed.z);
         }
     }
 
@@ -397,6 +475,18 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     public void aiStep() {
         updateSwingTime();
         super.aiStep();
+        if (level().isClientSide) {
+            workBefore = work;
+            work = Mth.clamp(work + (isHammering() ? 0.125f : -0.125f), 0, 1);
+            if (work == 0) {
+                beat = 0;
+            } else if (!isNoAi()) {
+                beat++;
+                if (isHammering() && work == 1 && HammerSwing.isHit(beatAt(0), strokes())) {
+                    chip();
+                }
+            }
+        }
     }
 
     @Override
@@ -417,6 +507,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             setYBodyRot(Mth.rotLerp(0.3f, yBodyRot, (float) (Mth.atan2(to.z, to.x) * Mth.RAD_TO_DEG) - 90));
             getLookControl().setLookAt(facing);
         }
+        entityData.set(DATA_HAMMERING, isAtTheWall());
     }
 
     @Override
@@ -425,6 +516,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         if (hurt && !level().isClientSide) {
             getUp();
             alarm = ALARM_TICKS;
+            entityData.set(DATA_HAMMERING, false);
         }
         return hurt;
     }

@@ -2,6 +2,7 @@ package com.mervyn.vaelith.client;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.client.Wardrobe.Look;
+import com.mervyn.vaelith.entity.HammerSwing;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -49,6 +50,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
     private final ModelPart extraFlask;
     private final ModelPart extraInk;
     private final ModelPart extraLantern;
+    private final ModelPart extraHammer;
     private final ModelPart extraGlassCase;
     private final ModelPart extraStarChart;
     private final List<Option> options = new ArrayList<>();
@@ -85,6 +87,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         this.extraFlask = body.getChild("extra_flask");
         this.extraInk = body.getChild("extra_ink");
         this.extraLantern = rightArm.getChild("extra_lantern");
+        this.extraHammer = rightArm.getChild("extra_hammer");
         this.extraGlassCase = body.getChild("extra_glass_case");
         this.extraStarChart = body.getChild("extra_star_chart");
         options(head, "hair_bald", "hair_cropped", "hair_tied", "hair_tied_2", "hair_long", "hair_long_2", "hair_curly", "beard_short", "beard_long", "head_hood",
@@ -93,7 +96,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
                 "body_robe_3", "body_jacket", "extra_pouch", "extra_flask", "extra_ink", "extra_apron_cloth", "extra_apron_waxed", "extra_apron_waxed_2",
                 "extra_apron_leather", "extra_apron_leather_2", "body_mantle", "body_mantle_2", "body_mantle_3", "body_mantle_4",
                 "extra_glass_case", "extra_star_chart");
-        options(rightArm, "body_shawl_4", "sleeves_full", "sleeves_gloves", "sleeves_rolled", "extra_lantern", "body_mantle_5");
+        options(rightArm, "body_shawl_4", "sleeves_full", "sleeves_gloves", "sleeves_rolled", "extra_lantern", "extra_hammer", "body_mantle_5");
         options(leftArm, "body_shawl_5", "sleeves_full_2", "sleeves_gloves_2", "sleeves_rolled_2", "body_mantle_6");
         options(rightLeg, "legs_boots");
         options(leftLeg, "legs_boots_2");
@@ -263,6 +266,11 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
                         .texOffs(112, 19).addBox(-2, 3, -2, 4, 4, 4)
                         .texOffs(92, 22).addBox(-2.5f, 7, -2.5f, 5, 1, 5),
                 PartPose.offset(0, 9, 0));
+        rightArm.addOrReplaceChild("extra_hammer", CubeListBuilder.create()
+                        .texOffs(28, 106).addBox(-0.5f, -0.5f, -8, 1, 1, 10)
+                        .texOffs(52, 106).addBox(-1.5f, -0.5f, -8.5f, 3, 4, 3)
+                        .texOffs(52, 113).addBox(-1.5f, -2.5f, -7.5f, 3, 2, 1),
+                PartPose.offset(0, 8.75f, 0));
         body.addOrReplaceChild("extra_pouch", CubeListBuilder.create()
                         .texOffs(84, 16).addBox(-1.5f, 0, -2, 3, 4, 2),
                 PartPose.offset(2.5f, 0, -3.5f));
@@ -347,7 +355,8 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         boolean mantle = "mantle".equals(look.worn().get("body"));
         boolean lantern = look.extras().contains("lantern");
         for (Option option : options) {
-            option.part().visible = look.wears(option.name()) && !(lying && option.name().equals("extra_lantern"));
+            option.part().visible = look.wears(option.name()) && !(lying && option.name().equals("extra_lantern"))
+                    && (!option.name().equals("extra_hammer") || entity.hasHammer() && !lying);
         }
         rightArm.zRot = 0.08f;
         leftArm.zRot = -0.08f;
@@ -396,14 +405,39 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         head.xRot = headPitch * Mth.DEG_TO_RAD - body.xRot;
         rightArm.xRot = -stride * 0.7f + breath * 0.02f;
         leftArm.xRot = stride * 0.7f - breath * 0.02f;
-        if (attackTime > 0) {
-            float left = 1 - attackTime;
-            float hit = Mth.sin((1 - left * left * left * left) * Mth.PI);
-            rightArm.xRot -= hit * 1.2f + Mth.sin(attackTime * Mth.PI) * (0.7f - head.xRot) * 0.75f;
+        extraHammer.xRot = 0.5f;
+
+        float partial = ageInTicks - entity.tickCount;
+        float work = entity.work(partial);
+        if (work > 0) {
+            HammerSwing swing = HammerSwing.at(entity.beatAt(partial), entity.strokes());
+            float resting = swing.resting();
+            float lean = mix(swing, 0.1f, -0.02f, 0.13f, 0.03f);
+            float twist = mix(swing, 0, 0.22f, -0.05f, 0);
+            float feel = Mth.sin(swing.rest() * 9) * resting;
+            float glance = Mth.sin(swing.rest() * Mth.TWO_PI) * resting;
+            body.xRot = Mth.lerp(work, body.xRot, lean);
+            body.yRot = Mth.lerp(work, body.yRot, twist);
+            rightArm.xRot = Mth.lerp(work, rightArm.xRot, mix(swing, -1.15f, -2.55f + swing.aim(), -0.88f + swing.aim(), -0.1f));
+            rightArm.yRot = Mth.lerp(work, rightArm.yRot, mix(swing, 0.15f, 0, 0.22f, 0));
+            rightArm.zRot = Mth.lerp(work, rightArm.zRot, mix(swing, 0, -0.45f, 0, 0.08f));
+            extraHammer.xRot = Mth.lerp(work, extraHammer.xRot, mix(swing, -0.75f, 0.25f, -0.72f, 0.5f));
+            leftArm.xRot = Mth.lerp(work, leftArm.xRot, -1.42f - lean + 0.25f * feel);
+            leftArm.yRot = Mth.lerp(work, leftArm.yRot, 0.02f - twist);
+            leftArm.zRot = Mth.lerp(work, leftArm.zRot, -0.04f);
+            head.xRot = Mth.lerp(work, head.xRot, Mth.lerp(resting, 0.34f, -0.12f) - lean);
+            head.yRot = Mth.lerp(work, head.yRot, Mth.lerp(resting, 0.3f, 0) - twist - 0.55f * glance);
+            leftLeg.xRot = Mth.lerp(work, leftLeg.xRot, -0.2f);
+            rightLeg.xRot = Mth.lerp(work, rightLeg.xRot, 0.16f);
+            bodyCoat.xRot = Mth.lerp(work, bodyCoat.xRot, -0.23f);
+            bodyShawl.xRot = Mth.lerp(work, bodyShawl.xRot, -0.23f);
+            extraPouch.xRot = Mth.lerp(work, extraPouch.xRot, -0.23f);
+            bodyCoat2.xRot = Mth.lerp(work, bodyCoat2.xRot, 0.23f);
+            bodyShawl2.xRot = Mth.lerp(work, bodyShawl2.xRot, 0.23f);
         }
 
         if (lantern) {
-            rightArm.xRot = -1.3f + breath * 0.02f;
+            rightArm.xRot = -1.3f + breath * 0.02f - Mth.sin(attackTime * Mth.PI) * 0.6f;
             rightArm.yRot = -0.25f;
             rightArm.zRot = 0;
             extraLantern.xRot = -rightArm.xRot - body.xRot + Mth.sin(limbSwing * 2) * 0.16f * gait;
@@ -422,5 +456,9 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         hairLong2.xRot = hang + flare * 0.2f;
         hairTied2.xRot = hang + flare * 0.4f;
         headVeil2.xRot = hang + flare * 0.2f;
+    }
+
+    private static float mix(HammerSwing swing, float ready, float up, float hit, float rest) {
+        return Mth.lerp(swing.resting(), ready + (up - ready) * swing.raised() + (hit - ready) * swing.struck(), rest);
     }
 }

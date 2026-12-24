@@ -54,7 +54,6 @@ public final class FolkLife {
     private static final int APPEARS_WITHIN = 64;
     private static final int LEAVES_BEYOND = 80;
     private static final int TICK_EVERY = 10;
-    private static final int SWING_EVERY = 3;
     private static final int STAND_IN_REACH = 8;
 
     private final KingdomRecord record;
@@ -260,9 +259,7 @@ public final class FolkLife {
                 if (rota.job(who).perQuarter()) {
                     body.tendBraziers();
                 }
-                if ((level.getGameTime() / TICK_EVERY + who * 2) % SWING_EVERY == 0 && rota.isBuilding(who, today, leg.to())) {
-                    body.hammer(leg.to().spot());
-                }
+                body.build(rota.isBuilding(who, today, leg.to()) ? leg.to() : null);
             }
         }
     }
@@ -427,6 +424,7 @@ public final class FolkLife {
                 body.embody(this, who, resident, theme.houseNames().indexOf(resident.house()));
                 body.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.random.nextFloat() * 360, 0);
                 body.walk(leg.trip().from(i), leg.to());
+                body.build(rota.isBuilding(who, today(level), leg.to()) ? leg.to() : null);
                 level.addFreshEntity(body);
                 return body;
             }

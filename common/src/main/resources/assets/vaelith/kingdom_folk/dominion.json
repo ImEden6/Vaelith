@@ -13,7 +13,7 @@
     "wear": { "none": 3, "patches": 2, "soot": 1, "mended": 2 }
   },
   "jobs": {
-    "householder": { "cloth": ["madder", "russet", "plum"], "extras": ["pouch"] },
+    "householder": { "cloth": ["madder", "russet", "plum"], "extras": ["pouch", "hammer"] },
     "lampkeeper": {
       "cloth": ["flax"],
       "options": { "body": { "coat": 1 }, "head": { "hood": 2, "hood_down": 1 }, "wear": { "none": 1, "soot": 2, "mended": 1 } },

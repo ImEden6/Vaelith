@@ -162,7 +162,7 @@
       "vaelith:kingdom/scriptorium": [{ "pos": [4, 0, 16], "facing": "north" }, { "pos": [10, 0, 16], "facing": "north" }, { "pos": [12, 0, 16], "facing": "north" }],
       "vaelith:kingdom/palace": [{ "pos": [10, 0, 39], "facing": "north" }, { "pos": [24, 0, 39], "facing": "north" }, { "pos": [30, 0, 43], "facing": "north" }],
       "vaelith:kingdom/sanctuary": [{ "pos": [8, 0, 30], "facing": "north" }, { "pos": [17, 0, 30], "facing": "north" }, { "pos": [19, 0, 30], "facing": "north" }],
-      "vaelith:kingdom/mausoleum": [{ "pos": [3, 0, 13], "facing": "north" }, { "pos": [9, 0, 13], "facing": "north" }, { "pos": [11, 0, 13], "facing": "north" }],
+      "vaelith:kingdom/mausoleum": [{ "pos": [3, 1, 12], "facing": "north" }, { "pos": [9, 1, 12], "facing": "north" }, { "pos": [11, 0, 13], "facing": "north" }],
       "vaelith:outpost/tier1_subterranean_outpost": [{ "pos": [5, 0, 12], "facing": "north" }, { "pos": [8, 0, 11], "facing": "north" }, { "pos": [19, 0, 15], "facing": "north" }],
       "vaelith:shrine/tier1_shrine": [{ "pos": [6, 0, 16], "facing": "north" }, { "pos": [14, 0, 16], "facing": "north" }, { "pos": [16, 0, 15], "facing": "north" }]
     },

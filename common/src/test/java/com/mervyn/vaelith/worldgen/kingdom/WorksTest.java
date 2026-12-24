@@ -128,9 +128,10 @@ class WorksTest {
             for (BlockPos pos : spots) {
                 String ctx = builders.getKey() + " " + pos;
                 for (int z = pos.getZ(); z < template.getList("size", Tag.TAG_INT).getInt(2); z++) {
-                    assertFalse(solid.contains(pos.atY(0).south(z - pos.getZ())) || solid.contains(pos.atY(1).south(z - pos.getZ())), ctx + " is blocked at " + z);
+                    assertFalse(solid.contains(pos.south(z - pos.getZ())) || solid.contains(pos.above().south(z - pos.getZ())), ctx + " is blocked at " + z);
                 }
                 assertTrue(solid.contains(pos.north()), ctx + " has no wall");
+                assertTrue(solid.contains(pos.north().above()), ctx + " has nothing to hit");
                 assertTrue(Math.abs(pos.getX() - THEME.sites().get(builders.getKey()).door().getX()) > 2, ctx + " is in front of the door");
                 assertTrue(spots.stream().noneMatch(other -> other != pos && other.distManhattan(pos) < 2), ctx + " has somebody on top");
                 assertFalse(hung.contains(pos) || hung.contains(pos.above()), ctx + " has a light in it");

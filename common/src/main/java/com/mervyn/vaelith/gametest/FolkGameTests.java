@@ -6,11 +6,13 @@ import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
+import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -71,7 +73,7 @@ public class FolkGameTests {
         tests.add(test("folk_trades_make_sense", FLOOR, 20, FolkGameTests::tradesMakeSense));
         tests.add(test("folk_trades_need_their_mod", FLOOR, 20, FolkGameTests::tradesNeedTheirMod));
         tests.add(test("crates_go_on_the_stall", FLOOR, 20, FolkGameTests::cratesOnTheStall));
-        tests.add(test("folk_hammer", FLOOR, 40, FolkGameTests::hammer));
+        tests.add(test("folk_hammer", FLOOR, 200, FolkGameTests::hammer));
         SITES.forEach(site -> tests.addAll(walks("dominion", site)));
         PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
         return tests;
@@ -205,12 +207,29 @@ public class FolkGameTests {
     }
 
     private static void hammer(GameTestHelper helper) {
-        BlockPos.betweenClosed(2, 1, 2, 4, 1, 4).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
-        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 3));
-        folk.hammer(folk.blockPosition());
+        BlockPos.betweenClosed(1, 2, 2, 5, 3, 2).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+        Stop stop = new Stop(helper.absolutePos(new BlockPos(3, 2, 3)), null, Direction.NORTH);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 4));
+        folk.build(stop);
+        helper.assertTrue(folk.hasHammer(), "set off without a hammer");
         helper.startSequence()
-                .thenExecuteAfter(3, () -> helper.assertTrue(folk.getAttackAnim(1) > 0, "the arm doesn't move"))
-                .thenExecuteAfter(9, () -> helper.assertTrue(folk.getAttackAnim(1) == 0, "the arm is still up"))
+                .thenWaitUntil(() -> helper.assertTrue(folk.isHammering(), "not at work, stands at " + folk.position()))
+                .thenExecute(() -> {
+                    double gap = folk.getZ() - stop.spot().getZ();
+                    helper.assertTrue(folk.tickCount <= 50, "took " + folk.tickCount + " ticks to step up");
+                    helper.assertTrue(Math.abs(gap - 0.7) < 0.12, "stands " + gap + " from the wall");
+                    helper.assertTrue(folk.getDirection() == Direction.NORTH, "faces " + folk.getDirection());
+                    folk.hurt(helper.getLevel().damageSources().generic(), 1);
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertFalse(folk.isHammering(), "works on after a hit");
+                    folk.build(null);
+                    helper.assertTrue(folk.hasHammer(), "dropped the hammer after a hit");
+                })
+                .thenExecuteAfter(100, () -> {
+                    folk.build(null);
+                    helper.assertFalse(folk.hasHammer(), "still has the hammer");
+                })
                 .thenSucceed();
     }
 
