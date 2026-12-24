@@ -13,6 +13,7 @@ import com.mervyn.vaelith.folk.Works.Quarter;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -46,6 +47,8 @@ class WorksTest {
     private static final FolkTheme PALE = theme("celestial");
     private static final Set<String> LANDMARKS = Set.of("vaelith:kingdom/palace", "vaelith:kingdom/landmark_citadel");
     private static final Set<String> BANNERS = Set.of("vaelith:dominion_banner", "vaelith:celestial_banner");
+    private static final int HALL_FRONT = 29;
+    private static final int ROW_EAVES = 7;
     private static final List<City> CITIES = List.of(new City("dominion", THEME, KingdomPlannerTest::plan), new City("celestial", PALE, FolkTest::planCelestial));
 
     private record City(String name, FolkTheme theme, LongFunction<KingdomLayout> layout) {
@@ -133,7 +136,7 @@ class WorksTest {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : theme.works().orElseThrow().adds().entrySet()) {
             var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
-            assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 126 : 22), adds.getKey() + " has " + spots.size());
+            assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 150 : 24), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
             for (BlockPos pos : spots) {
                 assertTrue(pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0 && pos.getX() < size.getInt(0) && pos.getY() < size.getInt(1) && pos.getZ() < size.getInt(2), adds.getKey() + " " + pos);
@@ -144,6 +147,70 @@ class WorksTest {
                 walked.add(site.door());
                 walked.addAll(walked.stream().map(BlockPos::above).toList());
                 assertTrue(Collections.disjoint(walked, spots), adds.getKey() + " has something where people stand");
+            }
+        }
+    }
+
+    @Test
+    void peopleBringTheirThings() throws IOException {
+        peopleBringTheirThings(THEME);
+        peopleBringTheirThings(PALE);
+    }
+
+    private static void peopleBringTheirThings(FolkTheme theme) throws IOException {
+        for (Map.Entry<ResourceLocation, FolkTheme.Site> entry : theme.sites().entrySet()) {
+            String ctx = entry.getKey().toString();
+            FolkTheme.Site site = entry.getValue();
+            assertEquals(site.homes().size(), site.furniture().size(), ctx);
+            List<List<Fixture>> groups = new ArrayList<>(site.furniture());
+            groups.addAll(theme.works().orElseThrow().adds().getOrDefault(entry.getKey(), List.of()));
+            List<BlockPos> put = groups.stream().flatMap(List::stream).map(Fixture::pos).toList();
+            assertEquals(put.size(), new HashSet<>(put).size(), ctx + " uses a spot twice");
+            Set<BlockPos> full = solid(template(entry.getKey()));
+            full.retainAll(put);
+            assertEquals(Set.of(), full, ctx + " puts something in a block");
+            Set<BlockPos> kept = new HashSet<>(site.allSpots().stream().map(Spot::pos).toList());
+            kept.add(site.door());
+            kept.addAll(kept.stream().map(BlockPos::above).toList());
+            site.homes().forEach(home -> kept.add(home.pos().relative(home.facing())));
+            site.benches().values().forEach(bench -> BlockPos.betweenClosed(bench.from(), bench.to()).forEach(pos -> kept.add(pos.immutable())));
+            kept.retainAll(put);
+            assertEquals(Set.of(), kept, ctx + " puts something on a bed, a spot or a bench");
+        }
+    }
+
+    @Test
+    void theRoofIsAGable() throws IOException {
+        Set<BlockPos> solid = solid(kingdom("dwelling_row"));
+        for (int z = 2; z <= 9; z++) {
+            for (int x = 1; x <= 11; x++) {
+                int slope = ROW_EAVES + Math.min(x - 1, 11 - x);
+                assertTrue(solid.contains(new BlockPos(x, slope, z)), "a hole in the roof at " + x + " " + z);
+                BlockPos ridge = new BlockPos(x, slope + (x == 6 ? 1 : 0), z);
+                assertEquals(List.of(), solid.stream().filter(pos -> pos.getX() == ridge.getX() && pos.getZ() == ridge.getZ() && pos.getY() > ridge.getY()).toList());
+            }
+        }
+    }
+
+    @Test
+    void porchesHaveNoGaps() throws IOException {
+        for (Map.Entry<String, BlockPos> porch : Map.of("dwelling_row", new BlockPos(6, 4, 13), "dwelling_tower", new BlockPos(5, 4, 12)).entrySet()) {
+            Map<BlockPos, CompoundTag> blocks = blocks(kingdom(porch.getKey()));
+            assertTrue(named(blocks, porch.getValue(), "placeholder_trim_slab"), porch.getKey() + " has its arch somewhere else");
+            assertTrue(blocks.containsKey(porch.getValue().west()) && blocks.containsKey(porch.getValue().east()), porch.getKey() + " has a gap in its arch");
+        }
+    }
+
+    @Test
+    void everyWindowHasALight() throws IOException {
+        for (String home : List.of("dwelling_row", "dwelling_tower")) {
+            Map<BlockPos, CompoundTag> blocks = blocks(kingdom(home));
+            List<BlockPos> lowest = blocks.keySet().stream().filter(pos -> named(blocks, pos, "placeholder_glass_pane") && !named(blocks, pos.below(), "placeholder_glass_pane")).toList();
+            assertFalse(lowest.isEmpty(), home + " has no windows");
+            for (BlockPos pane : lowest) {
+                for (BlockPos lit : List.of(pane, pane.above())) {
+                    assertTrue(Direction.Plane.HORIZONTAL.stream().map(lit::relative).anyMatch(pos -> named(blocks, pos, "placeholder_light") || named(blocks, pos, "placeholder_lantern")), home + " is dark behind " + lit);
+                }
             }
         }
     }
@@ -234,6 +301,42 @@ class WorksTest {
             }
         }
         assertEquals(Map.of(), yard, "in no pile");
+    }
+
+    @Test
+    void dominionDoorsShowTheirQuarter() throws IOException {
+        assertEquals("minecraft:bookshelf", blocks(kingdom("archive")).get(new BlockPos(12, 6, 32)).getString("Name"));
+        assertEquals("minecraft:bookshelf", blocks(kingdom("scriptorium")).get(new BlockPos(7, 5, 18)).getString("Name"));
+        for (Map.Entry<String, BlockPos> tomb : Map.of("sanctuary", new BlockPos(13, 6, 33), "mausoleum", new BlockPos(6, 5, 15)).entrySet()) {
+            CompoundTag skull = blocks(kingdom(tomb.getKey())).getOrDefault(tomb.getValue(), new CompoundTag());
+            assertEquals("minecraft:skeleton_wall_skull", skull.getString("Name"), tomb.getKey());
+            assertEquals("south", skull.getCompound("Properties").getString("facing"), tomb.getKey());
+        }
+        for (String home : List.of("dwelling_row", "dwelling_tower")) {
+            assertTrue(blocks(kingdom(home)).values().stream().map(block -> block.getString("Name"))
+                    .noneMatch(Set.of("minecraft:bookshelf", "minecraft:skeleton_wall_skull")::contains), home + " has a sign");
+        }
+    }
+
+    @Test
+    void frontWindowsAreGlass() throws IOException {
+        frontWindowIsGlass("archive", 16, 16);
+        frontWindowIsGlass("sanctuary", 10, 7);
+    }
+
+    private static void frontWindowIsGlass(String hall, int panes, int lamps) throws IOException {
+        Map<BlockPos, CompoundTag> blocks = blocks(kingdom(hall));
+        List<BlockPos> glass = blocks.keySet().stream().filter(pos -> pos.getZ() == HALL_FRONT && named(blocks, pos, "placeholder_glass_pane")).toList();
+        assertEquals(panes, glass.size(), hall + " panes");
+        assertEquals(lamps, glass.stream().filter(pos -> named(blocks, pos.north(), "placeholder_light")).count(), hall + " lamps");
+    }
+
+    private static boolean named(Map<BlockPos, CompoundTag> blocks, BlockPos pos, String name) {
+        return blocks.containsKey(pos) && blocks.get(pos).getString("Name").equals("vaelith:" + name);
+    }
+
+    private static CompoundTag kingdom(String name) throws IOException {
+        return template(ResourceLocation.fromNamespaceAndPath("vaelith", "kingdom/" + name));
     }
 
     private static CompoundTag template(ResourceLocation id) throws IOException {

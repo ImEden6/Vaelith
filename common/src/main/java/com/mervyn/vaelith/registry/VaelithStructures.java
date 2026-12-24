@@ -8,6 +8,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
@@ -27,6 +28,9 @@ public class VaelithStructures {
 
     public static final Supplier<StructurePieceType> KINGDOM_JUNCTION =
             Services.REGISTRY.registerStructurePiece("kingdom_junction", () -> (StructurePieceType.ContextlessType) KingdomJunctionPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_WEAR =
+            Services.REGISTRY.registerStructurePiece("kingdom_wear", () -> (StructurePieceType.ContextlessType) KingdomWearPiece::new);
 
     public static final Supplier<StructurePieceType> KINGDOM_BUILDING =
             Services.REGISTRY.registerStructurePiece("kingdom_building", () -> KingdomBuildingPiece::new);

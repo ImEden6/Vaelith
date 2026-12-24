@@ -100,7 +100,7 @@ public class KingdomRevivalData extends SavedData {
         private final String districtType;
         private final BlockPos anchorPos;
         private final List<BoundingBox> pieceBounds;
-        private final List<BlockPos> plazaLamps;
+        private final List<BlockPos> roadLamps;
         private int revivalStage;
         private Resolution resolution;
         private final Map<String, EngineProgress> engines;
@@ -109,17 +109,17 @@ public class KingdomRevivalData extends SavedData {
             this(quarterId, districtType, anchorPos, pieceBounds, List.of());
         }
 
-        public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> plazaLamps) {
-            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), plazaLamps, 0, Resolution.NONE, new LinkedHashMap<>());
+        public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> roadLamps) {
+            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), roadLamps, 0, Resolution.NONE, new LinkedHashMap<>());
         }
 
-        private QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> plazaLamps,
+        private QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> roadLamps,
                              int revivalStage, Resolution resolution, Map<String, EngineProgress> engines) {
             this.quarterId = quarterId;
             this.districtType = districtType;
             this.anchorPos = anchorPos;
             this.pieceBounds = pieceBounds;
-            this.plazaLamps = plazaLamps;
+            this.roadLamps = roadLamps;
             this.revivalStage = revivalStage;
             this.resolution = resolution;
             this.engines = engines;
@@ -141,8 +141,8 @@ public class KingdomRevivalData extends SavedData {
             return pieceBounds;
         }
 
-        public List<BlockPos> plazaLamps() {
-            return plazaLamps;
+        public List<BlockPos> roadLamps() {
+            return roadLamps;
         }
 
         public int revivalStage() {
@@ -188,7 +188,7 @@ public class KingdomRevivalData extends SavedData {
                     return true;
                 }
             }
-            return plazaLamps.stream().anyMatch(lamp -> new ChunkPos(lamp).equals(chunk));
+            return roadLamps.stream().anyMatch(lamp -> new ChunkPos(lamp).equals(chunk));
         }
 
         public CompoundTag save() {
@@ -203,7 +203,7 @@ public class KingdomRevivalData extends SavedData {
                 boxes.add(writeBox(b));
             }
             tag.put("PieceBounds", boxes);
-            tag.putLongArray("PlazaLamps", plazaLamps.stream().mapToLong(BlockPos::asLong).toArray());
+            tag.putLongArray("RoadLamps", roadLamps.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putInt("RevivalStage", revivalStage);
             tag.putString("Resolution", resolution.name());
             CompoundTag engTag = new CompoundTag();
@@ -223,7 +223,7 @@ public class KingdomRevivalData extends SavedData {
             for (int i = 0; i < boxList.size(); i++) {
                 boxes.add(readBox(boxList.getCompound(i)));
             }
-            List<BlockPos> plazaLamps = Arrays.stream(tag.getLongArray("PlazaLamps")).mapToObj(BlockPos::of).toList();
+            List<BlockPos> roadLamps = Arrays.stream(tag.getLongArray("RoadLamps")).mapToObj(BlockPos::of).toList();
             int stage = tag.getInt("RevivalStage");
             Resolution res = Resolution.valueOf(tag.getString("Resolution"));
             Map<String, EngineProgress> engines = new LinkedHashMap<>();
@@ -231,7 +231,7 @@ public class KingdomRevivalData extends SavedData {
             for (String key : engTag.getAllKeys()) {
                 engines.put(key, EngineProgress.load(engTag.getCompound(key)));
             }
-            return new QuarterState(quarterId, districtType, anchor, boxes, plazaLamps, stage, res, engines);
+            return new QuarterState(quarterId, districtType, anchor, boxes, roadLamps, stage, res, engines);
         }
     }
 
@@ -314,6 +314,7 @@ public class KingdomRevivalData extends SavedData {
         @Nullable
         private Optional<Hut> hut;
         private int taken;
+        private final Map<BlockPos, Integer> wear = new HashMap<>();
 
         public KingdomRecord(String kingdomId, String theme, BlockPos center, BoundingBox cavernBounds,
                              QuarterState palace, Map<String, QuarterState> quarters) {
@@ -391,6 +392,10 @@ public class KingdomRevivalData extends SavedData {
             order.finished = true;
             commissions.remove(order);
             commissions.add((int) commissions.stream().filter(WorkOrder::isFinished).count(), order);
+        }
+
+        public Map<BlockPos, Integer> wear() {
+            return wear;
         }
 
         public NavigableMap<Long, String> sites() {
@@ -531,6 +536,14 @@ public class KingdomRevivalData extends SavedData {
                 stallList.add(s);
             });
             tag.put("Stalls", stallList);
+            ListTag wearList = new ListTag();
+            wear.forEach((at, stage) -> {
+                CompoundTag w = new CompoundTag();
+                w.putLong("At", at.asLong());
+                w.putInt("Stage", stage);
+                wearList.add(w);
+            });
+            tag.put("Wear", wearList);
             tag.putBoolean("Charted", charted);
             if (chart != null) {
                 tag.put("Chart", chart.save());
@@ -585,6 +598,11 @@ public class KingdomRevivalData extends SavedData {
             for (int i = 0; i < stallList.size(); i++) {
                 CompoundTag s = stallList.getCompound(i);
                 record.stalls.put(s.getString("Job"), s.contains("StandIn") ? Optional.of(BlockPos.of(s.getLong("StandIn"))) : Optional.empty());
+            }
+            ListTag wearList = tag.getList("Wear", Tag.TAG_COMPOUND);
+            for (int i = 0; i < wearList.size(); i++) {
+                CompoundTag w = wearList.getCompound(i);
+                record.wear.put(BlockPos.of(w.getLong("At")), w.getInt("Stage"));
             }
             record.charted = tag.getBoolean("Charted");
             record.chart = tag.contains("Chart") ? Chart.Drawn.load(tag.getCompound("Chart")) : null;

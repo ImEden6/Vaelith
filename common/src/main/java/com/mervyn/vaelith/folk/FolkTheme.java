@@ -110,13 +110,14 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         ).apply(i, Bench::new));
     }
 
-    public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit, Map<String, Bench> benches) {
+    public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit, Map<String, Bench> benches, List<List<Fixture>> furniture) {
         public static final Codec<Site> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("door").forGetter(Site::door),
                 Spot.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(Site::homes),
                 Codec.unboundedMap(Codec.STRING, Spot.CODEC.listOf()).optionalFieldOf("work", Map.of()).forGetter(Site::work),
                 Spot.CODEC.listOf().optionalFieldOf("visit", List.of()).forGetter(Site::visit),
-                Codec.unboundedMap(Codec.STRING, Bench.CODEC).optionalFieldOf("benches", Map.of()).forGetter(Site::benches)
+                Codec.unboundedMap(Codec.STRING, Bench.CODEC).optionalFieldOf("benches", Map.of()).forGetter(Site::benches),
+                Fixture.CODEC.listOf().listOf().optionalFieldOf("furniture", List.of()).forGetter(Site::furniture)
         ).apply(i, Site::new));
 
         public List<Spot> allSpots() {

@@ -105,6 +105,7 @@ public class AltarGameTests {
             tests.add(paletteAltar(theme, "kingdom/palace"));
         }
         tests.add(paletteAltar("celestial", "kingdom/landmark_citadel"));
+        tests.add(test("only_the_landmarks_keep_a_light", FLOOR, 20, AltarGameTests::onlyTheLandmarksKeepALight));
         tests.add(test("yard_altar_follows_theme", FLOOR, 20, AltarGameTests::yardAltarFollowsTheme));
         tests.add(test("altars_drop_themselves", FLOOR, 20, AltarGameTests::altarsDropThemselves));
         int plot = 0;
@@ -175,9 +176,9 @@ public class AltarGameTests {
         }
         Map<BlockPos, Block> yard = new HashMap<>();
         for (int dx = -1; dx <= 1; dx += 2) {
-            yard.put(altar.offset(new BlockPos(dx, 0, 1).rotate(turn)), VaelithBlocks.PLACEHOLDER_PARAPET.get());
-            yard.put(altar.offset(new BlockPos(dx, 1, 1).rotate(turn)), VaelithBlocks.PLACEHOLDER_LANTERN.get());
-            yard.put(altar.offset(new BlockPos(dx, 0, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_BRAZIER.get());
+            yard.put(altar.offset(new BlockPos(dx, 0, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_PARAPET.get());
+            yard.put(altar.offset(new BlockPos(dx, 1, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_LANTERN.get());
+            yard.put(altar.offset(new BlockPos(dx, 0, 1).rotate(turn)), VaelithBlocks.PLACEHOLDER_BRAZIER.get());
         }
         BlockPos stop = Town.yardStop(piece).spot();
         helper.assertFalse(piece.getBoundingBox().isInside(stop), template + " lamp-keeper stops on the lot at " + stop);
@@ -237,19 +238,19 @@ public class AltarGameTests {
             helper.assertTrue(!pad.isAir() && !BuiltInRegistries.BLOCK.getKey(pad.getBlock()).getPath().startsWith("placeholder"), theme + " pad is " + pad);
         }
         for (BlockPos pos : BlockPos.betweenClosed(altar.offset(-1, 1, -1), altar.offset(1, 1, 1))) {
-            boolean onPost = pos.getX() != altar.getX() && pos.getZ() == altar.getZ() + 1;
+            boolean onPost = pos.getX() != altar.getX() && pos.getZ() == altar.getZ() - 1;
             helper.assertTrue(onPost || level.getBlockState(pos).isAir(), theme + " has " + level.getBlockState(pos) + " above the yard at " + pos);
         }
         QuarterState quarter = new QuarterState("residential#0", "residential", altar, List.of(piece.getBoundingBox()));
         for (int dx = -1; dx <= 1; dx += 2) {
-            BlockState onPost = level.getBlockState(altar.offset(dx, 1, 1));
+            BlockState onPost = level.getBlockState(altar.offset(dx, 1, -1));
             helper.assertTrue(onPost.is(lantern) && onPost.getValue(LampBlock.LIT), theme + " has " + onPost + " on its post");
-            BlockPos pos = altar.offset(dx, 0, -1);
+            BlockPos pos = altar.offset(dx, 0, 1);
             helper.assertTrue(level.getBlockState(pos).is(brazier), theme + " has no brazier");
             helper.assertFalse(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier starts lit");
         }
         for (int dx = -1; dx <= 1; dx += 2) {
-            BlockPos pos = altar.offset(dx, 0, -1);
+            BlockPos pos = altar.offset(dx, 0, 1);
             KingdomRevival.applyQuarterPass(level, level.getChunkAt(pos), quarter, false);
             helper.assertTrue(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier stayed cold after revival");
         }
@@ -283,6 +284,14 @@ public class AltarGameTests {
         for (BlockPos pos : lights) {
             helper.assertTrue(level.getBlockState(pos).getLightEmission() > 0, template + " has " + level.getBlockState(pos) + " after its quarter came back");
         }
+        helper.succeed();
+    }
+
+    private static void onlyTheLandmarksKeepALight(GameTestHelper helper) {
+        Set<ResourceLocation> lists = helper.getLevel().registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).keySet().stream()
+                .filter(list -> list.getPath().startsWith("lights_out/"))
+                .collect(Collectors.toSet());
+        helper.assertTrue(lists.equals(Set.of(id("lights_out/kingdom/palace"), id("lights_out/kingdom/landmark_citadel"))), "lights stay on in " + lists);
         helper.succeed();
     }
 
@@ -381,7 +390,7 @@ public class AltarGameTests {
         assertAnchor(helper, record, "residential#3", tower.offset(-1, 0, -12));
         helper.assertTrue(record.quarter("necropolis#0").pieceBounds().size() == 2, "necropolis lost a building");
         List<BlockPos> plazaLamps = List.of(c.offset(3, 1 + RoadSet.DEFAULT.lampPostHeight(), -4));
-        helper.assertTrue(record.palace().plazaLamps().equals(plazaLamps) && record.palace().pieceBounds().size() == 1, "the palace has lamps at " + record.palace().plazaLamps() + ", boxes " + record.palace().pieceBounds());
+        helper.assertTrue(record.palace().roadLamps().equals(plazaLamps) && record.palace().pieceBounds().size() == 1, "the palace has lamps at " + record.palace().roadLamps() + ", boxes " + record.palace().pieceBounds());
         for (QuarterState quarter : record.allQuarters()) {
             helper.assertFalse(quarter.engines().isEmpty(), quarter.quarterId() + " has no engines");
             helper.assertFalse(level.isLoaded(quarter.anchorPos()), quarter.quarterId() + " chunk was loaded to find its anchor");

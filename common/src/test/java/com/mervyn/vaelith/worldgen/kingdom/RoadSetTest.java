@@ -79,4 +79,13 @@ class RoadSetTest {
         var saved = RoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow();
         assertEquals(roads, RoadSet.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
     }
+
+    @Test
+    void wornBlockIsOptionalAndSurvivesASave() {
+        RoadSet roads = read("{\"street\": {\"worn\": \"a:b\"}}").getOrThrow();
+        assertEquals("a:b", roads.street().worn().orElseThrow().toString());
+        assertTrue(roads.avenue().worn().isEmpty() && RoadSet.DEFAULT.street().worn().isEmpty());
+        assertTrue(roads.blocks().anyMatch(id -> id.toString().equals("a:b")), "nobody checks that the worn block exists");
+        assertEquals(roads, RoadSet.CODEC.parse(JsonOps.INSTANCE, RoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow()).getOrThrow());
+    }
 }

@@ -15,6 +15,7 @@ final class GameTestRegistry {
         e.register(SealGameTests.class);
         e.register(ArtefactGameTests.class);
         e.register(KingdomGameTests.class);
+        e.register(KingdomWearGameTests.class);
         e.register(RevivalGameTests.class);
         e.register(AltarGameTests.class);
         e.register(FolkGameTests.class);

@@ -50,12 +50,16 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
         ).apply(i, Plaza::new));
     }
 
-    public record Strip(List<ResourceLocation> profile, int lampSpacing) {
+    public record Strip(List<ResourceLocation> profile, int lampSpacing, Optional<ResourceLocation> worn) {
 
         public static final Strip AVENUE = new Strip(List.of(
                 placeholder("trim"), placeholder("floor"), placeholder("wall_alt"), placeholder("floor"), placeholder("trim")), 10);
         public static final Strip STREET = new Strip(List.of(
                 placeholder("wall_alt"), placeholder("floor"), placeholder("wall_alt")), 14);
+
+        public Strip(List<ResourceLocation> profile, int lampSpacing) {
+            this(profile, lampSpacing, Optional.empty());
+        }
 
         public int width() {
             return profile.size();
@@ -76,7 +80,8 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
             });
             return RecordCodecBuilder.create(i -> i.group(
                     profile.optionalFieldOf("profile", fallback.profile).forGetter(Strip::profile),
-                    Codec.intRange(4, 32).optionalFieldOf("lamp_spacing", fallback.lampSpacing).forGetter(Strip::lampSpacing)
+                    Codec.intRange(4, 32).optionalFieldOf("lamp_spacing", fallback.lampSpacing).forGetter(Strip::lampSpacing),
+                    ResourceLocation.CODEC.optionalFieldOf("worn").forGetter(Strip::worn)
             ).apply(i, Strip::new));
         }
     }
@@ -95,7 +100,7 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
     ).apply(i, RoadSet::new));
 
     public Stream<ResourceLocation> blocks() {
-        return Stream.of(Stream.of(plaza.border, plaza.floor, plaza.grid.block), avenue.profile.stream(), street.profile.stream())
+        return Stream.of(Stream.of(plaza.border, plaza.floor, plaza.grid.block), avenue.profile.stream(), street.profile.stream(), avenue.worn.stream(), street.worn.stream())
                 .flatMap(s -> s);
     }
 

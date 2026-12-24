@@ -33,7 +33,11 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -65,6 +69,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -141,6 +146,9 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "a_late_hut_has_fewer_piles", 2400, FolkLifeGameTests::lateHut);
         addWithCrew(tests, "the_piles_wait_for_their_chunk", 2400, FolkLifeGameTests::pilesWait);
         addWithYards(tests, "lampkeeper_relights_the_yard", 8000, FolkLifeGameTests::relightTheYard);
+        add(tests, "the_streets_are_tidied_up", 2400, FolkLifeGameTests::tidyStreets);
+        addWithCrew(tests, "the_hut_clears_the_rubble", 2400, FolkLifeGameTests::hutOnRubble);
+        addWithCrew(tests, "the_hut_leaves_rubble_with_a_chest", 2400, FolkLifeGameTests::hutByAChest);
         return tests;
     }
 
@@ -205,15 +213,23 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(village.bodies().size() == 4, village.bodies().size() + " folk about"))
                 .thenExecute(() -> {
                     helper.assertTrue(village.level.getBlockState(blocked.spot()).is(Blocks.CRAFTING_TABLE), "a bedroll replaced a block");
+                    helper.assertTrue(village.barrelBy(blocked).isEmpty(), "a barrel without a bedroll");
                     for (Resident resident : village.record.folk().subList(1, 4)) {
                         var bed = village.level.getBlockState(resident.home().spot());
                         helper.assertTrue(bed.is(VaelithBlocks.BEDROLL.get()) && bed.getValue(BedrollBlock.FACING) == resident.home().facing(), "no bedroll at " + resident.home());
+                        BlockPos barrel = village.barrelBy(resident.home()).orElse(null);
+                        helper.assertTrue(barrel != null, "no barrel by " + resident.home());
+                        var candle = village.level.getBlockState(barrel.above());
+                        helper.assertTrue(candle.getBlock() instanceof CandleBlock && candle.getValue(CandleBlock.LIT), candle + " on the barrel by " + resident.home());
+                        village.level.removeBlock(barrel.above(), false);
+                        village.level.removeBlock(barrel, false);
                         village.level.removeBlock(resident.home().spot(), false);
                     }
                 })
                 .thenExecuteAfter(100, () -> {
                     helper.assertTrue(village.bodies().size() == 4, village.bodies().size() + " folk after a while");
                     helper.assertTrue(village.level.getBlockState(village.record.folk().get(1).home().spot()).isAir(), "a broken bedroll came back");
+                    helper.assertTrue(village.record.folk().stream().allMatch(resident -> village.barrelBy(resident.home()).isEmpty()), "a broken barrel came back");
                     for (int who = 0; who < 4; who++) {
                         helper.assertTrue(life.body(who).getName().getString().equals(village.record.folk().get(who).fullName()), "wrong name on " + who);
                     }
@@ -316,7 +332,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON * 2 + 1200);
         KingdomBuildingPiece house = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece building && building.hasYardAltar())
                 .map(KingdomBuildingPiece.class::cast).findFirst().orElseThrow();
-        List<BlockPos> braziers = List.of(house.altarPos().offset(-1, 0, -1), house.altarPos().offset(1, 0, -1));
+        List<BlockPos> braziers = List.of(house.altarPos().offset(-1, 0, 1), house.altarPos().offset(1, 0, 1));
         village.restore();
         for (BlockPos pos : braziers) {
             BlockState brazier = village.level.getBlockState(pos);
@@ -1021,6 +1037,38 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void hutOnRubble(GameTestHelper helper, Village village) {
+        Hut first = village.lots().getFirst();
+        KingdomWearPiece rubble = village.rubble(new BlockPos(first.box().minX() + 1, first.box().minY(), first.box().minZ() + 1));
+        helper.assertTrue(village.blocksIn(first.box()) == rubble().dead().size(), "no rubble on the lot");
+        village.restore();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
+                .thenExecuteAfter(40, () -> {
+                    helper.assertTrue(village.record.hut().equals(Optional.of(first)), "the hut is at " + village.record.hut());
+                    helper.assertTrue(village.blocksIn(first.box()) == 126, "the hut has " + village.blocksIn(first.box()) + " blocks");
+                    helper.assertTrue(village.record.wear().get(rubble.at()) == KingdomWearPiece.GONE, "the rubble comes back, " + village.record.wear());
+                })
+                .thenSucceed();
+    }
+
+    private static void hutByAChest(GameTestHelper helper, Village village) {
+        List<Hut> lots = village.lots();
+        BoundingBox lot = lots.getFirst().box();
+        KingdomWearPiece rubble = village.rubble(new BlockPos(lot.minX() + 1, lot.minY(), lot.minZ() + 1));
+        BlockPos chest = new BlockPos(lot.maxX(), lot.minY(), lot.maxZ());
+        village.level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        village.restore();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null && village.record.wear().containsKey(rubble.at()), "no hut yet, or the rubble is untouched"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.record.hut().equals(Optional.of(lots.get(1))), "the hut is at " + village.record.hut());
+                    helper.assertTrue(village.level.getBlockState(chest).is(Blocks.CHEST), "the chest is gone");
+                    helper.assertTrue(village.record.wear().get(rubble.at()) == KingdomWearPiece.REVIVED && village.stands(rubble, rubble().revived()), "the hut took the rubble away");
+                })
+                .thenSucceed();
+    }
+
     private static void noRoom(GameTestHelper helper, Village village) {
         List<Hut> lots = village.lots();
         lots.forEach(lot -> village.level.setBlockAndUpdate(lot.box().getCenter(), Blocks.CRAFTING_TABLE.defaultBlockState()));
@@ -1342,6 +1390,42 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void tidyStreets(GameTestHelper helper, Village village) {
+        BlockPos verge = village.corner.offset(-28, 1, 20);
+        KingdomWearPiece rubble = village.rubble(verge);
+        KingdomWearPiece busy = village.rubble(verge.south(8));
+        helper.assertTrue(village.stands(rubble, rubble().dead()) && village.stands(busy, rubble().dead()), "no rubble");
+        village.bringPlayer().setPos(busy.at().getX() + 4.5, busy.at().getY(), busy.at().getZ() + 2.5);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.level.isPositionEntityTicking(verge) && !village.level.getEntitiesOfClass(ServerPlayer.class, AABB.of(busy.getBoundingBox())).isEmpty(), "nobody by the rubble"))
+                .thenExecute(village::restore)
+                .thenWaitUntil(() -> helper.assertTrue(village.record.wear().containsKey(rubble.at()), "still rubble"))
+                .thenExecuteAfter(40, () -> {
+                    helper.assertTrue(village.record.wear().equals(Map.of(rubble.at(), KingdomWearPiece.REVIVED)), "tidied up " + village.record.wear());
+                    helper.assertTrue(village.stands(rubble, rubble().revived()) && village.stands(busy, rubble().dead()), "didn't wait for the player");
+                    helper.assertTrue(KingdomRecord.load(village.record.save()).wear().equals(village.record.wear()), "forgot what's tidied up");
+                    village.sendPlayerAway();
+                    village.record.quarter("residential#0").setRevivalStage(KingdomRevivalData.REBUILT);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(village.record.wear().equals(Map.of(rubble.at(), KingdomWearPiece.REBUILT, busy.at(), KingdomWearPiece.REBUILT)), "still at " + village.record.wear()))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.stands(rubble, rubble().rebuilt()) && village.stands(busy, rubble().rebuilt()), "not all of it stands");
+                    helper.assertTrue(village.level.getBlockState(verge.below()).is(rubble().paving().orElseThrow().mended()), "the paving is " + village.level.getBlockState(verge.below()));
+                })
+                .thenSucceed();
+    }
+
+    private static Prop rubble() {
+        return new Prop(List.of(part(0, 0, 0, Blocks.COBBLESTONE), part(1, 0, 0, Blocks.COBBLESTONE_SLAB), part(3, 0, 1, Blocks.MOSS_CARPET)),
+                List.of(part(0, 0, 0, Blocks.STONE_BRICKS), part(2, 0, 0, Blocks.STONE_BRICKS)),
+                List.of(part(1, 0, 0, Blocks.POLISHED_ANDESITE), part(1, 1, 0, Blocks.FLOWER_POT)),
+                Optional.of(new Paving(Blocks.CRACKED_STONE_BRICKS, Blocks.SMOOTH_STONE)));
+    }
+
+    private static Part part(int x, int y, int z, Block block) {
+        return new Part(new BlockPos(x, y, z), block.defaultBlockState());
+    }
+
     private static final class Village {
 
         private final GameTestHelper helper;
@@ -1400,6 +1484,21 @@ public class FolkLifeGameTests {
             this.pieces = pieces;
         }
 
+        private KingdomWearPiece rubble(BlockPos at) {
+            KingdomWearPiece piece = new KingdomWearPiece(at, Rotation.NONE, "residential#0", FolkLifeGameTests.rubble());
+            ChunkPos start = new ChunkPos(corner);
+            piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
+            pieces.add(piece);
+            var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(record.theme() + "_kingdom")));
+            level.getChunk(start.x, start.z).setStartForStructure(structure, new StructureStart(structure, start, 0, new PiecesContainer(pieces)));
+            return piece;
+        }
+
+        private boolean stands(KingdomWearPiece piece, List<Part> parts) {
+            return blocksIn(new BoundingBox(piece.at().getX() - 1, piece.at().getY(), piece.at().getZ() - 1, piece.at().getX() + 5, piece.at().getY() + 2, piece.at().getZ() + 3)) == parts.size()
+                    && parts.stream().allMatch(part -> level.getBlockState(piece.at().offset(part.pos())).is(part.block().getBlock()));
+        }
+
         private void forceHouses(boolean forced) {
             force(-2, 3, forced);
         }
@@ -1437,6 +1536,10 @@ public class FolkLifeGameTests {
 
         private FolkLife life() {
             return KingdomRevivalData.get(level).lifeIfOpen(record);
+        }
+
+        private Optional<BlockPos> barrelBy(Stop home) {
+            return BlockPos.betweenClosedStream(home.spot().offset(-2, 0, -2), home.spot().offset(2, 0, 2)).filter(pos -> level.getBlockState(pos).is(Blocks.BARREL)).map(BlockPos::immutable).findFirst();
         }
 
         private long blocksIn(BoundingBox box) {

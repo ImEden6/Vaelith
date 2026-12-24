@@ -2,6 +2,7 @@ package com.mervyn.vaelith.folk;
 
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTheme.Lodge;
+import com.mervyn.vaelith.folk.FolkTheme.Site;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.folk.Rota.Worksite;
 import com.mervyn.vaelith.folk.Streets.Stop;
@@ -407,6 +408,19 @@ public final class Works {
         if (wanted.stream().allMatch(b -> order.mended().contains(b.place()))) {
             record.finish(order);
             KingdomRevivalData.get(level).setDirty();
+        }
+    }
+
+    void furnish(ServerLevel level, FolkTheme theme, BlockPos bed) {
+        for (StructurePiece piece : pieces.values()) {
+            if (piece instanceof KingdomBuildingPiece building && building.getBoundingBox().isInside(bed)) {
+                Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
+                for (int i = 0; i < site.furniture().size(); i++) {
+                    if (building.toWorld(site.homes().get(i).pos()).equals(bed)) {
+                        new Mending(building, upkeep).hang(level, List.of(site.furniture().get(i)));
+                    }
+                }
+            }
         }
     }
 

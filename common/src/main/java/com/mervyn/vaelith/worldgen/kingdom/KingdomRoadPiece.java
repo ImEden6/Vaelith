@@ -32,6 +32,14 @@ import java.util.Set;
 
 public class KingdomRoadPiece extends StructurePiece {
 
+    public record Wear(String quarter, int[] dead, int[] fallen, int fray) {
+        public static final Wear NONE = new Wear("", new int[0], new int[0], 0);
+    }
+
+    private static final int WORN = 3;
+    private static final int LOOSE = 3;
+    private static final long FRAY_SALT = 25;
+
     private final RoadKind kind;
     private final boolean alongX;
     private final int floorY;
@@ -40,8 +48,13 @@ public class KingdomRoadPiece extends StructurePiece {
     private final String palette;
     private final RoadSet roads;
     private final int[] junctions;
+    private final Wear wear;
 
     public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, RoadSet roads, int[] junctions) {
+        this(kind, alongX, box, floorY, lamps, innerLamps, palette, roads, junctions, Wear.NONE);
+    }
+
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, RoadSet roads, int[] junctions, Wear wear) {
         super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
         this.kind = kind;
         this.alongX = alongX;
@@ -51,6 +64,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.palette = palette;
         this.roads = roads;
         this.junctions = junctions;
+        this.wear = wear;
     }
 
     public KingdomRoadPiece(CompoundTag tag) {
@@ -63,10 +77,15 @@ public class KingdomRoadPiece extends StructurePiece {
         this.palette = tag.getString("Palette");
         this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
         this.junctions = tag.getIntArray("Junctions");
+        this.wear = new Wear(tag.getString("Quarter"), tag.getIntArray("DeadLamps"), tag.getIntArray("FallenLamps"), tag.getInt("Fray"));
     }
 
     public RoadKind kind() {
         return kind;
+    }
+
+    public String quarter() {
+        return wear.quarter;
     }
 
     public String palette() {
@@ -83,6 +102,10 @@ public class KingdomRoadPiece extends StructurePiece {
         tag.putString("Palette", palette);
         tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
         tag.putIntArray("Junctions", junctions);
+        tag.putString("Quarter", wear.quarter);
+        tag.putIntArray("DeadLamps", wear.dead);
+        tag.putIntArray("FallenLamps", wear.fallen);
+        tag.putInt("Fray", wear.fray);
     }
 
     @Override
@@ -103,10 +126,10 @@ public class KingdomRoadPiece extends StructurePiece {
         int z1 = Math.min(box.maxZ(), boundingBox.maxZ());
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                if (inJunction(x, z)) {
+                if (isBare(x, z)) {
                     continue;
                 }
-                paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)).defaultBlockState());
+                paint.place(level, pos.set(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(nearLamp(x, z) ? strip().worn().orElseThrow() : paving(x, z)).defaultBlockState());
                 for (int y = floorY; y <= floorY + 2; y++) {
                     if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
                         level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
@@ -114,23 +137,23 @@ public class KingdomRoadPiece extends StructurePiece {
                 }
             }
         }
-        light(level, paint, pos, lamps, true, x0, x1, z0, z1);
-        light(level, paint, pos, innerLamps, false, x0, x1, z0, z1);
+        light(level, paint, pos, lamps, x0, x1, z0, z1);
+        light(level, paint, pos, innerLamps, x0, x1, z0, z1);
         statueSpots().forEach((spot, facing) -> statue(level, paint, box, spot.getX(), spot.getZ(), facing));
     }
 
-    private void light(WorldGenLevel level, KingdomPalette paint, BlockPos.MutableBlockPos pos, int[] spots, boolean lit, int x0, int x1, int z0, int z1) {
+    private void light(WorldGenLevel level, KingdomPalette paint, BlockPos.MutableBlockPos pos, int[] spots, int x0, int x1, int z0, int z1) {
         for (int i = 0; i + 1 < spots.length; i += 2) {
             int x = spots[i];
             int z = spots[i + 1];
-            if (x < x0 || x > x1 || z < z0 || z > z1) {
+            if (x < x0 || x > x1 || z < z0 || z > z1 || holds(wear.fallen, x, z)) {
                 continue;
             }
             paint.place(level, pos.set(x, floorY, z), VaelithBlocks.PLACEHOLDER_WALL_ALT.get().defaultBlockState());
             for (int h = 1; h <= roads.lampPostHeight(); h++) {
                 paint.place(level, pos.set(x, floorY + h, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
             }
-            paint.place(level, pos.set(x, floorY + 1 + roads.lampPostHeight(), z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState().setValue(LampBlock.LIT, lit));
+            paint.place(level, pos.set(x, floorY + 1 + roads.lampPostHeight(), z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState().setValue(LampBlock.LIT, spots == lamps && !holds(wear.dead, x, z)));
         }
     }
 
@@ -145,8 +168,10 @@ public class KingdomRoadPiece extends StructurePiece {
         return obstacles;
     }
 
-    public List<BlockPos> innerLanterns() {
-        return at(innerLamps, floorY + 1 + roads.lampPostHeight());
+    public List<BlockPos> deadLanterns() {
+        List<BlockPos> dead = at(innerLamps, floorY + 1 + roads.lampPostHeight());
+        dead.addAll(at(wear.dead, floorY + 1 + roads.lampPostHeight()));
+        return dead;
     }
 
     private static List<BlockPos> at(int[] spots, int y) {
@@ -161,7 +186,7 @@ public class KingdomRoadPiece extends StructurePiece {
         Map<BlockPos, Block> found = new HashMap<>();
         for (int x = boundingBox.minX(); x <= boundingBox.maxX(); x++) {
             for (int z = boundingBox.minZ(); z <= boundingBox.maxZ(); z++) {
-                if (!inJunction(x, z)) {
+                if (!isBare(x, z)) {
                     found.put(new BlockPos(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)));
                 }
             }
@@ -181,6 +206,51 @@ public class KingdomRoadPiece extends StructurePiece {
         paint.place(level, new BlockPos(x, floorY + 2, z), lower.setValue(StatueBlock.HALF, DoubleBlockHalf.UPPER));
     }
 
+    private static boolean holds(int[] spots, int x, int z) {
+        for (int i = 0; i + 1 < spots.length; i += 2) {
+            if (spots[i] == x && spots[i + 1] == z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private RoadSet.Strip strip() {
+        return kind == RoadKind.AVENUE ? roads.avenue() : roads.street();
+    }
+
+    private boolean nearLamp(int x, int z) {
+        if (kind == RoadKind.PLAZA || strip().worn().isEmpty()) {
+            return false;
+        }
+        int lane = alongX ? z - boundingBox.minZ() : x - boundingBox.minX();
+        if (lane != 0 && lane != strip().width() - 1) {
+            return false;
+        }
+        for (int i = 0; i + 1 < lamps.length; i += 2) {
+            if (Math.abs(alongX ? lamps[i] - x : lamps[i + 1] - z) <= WORN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isBare(int x, int z) {
+        if (inJunction(x, z)) {
+            return true;
+        }
+        int length = Math.abs(wear.fray);
+        int end = wear.fray > 0 ? (alongX ? boundingBox.maxX() : boundingBox.maxZ()) : alongX ? boundingBox.minX() : boundingBox.minZ();
+        int fromEnd = Math.abs(end - (alongX ? x : z));
+        if (fromEnd >= length) {
+            return false;
+        }
+        int lane = alongX ? z - boundingBox.minZ() : x - boundingBox.minX();
+        int start = (int) (KingdomCavern.hash01(FRAY_SALT, alongX ? end : boundingBox.minX(), alongX ? boundingBox.minZ() : end) * length);
+        int gone = 1 + (start + 2 * lane) % length;
+        return fromEnd < gone && fromEnd != gone - LOOSE;
+    }
+
     private boolean inJunction(int x, int z) {
         for (int i = 0; i < junctions.length; i += 4) {
             if (x >= junctions[i] && z >= junctions[i + 1] && x <= junctions[i + 2] && z <= junctions[i + 3]) {
@@ -192,8 +262,7 @@ public class KingdomRoadPiece extends StructurePiece {
 
     private ResourceLocation paving(int x, int z) {
         if (kind != RoadKind.PLAZA) {
-            List<ResourceLocation> profile = (kind == RoadKind.AVENUE ? roads.avenue() : roads.street()).profile();
-            return profile.get(alongX ? z - boundingBox.minZ() : x - boundingBox.minX());
+            return strip().profile().get(alongX ? z - boundingBox.minZ() : x - boundingBox.minX());
         }
         RoadSet.Plaza plaza = roads.plaza();
         int lx = x - boundingBox.minX();

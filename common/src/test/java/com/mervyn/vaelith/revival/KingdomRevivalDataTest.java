@@ -117,13 +117,13 @@ class KingdomRevivalDataTest {
     }
 
     @Test
-    void plazaLampsSurviveASaveAndOldSavesHaveNone() {
+    void roadLampsSurviveASaveAndOldSavesHaveNone() {
         List<BlockPos> lamps = List.of(new BlockPos(-24, 13, 27), new BlockPos(4, -31, -27));
         QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), lamps);
         CompoundTag saved = palace.save();
-        assertEquals(lamps, QuarterState.load(saved).plazaLamps());
-        saved.remove("PlazaLamps");
-        assertTrue(QuarterState.load(saved).plazaLamps().isEmpty());
+        assertEquals(lamps, QuarterState.load(saved).roadLamps());
+        saved.remove("RoadLamps");
+        assertTrue(QuarterState.load(saved).roadLamps().isEmpty());
     }
 
     @Test

@@ -1,10 +1,12 @@
 package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Rota.Leg;
@@ -127,8 +129,12 @@ public class FolkGameTests {
         Map<ResourceLocation, FolkTheme.Site> dominion = FolkTheme.Loader.INSTANCE.get("dominion").sites();
         helper.assertTrue(walked.equals(dominion.keySet()), "sites without a walk test");
         FolkTheme.Loader.INSTANCE.get("celestial").sites().forEach((site, spots) -> helper.assertTrue(
-                spots.equals(dominion.get(site)) || PALE_SITES.contains(site.getPath()), site + " has no walk test"));
+                PALE_SITES.contains(site.getPath()) || dominion.containsKey(site) && places(spots).equals(places(dominion.get(site))), site + " has no walk test"));
         helper.succeed();
+    }
+
+    private static List<Object> places(FolkTheme.Site site) {
+        return List.of(site.door(), site.homes(), site.work(), site.visit(), site.benches(), site.furniture().stream().map(group -> group.stream().map(Fixture::pos).toList()).toList());
     }
 
     private static void tradesMakeSense(GameTestHelper helper) {
@@ -518,7 +524,8 @@ public class FolkGameTests {
     }
 
     private static void walkEverySpot(GameTestHelper helper, String theme, String template) {
-        FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get(theme).sites().get(id(template));
+        FolkTheme folk = FolkTheme.Loader.INSTANCE.get(theme);
+        FolkTheme.Site site = folk.sites().get(id(template));
         Vec3i size = helper.getLevel().getStructureManager().getOrCreate(id(template)).getSize();
         int front = size.getZ();
         BlockPos outside = new BlockPos(site.door().getX(), 0, front + 1);
@@ -532,8 +539,12 @@ public class FolkGameTests {
             helper.assertTrue(BlockPos.betweenClosedStream(box).allMatch(pos -> helper.getLevel().getBlockState(pos).isAir()), "no room for " + bench.template());
             KingdomBuildingPiece.put(helper.getLevel(), bench.template(), box, helper.getTestRotation(), Constants.MOD_ID + ":palette/" + theme);
         });
-        FolkTheme.Loader.INSTANCE.get(theme).works().ifPresent(works -> works.adds().getOrDefault(id(template), List.of()).forEach(group -> group.forEach(fixture ->
-                helper.getLevel().setBlockAndUpdate(world(helper, fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(helper.getTestRotation())))));
+        List<List<Fixture>> put = new ArrayList<>(site.furniture());
+        folk.works().ifPresent(works -> put.addAll(works.adds().getOrDefault(id(template), List.of())));
+        put.forEach(group -> group.forEach(fixture ->
+                helper.getLevel().setBlockAndUpdate(world(helper, fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(helper.getTestRotation()))));
+        site.homes().forEach(home -> helper.getLevel().setBlockAndUpdate(world(helper, home.pos()),
+                BuiltInRegistries.BLOCK.get(folk.bedroll()).defaultBlockState().setValue(BedrollBlock.FACING, helper.getTestRotation().rotate(home.facing()))));
         ChunkPos.rangeClosed(new ChunkPos(world(helper, new BlockPos(0, 0, 0))), new ChunkPos(world(helper, new BlockPos(size.getX() - 1, 0, front + 2))))
                 .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
         Deque<Trip> trips = new ArrayDeque<>();

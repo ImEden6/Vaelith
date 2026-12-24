@@ -81,7 +81,8 @@ public class KingdomStructure extends Structure {
             ResourceLocation.CODEC.fieldOf("landmark").forGetter(s -> s.landmark),
             ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(s -> s.districts),
             RoadSet.CODEC.optionalFieldOf("roads", RoadSet.DEFAULT).forGetter(s -> s.roads),
-            Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome)
+            Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome),
+            WearSet.CODEC.optionalFieldOf("wear").forGetter(s -> s.wear)
     ).apply(i, KingdomStructure::new)).validate(s -> s.roads.blocks()
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
@@ -97,6 +98,7 @@ public class KingdomStructure extends Structure {
     private final List<DistrictEntry> districts;
     private final RoadSet roads;
     private final Optional<Holder<Biome>> biome;
+    private final Optional<WearSet> wear;
 
     public KingdomStructure(
             StructureSettings settings,
@@ -108,7 +110,8 @@ public class KingdomStructure extends Structure {
             ResourceLocation landmark,
             List<DistrictEntry> districts,
             RoadSet roads,
-            Optional<Holder<Biome>> biome
+            Optional<Holder<Biome>> biome,
+            Optional<WearSet> wear
     ) {
         super(settings);
         this.palette = palette;
@@ -120,10 +123,19 @@ public class KingdomStructure extends Structure {
         this.districts = districts;
         this.roads = roads;
         this.biome = biome;
+        this.wear = wear;
     }
 
     public RoadSet roads() {
         return roads;
+    }
+
+    public Optional<WearSet> wear() {
+        return wear;
+    }
+
+    public KingdomWear wear(KingdomLayout layout) {
+        return wear.map(set -> KingdomWear.plan(layout, set.roadsides().size(), set.litter().size())).orElseGet(() -> KingdomWear.none(layout));
     }
 
     public ResourceLocation landmark() {
@@ -273,6 +285,7 @@ public class KingdomStructure extends Structure {
         builder.addPiece(new KingdomCavernPiece(c.getX(), c.getY(), c.getZ(), layout.cavern(), pillars, lamps, paletteId, biomeId));
 
         List<BoundingBox> roadBoxes = layout.roads().stream().map(r -> box(c, r.rect(), 1 + roads.lampPostHeight())).toList();
+        KingdomWear worn = wear(layout);
         for (Road r : layout.roads()) {
             int[] innerLamps = r.kind() == RoadKind.PLAZA ? inWorld(c, roads.innerLamps(r.rect(), layout.landmark().rect())) : new int[0];
             int[] junctions = layout.junctions().stream()
@@ -280,7 +293,10 @@ public class KingdomStructure extends Structure {
                     .filter(r.rect()::intersects)
                     .flatMapToInt(j -> IntStream.of(c.getX() + j.minX(), c.getZ() + j.minZ(), c.getX() + j.maxX(), c.getZ() + j.maxZ()))
                     .toArray();
-            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), roadBoxes.get(r.id()), c.getY(), inWorld(c, r.lamps()), innerLamps, paletteId, roads, junctions));
+            KingdomWear.RoadWear age = worn.roads().get(r.id());
+            KingdomRoadPiece.Wear wear = new KingdomRoadPiece.Wear(r.district() < 0 ? "" : layout.districts().get(r.district()).label(),
+                    inWorld(c, age.dead().stream().filter(lamp -> !age.fallen().contains(lamp)).toList()), inWorld(c, age.fallen()), KingdomWear.endsHigh(r) ? age.fray() : -age.fray());
+            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), roadBoxes.get(r.id()), c.getY(), inWorld(c, age.lamps()), innerLamps, paletteId, roads, junctions, wear));
         }
         StructureTemplateManager manager = context.structureTemplateManager();
         Set<ResourceLocation> wrongSize = new HashSet<>();
@@ -301,6 +317,10 @@ public class KingdomStructure extends Structure {
         }
         KingdomBuildingPiece.markQuarters(buildings);
         buildings.forEach(builder::addPiece);
+        for (KingdomWear.Site site : worn.sites()) {
+            builder.addPiece(new KingdomWearPiece(c.offset(site.at().x(), 0, site.at().z()), rotation(site.turns()),
+                    layout.districts().get(site.district()).label(), wear.orElseThrow().prop(site)));
+        }
     }
 
     private static int[] inWorld(BlockPos c, List<Point> points) {

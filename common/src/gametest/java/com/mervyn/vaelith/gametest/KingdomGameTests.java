@@ -108,7 +108,7 @@ public class KingdomGameTests {
                 new int[]{foot.getX(), foot.getZ()}, NO_PALETTE, roads("{\"plaza\": {\"statues\": false}}"), new int[0]).createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece piece = new KingdomRoadPiece(saved);
         helper.assertTrue(piece.obstacles().equals(List.of(foot)), "people walk into " + foot + ", in the way are " + piece.obstacles());
-        helper.assertTrue(piece.innerLanterns().equals(List.of(helper.absolutePos(lantern))), "inner lanterns are " + piece.innerLanterns());
+        helper.assertTrue(piece.deadLanterns().equals(List.of(helper.absolutePos(lantern))), "dead lanterns are " + piece.deadLanterns());
         saved.remove("InnerLamps");
         helper.assertTrue(new KingdomRoadPiece(saved).obstacles().isEmpty(), "an old plaza got inner lamps");
         piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
@@ -117,7 +117,7 @@ public class KingdomGameTests {
         helper.assertBlockProperty(lantern, LampBlock.LIT, false);
 
         BlockPos far = foot.offset(64, 0, 0);
-        QuarterState palace = new QuarterState("landmark", "palace", far, List.of(new BoundingBox(far)), piece.innerLanterns());
+        QuarterState palace = new QuarterState("landmark", "palace", far, List.of(new BoundingBox(far)), piece.deadLanterns());
         helper.assertTrue(palace.intersectsChunk(new ChunkPos(foot)), "the palace leaves out the chunk of its lamp");
         helper.assertFalse(palace.intersectsChunk(new ChunkPos(foot.offset(-64, 0, 0))), "the palace counts a chunk with nothing of it");
         KingdomRevival.applyQuarterPass(level, level.getChunkAt(foot), palace, false);

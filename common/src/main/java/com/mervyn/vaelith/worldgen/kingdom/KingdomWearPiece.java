@@ -1,0 +1,157 @@
+package com.mervyn.vaelith.worldgen.kingdom;
+
+import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+public class KingdomWearPiece extends StructurePiece {
+
+    public static final int DEAD = 0;
+    public static final int REVIVED = 1;
+    public static final int REBUILT = 2;
+    public static final int GONE = 3;
+    private static final int HEADROOM = 3;
+    private static final double RAGGED = 0.5;
+    private static final long PAVING_SALT = 24;
+
+    private final BlockPos at;
+    private final Rotation rotation;
+    private final String quarter;
+    private final Prop prop;
+
+    public KingdomWearPiece(BlockPos at, Rotation rotation, String quarter, Prop prop) {
+        super(VaelithStructures.KINGDOM_WEAR.get(), 2, around(at, rotation, prop));
+        this.at = at;
+        this.rotation = rotation;
+        this.quarter = quarter;
+        this.prop = prop;
+    }
+
+    public KingdomWearPiece(CompoundTag tag) {
+        super(VaelithStructures.KINGDOM_WEAR.get(), tag);
+        this.at = BlockPos.of(tag.getLong("At"));
+        this.rotation = Rotation.valueOf(tag.getString("Rot"));
+        this.quarter = tag.getString("Quarter");
+        this.prop = Prop.CODEC.parse(NbtOps.INSTANCE, tag.get("Prop")).getOrThrow();
+    }
+
+    private static BoundingBox around(BlockPos at, Rotation rotation, Prop prop) {
+        BoundingBox parts = BoundingBox.encapsulatingPositions(Stream.of(prop.dead(), prop.revived(), prop.rebuilt()).flatMap(List::stream)
+                .map(part -> at.offset(part.pos().rotate(rotation))).toList()).orElseThrow();
+        if (prop.paving().isEmpty()) {
+            return parts;
+        }
+        BoundingBox lot = lot(at, rotation);
+        return new BoundingBox(lot.minX() - 1, at.getY() - 1, lot.minZ() - 1, lot.maxX() + 1, Math.max(parts.maxY(), at.getY() + HEADROOM - 1), lot.maxZ() + 1);
+    }
+
+    private static BoundingBox lot(BlockPos at, Rotation rotation) {
+        return BoundingBox.fromCorners(at, at.offset(new BlockPos(KingdomWear.WIDE - 1, 0, KingdomWear.DEEP - 1).rotate(rotation)));
+    }
+
+    public BlockPos at() {
+        return at;
+    }
+
+    public String quarter() {
+        return quarter;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
+        tag.putLong("At", at.asLong());
+        tag.putString("Rot", rotation.name());
+        tag.putString("Quarter", quarter);
+        tag.put("Prop", Prop.CODEC.encodeStart(NbtOps.INSTANCE, prop).getOrThrow());
+    }
+
+    @Override
+    public void postProcess(
+            WorldGenLevel level,
+            StructureManager structureManager,
+            ChunkGenerator generator,
+            RandomSource random,
+            BoundingBox box,
+            ChunkPos chunkPos,
+            BlockPos pivot
+    ) {
+        prop.paving().ifPresent(paving -> slabs().filter(box::isInside).forEach(slab -> {
+            level.setBlock(slab, paving.worn().defaultBlockState(), Block.UPDATE_CLIENTS);
+            for (int up = 1; up <= HEADROOM; up++) {
+                level.setBlock(slab.above(up), Blocks.CAVE_AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }));
+        for (Part part : prop.dead()) {
+            BlockPos pos = toWorld(part);
+            if (box.isInside(pos)) {
+                level.setBlock(pos, part.block().rotate(rotation), Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    private Stream<BlockPos> slabs() {
+        BoundingBox lot = lot(at, rotation);
+        return BlockPos.betweenClosedStream(boundingBox).filter(pos -> pos.getY() == at.getY() - 1)
+                .filter(pos -> lot.isInside(pos.above()) || KingdomCavern.hash01(PAVING_SALT, pos.getX(), pos.getZ()) < RAGGED).map(BlockPos::immutable);
+    }
+
+    private BlockPos toWorld(Part part) {
+        return at.offset(part.pos().rotate(rotation));
+    }
+
+    public int dress(ServerLevel level, int from, int to) {
+        for (int stage = from; stage < to; stage++) {
+            List<Part> old = prop.at(stage);
+            List<Part> next = prop.at(stage + 1);
+            if (next.equals(old)) {
+                continue;
+            }
+            Set<BlockPos> standing = standing(level, stage);
+            if (standing.size() * 2 < old.size() || !next.stream().map(this::toWorld).allMatch(pos -> standing.contains(pos) || level.isEmptyBlock(pos))) {
+                return GONE;
+            }
+            clear(level, stage);
+            next.forEach(part -> level.setBlockAndUpdate(toWorld(part), part.block().rotate(rotation)));
+        }
+        if (to == REBUILT) {
+            prop.paving().ifPresent(paving -> slabs().filter(slab -> level.getBlockState(slab).is(paving.worn()))
+                    .forEach(slab -> level.setBlockAndUpdate(slab, paving.mended().defaultBlockState())));
+        }
+        return to;
+    }
+
+    public Set<BlockPos> standing(ServerLevel level, int stage) {
+        return prop.at(stage).stream().filter(part -> stands(level, part)).map(this::toWorld).collect(Collectors.toSet());
+    }
+
+    public void clear(ServerLevel level, int stage) {
+        prop.at(stage).reversed().stream().filter(part -> stands(level, part))
+                .forEach(part -> level.setBlock(toWorld(part), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+    }
+
+    private boolean stands(ServerLevel level, Part part) {
+        BlockPos pos = toWorld(part);
+        return level.getBlockState(pos).is(part.block().getBlock()) && !(level.getBlockEntity(pos) instanceof Container container && !container.isEmpty());
+    }
+}

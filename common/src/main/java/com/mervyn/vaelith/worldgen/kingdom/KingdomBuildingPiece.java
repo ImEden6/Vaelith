@@ -176,9 +176,9 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         BlockState lantern = VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState();
         BlockState brazier = VaelithBlocks.PLACEHOLDER_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false);
         for (int dx = -1; dx <= 1; dx += 2) {
-            paint(level, colours, box, altar, new BlockPos(dx, 0, 1), post);
-            paint(level, colours, box, altar, new BlockPos(dx, 1, 1), lantern);
-            paint(level, colours, box, altar, new BlockPos(dx, 0, -1), brazier);
+            paint(level, colours, box, altar, new BlockPos(dx, 0, -1), post);
+            paint(level, colours, box, altar, new BlockPos(dx, 1, -1), lantern);
+            paint(level, colours, box, altar, new BlockPos(dx, 0, 1), brazier);
         }
     }
 

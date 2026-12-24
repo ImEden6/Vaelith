@@ -17,9 +17,11 @@ import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
+import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,6 +53,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 public final class FolkLife {
@@ -73,9 +77,10 @@ public final class FolkLife {
     @Nullable
     private final Works works;
     private final List<Hut> lots;
+    private final List<KingdomWearPiece> wear;
     private int desk = NOBODY;
 
-    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works, List<Hut> lots) {
+    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works, List<Hut> lots, List<KingdomWearPiece> wear) {
         this.record = record;
         this.theme = theme;
         this.town = town;
@@ -84,6 +89,7 @@ public final class FolkLife {
         this.bodies = new KingdomFolk[record.folk().size()];
         this.works = works;
         this.lots = lots;
+        this.wear = wear;
     }
 
     public Rota rota() {
@@ -128,7 +134,8 @@ public final class FolkLife {
         String palette = start.getPieces().stream().filter(p -> p instanceof KingdomRoadPiece).map(p -> ((KingdomRoadPiece) p).palette()).findFirst().orElseThrow();
         List<StructurePiece> pieces = start.getPieces();
         List<Hut> lots = record.hut() == null ? theme.works().map(works -> lots(pieces, town, works)).orElse(List.of()) : List.of();
-        return new FolkLife(record, theme, town, palette, theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null, lots);
+        return new FolkLife(record, theme, town, palette, theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null, lots,
+                pieces.stream().filter(KingdomWearPiece.class::isInstance).map(KingdomWearPiece.class::cast).toList());
     }
 
     public static List<Hut> lots(List<StructurePiece> pieces, Town town, Upkeep works) {
@@ -272,6 +279,7 @@ public final class FolkLife {
             rota.forget();
         }
         layHut(level);
+        dressStreets(level);
         for (int who = 0; who < bodies.length; who++) {
             Resident resident = record.folk().get(who);
             layBed(level, resident);
@@ -313,7 +321,7 @@ public final class FolkLife {
                 continue;
             }
             Optional<BlockPos> standIn = Optional.empty();
-            if (hasRoom(level, box)) {
+            if (hasRoom(level, box, Set.of())) {
                 KingdomBuildingPiece.put(level, stall.template(), box, stall.rotation(), palette);
                 stock(level, box, produce());
             } else {
@@ -336,7 +344,13 @@ public final class FolkLife {
             if (!level.hasChunksAt(room.minX(), room.minZ(), room.maxX(), room.maxZ()) || !level.getEntitiesOfClass(Player.class, AABB.of(room)).isEmpty()) {
                 return;
             }
-            if (hasRoom(level, room)) {
+            List<KingdomWearPiece> inTheWay = wear.stream().filter(spot -> spot.getBoundingBox().intersects(room) && stage(spot) < KingdomWearPiece.GONE).toList();
+            Set<BlockPos> movable = inTheWay.stream().flatMap(spot -> spot.standing(level, stage(spot)).stream()).collect(Collectors.toSet());
+            if (hasRoom(level, room, movable)) {
+                inTheWay.forEach(spot -> {
+                    spot.clear(level, stage(spot));
+                    record.wear().put(spot.at(), KingdomWearPiece.GONE);
+                });
                 KingdomBuildingPiece.put(level, works.lodge().template(), box, lot.rotation(), palette);
                 record.setHut(Optional.of(lot));
                 rota.forget();
@@ -346,6 +360,23 @@ public final class FolkLife {
         }
         record.setHut(Optional.empty());
         KingdomRevivalData.get(level).setDirty();
+    }
+
+    private int stage(KingdomWearPiece spot) {
+        return record.wear().getOrDefault(spot.at(), KingdomWearPiece.DEAD);
+    }
+
+    private void dressStreets(ServerLevel level) {
+        for (KingdomWearPiece spot : wear) {
+            QuarterState quarter = record.quarter(spot.quarter());
+            int wanted = quarter != null && quarter.revivalStage() == KingdomRevivalData.REBUILT ? KingdomWearPiece.REBUILT : KingdomWearPiece.REVIVED;
+            BoundingBox box = spot.getBoundingBox();
+            if (stage(spot) >= wanted || !level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ()) || !level.getEntitiesOfClass(Player.class, AABB.of(box)).isEmpty()) {
+                continue;
+            }
+            record.wear().put(spot.at(), spot.dress(level, stage(spot), wanted));
+            KingdomRevivalData.get(level).setDirty();
+        }
     }
 
     public static List<Block> produce() {
@@ -363,8 +394,8 @@ public final class FolkLife {
         }
     }
 
-    private static boolean hasRoom(ServerLevel level, BoundingBox box) {
-        return BlockPos.betweenClosedStream(box).allMatch(pos -> level.getBlockState(pos).canBeReplaced()
+    private static boolean hasRoom(ServerLevel level, BoundingBox box, Set<BlockPos> movable) {
+        return BlockPos.betweenClosedStream(box).allMatch(pos -> (level.getBlockState(pos).canBeReplaced() || movable.contains(pos))
                 && (pos.getY() > box.minY() || level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)));
     }
 
@@ -450,6 +481,9 @@ public final class FolkLife {
         BlockState bed = BuiltInRegistries.BLOCK.get(theme.bedroll()).defaultBlockState().trySetValue(BedrollBlock.FACING, resident.home().facing());
         if (level.getBlockState(head).isAir() && level.getBlockState(foot).isAir() && bed.canSurvive(level, head)) {
             level.setBlock(head, bed, Block.UPDATE_ALL);
+            if (works != null) {
+                works.furnish(level, theme, head);
+            }
         }
         resident.setBedLaid();
         KingdomRevivalData.get(level).setDirty();

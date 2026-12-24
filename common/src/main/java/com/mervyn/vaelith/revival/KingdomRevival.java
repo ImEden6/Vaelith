@@ -59,6 +59,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -125,21 +126,26 @@ public final class KingdomRevival {
                 grouped.computeIfAbsent(building.district(), k -> new ArrayList<>()).add(building);
             }
         }
-        List<BlockPos> plazaLamps = start.getPieces().stream().filter(KingdomRoadPiece.class::isInstance)
-                .flatMap(piece -> ((KingdomRoadPiece) piece).innerLanterns().stream()).toList();
-        QuarterState palace = buildQuarterState("landmark", theme, grouped.remove("landmark"), plazaLamps);
+        List<KingdomBuildingPiece> landmark = grouped.remove("landmark");
+        Map<String, List<BlockPos>> lamps = new HashMap<>();
+        for (StructurePiece piece : start.getPieces()) {
+            if (piece instanceof KingdomRoadPiece road) {
+                lamps.computeIfAbsent(grouped.containsKey(road.quarter()) ? road.quarter() : "landmark", k -> new ArrayList<>()).addAll(road.deadLanterns());
+            }
+        }
+        QuarterState palace = buildQuarterState("landmark", theme, landmark, lamps.getOrDefault("landmark", List.of()));
         Map<String, QuarterState> quarters = new LinkedHashMap<>();
-        grouped.forEach((quarterId, buildings) -> quarters.put(quarterId, buildQuarterState(quarterId, theme, buildings, List.of())));
+        grouped.forEach((quarterId, buildings) -> quarters.put(quarterId, buildQuarterState(quarterId, theme, buildings, lamps.getOrDefault(quarterId, List.of()))));
 
         KingdomRecord record = new KingdomRecord(id, theme, center, cavernBounds, palace, quarters);
         data.put(record);
         return record;
     }
 
-    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, List<BlockPos> plazaLamps) {
+    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, List<BlockPos> roadLamps) {
         String districtType = stripDistrictIndex(quarterId);
         List<BoundingBox> boxes = buildings.stream().map(StructurePiece::getBoundingBox).toList();
-        QuarterState qs = new QuarterState(quarterId, districtType, buildings.getFirst().altarPos(), boxes, plazaLamps);
+        QuarterState qs = new QuarterState(quarterId, districtType, buildings.getFirst().altarPos(), boxes, roadLamps);
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(theme, districtType);
         if (mapping != null) {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
@@ -271,7 +277,7 @@ public final class KingdomRevival {
                 }
             }
         }
-        for (BlockPos lamp : quarter.plazaLamps()) {
+        for (BlockPos lamp : quarter.roadLamps()) {
             if (new ChunkPos(lamp).equals(cp) && LampBlock.canLight(level.getBlockState(lamp))) {
                 level.setBlock(lamp, level.getBlockState(lamp).setValue(LampBlock.LIT, true), Block.UPDATE_ALL);
             }
@@ -327,7 +333,9 @@ public final class KingdomRevival {
             quarter.setRevivalStage(2);
             record.incrementRevision();
 
-            for (BoundingBox box : quarter.pieceBounds()) {
+            List<BoundingBox> touched = new ArrayList<>(quarter.pieceBounds());
+            quarter.roadLamps().forEach(lamp -> touched.add(new BoundingBox(lamp)));
+            for (BoundingBox box : touched) {
                 int minCx = box.minX() >> 4;
                 int maxCx = box.maxX() >> 4;
                 int minCz = box.minZ() >> 4;
