@@ -35,6 +35,7 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -50,6 +51,7 @@ import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
@@ -76,6 +78,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private static final int TRADE_REACH = 8;
     private static final double FROM_WALL = 0.2;
     private static final int SETTLE_TICKS = 40;
+    private static final int RISE_TICKS = 8;
     public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"));
     private static final EntityDataAccessor<String> DATA_JOB = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_LOOK = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
@@ -83,6 +86,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private static final EntityDataAccessor<Boolean> DATA_TALKING = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_HAMMER = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_HAMMERING = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_SHARPENING = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.BOOLEAN);
 
     @Nullable
     private FolkLife life;
@@ -103,12 +107,21 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private int alarm;
     @Nullable
     private Stop wall;
+    @Nullable
+    private Stop hut;
+    private boolean seated;
+    private int rising;
     private int settling;
     @Nullable
     private Vec3 settledAt;
     private int beat;
     private float work;
     private float workBefore;
+    private float grind;
+    private float grindBefore;
+    private float seat;
+    private float seatBefore;
+    private int posture;
     @Nullable
     private Trip trip;
     private int next;
@@ -146,6 +159,20 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         };
     }
 
+    @Override
+    protected BodyRotationControl createBodyControl() {
+        return new BodyRotationControl(this) {
+            @Override
+            public void clientTick() {
+                if (seat > 0 || isSitting() || isSharpening()) {
+                    yBodyRot = Mth.rotLerp(0.3f, yBodyRot, getYRot());
+                } else {
+                    super.clientTick();
+                }
+            }
+        };
+    }
+
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0)
@@ -162,6 +189,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         builder.define(DATA_TALKING, false);
         builder.define(DATA_HAMMER, false);
         builder.define(DATA_HAMMERING, false);
+        builder.define(DATA_SHARPENING, false);
     }
 
     @Override
@@ -200,6 +228,48 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     public void showHammer(boolean held, boolean working) {
         entityData.set(DATA_HAMMER, held);
         entityData.set(DATA_HAMMERING, working);
+    }
+
+    public boolean isSharpening() {
+        return entityData.get(DATA_SHARPENING);
+    }
+
+    public boolean isSitting() {
+        return hasPose(Pose.SITTING);
+    }
+
+    public void showSharpening() {
+        entityData.set(DATA_HAMMER, true);
+        entityData.set(DATA_SHARPENING, true);
+    }
+
+    public float grind(float partial) {
+        return Mth.lerp(partial, grindBefore, grind);
+    }
+
+    public float whetAt(float partial) {
+        return beat + (isNoAi() ? Math.floorMod(getUUID().getLeastSignificantBits(), Whetting.length(strokes())) : partial);
+    }
+
+    public float seat(float partial) {
+        float t = Mth.lerp(partial, seatBefore, seat);
+        return t * t * (3 - 2 * t);
+    }
+
+    public int posture() {
+        return posture;
+    }
+
+    public static int postureAt(BlockPos pos) {
+        return Math.floorMod(pos.getX() + pos.getZ(), 3);
+    }
+
+    public boolean sitsMirrored() {
+        return (getUUID().getLeastSignificantBits() & 1) == 1;
+    }
+
+    public int idle() {
+        return Math.floorMod(getUUID().getLeastSignificantBits(), 2400);
     }
 
     public float work(float partial) {
@@ -271,7 +341,10 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     }
 
     private void getUp() {
-        if (isLyingDown()) {
+        if (isSitting()) {
+            rising = RISE_TICKS;
+        }
+        if (isLyingDown() || isSitting()) {
             setPose(Pose.STANDING);
         }
     }
@@ -286,9 +359,14 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         return isLyingDown() ? Direction.fromYRot(getYRot()).getOpposite() : null;
     }
 
+    public void restAt(@Nullable Stop hut, boolean seated) {
+        this.hut = hut;
+        this.seated = seated;
+    }
+
     public void build(@Nullable Stop wall) {
         this.wall = wall;
-        entityData.set(DATA_HAMMER, wall != null || hasHammer() && (isWalking() || isBusy() || alarm > 0));
+        entityData.set(DATA_HAMMER, wall != null || hut != null && !seated || hasHammer() && (isWalking() || isBusy() || alarm > 0));
     }
 
     private boolean isAtTheWall() {
@@ -313,6 +391,44 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         face(wall.facing().toYRot());
         getLookControl().setLookAt(getX() + wall.facing().getStepX(), getEyeY(), getZ() + wall.facing().getStepZ());
         return Math.abs(Mth.wrapDegrees(getYHeadRot() - getYRot())) < 30;
+    }
+
+    private boolean isAtTheHut() {
+        if (!isAtHutSpot() || isBusy() && !isSitting() || isLyingDown() || alarm > 0 || !isFurnished()) {
+            return false;
+        }
+        Vec3 stand = hut.spot().getBottomCenter();
+        if (!isSitting() && position().distanceToSqr(stand) > 0.04) {
+            getMoveControl().setWantedPosition(stand.x, stand.y, stand.z, 0.6);
+            return false;
+        }
+        setPos(stand);
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+        face(hut.facing().toYRot());
+        if (seated) {
+            return true;
+        }
+        getLookControl().setLookAt(getX() + hut.facing().getStepX(), getEyeY(), getZ() + hut.facing().getStepZ());
+        return Math.abs(Mth.wrapDegrees(getYHeadRot() - getYRot())) < 30;
+    }
+
+    private boolean isAtHutSpot() {
+        return hut != null && !isWalking() && blockPosition().closerThan(hut.spot(), 1.5);
+    }
+
+    private boolean isFurnished() {
+        BlockPos pos = hut.spot().relative(hut.facing(), seated ? -1 : 1);
+        BlockState state = level().getBlockState(pos);
+        return seated ? state.getCollisionShape(level(), pos).max(Direction.Axis.Y) == 0.5 : state.is(Blocks.GRINDSTONE);
+    }
+
+    private void spark() {
+        Direction facing = getDirection();
+        Vec3 at = position().add(0, 1.02, 0).relative(facing, 0.82);
+        for (int i = 0; i < 2; i++) {
+            Vec3 speed = Vec3.ZERO.relative(facing, 0.12 + random.nextDouble() * 0.08).relative(facing.getClockWise(), (random.nextDouble() - 0.5) * 0.16);
+            level().addParticle(ParticleTypes.CRIT, at.x, at.y, at.z, speed.x, 0.12, speed.z);
+        }
     }
 
     private void chip() {
@@ -362,7 +478,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     private void say(Player player) {
         long day = Math.floorDiv(level().getDayTime(), Rota.DAY);
-        Component line = Component.translatable("folk.vaelith." + job() + "." + Math.floorMod(day + who, LINES));
+        Component line = Component.translatable("folk.vaelith." + (isAtHutSpot() ? "hut" : job()) + "." + Math.floorMod(day + who, LINES));
         player.displayClientMessage(Component.translatable("folk.vaelith.says", getName(), line), true);
     }
 
@@ -490,12 +606,22 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             }
             workBefore = work;
             work = Mth.clamp(work + (isHammering() ? 0.125f : -0.125f), 0, 1);
-            if (work == 0) {
+            grindBefore = grind;
+            grind = Mth.clamp(grind + (isSharpening() ? 0.125f : -0.125f), 0, 1);
+            if (seat == 0) {
+                posture = postureAt(blockPosition());
+            }
+            seatBefore = seat;
+            seat = Mth.clamp(seat + (isSitting() ? 0.125f : hurtTime > 0 ? -0.25f : -0.125f), 0, 1);
+            if (work == 0 && grind == 0) {
                 beat = 0;
             } else if (!isNoAi()) {
                 beat++;
                 if (isHammering() && work == 1 && HammerSwing.isHit(beatAt(0), strokes())) {
                     chip();
+                }
+                if (isSharpening() && grind == 1 && Whetting.isSpark(whetAt(0), strokes())) {
+                    spark();
                 }
             }
         }
@@ -520,6 +646,16 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             getLookControl().setLookAt(facing);
         }
         entityData.set(DATA_HAMMERING, isAtTheWall());
+        if (rising > 0) {
+            rising--;
+        }
+        boolean there = isAtTheHut();
+        entityData.set(DATA_SHARPENING, there && !seated);
+        if (there && seated) {
+            setPose(Pose.SITTING);
+        } else if (isSitting()) {
+            getUp();
+        }
     }
 
     @Override
@@ -529,6 +665,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             getUp();
             alarm = ALARM_TICKS;
             entityData.set(DATA_HAMMERING, false);
+            entityData.set(DATA_SHARPENING, false);
         }
         return hurt;
     }
@@ -600,7 +737,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
         @Override
         public boolean canUse() {
-            return trip != null && !isBusy();
+            return trip != null && !isBusy() && !isSitting() && rising == 0;
         }
 
         @Override

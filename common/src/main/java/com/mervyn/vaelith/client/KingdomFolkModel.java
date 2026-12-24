@@ -4,6 +4,7 @@ import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.client.Wardrobe.Look;
 import com.mervyn.vaelith.entity.HammerSwing;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.entity.Whetting;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -22,6 +23,7 @@ import java.util.List;
 public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
 
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"), "main");
+    private static final float FLOOR = 24.016f;
 
     private final ModelPart root;
     private final ModelPart body;
@@ -53,10 +55,29 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
     private final ModelPart extraHammer;
     private final ModelPart extraGlassCase;
     private final ModelPart extraStarChart;
+    private final ModelPart bodyCoat3;
+    private final ModelPart bodyShawl6;
+    private final ModelPart bodyRobe3;
+    private final ModelPart bodyJacket;
+    private final List<ModelPart> laps;
+    private final List<ModelPart> tails;
+    private final List<ModelPart> cores;
     private final List<Option> options = new ArrayList<>();
     public Look look;
 
+    static final Seat[] SEATS = {
+            new Seat(0.14f, -0.04f, 0.17f, 0, -0.04f, new Arm(-1.14f, -0.16f, -0.05f), new Arm(-1.14f, -0.16f, -0.05f)),
+            new Seat(0.34f, -0.26f, 0.2f, -0.02f, -0.02f, new Arm(-1.26f, -0.2f, -0.1f), new Arm(-1.26f, -0.2f, -0.1f)),
+            new Seat(-0.12f, 0.08f, 0.1f, 0.05f, -0.02f, new Arm(1.02f, 0, 0.08f), new Arm(-1, -0.1f, -0.08f))
+    };
+
     private record Option(ModelPart part, String name) {
+    }
+
+    record Arm(float x, float y, float z) {
+    }
+
+    record Seat(float lean, float nod, float toes, float nearLeg, float farLeg, Arm near, Arm far) {
     }
 
     public KingdomFolkModel(ModelPart root) {
@@ -90,9 +111,16 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         this.extraHammer = rightArm.getChild("extra_hammer");
         this.extraGlassCase = body.getChild("extra_glass_case");
         this.extraStarChart = body.getChild("extra_star_chart");
+        this.bodyCoat3 = body.getChild("body_coat_3");
+        this.bodyShawl6 = body.getChild("body_shawl_6");
+        this.bodyRobe3 = body.getChild("body_robe_3");
+        this.bodyJacket = body.getChild("body_jacket");
+        this.laps = List.of(bodyCoat, bodyShawl, bodyRobe, extraApronCloth, extraApronWaxed, extraApronLeather, extraPouch, extraFlask, extraInk);
+        this.tails = List.of(bodyCoat2, bodyShawl2, bodyRobe2);
+        this.cores = List.of(bodyCoat3, bodyShawl6, bodyRobe3);
         options(head, "hair_bald", "hair_cropped", "hair_tied", "hair_tied_2", "hair_long", "hair_long_2", "hair_curly", "beard_short", "beard_long", "head_hood",
                 "head_cap", "head_scarf", "head_veil", "head_veil_2", "head_circlet");
-        options(body, "head_hood_down", "body_coat", "body_coat_2", "body_coat_3", "body_shawl", "body_shawl_2", "body_shawl_3", "body_robe", "body_robe_2",
+        options(body, "head_hood_down", "body_coat", "body_coat_2", "body_coat_3", "body_shawl", "body_shawl_2", "body_shawl_3", "body_shawl_6", "body_robe", "body_robe_2",
                 "body_robe_3", "body_jacket", "extra_pouch", "extra_flask", "extra_ink", "extra_apron_cloth", "extra_apron_waxed", "extra_apron_waxed_2",
                 "extra_apron_leather", "extra_apron_leather_2", "body_mantle", "body_mantle_2", "body_mantle_3", "body_mantle_4",
                 "extra_glass_case", "extra_star_chart");
@@ -211,10 +239,12 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
                         .texOffs(28, 60).addBox(-5, 0, -3.5f, 10, 5, 4, new CubeDeformation(-0.05f)),
                 PartPose.offset(0, 0, 3));
         body.addOrReplaceChild("body_shawl_3", CubeListBuilder.create()
-                        .texOffs(0, 71).addBox(-4.5f, 0, -2.5f, 9, 4, 5)
                         .texOffs(28, 71).addBox(-5, -10, -4, 10, 4, 8, new CubeDeformation(0.1f))
                         .texOffs(44, 84).addBox(-3, -5.8f, -4, 6, 3, 1, new CubeDeformation(0.1f))
                         .texOffs(44, 88).addBox(-3, -5.8f, 3, 6, 3, 1, new CubeDeformation(0.1f)),
+                PartPose.ZERO);
+        body.addOrReplaceChild("body_shawl_6", CubeListBuilder.create()
+                        .texOffs(0, 71).addBox(-4.5f, 0, -2.5f, 9, 4, 5),
                 PartPose.ZERO);
         rightArm.addOrReplaceChild("body_shawl_4", CubeListBuilder.create()
                         .texOffs(0, 94).addBox(-2.5f, -2.3f, -3, 5, 5, 6, new CubeDeformation(0.1f)),
@@ -441,6 +471,17 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
             bodyShawl2.xRot = Mth.lerp(work, bodyShawl2.xRot, 0.23f);
         }
 
+        float grind = entity.grind(partial);
+        Whetting whetting = Whetting.at(entity.whetAt(partial), entity.strokes());
+        if (grind > 0) {
+            sharpen(whetting, grind);
+        }
+
+        float seat = entity.seat(partial);
+        if (seat > 0) {
+            sit(SEATS[entity.posture()], seat, ageInTicks + entity.idle(), breath, entity.sitsMirrored());
+        }
+
         if (lantern) {
             rightArm.xRot = -1.3f + breath * 0.02f - Mth.sin(attackTime * Mth.PI) * 0.6f;
             rightArm.yRot = -0.25f;
@@ -449,18 +490,117 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         }
 
         if (entity.isTalking()) {
-            leftArm.xRot = Mth.lerp(1 - work, leftArm.xRot, -0.95f + Mth.sin(ageInTicks * 0.22f) * 0.18f);
-            leftArm.yRot = Mth.lerp(1 - work, leftArm.yRot, 0.1f + Mth.sin(ageInTicks * 0.11f) * 0.15f);
-            leftArm.zRot = Mth.lerp(1 - work, leftArm.zRot, -0.12f);
+            float free = 1 - Math.max(work, grind);
+            leftArm.xRot = Mth.lerp(free, leftArm.xRot, -0.95f - 0.55f * seat + Mth.sin(ageInTicks * 0.22f) * 0.18f);
+            leftArm.yRot = Mth.lerp(free, leftArm.yRot, 0.1f + Mth.sin(ageInTicks * 0.11f) * 0.15f);
+            leftArm.zRot = Mth.lerp(free, leftArm.zRot, -0.12f);
             head.xRot += Mth.sin(ageInTicks * 0.3f) * 0.06f;
         }
 
         float turn = Math.abs(head.yRot);
-        beardLong.xRot = -Math.max(head.xRot, 0) - turn * 0.35f;
+        beardLong.xRot = -Math.max(head.xRot + seat * body.xRot, 0) - turn * 0.35f - 0.75f * grind * (1 - whetting.look());
         float hang = -head.xRot + Math.abs(head.xRot) * 0.6f + turn * 0.5f;
         hairLong2.xRot = hang + flare * 0.2f;
         hairTied2.xRot = hang + flare * 0.4f;
         headVeil2.xRot = hang + flare * 0.2f;
+    }
+
+    void sharpen(Whetting whetting, float grind) {
+        float look = whetting.look();
+        float lean = Mth.lerp(look, 0.12f, 0.03f);
+        float twist = Mth.lerp(look, 0.38f + 0.12f * whetting.slide(), 0.12f);
+        float reach = 0.068f * (16 - 16 / this.look.height());
+        float lift = 4 * grind * (1 - grind);
+        body.xRot = Mth.lerp(grind, body.xRot, lean);
+        body.yRot = Mth.lerp(grind, body.yRot, twist);
+        rightArm.xRot = Mth.lerp(grind, rightArm.xRot, Mth.lerp(look, -1.275f, -1.5f) + reach) - 0.45f * lift;
+        rightArm.yRot = Mth.lerp(grind, rightArm.yRot, Mth.lerp(look, -0.725f, 0));
+        rightArm.zRot = Mth.lerp(grind, rightArm.zRot, 0);
+        extraHammer.xRot = Mth.lerp(grind, extraHammer.xRot, Mth.lerp(look, -0.61f, 0.45f + 0.12f * whetting.turn())) + 0.5f * lift;
+        extraHammer.yRot = grind * look * -0.2f;
+        extraHammer.zRot = grind * Mth.PI * (1 - (float) Mth.smoothstep(Mth.clamp(look * 1.5f - 0.5f, 0, 1)));
+        leftArm.xRot = Mth.lerp(grind, leftArm.xRot, Mth.lerp(look, -1.541f, -1.7f) + reach) - 0.8f * lift;
+        leftArm.yRot = Mth.lerp(grind, leftArm.yRot, Mth.lerp(look, 0.416f, 0.13f));
+        leftArm.zRot = Mth.lerp(grind, leftArm.zRot, 0);
+        head.xRot = Mth.lerp(grind, head.xRot, Mth.lerp(look, 0.45f, 0.18f) - lean);
+        head.yRot = Mth.lerp(grind, head.yRot, Mth.lerp(look, 0.03f, 0.35f) - twist);
+        head.zRot = grind * look * 0.1f;
+        leftLeg.xRot = Mth.lerp(grind, leftLeg.xRot, -0.2f);
+        rightLeg.xRot = Mth.lerp(grind, rightLeg.xRot, 0.16f);
+        laps.forEach(part -> part.xRot = Mth.lerp(grind, part.xRot, -0.23f));
+        tails.forEach(part -> part.xRot = Mth.lerp(grind, part.xRot, 0.23f));
+    }
+
+    void sit(Seat sitting, float seat, float time, float breath, boolean mirrored) {
+        float bench = 8 / look.height();
+        float shift = swell(time * 0.0105f);
+        float side = mirrored ? -1 : 1;
+        float fold = 0.18f + (float) Math.acos((0.5f + bench) / 11.18f);
+        float nearFold = fold + sitting.nearLeg() + 0.02f * shift;
+        float farFold = fold + sitting.farLeg() - 0.02f * shift;
+        stretch(mirrored ? leftLeg : rightLeg, seat, nearFold, bench, side * sitting.toes());
+        stretch(mirrored ? rightLeg : leftLeg, seat, farFold, bench, -side * sitting.toes());
+        ModelPart upper = nearFold >= farFold ^ mirrored ? rightLeg : leftLeg;
+        float knees = seat * Math.max(nearFold, farFold);
+
+        float lean = seat * (sitting.lean() + 0.015f * breath + 0.02f * shift);
+        body.xRot = Mth.lerp(seat, body.xRot, 0) + lean;
+        body.zRot = -side * 0.02f * shift * seat;
+        body.y = Mth.lerp(seat, 13.5f, FLOOR - bench - 0.05f - Math.max(lean, -3 * lean));
+        body.z = seat * (bench + 1.5f);
+        head.xRot += seat * (sitting.nod() + 0.03f * swell(time * 0.023f));
+        head.yRot += seat * 0.12f * swell(time * 0.017f);
+        head.zRot = side * 0.02f * shift * seat;
+
+        for (ModelPart part : laps) {
+            float out = part.z < -3 ? 2.8f : 2.3f;
+            place(part, seat, upper.y - out * Mth.sin(knees) - 0.4f * Mth.cos(knees), upper.z - out * Mth.cos(knees) + 0.4f * Mth.sin(knees));
+            part.xRot = Mth.lerp(seat, part.xRot, -knees - body.xRot);
+        }
+        extraPouch.x -= 2.5f * seat;
+        extraFlask.x -= 2.5f * seat;
+        float sweep = Math.min(seat * 7, 1);
+        for (ModelPart part : tails) {
+            place(part, seat, body.y - 0.45f, body.z + 3);
+            part.xRot = Mth.lerp(sweep, part.xRot, Mth.HALF_PI - body.xRot);
+            part.xScale = 1 - 0.1f * sweep;
+            part.zScale = 1 - 0.85f * sweep;
+        }
+        for (ModelPart part : cores) {
+            part.y -= 0.35f * sweep;
+            part.yScale = 1 - 0.95f * sweep;
+        }
+        bodyJacket.y -= 2.95f * seat;
+
+        float sway = 0.015f * breath + 0.02f * shift;
+        rest(mirrored ? leftArm : rightArm, seat, sitting.near(), side, sway);
+        rest(mirrored ? rightArm : leftArm, seat, sitting.far(), -side, sway);
+    }
+
+    private static void stretch(ModelPart leg, float seat, float fold, float bench, float toes) {
+        float angle = seat * fold;
+        leg.xRot = Mth.lerp(seat, leg.xRot, -fold);
+        leg.yRot = seat * toes;
+        leg.y += 11 - 11 * Mth.cos(angle) - 2 * Mth.sin(angle);
+        leg.z = seat * (bench - 0.3f - 2 * Mth.cos(fold));
+    }
+
+    private void place(ModelPart part, float seat, float y, float z) {
+        float cos = Mth.cos(body.xRot);
+        float sin = Mth.sin(body.xRot);
+        part.y = Mth.lerp(seat, part.y, (y - body.y) * cos + (z - body.z) * sin);
+        part.z = Mth.lerp(seat, part.z, (z - body.z) * cos - (y - body.y) * sin);
+    }
+
+    private static void rest(ModelPart arm, float seat, Arm to, float side, float sway) {
+        arm.xRot = Mth.lerp(seat, arm.xRot, to.x() - sway);
+        arm.yRot = Mth.lerp(seat, arm.yRot, side * to.y());
+        arm.zRot = Mth.lerp(seat, arm.zRot, side * to.z());
+    }
+
+    private static float swell(float x) {
+        float sin = Mth.sin(x);
+        return sin * (1.5f - 0.5f * sin * sin);
     }
 
     private static float mix(HammerSwing swing, float ready, float up, float hit, float rest) {

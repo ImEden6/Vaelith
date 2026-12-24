@@ -10,7 +10,9 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.EyesLayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 public class KingdomFolkRenderer extends MobRenderer<KingdomFolk, KingdomFolkModel> {
 
@@ -55,6 +57,16 @@ public class KingdomFolkRenderer extends MobRenderer<KingdomFolk, KingdomFolkMod
     protected void scale(KingdomFolk entity, PoseStack poseStack, float partialTick) {
         float height = model.look.height();
         poseStack.scale(height, height, height);
+    }
+
+    @Override
+    protected void renderNameTag(KingdomFolk entity, Component name, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float partialTick) {
+        float seat = entity.seat(partialTick);
+        Vec3 back = Vec3.directionFromRotation(0, entity.yBodyRot).scale(-0.55 * seat);
+        poseStack.pushPose();
+        poseStack.translate(back.x, -0.15 * seat, back.z);
+        super.renderNameTag(entity, name, poseStack, buffer, packedLight, partialTick);
+        poseStack.popPose();
     }
 
     @Override

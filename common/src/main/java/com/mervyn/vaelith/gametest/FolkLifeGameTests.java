@@ -922,16 +922,19 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> crew.forEach(who -> village.isInTheHut(who, crew.indexOf(who))))
                 .thenExecute(() -> {
                     long time = village.level.getDayTime();
-                    helper.assertTrue(time < 10500, "got there at " + time);
+                    helper.assertTrue(time < 9000, "got there at " + time);
                     FolkLife again = FolkLife.open(village.level, KingdomRecord.load(record.save()));
                     for (long later = time; later < 14000; later += 100) {
                         for (int who : crew) {
                             helper.assertTrue(again.rota().legAt(who, later).to().equals(life.rota().legAt(who, later).to()), "a reload sent builder " + who + " to " + again.rota().legAt(who, later).to());
                         }
                     }
-                    village.level.setDayTime(10400);
+                    life.body(crew.get(1)).hurt(village.level.damageSources().generic(), 1);
+                    helper.assertFalse(life.body(crew.get(1)).isSitting(), "sits on after a hit");
                 })
-                .thenWaitUntil(() -> crew.forEach(who -> helper.assertTrue(village.level.getDayTime() > 10500 && !life.body(who).isWalking()
+                .thenWaitUntil(() -> village.isInTheHut(crew.get(1), 1))
+                .thenExecute(() -> village.level.setDayTime(10400))
+                .thenWaitUntil(() -> crew.forEach(who -> helper.assertTrue(village.level.getDayTime() > 10500 && !life.body(who).isSitting() && !life.body(who).isWalking()
                         && life.town().plaza().stream().anyMatch(stop -> stop.spot().closerThan(life.body(who).blockPosition(), 1.5)), "builder " + who + " is at " + life.body(who).position())))
                 .thenExecute(() -> village.level.setDayTime(Rota.DAY + NOON))
                 .thenWaitUntil(() -> village.isInTheHut(crew.get(1), 0))
@@ -1085,7 +1088,8 @@ public class FolkLifeGameTests {
             KingdomFolk body = life().body(who);
             Stop at = life().works().site(0).hut().get(spot);
             helper.assertTrue(body != null && !body.isWalking() && body.blockPosition().closerThan(at.spot(), 1.5), "builder " + who + " isn't at " + at.spot() + " but at " + (body == null ? "home" : body.position() + ", walking " + body.isWalking() + ", stuck " + body.stuckAt()) + ", time " + level.getDayTime());
-            helper.assertTrue(body.getDirection() == at.facing() && !body.hasHammer(), "builder " + who + " faces " + body.getDirection() + ", hammer " + body.hasHammer());
+            helper.assertTrue(body.getDirection() == at.facing() && body.hasHammer() == (spot == 0), "builder " + who + " faces " + body.getDirection() + ", hammer " + body.hasHammer());
+            helper.assertTrue(spot == 0 ? body.isSharpening() : body.isSitting(), "builder " + who + " just stands at " + body.position());
         }
 
         private AABB area() {

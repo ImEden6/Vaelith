@@ -12,6 +12,7 @@ import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -20,9 +21,15 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -34,8 +41,12 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.shapes.BooleanOp;
@@ -52,6 +63,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.test;
@@ -75,10 +87,17 @@ public class FolkGameTests {
         tests.add(test("folk_trades_need_their_mod", FLOOR, 20, FolkGameTests::tradesNeedTheirMod));
         tests.add(test("crates_go_on_the_stall", FLOOR, 20, FolkGameTests::cratesOnTheStall));
         tests.add(test("folk_hammer", FLOOR, 200, FolkGameTests::hammer));
+        tests.add(test("folk_sit_on_the_bench", FLOOR, 800, FolkGameTests::sit));
+        tests.add(test("folk_only_sit_on_a_bench", FLOOR, 300, FolkGameTests::noBench));
+        tests.add(test("folk_get_up_to_leave", FLOOR, 200, FolkGameTests::leaveTheBench));
+        tests.add(test("folk_sharpen", FLOOR, 400, FolkGameTests::sharpen));
+        tests.add(test("folk_talk_about_the_hut_in_the_hut", FLOOR, 200, FolkGameTests::hutLines));
         SITES.forEach(site -> tests.addAll(walks("dominion", site)));
         PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
         Arrays.stream(Rotation.values()).forEach(rotation -> tests.add(new TestFunction("vaelith_folk", "vaelith.folk_walk_builders_hut_" + rotation.getSerializedName(),
                 "vaelith:kingdom/builders_hut", rotation, 20000, 0, true, FolkGameTests::walkTheHut)));
+        Arrays.stream(Rotation.values()).forEach(rotation -> tests.add(new TestFunction("vaelith_folk", "vaelith.folk_rest_in_the_hut_" + rotation.getSerializedName(),
+                "vaelith:kingdom/builders_hut", rotation, 2000, 0, true, FolkGameTests::restInTheHut)));
         return tests;
     }
 
@@ -246,6 +265,167 @@ public class FolkGameTests {
                 .thenSucceed();
     }
 
+    private static void sit(GameTestHelper helper) {
+        fence(helper);
+        Stop seat = bench(helper);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 4));
+        boolean[] shoved = new boolean[1];
+        helper.onEachTick(() -> {
+            folk.restAt(seat, true);
+            folk.build(null);
+            if (shoved[0]) {
+                folk.push(0.15, 0, 0);
+                helper.assertTrue(folk.isSitting(), "shoved off the bench to " + folk.position());
+            }
+        });
+        Runnable seated = () -> {
+            helper.assertTrue(folk.isSitting(), "doesn't sit, stands at " + folk.position());
+            helper.assertTrue(folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.01, "sits at " + folk.position());
+        };
+        helper.startSequence()
+                .thenWaitUntil(seated)
+                .thenExecute(() -> {
+                    helper.assertTrue(folk.tickCount <= 60, "took " + folk.tickCount + " ticks to sit down");
+                    helper.assertTrue(folk.getBbWidth() == 0.6f && folk.getBbHeight() == 1.8f, "is " + folk.getBbWidth() + " x " + folk.getBbHeight());
+                    helper.assertTrue(folk.getDirection() == Direction.SOUTH && !folk.hasHammer(), "faces " + folk.getDirection() + ", hammer " + folk.hasHammer());
+                    folk.interact(GameTestKit.listener(helper), InteractionHand.MAIN_HAND);
+                })
+                .thenExecuteAfter(5, () -> {
+                    seated.run();
+                    helper.assertTrue(folk.isTalking() && folk.getDirection() == Direction.SOUTH, "talks " + folk.isTalking() + ", faces " + folk.getDirection());
+                })
+                .thenExecuteAfter(65, () -> {
+                    seated.run();
+                    helper.assertFalse(folk.isTalking(), "still talking");
+                    shoved[0] = true;
+                })
+                .thenExecuteAfter(20, () -> shoved[0] = false)
+                .thenExecuteAfter(5, () -> {
+                    seated.run();
+                    folk.hurt(helper.getLevel().damageSources().playerAttack(GameTestKit.survivor(helper)), 1);
+                    helper.assertTrue(folk.hasPose(Pose.STANDING), "stays seated after a hit");
+                })
+                .thenExecuteAfter(5, () -> helper.assertTrue(folk.hasPose(Pose.STANDING), "sat down again right after a hit"))
+                .thenExecuteAfter(110, () -> folk.walk(new Trip(List.of(seat.spot()))))
+                .thenWaitUntil(seated)
+                .thenSucceed();
+    }
+
+    private static void noBench(GameTestHelper helper) {
+        Stop seat = bench(helper);
+        BlockPos bench = new BlockPos(3, 2, 2);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 3));
+        BlockState[] wrong = {Blocks.AIR.defaultBlockState(), Blocks.SPRUCE_PLANKS.defaultBlockState(), Blocks.SPRUCE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)};
+        helper.onEachTick(() -> {
+            folk.restAt(seat, true);
+            if (folk.tickCount < wrong.length * 40) {
+                helper.setBlock(bench, wrong[folk.tickCount / 40]);
+                helper.assertFalse(folk.isSitting(), "sits on " + helper.getBlockState(bench));
+            }
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(folk.tickCount > wrong.length * 40, "still trying the wrong ones"))
+                .thenExecute(() -> helper.setBlock(bench, Blocks.SPRUCE_SLAB))
+                .thenWaitUntil(() -> helper.assertTrue(folk.isSitting(), "doesn't sit on a slab"))
+                .thenExecuteAfter(20, () -> helper.setBlock(bench, Blocks.AIR))
+                .thenExecuteAfter(2, () -> helper.assertTrue(folk.hasPose(Pose.STANDING), "sits on nothing"))
+                .thenSucceed();
+    }
+
+    private static void leaveTheBench(GameTestHelper helper) {
+        Stop seat = bench(helper);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 3));
+        folk.restAt(seat, true);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(folk.isSitting(), "doesn't sit"))
+                .thenExecuteAfter(20, () -> {
+                    folk.restAt(null, false);
+                    folk.walk(new Trip(List.of(seat.spot(), seat.spot().south(3))));
+                })
+                .thenExecuteAfter(1, () -> helper.assertTrue(folk.hasPose(Pose.STANDING), "walks off sitting"))
+                .thenExecuteAfter(5, () -> helper.assertTrue(folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.01, "left before getting up"))
+                .thenExecuteAfter(24, () -> helper.assertTrue(folk.position().distanceTo(seat.spot().getBottomCenter()) > 0.5, "didn't leave"))
+                .thenSucceed();
+    }
+
+    private static void sharpen(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(3, 2, 4), Blocks.GRINDSTONE.defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.FLOOR));
+        Stop stop = new Stop(helper.absolutePos(new BlockPos(3, 2, 3)), null, Direction.SOUTH);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 2));
+        helper.onEachTick(() -> {
+            folk.restAt(stop, false);
+            folk.build(null);
+        });
+        Runnable atWork = () -> helper.assertTrue(folk.isSharpening(), "not sharpening, stands at " + folk.position());
+        helper.startSequence()
+                .thenWaitUntil(atWork)
+                .thenExecute(() -> {
+                    helper.assertTrue(folk.tickCount <= 60, "took " + folk.tickCount + " ticks to step up");
+                    helper.assertTrue(folk.position().distanceTo(stop.spot().getBottomCenter()) < 0.01, "stands at " + folk.position());
+                    helper.assertTrue(folk.hasHammer() && folk.getDirection() == Direction.SOUTH && folk.hasPose(Pose.STANDING), "hammer " + folk.hasHammer() + ", faces " + folk.getDirection() + ", " + folk.getPose());
+                    folk.interact(GameTestKit.listener(helper), InteractionHand.MAIN_HAND);
+                })
+                .thenExecuteAfter(2, () -> helper.assertFalse(folk.isSharpening(), "sharpens on while talking"))
+                .thenWaitUntil(atWork)
+                .thenExecute(() -> {
+                    helper.assertFalse(folk.isTalking(), "still talking");
+                    helper.setBlock(new BlockPos(3, 2, 4), Blocks.AIR);
+                })
+                .thenExecuteAfter(2, () -> helper.assertFalse(folk.isSharpening(), "sharpens on thin air"))
+                .thenExecute(() -> helper.setBlock(new BlockPos(3, 2, 4), Blocks.GRINDSTONE))
+                .thenWaitUntil(atWork)
+                .thenExecute(() -> {
+                    folk.hurt(helper.getLevel().damageSources().generic(), 1);
+                    helper.assertFalse(folk.isSharpening(), "sharpens on after a hit");
+                })
+                .thenSucceed();
+    }
+
+    private static void hutLines(GameTestHelper helper) {
+        Stop seat = bench(helper);
+        Stop wall = new Stop(helper.absolutePos(new BlockPos(5, 2, 5)), null, Direction.SOUTH);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(5, 2, 5));
+        folk.dress("householder", 0, 0);
+        folk.build(wall);
+        helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " at the wall");
+        folk.build(null);
+        folk.restAt(seat, true);
+        helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " before setting off");
+        folk.moveTo(seat.spot().getBottomCenter());
+        folk.walk(new Trip(List.of(seat.spot())));
+        helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " on the way");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(folk.isSitting(), "doesn't sit"))
+                .thenExecute(() -> {
+                    helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.hut."), "says " + said(helper, folk) + " on the bench");
+                    folk.restAt(null, false);
+                    helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " after the hut");
+                })
+                .thenSucceed();
+    }
+
+    private static String said(GameTestHelper helper, KingdomFolk folk) {
+        List<Component> heard = new ArrayList<>();
+        ServerLevel level = helper.getLevel();
+        folk.interact(new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "ear"), ClientInformation.createDefault()) {
+            @Override
+            public void displayClientMessage(Component message, boolean actionBar) {
+                heard.add(message);
+            }
+        }, InteractionHand.MAIN_HAND);
+        Component line = (Component) ((TranslatableContents) heard.getFirst().getContents()).getArgs()[1];
+        return ((TranslatableContents) line.getContents()).getKey();
+    }
+
+    private static Stop bench(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(3, 2, 2), Blocks.SPRUCE_SLAB);
+        return new Stop(helper.absolutePos(new BlockPos(3, 2, 3)), null, Direction.SOUTH);
+    }
+
+    private static void fence(GameTestHelper helper) {
+        BlockPos.betweenClosedStream(1, 2, 1, 5, 3, 5).filter(pos -> pos.getX() % 4 == 1 || pos.getZ() % 4 == 1).forEach(pos -> helper.setBlock(pos, Blocks.GLASS));
+    }
+
     private static void shareDoorway(GameTestHelper helper) {
         BlockPos gap = new BlockPos(3, 2, 4);
         for (BlockPos pos : BlockPos.betweenClosed(0, 2, 4, 7, 4, 5)) {
@@ -325,9 +505,45 @@ public class FolkGameTests {
     }
 
     private static void walkTheHut(GameTestHelper helper) {
-        FolkTheme.Lodge lodge = FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().hut().orElseThrow();
-        Vec3i size = lodge.size();
+        FolkTheme.Lodge lodge = lodge();
         BlockPos outside = lodge.door().south(2);
+        Hut hut = putHut(helper, lodge);
+        Deque<Trip> trips = new ArrayDeque<>();
+        for (FolkTheme.Spot spot : lodge.spots()) {
+            List<BlockPos> in = List.of(world(helper, outside), hut.toWorld(lodge.door()), hut.toWorld(spot.pos()));
+            trips.add(new Trip(in));
+            trips.add(new Trip(in.reversed()));
+        }
+        walkAll(helper, outside, trips);
+    }
+
+    private static void restInTheHut(GameTestHelper helper) {
+        FolkTheme.Lodge lodge = lodge();
+        Hut hut = putHut(helper, lodge);
+        List<Stop> spots = lodge.spots().stream().map(spot -> new Stop(hut.toWorld(spot.pos()), hut.toWorld(lodge.door()), hut.rotation().rotate(spot.facing()))).toList();
+        helper.assertTrue(KingdomFolk.postureAt(spots.get(1).spot()) != KingdomFolk.postureAt(spots.get(2).spot()), "both sit the same way");
+        List<KingdomFolk> crew = new ArrayList<>();
+        for (int i = 0; i < spots.size(); i++) {
+            KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), lodge.door().offset(i - 1, 1, 2));
+            folk.walk(new Trip(List.of(folk.blockPosition(), hut.toWorld(lodge.door()), spots.get(i).spot())));
+            folk.restAt(spots.get(i), i > 0);
+            crew.add(folk);
+        }
+        helper.succeedWhen(() -> {
+            for (int i = 0; i < crew.size(); i++) {
+                KingdomFolk folk = crew.get(i);
+                helper.assertTrue(i == 0 ? folk.isSharpening() : folk.isSitting(), "number " + i + " is at " + folk.position() + ", spot " + spots.get(i));
+                helper.assertTrue(folk.getDirection() == spots.get(i).facing(), "number " + i + " faces " + folk.getDirection());
+            }
+        });
+    }
+
+    private static FolkTheme.Lodge lodge() {
+        return FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().hut().orElseThrow();
+    }
+
+    private static Hut putHut(GameTestHelper helper, FolkTheme.Lodge lodge) {
+        Vec3i size = lodge.size();
         for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, size.getX(), size.getY(), size.getZ() + 2)) {
             helper.setBlock(pos, pos.getY() == 0 ? Blocks.STONE : Blocks.AIR);
         }
@@ -339,13 +555,7 @@ public class FolkGameTests {
         helper.assertTrue(blocks == 126, "has " + blocks + " blocks");
         ChunkPos.rangeClosed(new ChunkPos(world(helper, new BlockPos(0, 0, 0))), new ChunkPos(world(helper, new BlockPos(size.getX() - 1, 0, size.getZ() + 2))))
                 .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
-        Deque<Trip> trips = new ArrayDeque<>();
-        for (FolkTheme.Spot spot : lodge.spots()) {
-            List<BlockPos> in = List.of(world(helper, outside), hut.toWorld(lodge.door()), hut.toWorld(spot.pos()));
-            trips.add(new Trip(in));
-            trips.add(new Trip(in.reversed()));
-        }
-        walkAll(helper, outside, trips);
+        return hut;
     }
 
     private static void walkAll(GameTestHelper helper, BlockPos outside, Deque<Trip> trips) {

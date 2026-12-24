@@ -284,9 +284,15 @@ public final class FolkLife {
                 if (rota.job(who).perQuarter()) {
                     body.tendBraziers();
                 }
-                body.build(rota.isBuilding(who, today, leg.to()) ? leg.to() : null);
+                putToWork(body, who, today, leg.to());
             }
         }
+    }
+
+    private void putToWork(KingdomFolk body, int who, long today, Stop to) {
+        int place = works == null ? -1 : works.hut().indexOf(to);
+        body.restAt(place < 0 ? null : to, place > 0);
+        body.build(rota.isBuilding(who, today, to) ? to : null);
     }
 
     private boolean layStalls(ServerLevel level) {
@@ -471,7 +477,7 @@ public final class FolkLife {
                 body.embody(this, who, resident, theme.houseNames().indexOf(resident.house()));
                 body.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.random.nextFloat() * 360, 0);
                 body.walk(leg.trip().from(i), leg.to());
-                body.build(rota.isBuilding(who, today(level), leg.to()) ? leg.to() : null);
+                putToWork(body, who, today(level), leg.to());
                 level.addFreshEntity(body);
                 return body;
             }

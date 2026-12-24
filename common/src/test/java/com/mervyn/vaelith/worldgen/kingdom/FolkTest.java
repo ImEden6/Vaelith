@@ -176,6 +176,9 @@ class FolkTest {
                 assertTrue(lang.has("folk.vaelith." + job + "." + line), job + " has no line " + line);
             }
         }
+        for (int line = 0; line < 4; line++) {
+            assertTrue(lang.has("folk.vaelith.hut." + line), "the hut has no line " + line);
+        }
         for (String seller : List.of("dominion/archivist", "celestial/astronomer")) {
             String chart = json(TRADES + seller + ".json").getAsJsonObject("chart").get("name").getAsString();
             assertTrue(lang.has(chart) && lang.has(chart + ".depth"), "the chart has no name");

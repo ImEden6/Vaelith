@@ -272,7 +272,7 @@ public final class Works {
         return new Worksite(List.of(), Worksite.NOT_YET, hut);
     }
 
-    private List<Stop> hut() {
+    public List<Stop> hut() {
         Lodge lodge = lodge();
         if (lodge == null || record.hut() == null || record.hut().isEmpty()) {
             return List.of();
