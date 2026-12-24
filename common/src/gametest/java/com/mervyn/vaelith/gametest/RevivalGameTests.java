@@ -673,10 +673,9 @@ public class RevivalGameTests {
         KingdomRecord record = setupTestKingdom(helper, "dominion", "astrolabe_test");
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get("dominion", "necropolis");
         helper.assertTrue(mapping != null, "necropolis engine mapping should be loaded");
-        BlockPos target = DepthAstrolabeItem.resolveQuarterTarget(level, record.center(), mapping);
-        helper.assertTrue(record.quarter("necropolis#0").anchorPos().equals(target),
-                "astrolabe should resolve to necropolis anchor " + record.quarter("necropolis#0").anchorPos() + ", got " + target);
-        helper.succeed();
+        var target = DepthAstrolabeItem.resolveQuarterTarget(level, record.center(), mapping);
+        helper.succeedWhen(() -> helper.assertTrue(record.quarter("necropolis#0").anchorPos().equals(target.getNow(null)),
+                "astrolabe should resolve to necropolis anchor " + record.quarter("necropolis#0").anchorPos() + ", got " + target));
     }
 
     private static void quarterLoreTabletSubstitutesEngineName(GameTestHelper helper) {

@@ -197,6 +197,8 @@
   "block.vaelith.ward_flame": "Ward Flame",
   "message.vaelith.astrolabe.no_fuel": "The astrolabe needs an amethyst shard or a gold ingot to turn.",
   "message.vaelith.astrolabe.nothing": "The rings spin and settle on nothing.",
+  "message.vaelith.astrolabe.turning": "The rings are turning.",
+  "message.vaelith.astrolabe.fuel_gone": "The rings stop. Whatever was turning them is gone.",
   "message.vaelith.astrolabe.band.0": "The rings lock hard. It's close, under a hundred blocks.",
   "message.vaelith.astrolabe.band.1": "The rings settle. A few hundred blocks off.",
   "message.vaelith.astrolabe.band.2": "The rings drift. Far, maybe a thousand blocks.",

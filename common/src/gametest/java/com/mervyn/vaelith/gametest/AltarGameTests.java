@@ -56,6 +56,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -481,9 +482,15 @@ public class AltarGameTests {
         twins.put("residential#0", near);
         KingdomRevivalData.get(level).put(new KingdomRecord("celestial:twins", "celestial", center, new BoundingBox(center), quarter("landmark", center), twins));
         EngineRegistry.DistrictEngines residential = EngineRegistry.INSTANCE.get("celestial", "residential");
-        helper.assertTrue(near.anchorPos().equals(DepthAstrolabeItem.resolveQuarterTarget(level, center, residential)), "astrolabe should point at the nearer twin");
-        near.setRevivalStage(2);
-        helper.assertTrue(away.anchorPos().equals(DepthAstrolabeItem.resolveQuarterTarget(level, center, residential)), "astrolabe should point at the dead twin");
-        helper.succeed();
+        List<CompletableFuture<BlockPos>> searches = new ArrayList<>();
+        searches.add(DepthAstrolabeItem.resolveQuarterTarget(level, center, residential));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(near.anchorPos().equals(searches.get(0).getNow(null)), "astrolabe should point at the nearer twin"))
+                .thenExecute(() -> {
+                    near.setRevivalStage(2);
+                    searches.add(DepthAstrolabeItem.resolveQuarterTarget(level, center, residential));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(away.anchorPos().equals(searches.get(1).getNow(null)), "astrolabe should point at the dead twin"))
+                .thenSucceed();
     }
 }

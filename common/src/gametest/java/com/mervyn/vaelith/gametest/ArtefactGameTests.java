@@ -14,6 +14,7 @@ import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
+import com.mervyn.vaelith.worldgen.StructureSearch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -42,9 +43,12 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.tags.StructureTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -57,6 +61,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -101,6 +106,8 @@ public class ArtefactGameTests {
         tests.add(test("focus_items_match_their_quarter", FLOOR, 20, ArtefactGameTests::focusItemsMatchTheirQuarter));
         tests.add(test("ruins_hold_seeds", FLOOR, 20, ArtefactGameTests::seedsInTheRuins));
         tests.add(test("dwelling_row_has_a_chest", "vaelith:kingdom/dwelling_row", 20, ArtefactGameTests::dwellingRowHasAChest));
+        tests.add(test("astrolabe_waits_for_its_search", FLOOR, 40, ArtefactGameTests::astrolabeWaits));
+        tests.add(test("structure_search_finds_the_nearest", FLOOR, 1200, ArtefactGameTests::structureSearch));
         tests.add(test("astrolabe_takes_focus_from_the_other_hand", FLOOR, 20, ArtefactGameTests::astrolabeTakesFocusFromTheOtherHand));
         return tests;
     }
@@ -412,6 +419,65 @@ public class ArtefactGameTests {
         helper.assertTrue(key.equals(table), "dwelling chest rolls " + table);
         helper.assertTrue(!ChestBlock.isChestBlockedAt(level, abs), "dwelling chest can't open");
         helper.succeed();
+    }
+
+    private static void astrolabeWaits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = listener(helper);
+        ItemStack astrolabe = new ItemStack(VaelithItems.DEPTH_ASTROLABE.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, astrolabe);
+        player.getInventory().setItem(1, new ItemStack(Items.AMETHYST_SHARD, 3));
+        Supplier<Integer> shards = () -> player.getInventory().countItem(Items.AMETHYST_SHARD);
+
+        CompletableFuture<BlockPos> found = new CompletableFuture<>();
+        DepthAstrolabeItem.turn(level, player, found, DepthAstrolabeItem.FUEL, 1);
+        InteractionResult again = astrolabe.use(level, player, InteractionHand.MAIN_HAND).getResult();
+        helper.assertTrue(again == InteractionResult.FAIL && shards.get() == 3, "used while the rings turn: " + again + ", " + shards.get() + " shards left");
+        found.complete(player.blockPosition().offset(500, 0, 0));
+        helper.assertTrue(shards.get() == 2, "a found site left " + shards.get() + " shards");
+
+        CompletableFuture<BlockPos> nothing = new CompletableFuture<>();
+        DepthAstrolabeItem.turn(level, player, nothing, DepthAstrolabeItem.FUEL, 1);
+        nothing.complete(null);
+        helper.assertTrue(shards.get() == 2, "finding nothing left " + shards.get() + " shards");
+
+        CompletableFuture<BlockPos> broken = new CompletableFuture<>();
+        DepthAstrolabeItem.turn(level, player, broken, DepthAstrolabeItem.FUEL, 1);
+        broken.completeExceptionally(new IllegalStateException("broken on purpose by a test"));
+        InteractionResult after = astrolabe.use(level, player, InteractionHand.MAIN_HAND).getResult();
+        helper.assertTrue(after == InteractionResult.CONSUME, "stuck after a search broke: " + after);
+
+        CompletableFuture<BlockPos> late = new CompletableFuture<>();
+        DepthAstrolabeItem.turn(level, player, late, DepthAstrolabeItem.FUEL, 1);
+        level.getServer().getPlayerList().remove(player);
+        late.complete(player.blockPosition());
+        helper.assertTrue(shards.get() == 2, "a player who left paid, " + shards.get() + " shards left");
+        helper.succeed();
+    }
+
+    private static void structureSearch(GameTestHelper helper) {
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        BlockPos from = new BlockPos(1000, 64, -3000);
+        CompletableFuture<StructureSearch.Candidate> search = CompletableFuture.supplyAsync(
+                () -> StructureSearch.scan(nether, StructureSearch.candidates(nether, StructureTags.RUINED_PORTAL, from).iterator()));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(search.isDone(), "still searching"))
+                .thenExecute(() -> {
+                    StructureSearch.Candidate found = search.join();
+                    helper.assertTrue(found != null, "no portal in the whole nether");
+                    double reach = Math.sqrt(found.chunk().getWorldPosition().atY(0).distSqr(from.atY(0)));
+                    for (StructureSearch.Candidate c : StructureSearch.candidates(nether, StructureTags.RUINED_PORTAL, from)) {
+                        double distance = Math.sqrt(c.chunk().getWorldPosition().atY(0).distSqr(from.atY(0)));
+                        boolean here = c.structures().stream().anyMatch(s ->
+                                nether.structureManager().checkStructurePresence(c.chunk(), s.value(), c.placement(), false) != StructureCheckResult.START_NOT_PRESENT);
+                        if (c.chunk().equals(found.chunk())) {
+                            helper.assertTrue(here, "vanilla has no portal at " + c.chunk());
+                            break;
+                        }
+                        helper.assertTrue(distance <= reach && !here, "found " + found.chunk() + ", but " + c.chunk() + " is nearer");
+                    }
+                })
+                .thenSucceed();
     }
 
     private static void astrolabeTakesFocusFromTheOtherHand(GameTestHelper helper) {
