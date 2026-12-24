@@ -17,6 +17,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -124,19 +125,21 @@ public final class KingdomRevival {
                 grouped.computeIfAbsent(building.district(), k -> new ArrayList<>()).add(building);
             }
         }
-        QuarterState palace = buildQuarterState("landmark", theme, grouped.remove("landmark"));
+        List<BlockPos> plazaLamps = start.getPieces().stream().filter(KingdomRoadPiece.class::isInstance)
+                .flatMap(piece -> ((KingdomRoadPiece) piece).innerLanterns().stream()).toList();
+        QuarterState palace = buildQuarterState("landmark", theme, grouped.remove("landmark"), plazaLamps);
         Map<String, QuarterState> quarters = new LinkedHashMap<>();
-        grouped.forEach((quarterId, buildings) -> quarters.put(quarterId, buildQuarterState(quarterId, theme, buildings)));
+        grouped.forEach((quarterId, buildings) -> quarters.put(quarterId, buildQuarterState(quarterId, theme, buildings, List.of())));
 
         KingdomRecord record = new KingdomRecord(id, theme, center, cavernBounds, palace, quarters);
         data.put(record);
         return record;
     }
 
-    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings) {
+    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, List<BlockPos> plazaLamps) {
         String districtType = stripDistrictIndex(quarterId);
         List<BoundingBox> boxes = buildings.stream().map(StructurePiece::getBoundingBox).toList();
-        QuarterState qs = new QuarterState(quarterId, districtType, buildings.getFirst().altarPos(), boxes);
+        QuarterState qs = new QuarterState(quarterId, districtType, buildings.getFirst().altarPos(), boxes, plazaLamps);
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(theme, districtType);
         if (mapping != null) {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
@@ -266,6 +269,11 @@ public final class KingdomRevival {
                         }
                     }
                 }
+            }
+        }
+        for (BlockPos lamp : quarter.plazaLamps()) {
+            if (new ChunkPos(lamp).equals(cp) && LampBlock.canLight(level.getBlockState(lamp))) {
+                level.setBlock(lamp, level.getBlockState(lamp).setValue(LampBlock.LIT, true), Block.UPDATE_ALL);
             }
         }
     }

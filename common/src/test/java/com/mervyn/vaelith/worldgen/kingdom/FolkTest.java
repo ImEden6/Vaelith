@@ -638,7 +638,7 @@ class FolkTest {
                 Map<String, List<Stop>> work = new LinkedHashMap<>();
                 site.work().forEach((job, spots) -> work.put(job, stops(lot, door, spots)));
                 places.add(new Place(lot == layout.landmark() ? "landmark" : "quarter#" + lot.district(), door, stops(lot, door, site.homes()), work,
-                        stops(lot, door, site.visit()), quarters.add(lot.district()) && lot != layout.landmark() && !name.equals("archive") && !name.equals("sanctuary") ? door : null));
+                        stops(lot, door, site.visit()), quarters.add(lot.district()) && lot != layout.landmark() && !name.equals("archive") && !name.equals("sanctuary") ? new Stop(door, null) : null));
             });
         }
         Streets streets = StreetsTest.streets(layout);

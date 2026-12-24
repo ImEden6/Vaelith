@@ -7,6 +7,7 @@ import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
@@ -49,14 +51,14 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
             String district
     ) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), 2, templates, template, template.toString(),
-                dead(access, rotation, palette), pos);
+                dead(access, template, rotation, palette), pos);
         this.palette = palette;
         this.district = district;
     }
 
     public KingdomBuildingPiece(StructurePieceSerializationContext context, CompoundTag tag) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), tag, context.structureTemplateManager(),
-                id -> dead(context.registryAccess(), Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette")));
+                id -> dead(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette")));
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
         this.yardAltar = tag.getBoolean("YardAltar");
@@ -72,8 +74,14 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         return settings;
     }
 
-    private static StructurePlaceSettings dead(RegistryAccess access, Rotation rotation, String palette) {
-        return settings(access, rotation, palette).addProcessor(LightsOutProcessor.INSTANCE);
+    private static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette) {
+        StructurePlaceSettings settings = settings(access, rotation, palette);
+        access.registryOrThrow(Registries.PROCESSOR_LIST)
+                .getOptional(template.withPrefix("lights_out/"))
+                .map(StructureProcessorList::list)
+                .orElse(List.of(new LightsOutProcessor(List.of())))
+                .forEach(settings::addProcessor);
+        return settings;
     }
 
     // rotation pivots on the template origin, so the rotated box can start at negative x/z;
@@ -164,11 +172,13 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
                 paint(level, colours, box, altar, new BlockPos(dx, -1, dz), pad.defaultBlockState());
             }
         }
+        BlockState post = VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState();
         BlockState lantern = VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState();
         BlockState brazier = VaelithBlocks.PLACEHOLDER_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false);
         for (int dx = -1; dx <= 1; dx += 2) {
-            paint(level, colours, box, altar, new BlockPos(dx, 0, -1), lantern);
-            paint(level, colours, box, altar, new BlockPos(dx, 0, 0), brazier);
+            paint(level, colours, box, altar, new BlockPos(dx, 0, 1), post);
+            paint(level, colours, box, altar, new BlockPos(dx, 1, 1), lantern);
+            paint(level, colours, box, altar, new BlockPos(dx, 0, -1), brazier);
         }
     }
 

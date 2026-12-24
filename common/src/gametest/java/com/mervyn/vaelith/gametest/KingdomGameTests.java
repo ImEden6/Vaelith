@@ -5,6 +5,8 @@ import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.client.KingdomMusic;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithParticles;
+import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
@@ -62,6 +64,7 @@ public class KingdomGameTests {
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("road_style_comes_from_data", FLOOR, 20, KingdomGameTests::roadStyleFromData));
+        tests.add(test("inner_lamps_wait_for_the_palace", FLOOR, 20, KingdomGameTests::innerLampsWait));
         tests.add(test("road_profile_from_data", FLOOR, 20, KingdomGameTests::roadProfileFromData));
         tests.add(test("kingdom_roads_keep_their_look", FLOOR, 20, KingdomGameTests::kingdomRoadData));
         tests.add(test("junction_rule_paint", FLOOR, 20, KingdomGameTests::junctionRulePaint));
@@ -80,7 +83,7 @@ public class KingdomGameTests {
         BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
         KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
-                new int[]{lamp.getX(), lamp.getZ()}, NO_PALETTE, style, new int[0]);
+                new int[]{lamp.getX(), lamp.getZ()}, new int[0], NO_PALETTE, style, new int[0]);
         CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
         helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "roads didn't survive a save");
@@ -95,6 +98,36 @@ public class KingdomGameTests {
         helper.succeed();
     }
 
+    private static void innerLampsWait(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
+        BlockPos foot = helper.absolutePos(new BlockPos(3, 2, 3));
+        BlockPos lantern = new BlockPos(3, 5, 3);
+        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 4, min.getZ() + 6);
+        CompoundTag saved = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1, new int[0],
+                new int[]{foot.getX(), foot.getZ()}, NO_PALETTE, roads("{\"plaza\": {\"statues\": false}}"), new int[0]).createTag(StructurePieceSerializationContext.fromLevel(level));
+        KingdomRoadPiece piece = new KingdomRoadPiece(saved);
+        helper.assertTrue(piece.obstacles().equals(List.of(foot)), "people walk into " + foot + ", in the way are " + piece.obstacles());
+        helper.assertTrue(piece.innerLanterns().equals(List.of(helper.absolutePos(lantern))), "inner lanterns are " + piece.innerLanterns());
+        saved.remove("InnerLamps");
+        helper.assertTrue(new KingdomRoadPiece(saved).obstacles().isEmpty(), "an old plaza got inner lamps");
+        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_PARAPET.get(), new BlockPos(3, 4, 3));
+        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_LANTERN.get(), lantern);
+        helper.assertBlockProperty(lantern, LampBlock.LIT, false);
+
+        BlockPos far = foot.offset(64, 0, 0);
+        QuarterState palace = new QuarterState("landmark", "palace", far, List.of(new BoundingBox(far)), piece.innerLanterns());
+        helper.assertTrue(palace.intersectsChunk(new ChunkPos(foot)), "the palace leaves out the chunk of its lamp");
+        helper.assertFalse(palace.intersectsChunk(new ChunkPos(foot.offset(-64, 0, 0))), "the palace counts a chunk with nothing of it");
+        KingdomRevival.applyQuarterPass(level, level.getChunkAt(foot), palace, false);
+        helper.assertBlockProperty(lantern, LampBlock.LIT, true);
+        helper.setBlock(lantern, Blocks.AIR);
+        KingdomRevival.applyQuarterPass(level, level.getChunkAt(foot), palace, false);
+        helper.assertBlockPresent(Blocks.AIR, lantern);
+        helper.succeed();
+    }
+
     private static void kingdomRoadData(GameTestHelper helper) {
         var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
         ResourceLocation trim = BuiltInRegistries.BLOCK.getKey(VaelithBlocks.PLACEHOLDER_TRIM.get());
@@ -105,6 +138,7 @@ public class KingdomGameTests {
             helper.assertFalse(floor.getPath().startsWith("placeholder_"), name + " plaza floor rolls variants");
             helper.assertTrue(style.avenue().profile().get(1).equals(floor) && style.avenue().profile().get(3).equals(floor)
                     && style.street().profile().get(1).equals(floor), name + " roads and plaza don't share one floor");
+            helper.assertTrue(style.plaza().innerLamps() == name.equals("dominion_kingdom"), name + " has the wrong inner lamps: " + style.plaza().innerLamps());
             if (name.equals("dominion_kingdom")) {
                 for (RoadSet.Strip strip : List.of(style.avenue(), style.street())) {
                     helper.assertTrue(strip.profile().getFirst().equals(trim) && strip.profile().getLast().equals(trim), "dominion edge is " + strip.profile());
@@ -127,7 +161,7 @@ public class KingdomGameTests {
         String ids = profile.stream().map(b -> "\"" + BuiltInRegistries.BLOCK.getKey(b) + "\"").collect(Collectors.joining(","));
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 2, min.getZ() + 6);
-        KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0],
+        KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0], new int[0],
                 NO_PALETTE, roads("{\"avenue\": {\"profile\": [" + ids + "]}}"), new int[0]);
         piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
         for (int x = 0; x <= 7; x++) {
@@ -149,9 +183,9 @@ public class KingdomGameTests {
         int[] over = {min.getX() + 2, min.getZ() + 5, min.getX() + 4, min.getZ() + 7};
         var templates = level.getStructureManager();
         List<StructurePiece> pieces = List.of(
-                new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, mouth),
-                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, false, branch, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
-                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, true, street, y + 1, new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
+                new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], new int[0], NO_PALETTE, RoadSet.DEFAULT, mouth),
+                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, false, branch, y + 1, new int[0], new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
+                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, true, street, y + 1, new int[0], new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
                 new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, RoadSet.DEFAULT, avenue, branch),
                 new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch));
         for (StructurePiece piece : pieces) {
@@ -227,6 +261,7 @@ public class KingdomGameTests {
     private static void kingdomBiomes(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         TagKey<Biome> underground = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_underground"));
+        TagKey<Biome> noSky = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "no_sky"));
         TagKey<Biome> shrine = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "has_structure/shrine"));
         for (var entry : Map.of(
                 "dominion_kingdom", VaelithParticles.EMBER,
@@ -237,6 +272,7 @@ public class KingdomGameTests {
             var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
             helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
             helper.assertTrue(biome.is(underground), name + " isn't in c:is_underground");
+            helper.assertTrue(biome.is(noSky), name + " shows the sky inside the cavern");
             helper.assertFalse(biome.is(shrine), name + " lets shrines start inside it");
             helper.assertTrue(biome.value().getGenerationSettings().features().stream().flatMap(HolderSet::stream).map(feature -> feature.unwrapKey().orElseThrow().location())
                     .noneMatch(id -> Set.of("minecraft", Constants.MOD_ID).contains(id.getNamespace())), name + " has features");

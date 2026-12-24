@@ -29,7 +29,7 @@ public final class Town {
     private static final int FROM_HALL = 4;
     private static final int FROM_AVENUE = 6;
 
-    public record Place(String quarter, BlockPos door, List<Stop> homes, Map<String, List<Stop>> work, List<Stop> visit, @Nullable BlockPos yardAltar) {
+    public record Place(String quarter, BlockPos door, List<Stop> homes, Map<String, List<Stop>> work, List<Stop> visit, @Nullable Stop yardStop) {
     }
 
     public record Stall(String job, ResourceLocation template, BoundingBox box, Rotation rotation, Stop stand, boolean indoors) {
@@ -162,7 +162,12 @@ public final class Town {
         Map<String, List<Stop>> work = new LinkedHashMap<>();
         site.work().forEach((job, spots) -> work.put(job, stops(building, door, spots)));
         return new Place(building.district(), door, stops(building, door, site.homes()), work, stops(building, door, site.visit()),
-                building.hasYardAltar() ? building.altarPos() : null);
+                building.hasYardAltar() ? yardStop(building) : null);
+    }
+
+    public static Stop yardStop(KingdomBuildingPiece building) {
+        Direction front = building.getRotation().rotate(Direction.SOUTH);
+        return new Stop(building.altarPos().relative(front, 2), null, front.getOpposite());
     }
 
     private static List<Stop> stops(KingdomBuildingPiece building, BlockPos door, List<FolkTheme.Spot> spots) {
@@ -215,8 +220,8 @@ public final class Town {
             Map<String, List<List<Stop>>> byQuarter = new LinkedHashMap<>();
             for (Place place : places) {
                 List<List<Stop>> quarter = byQuarter.computeIfAbsent(place.quarter(), q -> new ArrayList<>());
-                if (place.yardAltar() != null) {
-                    quarter.add(List.of(new Stop(streets.nearestOpen(place.yardAltar()), null)));
+                if (place.yardStop() != null) {
+                    quarter.add(List.of(place.yardStop()));
                 }
                 List<Stop> inside = place.work().getOrDefault(j, List.of());
                 quarter.add(inside.isEmpty() ? List.of(new Stop(streets.nearestOpen(place.door()), null)) : inside);

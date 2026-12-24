@@ -1,11 +1,13 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.google.gson.JsonParser;
 import com.mervyn.vaelith.folk.Streets;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StreetsTest {
 
+    static final RoadSet LIT = RoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"plaza\": {\"inner_lamps\": true}}")).getOrThrow();
     private static final int LATEST_START = 400;
     private static final int WORK_SLOT = 9500;
     private static final int PLAZA_SLOT = 3500;
@@ -104,6 +107,7 @@ class StreetsTest {
             road.lamps().forEach(p -> streets.set(new BoundingBox(new BlockPos(p.x(), 0, p.z())), false));
         }
         RoadSet.DEFAULT.statueSpots(box(layout.plaza()), 0).keySet().forEach(p -> streets.set(new BoundingBox(p), false));
+        LIT.innerLamps(layout.plaza(), layout.landmark().rect()).forEach(p -> streets.set(new BoundingBox(new BlockPos(p.x(), 0, p.z())), false));
         streets.set(box(layout.landmark().rect()), false);
         return streets;
     }

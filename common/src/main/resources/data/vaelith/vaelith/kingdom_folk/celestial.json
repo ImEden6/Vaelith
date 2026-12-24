@@ -255,7 +255,31 @@
           { "pos": [32, 21, 6], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
         ],
         [{ "pos": [11, 19, 5], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }],
-        [{ "pos": [23, 19, 5], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }]
+        [{ "pos": [23, 19, 5], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }],
+        [
+          { "pos": [11, 15, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 14, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 13, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 12, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 11, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 10, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [23, 15, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 14, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 13, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 12, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 11, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 10, 29], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [10, 11, 29], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [10, 12, 29], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [24, 11, 29], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [24, 12, 29], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ]
       ],
       "vaelith:kingdom/dwelling_row": [
         [
@@ -315,6 +339,22 @@
         [
           { "pos": [14, 0, 18], "block": { "Name": "vaelith:pale_stone_lamp" } },
           { "pos": [14, 1, 18], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [2, 6, 10], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "east", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 7, 10], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [16, 6, 10], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [16, 7, 10], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [4, 5, 4], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "east", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [4, 6, 4], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [14, 5, 4], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [14, 6, 4], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
         ]
       ],
       "vaelith:shrine/tier1_shrine": [
@@ -329,7 +369,11 @@
         [
           { "pos": [14, 4, 16], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
           { "pos": [14, 3, 16], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "true" } } }
-        ]
+        ],
+        [{ "pos": [4, 9, 6], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [16, 9, 6], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [4, 9, 14], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [16, 9, 14], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }]
       ],
       "vaelith:outpost/tier1_subterranean_outpost": [
         [{ "pos": [12, 5, 15], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }],
@@ -343,6 +387,26 @@
           { "pos": [9, 12, 11], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
           { "pos": [9, 11, 11], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
           { "pos": [9, 10, 11], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
+        ],
+        [
+          { "pos": [2, 12, 6], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
+          { "pos": [2, 11, 6], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
+        ],
+        [
+          { "pos": [12, 12, 6], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
+          { "pos": [12, 11, 6], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
+        ],
+        [
+          { "pos": [7, 12, 1], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
+          { "pos": [7, 11, 1], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
+        ],
+        [
+          { "pos": [19, 6, 6], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
+          { "pos": [19, 5, 6], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
+        ],
+        [
+          { "pos": [19, 6, 12], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
+          { "pos": [19, 5, 12], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
         ]
       ],
       "vaelith:vault/tier1_sealed_vault": [
@@ -358,6 +422,16 @@
           { "pos": [13, 4, 18], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "false" } } },
           { "pos": [13, 3, 18], "block": { "Name": "vaelith:celestial_banner", "Properties": { "facing": "south", "tail": "true" } } }
         ],
+        [
+          { "pos": [1, 6, 10], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "east", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [1, 7, 10], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [17, 6, 10], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [17, 7, 10], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [{ "pos": [3, 10, 3], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [15, 10, 3], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }],
         [
           { "pos": [5, 0, 18], "block": { "Name": "vaelith:pale_stone_lamp" } },
           { "pos": [5, 1, 18], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }

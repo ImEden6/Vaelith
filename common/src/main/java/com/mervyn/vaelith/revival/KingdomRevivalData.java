@@ -17,6 +17,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -99,20 +100,26 @@ public class KingdomRevivalData extends SavedData {
         private final String districtType;
         private final BlockPos anchorPos;
         private final List<BoundingBox> pieceBounds;
+        private final List<BlockPos> plazaLamps;
         private int revivalStage;
         private Resolution resolution;
         private final Map<String, EngineProgress> engines;
 
         public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds) {
-            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), 0, Resolution.NONE, new LinkedHashMap<>());
+            this(quarterId, districtType, anchorPos, pieceBounds, List.of());
         }
 
-        private QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds,
+        public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> plazaLamps) {
+            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), plazaLamps, 0, Resolution.NONE, new LinkedHashMap<>());
+        }
+
+        private QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> plazaLamps,
                              int revivalStage, Resolution resolution, Map<String, EngineProgress> engines) {
             this.quarterId = quarterId;
             this.districtType = districtType;
             this.anchorPos = anchorPos;
             this.pieceBounds = pieceBounds;
+            this.plazaLamps = plazaLamps;
             this.revivalStage = revivalStage;
             this.resolution = resolution;
             this.engines = engines;
@@ -132,6 +139,10 @@ public class KingdomRevivalData extends SavedData {
 
         public List<BoundingBox> pieceBounds() {
             return pieceBounds;
+        }
+
+        public List<BlockPos> plazaLamps() {
+            return plazaLamps;
         }
 
         public int revivalStage() {
@@ -177,7 +188,7 @@ public class KingdomRevivalData extends SavedData {
                     return true;
                 }
             }
-            return false;
+            return plazaLamps.stream().anyMatch(lamp -> new ChunkPos(lamp).equals(chunk));
         }
 
         public CompoundTag save() {
@@ -192,6 +203,7 @@ public class KingdomRevivalData extends SavedData {
                 boxes.add(writeBox(b));
             }
             tag.put("PieceBounds", boxes);
+            tag.putLongArray("PlazaLamps", plazaLamps.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putInt("RevivalStage", revivalStage);
             tag.putString("Resolution", resolution.name());
             CompoundTag engTag = new CompoundTag();
@@ -211,6 +223,7 @@ public class KingdomRevivalData extends SavedData {
             for (int i = 0; i < boxList.size(); i++) {
                 boxes.add(readBox(boxList.getCompound(i)));
             }
+            List<BlockPos> plazaLamps = Arrays.stream(tag.getLongArray("PlazaLamps")).mapToObj(BlockPos::of).toList();
             int stage = tag.getInt("RevivalStage");
             Resolution res = Resolution.valueOf(tag.getString("Resolution"));
             Map<String, EngineProgress> engines = new LinkedHashMap<>();
@@ -218,7 +231,7 @@ public class KingdomRevivalData extends SavedData {
             for (String key : engTag.getAllKeys()) {
                 engines.put(key, EngineProgress.load(engTag.getCompound(key)));
             }
-            return new QuarterState(quarterId, districtType, anchor, boxes, stage, res, engines);
+            return new QuarterState(quarterId, districtType, anchor, boxes, plazaLamps, stage, res, engines);
         }
     }
 

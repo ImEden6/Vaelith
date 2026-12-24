@@ -9,6 +9,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Pillar;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mojang.serialization.Codec;
@@ -273,18 +274,13 @@ public class KingdomStructure extends Structure {
 
         List<BoundingBox> roadBoxes = layout.roads().stream().map(r -> box(c, r.rect(), 1 + roads.lampPostHeight())).toList();
         for (Road r : layout.roads()) {
-            int[] roadLamps = new int[r.lamps().size() * 2];
-            for (int i = 0; i < r.lamps().size(); i++) {
-                Point p = r.lamps().get(i);
-                roadLamps[i * 2] = c.getX() + p.x();
-                roadLamps[i * 2 + 1] = c.getZ() + p.z();
-            }
+            int[] innerLamps = r.kind() == RoadKind.PLAZA ? inWorld(c, roads.innerLamps(r.rect(), layout.landmark().rect())) : new int[0];
             int[] junctions = layout.junctions().stream()
                     .map(Junction::rect)
                     .filter(r.rect()::intersects)
                     .flatMapToInt(j -> IntStream.of(c.getX() + j.minX(), c.getZ() + j.minZ(), c.getX() + j.maxX(), c.getZ() + j.maxZ()))
                     .toArray();
-            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), roadBoxes.get(r.id()), c.getY(), roadLamps, paletteId, roads, junctions));
+            builder.addPiece(new KingdomRoadPiece(r.kind(), r.alongX(), roadBoxes.get(r.id()), c.getY(), inWorld(c, r.lamps()), innerLamps, paletteId, roads, junctions));
         }
         StructureTemplateManager manager = context.structureTemplateManager();
         Set<ResourceLocation> wrongSize = new HashSet<>();
@@ -305,6 +301,10 @@ public class KingdomStructure extends Structure {
         }
         KingdomBuildingPiece.markQuarters(buildings);
         buildings.forEach(builder::addPiece);
+    }
+
+    private static int[] inWorld(BlockPos c, List<Point> points) {
+        return points.stream().flatMapToInt(p -> IntStream.of(c.getX() + p.x(), c.getZ() + p.z())).toArray();
     }
 
     private static BoundingBox box(BlockPos c, Rect rect, int above) {

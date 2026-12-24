@@ -40,6 +40,7 @@ class RoadSetTest {
         assertEquals(1, roads.plaza().borderWidth());
         assertTrue(roads.plaza().statues());
         assertEquals(8, roads.plaza().lampSpacing());
+        assertEquals(false, roads.plaza().innerLamps());
         assertEquals(10, roads.avenue().lampSpacing());
         assertEquals(14, roads.street().lampSpacing());
         assertEquals(2, roads.lampPostHeight());

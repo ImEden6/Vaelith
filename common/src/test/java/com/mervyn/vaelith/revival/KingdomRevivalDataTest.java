@@ -117,6 +117,16 @@ class KingdomRevivalDataTest {
     }
 
     @Test
+    void plazaLampsSurviveASaveAndOldSavesHaveNone() {
+        List<BlockPos> lamps = List.of(new BlockPos(-24, 13, 27), new BlockPos(4, -31, -27));
+        QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), lamps);
+        CompoundTag saved = palace.save();
+        assertEquals(lamps, QuarterState.load(saved).plazaLamps());
+        saved.remove("PlazaLamps");
+        assertTrue(QuarterState.load(saved).plazaLamps().isEmpty());
+    }
+
+    @Test
     void workOrdersSurviveASave() {
         QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)));
         KingdomRecord record = new KingdomRecord("dominion:-3:12", "dominion", BlockPos.ZERO, new BoundingBox(BlockPos.ZERO), palace, Map.of());

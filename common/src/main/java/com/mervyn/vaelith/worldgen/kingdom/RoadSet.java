@@ -2,6 +2,8 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -10,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,9 +31,9 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
         ).apply(i, Grid::new));
     }
 
-    public record Plaza(ResourceLocation border, ResourceLocation floor, Grid grid, int borderWidth, boolean statues, int lampSpacing) {
+    public record Plaza(ResourceLocation border, ResourceLocation floor, Grid grid, int borderWidth, boolean statues, int lampSpacing, boolean innerLamps) {
 
-        public static final Plaza DEFAULT = new Plaza(placeholder("trim"), placeholder("floor"), Grid.DEFAULT, 1, true, 8);
+        public static final Plaza DEFAULT = new Plaza(placeholder("trim"), placeholder("floor"), Grid.DEFAULT, 1, true, 8, false);
 
         ResourceLocation inside(int dx, int dz) {
             return grid.spacing > 0 && (dx % grid.spacing == 0 || dz % grid.spacing == 0) ? grid.block : floor;
@@ -42,7 +45,8 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
                 Grid.CODEC.optionalFieldOf("grid", Grid.DEFAULT).forGetter(Plaza::grid),
                 Codec.intRange(1, 4).optionalFieldOf("border_width", DEFAULT.borderWidth).forGetter(Plaza::borderWidth),
                 Codec.BOOL.optionalFieldOf("statues", DEFAULT.statues).forGetter(Plaza::statues),
-                Codec.intRange(4, 32).optionalFieldOf("lamp_spacing", DEFAULT.lampSpacing).forGetter(Plaza::lampSpacing)
+                Codec.intRange(4, 32).optionalFieldOf("lamp_spacing", DEFAULT.lampSpacing).forGetter(Plaza::lampSpacing),
+                Codec.BOOL.optionalFieldOf("inner_lamps", DEFAULT.innerLamps).forGetter(Plaza::innerLamps)
         ).apply(i, Plaza::new));
     }
 
@@ -123,5 +127,23 @@ public record RoadSet(Plaza plaza, Strip avenue, Strip street, int lampPostHeigh
             spots.put(new BlockPos(maxX, y, cz + side * mouth), Direction.EAST);
         }
         return spots;
+    }
+
+    public List<Point> innerLamps(Rect square, Rect hall) {
+        List<Point> lamps = new ArrayList<>();
+        if (!plaza.innerLamps()) {
+            return lamps;
+        }
+        int mouth = avenue.half() + 2;
+        int x = (square.maxX() + hall.sizeX() / 2 + 1) / 2;
+        int z = (square.maxZ() + hall.sizeZ() / 2 + 1) / 2;
+        for (int side = -1; side <= 1; side += 2) {
+            for (int end = -1; end <= 1; end += 2) {
+                lamps.add(new Point(side * x, end * z));
+                lamps.add(new Point(side * mouth, end * z));
+                lamps.add(new Point(side * x, end * mouth));
+            }
+        }
+        return lamps;
     }
 }

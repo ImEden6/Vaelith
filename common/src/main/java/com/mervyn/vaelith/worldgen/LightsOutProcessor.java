@@ -13,10 +13,23 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProc
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
+import java.util.List;
+
 public class LightsOutProcessor extends StructureProcessor {
 
-    public static final LightsOutProcessor INSTANCE = new LightsOutProcessor();
-    public static final MapCodec<LightsOutProcessor> CODEC = MapCodec.unit(INSTANCE);
+    public static final MapCodec<LightsOutProcessor> CODEC = BlockPos.CODEC.listOf()
+            .optionalFieldOf("stays_lit", List.of())
+            .xmap(LightsOutProcessor::new, LightsOutProcessor::staysLit);
+
+    private final List<BlockPos> staysLit;
+
+    public LightsOutProcessor(List<BlockPos> staysLit) {
+        this.staysLit = staysLit;
+    }
+
+    public List<BlockPos> staysLit() {
+        return staysLit;
+    }
 
     @Override
     public StructureTemplate.StructureBlockInfo processBlock(
@@ -28,7 +41,8 @@ public class LightsOutProcessor extends StructureProcessor {
             StructurePlaceSettings settings
     ) {
         Block block = current.state().getBlock();
-        if (block instanceof LampBlock || block instanceof KingdomLanternBlock || block instanceof BrazierBlock) {
+        boolean light = block instanceof LampBlock || block instanceof KingdomLanternBlock || block instanceof BrazierBlock;
+        if (light && !staysLit.contains(original.pos())) {
             return new StructureTemplate.StructureBlockInfo(current.pos(), current.state().setValue(LampBlock.LIT, false), current.nbt());
         }
         return current;

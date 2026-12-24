@@ -31,7 +31,7 @@
   },
   "biome": "vaelith:dominion_kingdom",
   "roads": {
-    "plaza": { "floor": "vaelith:dark_marble_tiles" },
+    "plaza": { "floor": "vaelith:dark_marble_tiles", "inner_lamps": true },
     "avenue": { "profile": ["vaelith:placeholder_trim", "vaelith:dark_marble_tiles", "vaelith:placeholder_wall_alt", "vaelith:dark_marble_tiles", "vaelith:placeholder_trim"] },
     "street": { "profile": ["vaelith:placeholder_trim", "vaelith:dark_marble_tiles", "vaelith:placeholder_trim"] }
   },

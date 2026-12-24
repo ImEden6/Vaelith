@@ -140,6 +140,7 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "the_piles_leave_what_a_player_put_there", 2400, FolkLifeGameTests::pilesSpareThePlayer);
         addWithCrew(tests, "a_late_hut_has_fewer_piles", 2400, FolkLifeGameTests::lateHut);
         addWithCrew(tests, "the_piles_wait_for_their_chunk", 2400, FolkLifeGameTests::pilesWait);
+        addWithYards(tests, "lampkeeper_relights_the_yard", 8000, FolkLifeGameTests::relightTheYard);
         return tests;
     }
 
@@ -153,7 +154,7 @@ public class FolkLifeGameTests {
 
     private static void add(List<TestFunction> tests, String name, int ticks, String city, boolean scholars, BiConsumer<GameTestHelper, Village> body) {
         int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, scholars, false))));
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, scholars, false, false))));
     }
 
     private static void addWithCrew(List<TestFunction> tests, String name, int ticks, BiConsumer<GameTestHelper, Village> body) {
@@ -162,7 +163,12 @@ public class FolkLifeGameTests {
 
     private static void addWithCrew(List<TestFunction> tests, String name, int ticks, String city, BiConsumer<GameTestHelper, Village> body) {
         int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, false, true))));
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, false, true, false))));
+    }
+
+    private static void addWithYards(List<TestFunction> tests, String name, int ticks, BiConsumer<GameTestHelper, Village> body) {
+        int index = tests.size();
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, "dominion", false, true, true))));
     }
 
     private static void settleOnce(GameTestHelper helper, Village village) {
@@ -304,6 +310,27 @@ public class FolkLifeGameTests {
             helper.assertTrue(out.isEmpty(), out.size() + " of " + braziers.size() + " still out: " + out);
             village.sendPlayerAway();
         });
+    }
+
+    private static void relightTheYard(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON * 2 + 1200);
+        KingdomBuildingPiece house = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece building && building.hasYardAltar())
+                .map(KingdomBuildingPiece.class::cast).findFirst().orElseThrow();
+        List<BlockPos> braziers = List.of(house.altarPos().offset(-1, 0, -1), house.altarPos().offset(1, 0, -1));
+        village.restore();
+        for (BlockPos pos : braziers) {
+            BlockState brazier = village.level.getBlockState(pos);
+            helper.assertTrue(brazier.getBlock() instanceof BrazierBlock && brazier.getValue(BrazierBlock.LIT), "the revival left " + brazier + " at " + pos);
+            village.level.setBlockAndUpdate(pos, brazier.setValue(BrazierBlock.LIT, false));
+        }
+        village.bringPlayer();
+        Stop stop = Town.yardStop(house);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.bodies().stream().anyMatch(body -> !body.isWalking() && body.blockPosition().closerThan(stop.spot(), 1.5) && body.getDirection() == stop.facing()),
+                        "nobody stopped in front of the altar, folk are at " + village.bodies().stream().map(body -> body.position().subtract(Vec3.atBottomCenterOf(stop.spot()))).toList()))
+                .thenWaitUntil(() -> braziers.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).getValue(BrazierBlock.LIT), "still out at " + pos.subtract(house.altarPos()))))
+                .thenExecute(village::sendPlayerAway)
+                .thenSucceed();
     }
 
     private static void safe(GameTestHelper helper, Village village) {
@@ -1327,7 +1354,7 @@ public class FolkLifeGameTests {
         private final List<StructurePiece> pieces;
         private ServerPlayer player;
 
-        private Village(GameTestHelper helper, int index, String city, boolean scholars, boolean crew) {
+        private Village(GameTestHelper helper, int index, String city, boolean scholars, boolean crew, boolean yards) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.palette = Constants.MOD_ID + ":palette/" + city;
@@ -1345,7 +1372,7 @@ public class FolkLifeGameTests {
             List<StructurePiece> pieces = new ArrayList<>(List.of(
                     new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 47, new KingdomCavern(100, 90, 60, 10, 1),
                             new int[0], new int[0], palette, id(city + "_kingdom")),
-                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], palette, RoadSet.DEFAULT, new int[0]),
+                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], new int[0], palette, RoadSet.DEFAULT, new int[0]),
                     new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.STREET_CROSS, 0, cross, corner.getY() + 1, palette, RoadSet.DEFAULT, cross, cross),
                     landmark,
                     building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
@@ -1357,6 +1384,9 @@ public class FolkLifeGameTests {
             if (crew) {
                 pieces.add(building("kingdom/dwelling_row", -13, 1, Rotation.NONE, "residential#0"));
                 pieces.add(building("kingdom/dwelling_row", 35, 1, Rotation.NONE, "residential#0"));
+            }
+            if (yards) {
+                KingdomBuildingPiece.markQuarters(pieces.stream().filter(KingdomBuildingPiece.class::isInstance).map(KingdomBuildingPiece.class::cast).toList());
             }
             for (StructurePiece piece : pieces.subList(1, pieces.size())) {
                 piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);

@@ -3,12 +3,14 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Input;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
@@ -174,6 +176,30 @@ class KingdomPlannerTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    void innerLampsKeepClear() {
+        for (long seed = 0; seed < 100; seed++) {
+            KingdomLayout layout = plan(seed);
+            Rect plaza = layout.plaza();
+            Rect hall = layout.landmark().rect();
+            List<Point> lamps = StreetsTest.LIT.innerLamps(plaza, hall);
+            Set<Point> all = new HashSet<>(lamps);
+            assertEquals(12, lamps.size(), "seed " + seed);
+            assertEquals(12, all.size(), "seed " + seed + " two lamps on one spot in " + lamps);
+            int avenue = StreetsTest.LIT.avenue().half();
+            Set<BlockPos> statues = StreetsTest.LIT.statueSpots(StreetsTest.box(plaza), 0).keySet();
+            for (Point lamp : lamps) {
+                String ctx = "seed " + seed + " plaza " + plaza + " hall " + hall + " " + lamp;
+                assertTrue(plaza.inflate(-4).contains(lamp.x(), lamp.z()), ctx + " too close to the edge");
+                assertFalse(hall.inflate(4).contains(lamp.x(), lamp.z()), ctx + " too close to the hall");
+                assertTrue(Math.abs(lamp.x()) > avenue && Math.abs(lamp.z()) > avenue, ctx + " in an avenue");
+                assertTrue(statues.stream().allMatch(statue -> statue.distSqr(new BlockPos(lamp.x(), 0, lamp.z())) >= 9), ctx + " too close to a statue");
+                assertTrue(all.contains(new Point(-lamp.x(), lamp.z())) && all.contains(new Point(lamp.x(), -lamp.z())), ctx + " has no twin");
+            }
+            assertTrue(RoadSet.DEFAULT.innerLamps(plaza, hall).isEmpty(), "seed " + seed);
         }
     }
 

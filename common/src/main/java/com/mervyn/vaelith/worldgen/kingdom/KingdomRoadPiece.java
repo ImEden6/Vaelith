@@ -3,6 +3,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
+import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.block.StatueBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,16 +36,18 @@ public class KingdomRoadPiece extends StructurePiece {
     private final boolean alongX;
     private final int floorY;
     private final int[] lamps;
+    private final int[] innerLamps;
     private final String palette;
     private final RoadSet roads;
     private final int[] junctions;
 
-    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, String palette, RoadSet roads, int[] junctions) {
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, RoadSet roads, int[] junctions) {
         super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
         this.kind = kind;
         this.alongX = alongX;
         this.floorY = floorY;
         this.lamps = lamps;
+        this.innerLamps = innerLamps;
         this.palette = palette;
         this.roads = roads;
         this.junctions = junctions;
@@ -56,6 +59,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.alongX = tag.getBoolean("AlongX");
         this.floorY = tag.getInt("FY");
         this.lamps = tag.getIntArray("Lamps");
+        this.innerLamps = tag.getIntArray("InnerLamps");
         this.palette = tag.getString("Palette");
         this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
         this.junctions = tag.getIntArray("Junctions");
@@ -75,6 +79,7 @@ public class KingdomRoadPiece extends StructurePiece {
         tag.putBoolean("AlongX", alongX);
         tag.putInt("FY", floorY);
         tag.putIntArray("Lamps", lamps);
+        tag.putIntArray("InnerLamps", innerLamps);
         tag.putString("Palette", palette);
         tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
         tag.putIntArray("Junctions", junctions);
@@ -109,9 +114,15 @@ public class KingdomRoadPiece extends StructurePiece {
                 }
             }
         }
-        for (int i = 0; i + 1 < lamps.length; i += 2) {
-            int x = lamps[i];
-            int z = lamps[i + 1];
+        light(level, paint, pos, lamps, true, x0, x1, z0, z1);
+        light(level, paint, pos, innerLamps, false, x0, x1, z0, z1);
+        statueSpots().forEach((spot, facing) -> statue(level, paint, box, spot.getX(), spot.getZ(), facing));
+    }
+
+    private void light(WorldGenLevel level, KingdomPalette paint, BlockPos.MutableBlockPos pos, int[] spots, boolean lit, int x0, int x1, int z0, int z1) {
+        for (int i = 0; i + 1 < spots.length; i += 2) {
+            int x = spots[i];
+            int z = spots[i + 1];
             if (x < x0 || x > x1 || z < z0 || z > z1) {
                 continue;
             }
@@ -119,9 +130,8 @@ public class KingdomRoadPiece extends StructurePiece {
             for (int h = 1; h <= roads.lampPostHeight(); h++) {
                 paint.place(level, pos.set(x, floorY + h, z), VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState());
             }
-            paint.place(level, pos.set(x, floorY + 1 + roads.lampPostHeight(), z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState());
+            paint.place(level, pos.set(x, floorY + 1 + roads.lampPostHeight(), z), VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState().setValue(LampBlock.LIT, lit));
         }
-        statueSpots().forEach((spot, facing) -> statue(level, paint, box, spot.getX(), spot.getZ(), facing));
     }
 
     private Map<BlockPos, Direction> statueSpots() {
@@ -130,10 +140,21 @@ public class KingdomRoadPiece extends StructurePiece {
 
     public List<BlockPos> obstacles() {
         List<BlockPos> obstacles = new ArrayList<>(statueSpots().keySet());
-        for (int i = 0; i + 1 < lamps.length; i += 2) {
-            obstacles.add(new BlockPos(lamps[i], floorY, lamps[i + 1]));
-        }
+        obstacles.addAll(at(lamps, floorY));
+        obstacles.addAll(at(innerLamps, floorY));
         return obstacles;
+    }
+
+    public List<BlockPos> innerLanterns() {
+        return at(innerLamps, floorY + 1 + roads.lampPostHeight());
+    }
+
+    private static List<BlockPos> at(int[] spots, int y) {
+        List<BlockPos> found = new ArrayList<>();
+        for (int i = 0; i + 1 < spots.length; i += 2) {
+            found.add(new BlockPos(spots[i], y, spots[i + 1]));
+        }
+        return found;
     }
 
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
