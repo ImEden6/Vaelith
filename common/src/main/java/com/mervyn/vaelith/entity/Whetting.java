@@ -4,21 +4,25 @@ import net.minecraft.util.Mth;
 
 public record Whetting(float slide, float look, float turn) {
 
-    private static final int STROKE = 40;
+    private static final int STROKE = 24;
     private static final int LOOK = 70;
 
     static int length(int strokes) {
-        return strokes * STROKE + LOOK;
+        return grinding(strokes) + LOOK;
     }
 
     static boolean isSpark(float time, int strokes) {
         int at = (int) time % length(strokes);
-        return at < strokes * STROKE && at % STROKE == STROKE / 2;
+        return at > 0 && at < grinding(strokes) && at % (STROKE / 2) == 0;
+    }
+
+    private static int grinding(int strokes) {
+        return strokes * 2 * STROKE;
     }
 
     public static Whetting at(float time, int strokes) {
         float t = time % length(strokes);
-        int end = strokes * STROKE;
+        int end = grinding(strokes);
         float look = t - end;
         if (look >= 0) {
             float held = smooth(Math.min(look, LOOK - look) / 16);

@@ -36,6 +36,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
+import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -66,6 +67,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 
 public class KingdomFolk extends PathfinderMob implements Merchant {
 
@@ -79,6 +81,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private static final double FROM_WALL = 0.2;
     private static final int SETTLE_TICKS = 40;
     private static final int RISE_TICKS = 8;
+    private static final float TURN = 20;
     public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"));
     private static final EntityDataAccessor<String> DATA_JOB = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_LOOK = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
@@ -121,6 +124,8 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private float grindBefore;
     private float seat;
     private float seatBefore;
+    private float talk;
+    private float talkBefore;
     private int posture;
     @Nullable
     private Trip trip;
@@ -132,6 +137,15 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     public KingdomFolk(EntityType<? extends KingdomFolk> type, Level level) {
         super(type, level);
         setPathfindingMalus(PathType.TRAPDOOR, -1);
+        lookControl = new LookControl(this) {
+            @Override
+            protected Optional<Float> getYRotD() {
+                return super.getYRotD().map(yaw -> {
+                    float turn = Mth.degreesDifference(getYRot(), yaw);
+                    return isSitting() ? getYRot() + (Math.abs(turn) > 100 ? 0 : Mth.clamp(turn, -45, 45)) : yaw;
+                });
+            }
+        };
     }
 
     @Override
@@ -256,6 +270,11 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         return t * t * (3 - 2 * t);
     }
 
+    public float talk(float partial) {
+        float t = Mth.lerp(partial, talkBefore, talk);
+        return t * t * (3 - 2 * t);
+    }
+
     public int posture() {
         return posture;
     }
@@ -325,7 +344,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             walk(new Trip(List.of(at.spot())), at);
         } else if (at.equals(home) && level().noCollision(this, getDimensions(Pose.STANDING).makeBoundingBox(at.spot().getBottomCenter()))) {
             lieDown(at);
-        } else if (at.facing() != null) {
+        } else if (at.facing() != null && (hut == null || !isFurnished())) {
             face(at.facing().toYRot());
         }
     }
@@ -352,6 +371,13 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private void face(float yaw) {
         setYRot(yaw);
         setYBodyRot(yaw);
+    }
+
+    private boolean turnTo(float yaw) {
+        float turn = Mth.clamp(Mth.degreesDifference(getYRot(), yaw), -TURN, TURN);
+        setYHeadRot(getYHeadRot() + turn);
+        face(getYRot() + turn);
+        return Mth.degreesDifferenceAbs(getYRot(), yaw) < 1;
     }
 
     @Override
@@ -394,7 +420,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     }
 
     private boolean isAtTheHut() {
-        if (!isAtHutSpot() || isBusy() && !isSitting() || isLyingDown() || alarm > 0 || !isFurnished()) {
+        if (!isAtHutSpot() || !onGround() || isBusy() && !isSitting() || isLyingDown() || alarm > 0 || !isFurnished()) {
             return false;
         }
         Vec3 stand = hut.spot().getBottomCenter();
@@ -404,7 +430,9 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         }
         setPos(stand);
         setDeltaMovement(0, getDeltaMovement().y, 0);
-        face(hut.facing().toYRot());
+        if (!turnTo(hut.facing().toYRot())) {
+            return false;
+        }
         if (seated) {
             return true;
         }
@@ -426,8 +454,8 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         Direction facing = getDirection();
         Vec3 at = position().add(0, 1.02, 0).relative(facing, 0.82);
         for (int i = 0; i < 2; i++) {
-            Vec3 speed = Vec3.ZERO.relative(facing, 0.12 + random.nextDouble() * 0.08).relative(facing.getClockWise(), (random.nextDouble() - 0.5) * 0.16);
-            level().addParticle(ParticleTypes.CRIT, at.x, at.y, at.z, speed.x, 0.12, speed.z);
+            Vec3 speed = Vec3.ZERO.relative(facing, 0.35 + random.nextDouble() * 0.15).relative(facing.getClockWise(), (random.nextDouble() - 0.5) * 0.3);
+            level().addParticle(ParticleTypes.CRIT, at.x, at.y, at.z, speed.x, 0.25, speed.z);
         }
     }
 
@@ -612,7 +640,14 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
                 posture = postureAt(blockPosition());
             }
             seatBefore = seat;
-            seat = Mth.clamp(seat + (isSitting() ? 0.125f : hurtTime > 0 ? -0.25f : -0.125f), 0, 1);
+            boolean turned = seat > 0 || Math.abs(Mth.wrapDegrees(yBodyRot - getYRot())) < 20;
+            seat = Mth.clamp(seat + (isSitting() ? turned ? 0.125f : 0 : hurtTime > 0 ? -0.25f : -0.125f), 0, 1);
+            if (tickCount == 1 && isSitting()) {
+                yBodyRot = yBodyRotO = getYRot();
+                seat = seatBefore = 1;
+            }
+            talkBefore = talk;
+            talk = Mth.clamp(talk + (isTalking() ? 0.125f : hurtTime > 0 ? -0.25f : -0.125f), 0, 1);
             if (work == 0 && grind == 0) {
                 beat = 0;
             } else if (!isNoAi()) {
@@ -688,6 +723,11 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     @Override
     public boolean canBeLeashed() {
         return false;
+    }
+
+    @Override
+    public float getPickRadius() {
+        return isSitting() ? 0.25f : super.getPickRadius();
     }
 
     @Override

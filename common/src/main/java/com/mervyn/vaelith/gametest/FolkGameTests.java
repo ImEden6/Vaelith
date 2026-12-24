@@ -7,6 +7,7 @@ import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.folk.Hut;
+import com.mervyn.vaelith.folk.Rota.Leg;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.platform.Services;
@@ -28,6 +29,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.Item;
@@ -49,6 +51,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -89,6 +92,7 @@ public class FolkGameTests {
         tests.add(test("folk_hammer", FLOOR, 200, FolkGameTests::hammer));
         tests.add(test("folk_sit_on_the_bench", FLOOR, 800, FolkGameTests::sit));
         tests.add(test("folk_only_sit_on_a_bench", FLOOR, 300, FolkGameTests::noBench));
+        tests.add(test("folk_get_up_when_the_floor_goes", FLOOR, 200, FolkGameTests::floorGoes));
         tests.add(test("folk_get_up_to_leave", FLOOR, 200, FolkGameTests::leaveTheBench));
         tests.add(test("folk_sharpen", FLOOR, 400, FolkGameTests::sharpen));
         tests.add(test("folk_talk_about_the_hut_in_the_hut", FLOOR, 200, FolkGameTests::hutLines));
@@ -269,8 +273,22 @@ public class FolkGameTests {
         fence(helper);
         Stop seat = bench(helper);
         KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 4));
+        folk.setYRot(180);
         boolean[] shoved = new boolean[1];
+        boolean[] there = new boolean[1];
+        float[] yaw = {180};
+        int[] sitting = new int[1];
         helper.onEachTick(() -> {
+            float turned = Mth.degreesDifferenceAbs(folk.getYRot(), yaw[0]);
+            helper.assertTrue(!there[0] || folk.tickCount > 60 || turned < 21, "turned by " + turned + " in one tick");
+            there[0] = folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.2;
+            yaw[0] = folk.getYRot();
+            sitting[0] = folk.isSitting() ? sitting[0] + 1 : 0;
+            float off = Mth.degreesDifferenceAbs(folk.getYRot(), seat.facing().toYRot());
+            helper.assertTrue(sitting[0] == 0 || off < 1, "sits while turned away by " + off);
+            float head = Mth.degreesDifferenceAbs(folk.getYHeadRot(), folk.getYRot());
+            helper.assertTrue(sitting[0] < 10 || head < 46, "the head is turned by " + head);
+            folk.follow(new Leg(null, seat, 0), null);
             folk.restAt(seat, true);
             folk.build(null);
             if (shoved[0]) {
@@ -288,7 +306,10 @@ public class FolkGameTests {
                     helper.assertTrue(folk.tickCount <= 60, "took " + folk.tickCount + " ticks to sit down");
                     helper.assertTrue(folk.getBbWidth() == 0.6f && folk.getBbHeight() == 1.8f, "is " + folk.getBbWidth() + " x " + folk.getBbHeight());
                     helper.assertTrue(folk.getDirection() == Direction.SOUTH && !folk.hasHammer(), "faces " + folk.getDirection() + ", hammer " + folk.hasHammer());
-                    folk.interact(GameTestKit.listener(helper), InteractionHand.MAIN_HAND);
+                    helper.assertTrue(folk.getPickRadius() > 0, "can't be clicked from the side");
+                    ServerPlayer behind = GameTestKit.listener(helper);
+                    behind.moveTo(Vec3.atBottomCenterOf(seat.spot().north(2)));
+                    folk.interact(behind, InteractionHand.MAIN_HAND);
                 })
                 .thenExecuteAfter(5, () -> {
                     seated.run();
@@ -304,6 +325,7 @@ public class FolkGameTests {
                     seated.run();
                     folk.hurt(helper.getLevel().damageSources().playerAttack(GameTestKit.survivor(helper)), 1);
                     helper.assertTrue(folk.hasPose(Pose.STANDING), "stays seated after a hit");
+                    helper.assertTrue(folk.getPickRadius() == 0, "still picked from " + folk.getPickRadius() + " away");
                 })
                 .thenExecuteAfter(5, () -> helper.assertTrue(folk.hasPose(Pose.STANDING), "sat down again right after a hit"))
                 .thenExecuteAfter(110, () -> folk.walk(new Trip(List.of(seat.spot()))))
@@ -329,6 +351,23 @@ public class FolkGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(folk.isSitting(), "doesn't sit on a slab"))
                 .thenExecuteAfter(20, () -> helper.setBlock(bench, Blocks.AIR))
                 .thenExecuteAfter(2, () -> helper.assertTrue(folk.hasPose(Pose.STANDING), "sits on nothing"))
+                .thenSucceed();
+    }
+
+    private static void floorGoes(GameTestHelper helper) {
+        Stop seat = bench(helper);
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 3));
+        boolean[] dug = new boolean[1];
+        helper.onEachTick(() -> {
+            folk.restAt(seat, true);
+            helper.assertFalse(dug[0] && folk.isSitting(), "sits on over a hole, at " + folk.position());
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(folk.isSitting(), "doesn't sit"))
+                .thenExecuteAfter(20, () -> helper.setBlock(new BlockPos(3, 1, 3), Blocks.AIR))
+                .thenExecuteAfter(3, () -> dug[0] = true)
+                .thenExecuteAfter(60, () -> {
+                })
                 .thenSucceed();
     }
 

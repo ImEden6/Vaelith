@@ -489,12 +489,9 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
             extraLantern.xRot = -rightArm.xRot - body.xRot + Mth.sin(limbSwing * 2) * 0.16f * gait;
         }
 
-        if (entity.isTalking()) {
-            float free = 1 - Math.max(work, grind);
-            leftArm.xRot = Mth.lerp(free, leftArm.xRot, -0.95f - 0.55f * seat + Mth.sin(ageInTicks * 0.22f) * 0.18f);
-            leftArm.yRot = Mth.lerp(free, leftArm.yRot, 0.1f + Mth.sin(ageInTicks * 0.11f) * 0.15f);
-            leftArm.zRot = Mth.lerp(free, leftArm.zRot, -0.12f);
-            head.xRot += Mth.sin(ageInTicks * 0.3f) * 0.06f;
+        float talk = entity.talk(partial);
+        if (talk > 0) {
+            talk(talk, Math.max(work, grind), seat, ageInTicks, entity.sitsMirrored());
         }
 
         float turn = Math.abs(head.yRot);
@@ -575,6 +572,17 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         float sway = 0.015f * breath + 0.02f * shift;
         rest(mirrored ? leftArm : rightArm, seat, sitting.near(), side, sway);
         rest(mirrored ? rightArm : leftArm, seat, sitting.far(), -side, sway);
+    }
+
+    void talk(float talk, float busy, float seat, float time, boolean mirrored) {
+        boolean right = seat > 0 && mirrored;
+        ModelPart hand = right ? rightArm : leftArm;
+        float side = right ? -1 : 1;
+        float free = talk * (1 - busy);
+        hand.xRot = Mth.lerp(free, hand.xRot, -0.95f - 0.55f * seat + Mth.sin(time * 0.22f) * 0.18f);
+        hand.yRot = Mth.lerp(free, hand.yRot, side * (0.1f + Mth.sin(time * 0.11f) * 0.15f));
+        hand.zRot = Mth.lerp(free, hand.zRot, side * -0.12f);
+        head.xRot += Mth.sin(time * 0.3f) * 0.06f * talk;
     }
 
     private static void stretch(ModelPart leg, float seat, float fold, float bench, float toes) {
