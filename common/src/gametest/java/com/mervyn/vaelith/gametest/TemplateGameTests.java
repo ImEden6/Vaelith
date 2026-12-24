@@ -22,6 +22,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -50,9 +51,10 @@ public class TemplateGameTests {
             new Altar("kingdom/landmark_citadel", new BlockPos(17, 4, 10), true)
     );
     private static final List<Window> CITADEL_WINDOWS = List.of(
-            new Window(new BlockPos(15, 14, 28), new BlockPos(19, 18, 28), Direction.NORTH, 12),
+            new Window(new BlockPos(15, 14, 28), new BlockPos(19, 18, 28), Direction.NORTH, 13),
             new Window(new BlockPos(16, 19, 6), new BlockPos(18, 21, 6), Direction.SOUTH, 5),
-            new Window(new BlockPos(5, 19, 31), new BlockPos(7, 21, 31), Direction.NORTH, 6)
+            new Window(new BlockPos(5, 19, 31), new BlockPos(7, 21, 31), Direction.NORTH, 6),
+            new Window(new BlockPos(6, 13, 31), new BlockPos(6, 15, 31), Direction.NORTH, 3)
     );
 
     private record Altar(String template, BlockPos pos, boolean sealed) {
@@ -144,8 +146,9 @@ public class TemplateGameTests {
         for (Window window : CITADEL_WINDOWS) {
             int panes = 0;
             for (BlockPos pos : BlockPos.betweenClosed(window.from(), window.to())) {
-                if (helper.getBlockState(pos).is(VaelithBlocks.CELESTIAL_LEADED_GLASS_PANE.get())) {
-                    helper.assertBlockPresent(VaelithBlocks.PALE_STONE_LAMP.get(), pos.relative(window.behind()));
+                if (helper.getBlockState(pos).getBlock() instanceof StainedGlassPaneBlock) {
+                    BlockState behind = helper.getBlockState(pos.relative(window.behind()));
+                    helper.assertTrue(behind.getLightEmission() > 0, behind + " behind the pane at " + pos.toShortString());
                     panes++;
                 }
             }

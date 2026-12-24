@@ -8,6 +8,7 @@ import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,6 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -77,9 +79,12 @@ public class WorksGameTests {
         helper.assertTrue(worn.size() > 50, "only " + worn.size() + " weathered blocks to begin with");
         List<BlockPos> empty = BlockPos.betweenClosedStream(box).filter(spot -> level.getBlockState(spot).isAir()).map(BlockPos::immutable).toList();
 
-        BlockPos hole = worn.getFirst();
-        BlockPos door = worn.get(worn.size() / 2);
-        BlockPos chest = worn.getLast();
+        List<List<Fixture>> groups = upkeep.adds().getOrDefault(template, List.of());
+        Set<BlockPos> hangs = groups.stream().flatMap(List::stream).map(fixture -> piece.toWorld(fixture.pos())).collect(Collectors.toSet());
+        List<BlockPos> bare = worn.stream().filter(wall -> Direction.stream().noneMatch(side -> hangs.contains(wall.relative(side)))).toList();
+        BlockPos hole = bare.getFirst();
+        BlockPos door = bare.get(bare.size() / 2);
+        BlockPos chest = bare.getLast();
         BlockPos own = empty.getLast();
         level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2);
         level.setBlock(door, Blocks.OAK_PLANKS.defaultBlockState(), 2);
@@ -87,7 +92,6 @@ public class WorksGameTests {
         ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(3, VaelithBlocks.DOMINION_BANNER.get().asItem().getDefaultInstance());
         level.setBlock(own, VaelithBlocks.CRACKED_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2);
 
-        List<List<Fixture>> groups = upkeep.adds().getOrDefault(template, List.of());
         BlockPos taken = groups.isEmpty() ? null : piece.toWorld(groups.get(rotation.ordinal() % groups.size()).getFirst().pos());
         if (taken != null) {
             level.setBlock(taken, Blocks.GLASS.defaultBlockState(), 2);
