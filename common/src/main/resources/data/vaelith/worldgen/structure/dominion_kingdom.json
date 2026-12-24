@@ -79,7 +79,8 @@
           {"pos": [4, 0, 1], "block": {"Name": "vaelith:dark_marble_brick_slab", "Properties": {"type": "bottom"}}},
           {"pos": [1, 1, 0], "block": {"Name": "minecraft:azalea"}},
           {"pos": [2, 1, 0], "block": {"Name": "minecraft:flowering_azalea"}},
-          {"pos": [3, 1, 0], "block": {"Name": "minecraft:azalea"}}
+          {"pos": [3, 1, 0], "block": {"Name": "minecraft:azalea"}},
+          {"pos": [4, 1, 0], "block": {"Name": "vaelith:ancient_metal_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
         ]
       },
       {
@@ -133,13 +134,16 @@
           {"pos": [2, 1, 0], "block": {"Name": "vaelith:dark_marble_brick_slab", "Properties": {"type": "bottom"}}}
         ],
         "revived": [
-          {"pos": [1, 0, 0], "block": {"Name": "vaelith:dark_marble_bricks"}},
-          {"pos": [2, 0, 0], "block": {"Name": "vaelith:dark_marble_bricks"}},
-          {"pos": [3, 0, 0], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "double"}}},
-          {"pos": [4, 0, 0], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "double"}}},
-          {"pos": [1, 1, 0], "block": {"Name": "vaelith:dark_marble_bricks"}},
-          {"pos": [2, 1, 0], "block": {"Name": "vaelith:dark_marble_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [3, 1, 0], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "bottom"}}}
+          {"pos": [0, 0, 0], "block": {"Name": "minecraft:spruce_log", "Properties": {"axis": "z"}}},
+          {"pos": [1, 0, 0], "block": {"Name": "minecraft:spruce_log", "Properties": {"axis": "z"}}},
+          {"pos": [0, 0, 1], "block": {"Name": "minecraft:spruce_log", "Properties": {"axis": "z"}}},
+          {"pos": [1, 0, 1], "block": {"Name": "minecraft:spruce_log", "Properties": {"axis": "z"}}},
+          {"pos": [0, 1, 0], "block": {"Name": "minecraft:spruce_log", "Properties": {"axis": "z"}}},
+          {"pos": [0, 1, 1], "block": {"Name": "minecraft:spruce_log", "Properties": {"axis": "z"}}},
+          {"pos": [3, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_slab", "Properties": {"type": "double"}}},
+          {"pos": [3, 0, 1], "block": {"Name": "vaelith:ancient_stone_brick_slab", "Properties": {"type": "bottom"}}},
+          {"pos": [4, 0, 1], "block": {"Name": "minecraft:barrel", "Properties": {"facing": "up"}}},
+          {"pos": [3, 1, 0], "block": {"Name": "vaelith:ancient_stone_brick_slab", "Properties": {"type": "bottom"}}}
         ],
         "rebuilt": [
           {"pos": [1, 0, 0], "block": {"Name": "vaelith:dark_marble_brick_slab", "Properties": {"type": "bottom"}}},

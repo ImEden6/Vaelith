@@ -178,7 +178,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         for (int dx = -1; dx <= 1; dx += 2) {
             paint(level, colours, box, altar, new BlockPos(dx, 0, -1), post);
             paint(level, colours, box, altar, new BlockPos(dx, 1, -1), lantern);
-            paint(level, colours, box, altar, new BlockPos(dx, 0, 1), brazier);
+            paint(level, colours, box, altar, new BlockPos(dx, 0, 0), brazier);
         }
     }
 

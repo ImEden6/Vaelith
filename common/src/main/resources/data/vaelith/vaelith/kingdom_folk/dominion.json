@@ -85,7 +85,12 @@
           { "pos": [2, 1, 2], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
           { "pos": [2, 2, 2], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
           { "pos": [4, 1, 3], "block": { "Name": "minecraft:brown_carpet" } },
-          { "pos": [4, 1, 4], "block": { "Name": "minecraft:brown_carpet" } }
+          { "pos": [4, 1, 4], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [2, 1, 5], "block": { "Name": "minecraft:spruce_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 1, 6], "block": { "Name": "minecraft:spruce_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 1, 7], "block": { "Name": "minecraft:spruce_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 2, 5], "block": { "Name": "minecraft:candle", "Properties": { "candles": "3", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 2, 6], "block": { "Name": "minecraft:potted_red_tulip" } }
         ],
         [
           { "pos": [8, 1, 2], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
@@ -415,20 +420,38 @@
           { "pos": [22, 7, 21], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
         ],
         [
-          { "pos": [13, 4, 32], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
-          { "pos": [13, 5, 32], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false", "waterlogged": "false" } } }
+          { "pos": [13, 5, 32], "block": { "Name": "vaelith:ancient_metal_brick_slab", "Properties": { "type": "bottom", "waterlogged": "false" } } },
+          { "pos": [13, 4, 32], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true", "waterlogged": "false" } } }
         ],
         [
-          { "pos": [21, 4, 32], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "east", "half": "top", "shape": "straight", "waterlogged": "false" } } },
-          { "pos": [21, 5, 32], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false", "waterlogged": "false" } } }
+          { "pos": [21, 5, 32], "block": { "Name": "vaelith:ancient_metal_brick_slab", "Properties": { "type": "bottom", "waterlogged": "false" } } },
+          { "pos": [21, 4, 32], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true", "waterlogged": "false" } } }
         ],
         [
-          { "pos": [13, 4, 20], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
-          { "pos": [13, 5, 20], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false", "waterlogged": "false" } } }
+          { "pos": [13, 5, 20], "block": { "Name": "vaelith:ancient_metal_brick_slab", "Properties": { "type": "bottom", "waterlogged": "false" } } },
+          { "pos": [13, 4, 20], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true", "waterlogged": "false" } } }
         ],
         [
-          { "pos": [21, 4, 20], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "east", "half": "top", "shape": "straight", "waterlogged": "false" } } },
-          { "pos": [21, 5, 20], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false", "waterlogged": "false" } } }
+          { "pos": [21, 5, 20], "block": { "Name": "vaelith:ancient_metal_brick_slab", "Properties": { "type": "bottom", "waterlogged": "false" } } },
+          { "pos": [21, 4, 20], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true", "waterlogged": "false" } } }
+        ],
+        [
+          { "pos": [12, 5, 15], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [12, 4, 15], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [12, 3, 15], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [22, 5, 15], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [22, 4, 15], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [22, 3, 15], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [13, 5, 14], "block": { "Name": "vaelith:ancient_metal_brick_slab", "Properties": { "type": "bottom", "waterlogged": "false" } } },
+          { "pos": [13, 4, 14], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true", "waterlogged": "false" } } }
+        ],
+        [
+          { "pos": [21, 5, 14], "block": { "Name": "vaelith:ancient_metal_brick_slab", "Properties": { "type": "bottom", "waterlogged": "false" } } },
+          { "pos": [21, 4, 14], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true", "waterlogged": "false" } } }
         ]
       ],
       "vaelith:kingdom/archive": [

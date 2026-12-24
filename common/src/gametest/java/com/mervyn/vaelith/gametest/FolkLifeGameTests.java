@@ -332,7 +332,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON * 2 + 1200);
         KingdomBuildingPiece house = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece building && building.hasYardAltar())
                 .map(KingdomBuildingPiece.class::cast).findFirst().orElseThrow();
-        List<BlockPos> braziers = List.of(house.altarPos().offset(-1, 0, 1), house.altarPos().offset(1, 0, 1));
+        List<BlockPos> braziers = List.of(house.altarPos().west(), house.altarPos().east());
         village.restore();
         for (BlockPos pos : braziers) {
             BlockState brazier = village.level.getBlockState(pos);

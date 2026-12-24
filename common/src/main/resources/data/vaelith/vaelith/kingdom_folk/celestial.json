@@ -66,7 +66,12 @@
           { "pos": [2, 1, 2], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
           { "pos": [2, 2, 2], "block": { "Name": "minecraft:white_candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
           { "pos": [4, 1, 3], "block": { "Name": "minecraft:blue_carpet" } },
-          { "pos": [4, 1, 4], "block": { "Name": "minecraft:blue_carpet" } }
+          { "pos": [4, 1, 4], "block": { "Name": "minecraft:blue_carpet" } },
+          { "pos": [2, 1, 5], "block": { "Name": "minecraft:spruce_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 1, 6], "block": { "Name": "minecraft:spruce_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 1, 7], "block": { "Name": "minecraft:spruce_stairs", "Properties": { "facing": "west", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [2, 2, 5], "block": { "Name": "minecraft:white_candle", "Properties": { "candles": "3", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 2, 6], "block": { "Name": "minecraft:potted_blue_orchid" } }
         ],
         [
           { "pos": [8, 1, 2], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },

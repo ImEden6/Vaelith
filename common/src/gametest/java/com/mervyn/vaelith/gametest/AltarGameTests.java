@@ -178,7 +178,7 @@ public class AltarGameTests {
         for (int dx = -1; dx <= 1; dx += 2) {
             yard.put(altar.offset(new BlockPos(dx, 0, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_PARAPET.get());
             yard.put(altar.offset(new BlockPos(dx, 1, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_LANTERN.get());
-            yard.put(altar.offset(new BlockPos(dx, 0, 1).rotate(turn)), VaelithBlocks.PLACEHOLDER_BRAZIER.get());
+            yard.put(altar.offset(new BlockPos(dx, 0, 0).rotate(turn)), VaelithBlocks.PLACEHOLDER_BRAZIER.get());
         }
         BlockPos stop = Town.yardStop(piece).spot();
         helper.assertFalse(piece.getBoundingBox().isInside(stop), template + " lamp-keeper stops on the lot at " + stop);
@@ -245,12 +245,12 @@ public class AltarGameTests {
         for (int dx = -1; dx <= 1; dx += 2) {
             BlockState onPost = level.getBlockState(altar.offset(dx, 1, -1));
             helper.assertTrue(onPost.is(lantern) && onPost.getValue(LampBlock.LIT), theme + " has " + onPost + " on its post");
-            BlockPos pos = altar.offset(dx, 0, 1);
+            BlockPos pos = altar.offset(dx, 0, 0);
             helper.assertTrue(level.getBlockState(pos).is(brazier), theme + " has no brazier");
             helper.assertFalse(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier starts lit");
         }
         for (int dx = -1; dx <= 1; dx += 2) {
-            BlockPos pos = altar.offset(dx, 0, 1);
+            BlockPos pos = altar.offset(dx, 0, 0);
             KingdomRevival.applyQuarterPass(level, level.getChunkAt(pos), quarter, false);
             helper.assertTrue(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier stayed cold after revival");
         }
