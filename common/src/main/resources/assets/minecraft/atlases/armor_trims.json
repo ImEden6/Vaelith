@@ -4,7 +4,9 @@
       "type": "paletted_permutations",
       "textures": [
         "vaelith:trims/models/armor/dominion",
-        "vaelith:trims/models/armor/dominion_leggings"
+        "vaelith:trims/models/armor/dominion_leggings",
+        "vaelith:trims/models/armor/celestial",
+        "vaelith:trims/models/armor/celestial_leggings"
       ],
       "palette_key": "trims/color_palettes/trim_palette",
       "permutations": {

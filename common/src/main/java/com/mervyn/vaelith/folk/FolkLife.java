@@ -261,8 +261,8 @@ public final class FolkLife {
     private void tick(ServerLevel level) {
         long time = level.getDayTime();
         long today = today(level);
-        if (works != null) {
-            works.startDay(level, today);
+        if (works != null && works.startDay(level)) {
+            rota.forget();
         }
         layHut(level);
         for (int who = 0; who < bodies.length; who++) {

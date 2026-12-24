@@ -1,5 +1,8 @@
 {
   "title": "commission.vaelith.citadel",
   "wants": [{ "item": "minecraft:polished_diorite", "count": 32 }, { "item": "minecraft:glass", "count": 16 }],
-  "pays": { "id": "minecraft:gold_nugget", "count": 10 }
+  "pays": { "id": "minecraft:gold_nugget", "count": 10 },
+  "wares": [
+    { "buy": { "id": "minecraft:gold_ingot", "count": 16 }, "sell": { "id": "vaelith:celestial_armor_trim_smithing_template", "count": 1 }, "maxUses": 1 }
+  ]
 }

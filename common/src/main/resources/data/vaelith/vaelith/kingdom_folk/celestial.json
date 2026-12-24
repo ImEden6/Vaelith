@@ -367,6 +367,50 @@
           { "pos": [13, 1, 18], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false" } } }
         ]
       ]
+    },
+    "builders": {
+      "vaelith:kingdom/dwelling_row": [{ "pos": [3, 0, 11], "facing": "north" }, { "pos": [10, 0, 11], "facing": "north" }, { "pos": [12, 0, 11], "facing": "north" }],
+      "vaelith:kingdom/dwelling_tower": [{ "pos": [2, 0, 10], "facing": "north" }, { "pos": [8, 0, 10], "facing": "north" }, { "pos": [10, 0, 10], "facing": "north" }],
+      "vaelith:kingdom/landmark_citadel": [{ "pos": [7, 0, 33], "facing": "north" }, { "pos": [27, 0, 33], "facing": "north" }, { "pos": [22, 0, 30], "facing": "north" }],
+      "vaelith:crypt/tier1_burial_chamber": [{ "pos": [5, 0, 21], "facing": "north" }, { "pos": [13, 0, 21], "facing": "north" }, { "pos": [15, 0, 18], "facing": "north" }],
+      "vaelith:vault/tier1_sealed_vault": [{ "pos": [3, 0, 14], "facing": "north" }, { "pos": [14, 0, 15], "facing": "north" }, { "pos": [6, 0, 20], "facing": "north" }],
+      "vaelith:outpost/tier1_subterranean_outpost": [{ "pos": [5, 0, 12], "facing": "north" }, { "pos": [8, 0, 11], "facing": "north" }, { "pos": [19, 0, 15], "facing": "north" }],
+      "vaelith:shrine/tier1_shrine": [{ "pos": [6, 0, 16], "facing": "north" }, { "pos": [14, 0, 16], "facing": "north" }, { "pos": [16, 0, 15], "facing": "north" }]
+    },
+    "hut": {
+      "template": "vaelith:kingdom/builders_hut_celestial",
+      "size": [11, 5, 7],
+      "door": [3, 0, 6],
+      "spots": [
+        { "pos": [5, 0, 3], "facing": "south" },
+        { "pos": [1, 0, 3], "facing": "south" },
+        { "pos": [3, 0, 3], "facing": "south" }
+      ],
+      "stacks": [
+        [
+          { "pos": [8, 1, 5], "block": { "Name": "minecraft:polished_diorite" } },
+          { "pos": [8, 0, 5], "block": { "Name": "minecraft:polished_diorite" } },
+          { "pos": [8, 0, 6], "block": { "Name": "minecraft:polished_diorite" } }
+        ],
+        [
+          { "pos": [10, 2, 1], "block": { "Name": "vaelith:pale_stone_bricks" } },
+          { "pos": [10, 1, 1], "block": { "Name": "vaelith:pale_stone_bricks" } },
+          { "pos": [10, 1, 2], "block": { "Name": "vaelith:pale_stone_bricks" } },
+          { "pos": [10, 0, 1], "block": { "Name": "vaelith:pale_stone_bricks" } },
+          { "pos": [10, 0, 2], "block": { "Name": "vaelith:pale_stone_bricks" } }
+        ],
+        [
+          { "pos": [10, 1, 4], "block": { "Name": "minecraft:waxed_exposed_cut_copper" } },
+          { "pos": [10, 0, 4], "block": { "Name": "minecraft:waxed_exposed_cut_copper" } },
+          { "pos": [10, 0, 5], "block": { "Name": "minecraft:waxed_exposed_cut_copper" } }
+        ],
+        [
+          { "pos": [8, 1, 2], "block": { "Name": "vaelith:celestial_leaded_glass" } },
+          { "pos": [8, 1, 3], "block": { "Name": "vaelith:celestial_leaded_glass" } },
+          { "pos": [8, 0, 2], "block": { "Name": "vaelith:celestial_leaded_glass" } },
+          { "pos": [8, 0, 3], "block": { "Name": "vaelith:celestial_leaded_glass" } }
+        ]
+      ]
     }
   }
 }

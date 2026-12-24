@@ -506,7 +506,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     private void say(Player player) {
         long day = Math.floorDiv(level().getDayTime(), Rota.DAY);
-        Component line = Component.translatable("folk.vaelith." + (isAtHutSpot() ? "hut" : job()) + "." + Math.floorMod(day + who, LINES));
+        Component line = Component.translatable("folk.vaelith." + (isAtHutSpot() ? "hut." : "") + job() + "." + Math.floorMod(day + who, LINES));
         player.displayClientMessage(Component.translatable("folk.vaelith.says", getName(), line), true);
     }
 
@@ -648,7 +648,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             }
             talkBefore = talk;
             talk = Mth.clamp(talk + (isTalking() ? 0.125f : hurtTime > 0 ? -0.25f : -0.125f), 0, 1);
-            if (work == 0 && grind == 0) {
+            if (work == 0 && workBefore == 0 && grind == 0 && grindBefore == 0) {
                 beat = 0;
             } else if (!isNoAi()) {
                 beat++;

@@ -149,13 +149,27 @@ class WorksTest {
     }
 
     @Test
+    void bothCitiesPutTheirBuildersInTheSameSpots() {
+        Map<ResourceLocation, List<Spot>> dark = THEME.works().orElseThrow().builders();
+        Map<ResourceLocation, List<Spot>> pale = new HashMap<>(PALE.works().orElseThrow().builders());
+        pale.keySet().retainAll(dark.keySet());
+        assertEquals(4, pale.size(), "shared templates " + pale.keySet());
+        pale.forEach((template, spots) -> assertEquals(dark.get(template), spots, template.toString()));
+    }
+
+    @Test
     void buildersStandAtTheWall() throws IOException {
-        assertEquals(THEME.sites().keySet(), THEME.works().orElseThrow().builders().keySet());
-        for (Map.Entry<ResourceLocation, List<Spot>> builders : THEME.works().orElseThrow().builders().entrySet()) {
+        buildersStandAtTheWall(THEME);
+        buildersStandAtTheWall(PALE);
+    }
+
+    private static void buildersStandAtTheWall(FolkTheme theme) throws IOException {
+        assertEquals(theme.sites().keySet(), theme.works().orElseThrow().builders().keySet());
+        for (Map.Entry<ResourceLocation, List<Spot>> builders : theme.works().orElseThrow().builders().entrySet()) {
             CompoundTag template = template(builders.getKey());
             Set<BlockPos> solid = solid(template);
             Set<BlockPos> hung = new HashSet<>();
-            THEME.works().orElseThrow().adds().getOrDefault(builders.getKey(), List.of()).forEach(group -> group.forEach(fixture -> hung.add(fixture.pos())));
+            theme.works().orElseThrow().adds().getOrDefault(builders.getKey(), List.of()).forEach(group -> group.forEach(fixture -> hung.add(fixture.pos())));
             List<BlockPos> spots = builders.getValue().stream().map(Spot::pos).toList();
             assertEquals(3, spots.size(), builders.getKey().toString());
             for (BlockPos pos : spots) {
@@ -165,7 +179,7 @@ class WorksTest {
                 }
                 assertTrue(solid.contains(pos.north()), ctx + " has no wall");
                 assertTrue(solid.contains(pos.north().above()), ctx + " has nothing to hit");
-                assertTrue(Math.abs(pos.getX() - THEME.sites().get(builders.getKey()).door().getX()) > 2, ctx + " is in front of the door");
+                assertTrue(Math.abs(pos.getX() - theme.sites().get(builders.getKey()).door().getX()) > 2, ctx + " is in front of the door");
                 assertTrue(spots.stream().noneMatch(other -> other != pos && other.distManhattan(pos) < 2), ctx + " has somebody on top");
                 assertFalse(hung.contains(pos) || hung.contains(pos.above()), ctx + " has a light in it");
             }
@@ -174,7 +188,12 @@ class WorksTest {
 
     @Test
     void nothingStandsInTheWayInTheHut() throws IOException {
-        Lodge lodge = THEME.works().orElseThrow().hut().orElseThrow();
+        nothingStandsInTheWayInTheHut(THEME);
+        nothingStandsInTheWayInTheHut(PALE);
+    }
+
+    private static void nothingStandsInTheWayInTheHut(FolkTheme theme) throws IOException {
+        Lodge lodge = theme.works().orElseThrow().hut().orElseThrow();
         CompoundTag template = template(lodge.template());
         ListTag size = template.getList("size", Tag.TAG_INT);
         assertEquals(new Vec3i(size.getInt(0), size.getInt(1), size.getInt(2)), lodge.size());
@@ -196,7 +215,12 @@ class WorksTest {
 
     @Test
     void thePilesAreTheOnesInTheTemplate() throws IOException {
-        Lodge lodge = THEME.works().orElseThrow().hut().orElseThrow();
+        thePilesAreTheOnesInTheTemplate(THEME);
+        thePilesAreTheOnesInTheTemplate(PALE);
+    }
+
+    private static void thePilesAreTheOnesInTheTemplate(FolkTheme theme) throws IOException {
+        Lodge lodge = theme.works().orElseThrow().hut().orElseThrow();
         CompoundTag template = template(lodge.template());
         Map<BlockPos, CompoundTag> yard = blocks(template);
         yard.entrySet().removeIf(block -> block.getKey().getX() < 7 || block.getValue().getString("Name").equals("minecraft:scaffolding"));

@@ -25,6 +25,11 @@ public class VaelithItems {
             () -> SmithingTemplateItem.createArmorTrimTemplate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion"))
     );
 
+    public static final Supplier<Item> CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE = Services.REGISTRY.registerItem(
+            "celestial_armor_trim_smithing_template",
+            () -> SmithingTemplateItem.createArmorTrimTemplate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "celestial"))
+    );
+
     public static final Supplier<Item> DOMINION_SEAL_KEY = Services.REGISTRY.registerItem(
             "dominion_seal_key",
             () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON))

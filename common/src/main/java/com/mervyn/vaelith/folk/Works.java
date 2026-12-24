@@ -64,6 +64,7 @@ public final class Works {
 
     private final KingdomRecord record;
     private final Upkeep upkeep;
+    private final int shiftStarts;
     private final List<Quarter> quarters;
     private final Map<BoundingBox, StructurePiece> pieces = new HashMap<>();
     private final Map<Building, Mending> underWay = new HashMap<>();
@@ -74,6 +75,7 @@ public final class Works {
     public Works(ServerLevel level, KingdomRecord record, FolkTheme theme, List<StructurePiece> built, Commission.Loader files) {
         this.record = record;
         this.upkeep = theme.works().orElseThrow();
+        this.shiftStarts = theme.shiftStarts();
         Map<String, List<Building>> grouped = new HashMap<>();
         List<Building> streets = new ArrayList<>();
         for (StructurePiece piece : built) {
@@ -241,9 +243,15 @@ public final class Works {
         return Component.translatable("message.vaelith.altar.works." + String.join("_", posters(folk)), name, handedIn(quarter), quarter.loads());
     }
 
-    public void startDay(ServerLevel level, long day) {
+    public boolean startDay(ServerLevel level) {
+        long day = FolkLife.today(level);
+        if (Math.floorMod(level.getDayTime(), Rota.DAY) < shiftStarts) {
+            record.sites().remove(day);
+            record.doneAt().remove(day);
+            return false;
+        }
         if (record.sites().containsKey(day)) {
-            return;
+            return false;
         }
         String next = quarters.stream().flatMap(quarter -> quarter.buildings().stream().filter(building -> upkeep.builders().containsKey(building.template()) && !isMended(quarter, building))
                 .map(building -> address(quarter, building))).findFirst().orElse("");
@@ -251,6 +259,7 @@ public final class Works {
         record.doneAt().keySet().removeIf(old -> Math.abs(old - day) > DAYS_KEPT);
         record.sites().put(day, next);
         KingdomRevivalData.get(level).setDirty();
+        return true;
     }
 
     private static String address(Quarter quarter, Building building) {

@@ -22,6 +22,7 @@ import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
+import com.mervyn.vaelith.registry.VaelithItems;
 import com.mervyn.vaelith.registry.VaelithMapDecorations;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
@@ -39,6 +40,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.NbtUtils;
@@ -81,12 +83,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.listener;
 
 public class FolkLifeGameTests {
 
+    private static final int EVENING_AFTER = 10000;
     private static final int NOON = 6000;
     private static final int NIGHT = 20000;
     private static final int[] TRADERS = {0, 2, 3};
@@ -123,6 +127,10 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "no_room_for_a_hut", 2400, FolkLifeGameTests::noRoom);
         addWithCrew(tests, "the_hut_waits_for_its_lot", 2400, FolkLifeGameTests::hutWaits);
         addWithCrew(tests, "builders_go_to_the_hut", 16000, FolkLifeGameTests::goToTheHut);
+        addWithCrew(tests, "watchers_go_to_their_own_hut", 16000, "celestial", FolkLifeGameTests::goToTheHut);
+        addWithCrew(tests, "loads_at_noon_leave_a_wall_for_the_night", 8000, "celestial", FolkLifeGameTests::wallForTheNight);
+        addWithCrew(tests, "the_building_is_picked_when_the_shift_starts", 200, "celestial", FolkLifeGameTests::pickAtTheShift);
+        addWithCrew(tests, "the_evening_is_planned_again_after_the_pick", 200, "celestial", FolkLifeGameTests::eveningAfterThePick);
         addWithCrew(tests, "the_piles_go_as_quarters_get_done", 4800, FolkLifeGameTests::pilesGo);
         addWithCrew(tests, "the_piles_leave_what_a_player_put_there", 2400, FolkLifeGameTests::pilesSpareThePlayer);
         addWithCrew(tests, "a_late_hut_has_fewer_piles", 2400, FolkLifeGameTests::lateHut);
@@ -144,8 +152,12 @@ public class FolkLifeGameTests {
     }
 
     private static void addWithCrew(List<TestFunction> tests, String name, int ticks, BiConsumer<GameTestHelper, Village> body) {
+        addWithCrew(tests, name, ticks, "dominion", body);
+    }
+
+    private static void addWithCrew(List<TestFunction> tests, String name, int ticks, String city, BiConsumer<GameTestHelper, Village> body) {
         int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, "dominion", false, true))));
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, false, true))));
     }
 
     private static void settleOnce(GameTestHelper helper, Village village) {
@@ -763,6 +775,8 @@ public class FolkLifeGameTests {
                     village.finishEverything();
                     helper.assertTrue(life.works().title() == null && village.weathered().isEmpty(), village.weathered().size() + " blocks still weathered");
                     helper.assertTrue(record.allQuarters().stream().allMatch(quarter -> quarter.revivalStage() == KingdomRevivalData.REBUILT), "a quarter isn't rebuilt");
+                    MerchantOffer trim = life.offers(village.level, mason).getLast();
+                    helper.assertTrue(trim.getResult().is(VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get()) && trim.getCostA().is(Items.GOLD_INGOT) && trim.getCostA().getCount() == 16, "the mason's last offer sells " + trim.getResult() + " for " + trim.getCostA());
                     village.sendPlayerAway();
                 })
                 .thenSucceed();
@@ -999,8 +1013,73 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
+    private static void wallForTheNight(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        KingdomRecord record = village.record;
+        village.bringPlayer();
+        helper.assertTrue(life.works().handInFree(1) == 1, "didn't take a load");
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(record.hut() != null && record.commission("residential#0", "celestial/residential").mended().size() == 1, "no hut yet or still mending"))
+                .thenExecute(() -> {
+                    helper.assertTrue(record.hut().equals(Optional.of(village.lots().getFirst())), "the hut is at " + record.hut());
+                    life.works().lodge().stacks().forEach(stack -> helper.assertTrue(village.left(stack) == stack.size(), "not the watchers' hut, a pile is missing, " + stack));
+                    village.level.setDayTime(village.shiftStarts() - 100);
+                })
+                .thenWaitUntil(() -> village.crew().forEach(who -> helper.assertTrue(life.body(who) != null && life.body(who).isHammering(), "watcher " + who + " isn't at the wall")))
+                .thenExecuteAfter(200, () -> {
+                    village.crew().forEach(who -> helper.assertTrue(life.body(who).isHammering(), "watcher " + who + " stopped"));
+                    helper.assertTrue(record.doneAt().isEmpty(), "the night's building was done before the shift started");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void pickAtTheShift(GameTestHelper helper, Village village) {
+        int shift = village.shiftStarts();
+        village.level.setDayTime(shift - 1);
+        Works works = village.restore().works();
+        KingdomRecord record = village.record;
+        record.sites().put(0L, "");
+        record.doneAt().put(0L, 100L);
+        helper.assertTrue(!works.startDay(village.level) && record.sites().isEmpty() && record.doneAt().isEmpty(), "picked " + record.sites() + " before the shift");
+        village.level.setDayTime(shift);
+        helper.assertTrue(works.startDay(village.level) && record.sites().get(0L).startsWith("residential#0/"), "picked " + record.sites());
+        helper.assertFalse(works.startDay(village.level), "picked twice");
+        helper.assertTrue(KingdomRecord.load(record.save()).sites().equals(record.sites()), "a reload forgets the wall");
+        village.level.setDayTime(Rota.DAY + NOON);
+        helper.assertTrue(!works.startDay(village.level) && record.sites().keySet().equals(Set.of(0L)), "picked " + record.sites() + " the next noon");
+        helper.succeed();
+    }
+
+    private static void eveningAfterThePick(GameTestHelper helper, Village village) {
+        int shift = village.shiftStarts();
+        FolkLife life = village.restore();
+        KingdomRecord record = village.record;
+        long day = LongStream.range(0, 60).filter(d -> !evening(village, d, false).equals(evening(village, d, true))).findFirst()
+                .orElseThrow(() -> new GameTestAssertException("the pick never moves a watcher's evening"));
+        village.level.setDayTime(day * Rota.DAY + shift - 1500);
+        life.rota().legAt(record.folk().stream().map(Resident::job).toList().indexOf("glassblower"), village.level.getDayTime());
+        village.level.setDayTime(day * Rota.DAY + shift);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(record.sites().containsKey(day), "no building picked"))
+                .thenExecute(() -> {
+                    List<Stop> goingTo = village.crew().stream().map(who -> life.rota().legAt(who, day * Rota.DAY + shift + EVENING_AFTER).to()).toList();
+                    helper.assertTrue(goingTo.equals(evening(village, day, true)), "the watchers kept the evening from before the pick, " + goingTo);
+                })
+                .thenSucceed();
+    }
+
+    private static List<Stop> evening(Village village, long day, boolean picked) {
+        village.level.setDayTime(day * Rota.DAY + village.shiftStarts() - (picked ? 0 : 1500));
+        FolkLife reopened = FolkLife.open(village.level, KingdomRecord.load(village.record.save()));
+        reopened.works().startDay(village.level);
+        return village.crew().stream().map(who -> reopened.rota().legAt(who, day * Rota.DAY + village.shiftStarts() + EVENING_AFTER).to()).toList();
+    }
+
     private static void goToTheHut(GameTestHelper helper, Village village) {
-        village.level.setDayTime(2000);
+        int shift = village.shiftStarts();
+        village.level.setDayTime(shift + 1000);
         FolkLife life = village.restore();
         KingdomRecord record = village.record;
         List<Integer> crew = village.crew();
@@ -1021,9 +1100,9 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> crew.forEach(who -> village.isInTheHut(who, crew.indexOf(who))))
                 .thenExecute(() -> {
                     long time = village.level.getDayTime();
-                    helper.assertTrue(time < 9000, "got there at " + time);
+                    helper.assertTrue(time < shift + 8000, "got there at " + time);
                     FolkLife again = FolkLife.open(village.level, KingdomRecord.load(record.save()));
-                    for (long later = time; later < 14000; later += 100) {
+                    for (long later = time; later < shift + 13000; later += 100) {
                         for (int who : crew) {
                             helper.assertTrue(again.rota().legAt(who, later).to().equals(life.rota().legAt(who, later).to()), "a reload sent builder " + who + " to " + again.rota().legAt(who, later).to());
                         }
@@ -1032,14 +1111,14 @@ public class FolkLifeGameTests {
                     helper.assertFalse(life.body(crew.get(1)).isSitting(), "sits on after a hit");
                 })
                 .thenWaitUntil(() -> village.isInTheHut(crew.get(1), 1))
-                .thenExecute(() -> village.level.setDayTime(10400))
-                .thenWaitUntil(() -> crew.forEach(who -> helper.assertTrue(village.level.getDayTime() > 10500 && !life.body(who).isSitting() && !life.body(who).isWalking()
+                .thenExecute(() -> village.level.setDayTime(shift + 9400))
+                .thenWaitUntil(() -> crew.forEach(who -> helper.assertTrue(village.level.getDayTime() > shift + 9500 && !life.body(who).isSitting() && !life.body(who).isWalking()
                         && life.town().plaza().stream().anyMatch(stop -> stop.spot().closerThan(life.body(who).blockPosition(), 1.5)), "builder " + who + " is at " + life.body(who).position())))
-                .thenExecute(() -> village.level.setDayTime(Rota.DAY + NOON))
+                .thenExecute(() -> village.level.setDayTime(Rota.DAY + shift + 5000))
                 .thenWaitUntil(() -> village.isInTheHut(crew.get(1), 0))
                 .thenExecute(() -> {
                     for (int who : List.of(crew.getFirst(), crew.getLast())) {
-                        Stop to = life.rota().legAt(who, Rota.DAY + NOON).to();
+                        Stop to = life.rota().legAt(who, Rota.DAY + shift + 5000).to();
                         helper.assertTrue(!record.hut().orElseThrow().box().isInside(to.spot()), "builder " + who + " minds the hut too");
                     }
                     village.sendPlayerAway();
@@ -1180,8 +1259,8 @@ public class FolkLifeGameTests {
             this.up = crew ? 1 : 0;
             ChunkPos start = new ChunkPos(corner);
             force(-2, scholars || crew ? 8 : 5, true);
-            if (crew) {
-                BlockPos.betweenClosed(corner.offset(-28, 0, -2), corner.offset(62, 0, 92)).forEach(pos -> level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2));
+            if (crew || city.equals("celestial")) {
+                BlockPos.betweenClosed(corner.offset(-28, up - 1, -2), corner.offset(62, up - 1, 92)).forEach(pos -> level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2));
             }
             BoundingBox square = new BoundingBox(corner.getX() - 14, corner.getY(), corner.getZ() + 16, corner.getX() + 48, corner.getY() + 5, corner.getZ() + 78);
             BoundingBox cross = new BoundingBox(corner.getX() - 24, corner.getY(), corner.getZ() + 40, corner.getX() - 22, corner.getY() + 3, corner.getZ() + 42);
@@ -1229,8 +1308,15 @@ public class FolkLifeGameTests {
         }
 
         private List<Hut> lots() {
-            FolkTheme theme = FolkTheme.Loader.INSTANCE.get("dominion");
-            return FolkLife.lots(pieces, Town.of(pieces, theme, Map.of()), theme.works().orElseThrow());
+            return FolkLife.lots(pieces, Town.of(pieces, theme(), Map.of()), theme().works().orElseThrow());
+        }
+
+        private FolkTheme theme() {
+            return FolkTheme.Loader.INSTANCE.get(record.theme());
+        }
+
+        private int shiftStarts() {
+            return theme().shiftStarts();
         }
 
         private KingdomBuildingPiece building(String template, int x, int z, Rotation rotation, String district) {
@@ -1301,12 +1387,12 @@ public class FolkLifeGameTests {
         }
 
         private List<Integer> crew() {
-            return IntStream.range(0, record.folk().size()).filter(who -> record.folk().get(who).job().equals("householder")).boxed().toList();
+            return IntStream.range(0, record.folk().size()).filter(who -> record.folk().get(who).job().equals(theme().jobs().getLast().id())).limit(3).boxed().toList();
         }
 
         private void isInTheHut(int who, int spot) {
             KingdomFolk body = life().body(who);
-            Stop at = life().works().site(0).hut().get(spot);
+            Stop at = life().works().hut().get(spot);
             helper.assertTrue(body != null && !body.isWalking() && body.blockPosition().closerThan(at.spot(), 1.5), "builder " + who + " isn't at " + at.spot() + " but at " + (body == null ? "home" : body.position() + ", walking " + body.isWalking() + ", stuck " + body.stuckAt()) + ", time " + level.getDayTime());
             helper.assertTrue(body.getDirection() == at.facing() && body.hasHammer() == (spot == 0), "builder " + who + " faces " + body.getDirection() + ", hammer " + body.hasHammer());
             helper.assertTrue(spot == 0 ? body.isSharpening() : body.isSitting(), "builder " + who + " just stands at " + body.position());

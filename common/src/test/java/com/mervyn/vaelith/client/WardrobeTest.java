@@ -82,6 +82,15 @@ class WardrobeTest {
         assertEquals(8, PALE.trim().size());
     }
 
+    @Test
+    void buildersHaveAHammer() {
+        for (String city : List.of("dominion", "celestial")) {
+            String builder = JsonParser.parseReader(new InputStreamReader(WardrobeTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/" + city + ".json"),
+                    StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("jobs").asList().getLast().getAsJsonObject().get("id").getAsString();
+            assertTrue(wardrobe(city).pick(builder, 0, 1).wears("extra_hammer"), "the " + builder + " hammers with bare hands");
+        }
+    }
+
     private static Wardrobe wardrobe(String city) {
         return Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(new InputStreamReader(open("kingdom_folk/" + city + ".json"), StandardCharsets.UTF_8))).getOrThrow();
     }

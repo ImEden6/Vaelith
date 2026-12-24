@@ -23,6 +23,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.armortrim.ArmorTrim;
@@ -65,8 +66,10 @@ public class DominionGameTests {
         tests.add(test("honour_guard_spawns", Constants.MOD_ID + ":" + PALACE, 400, DominionGameTests::honourGuardSpawns));
         tests.add(test("treasury_holds_trim", Constants.MOD_ID + ":" + PALACE, 20, DominionGameTests::treasuryHoldsTrim));
         tests.add(test("palace_windows_have_lamps", Constants.MOD_ID + ":" + PALACE, 20, DominionGameTests::windowsHaveLamps));
-        tests.add(test("trim_applies_at_smithing_table", FLOOR, 20, DominionGameTests::trimApplies));
-        tests.add(test("trim_template_copies", FLOOR, 20, DominionGameTests::trimCopies));
+        tests.add(test("trim_applies_at_smithing_table", FLOOR, 20, helper -> trimApplies(helper, VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get(), "dominion")));
+        tests.add(test("trim_template_copies", FLOOR, 20, helper -> trimCopies(helper, VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get(), VaelithBlocks.ANCIENT_STONE_BRICKS.get())));
+        tests.add(test("celestial_trim_applies_at_smithing_table", FLOOR, 20, helper -> trimApplies(helper, VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get(), "celestial")));
+        tests.add(test("celestial_trim_template_copies", FLOOR, 20, helper -> trimCopies(helper, VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get(), VaelithBlocks.PALE_STONE_BRICKS.get())));
         tests.add(test("books_have_pages", FLOOR, 20, DominionGameTests::booksHavePages));
         tests.add(test("tablet_needs_a_wall", FLOOR, 20, DominionGameTests::tabletNeedsWall));
         tests.add(test("statue_halves_stay_paired", FLOOR, 20, DominionGameTests::statueHalvesPaired));
@@ -135,27 +138,27 @@ public class DominionGameTests {
         helper.succeed();
     }
 
-    private static void trimApplies(GameTestHelper helper) {
+    private static void trimApplies(GameTestHelper helper, Item template, String pattern) {
         ServerLevel level = helper.getLevel();
         SmithingRecipeInput input = new SmithingRecipeInput(
-                new ItemStack(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get()), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.GOLD_INGOT));
+                new ItemStack(template), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.GOLD_INGOT));
         ItemStack out = level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, input, level)
-                .orElseThrow(() -> new GameTestAssertException("no smithing recipe for the dominion trim"))
+                .orElseThrow(() -> new GameTestAssertException("no smithing recipe for the " + pattern + " trim"))
                 .value().assemble(input, level.registryAccess());
         ArmorTrim trim = out.get(DataComponents.TRIM);
-        helper.assertTrue(trim != null && trim.pattern().is(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion")),
+        helper.assertTrue(trim != null && trim.pattern().is(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, pattern)),
                 "chestplate came out with trim " + trim);
         helper.succeed();
     }
 
-    private static void trimCopies(GameTestHelper helper) {
+    private static void trimCopies(GameTestHelper helper, Item template, Block brick) {
         ServerLevel level = helper.getLevel();
         ItemStack d = new ItemStack(Items.DIAMOND);
-        ItemStack t = new ItemStack(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
-        ItemStack c = new ItemStack(VaelithBlocks.ANCIENT_STONE_BRICKS.get());
+        ItemStack t = new ItemStack(template);
+        ItemStack c = new ItemStack(brick);
         CraftingInput input = CraftingInput.of(3, 3, List.of(d, t, d, d, c, d, d, d, d));
         ItemStack out = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
-                .orElseThrow(() -> new GameTestAssertException("no copy recipe for the dominion trim"))
+                .orElseThrow(() -> new GameTestAssertException("no copy recipe for " + template))
                 .value().assemble(input, level.registryAccess());
         helper.assertTrue(out.is(t.getItem()) && out.getCount() == 2, "copy recipe gave " + out);
         helper.succeed();

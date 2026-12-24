@@ -39,6 +39,6 @@
       "options": { "head": { "veil": 1, "circlet": 1 }, "sleeves": { "wrapped": 1 } },
       "extras": ["apron_cloth"]
     },
-    "watcher": { "cloth": ["chalk", "dusk", "mist", "lichen"] }
+    "watcher": { "cloth": ["chalk", "dusk", "mist", "lichen"], "extras": ["hammer"] }
   }
 }

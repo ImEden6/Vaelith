@@ -1,0 +1,8 @@
+{
+  "asset_id": "vaelith:celestial",
+  "decal": false,
+  "description": {
+    "translate": "trim_pattern.vaelith.celestial"
+  },
+  "template_item": "vaelith:celestial_armor_trim_smithing_template"
+}

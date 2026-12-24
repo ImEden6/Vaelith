@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "vaelith:dominion_armor_trim_smithing_template"
+    "vaelith:dominion_armor_trim_smithing_template",
+    "vaelith:celestial_armor_trim_smithing_template"
   ]
 }

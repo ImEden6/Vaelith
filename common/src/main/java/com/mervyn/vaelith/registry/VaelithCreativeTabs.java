@@ -20,6 +20,7 @@ public class VaelithCreativeTabs {
                         .filter(item -> !BuiltInRegistries.ITEM.getKey(item).getPath().startsWith("placeholder_"))
                         .forEach(output::accept);
                 output.accept(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get());
+                output.accept(VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get());
                 output.accept(VaelithItems.DOMINION_SEAL_KEY.get());
                 output.accept(VaelithItems.WARDENS_LANTERN.get());
                 output.accept(VaelithItems.DEPTH_ASTROLABE.get());

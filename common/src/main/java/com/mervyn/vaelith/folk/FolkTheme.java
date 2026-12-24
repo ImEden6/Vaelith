@@ -72,6 +72,10 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         return jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(jobs.getLast());
     }
 
+    public int shiftStarts() {
+        return jobs.getLast().schedule().stream().filter(slot -> slot.where() == Where.WORK).mapToInt(Slot::at).findFirst().orElse(0);
+    }
+
     public record Guest(String name, String house, String job) {
         public static final Codec<Guest> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("name").forGetter(Guest::name),

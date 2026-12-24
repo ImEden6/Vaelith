@@ -22,6 +22,8 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
@@ -95,13 +97,21 @@ public class FolkGameTests {
         tests.add(test("folk_get_up_when_the_floor_goes", FLOOR, 200, FolkGameTests::floorGoes));
         tests.add(test("folk_get_up_to_leave", FLOOR, 200, FolkGameTests::leaveTheBench));
         tests.add(test("folk_sharpen", FLOOR, 400, FolkGameTests::sharpen));
-        tests.add(test("folk_talk_about_the_hut_in_the_hut", FLOOR, 200, FolkGameTests::hutLines));
+        tests.add(test("folk_talk_about_the_hut_in_the_hut", FLOOR, 200, helper -> hutLines(helper, "householder")));
+        tests.add(test("watchers_talk_about_their_own_hut", FLOOR, 200, helper -> hutLines(helper, "watcher")));
         SITES.forEach(site -> tests.addAll(walks("dominion", site)));
         PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
-        Arrays.stream(Rotation.values()).forEach(rotation -> tests.add(new TestFunction("vaelith_folk", "vaelith.folk_walk_builders_hut_" + rotation.getSerializedName(),
-                "vaelith:kingdom/builders_hut", rotation, 20000, 0, true, FolkGameTests::walkTheHut)));
-        Arrays.stream(Rotation.values()).forEach(rotation -> tests.add(new TestFunction("vaelith_folk", "vaelith.folk_rest_in_the_hut_" + rotation.getSerializedName(),
-                "vaelith:kingdom/builders_hut", rotation, 2000, 0, true, FolkGameTests::restInTheHut)));
+        tests.addAll(hut("dominion", "builders_hut"));
+        tests.addAll(hut("celestial", "builders_hut_celestial"));
+        return tests;
+    }
+
+    private static List<TestFunction> hut(String theme, String hut) {
+        List<TestFunction> tests = new ArrayList<>();
+        for (Rotation rotation : Rotation.values()) {
+            tests.add(new TestFunction("vaelith_folk", "vaelith.folk_walk_" + hut + "_" + rotation.getSerializedName(), "vaelith:kingdom/" + hut, rotation, 20000, 0, true, helper -> walkTheHut(helper, theme)));
+            tests.add(new TestFunction("vaelith_folk", "vaelith.folk_rest_in_" + hut + "_" + rotation.getSerializedName(), "vaelith:kingdom/" + hut, rotation, 2000, 0, true, helper -> restInTheHut(helper, theme)));
+        }
         return tests;
     }
 
@@ -159,7 +169,7 @@ public class FolkGameTests {
                 "celestial/residential", "celestial/garrison", "celestial/necropolis", "celestial/palace")) {
             Commission commission = Commission.Loader.INSTANCE.get(quarter, level.registryAccess()).orElseThrow();
             works.put(commission, quarter);
-            helper.assertTrue(commission.wares().size() == (quarter.equals("celestial/palace") ? 0 : 1) && commission.rows(1).size() == 1, quarter + " offers the wrong things");
+            helper.assertTrue(commission.wares().size() == 1 && commission.rows(1).size() == 1, quarter + " offers the wrong things");
             commission.wares().forEach(ware -> costs.merge(ware.getResult().getItem(), (double) worth(ware.getCostA()) / ware.getResult().getCount(), Math::min));
         }
         for (int step = 0; step < 4; step++) {
@@ -426,25 +436,26 @@ public class FolkGameTests {
                 .thenSucceed();
     }
 
-    private static void hutLines(GameTestHelper helper) {
+    private static void hutLines(GameTestHelper helper, String job) {
         Stop seat = bench(helper);
         Stop wall = new Stop(helper.absolutePos(new BlockPos(5, 2, 5)), null, Direction.SOUTH);
         KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(5, 2, 5));
-        folk.dress("householder", 0, 0);
+        folk.dress(job, 0, 0);
         folk.build(wall);
-        helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " at the wall");
+        String usual = "folk.vaelith." + job + ".";
+        helper.assertTrue(said(helper, folk).startsWith(usual), "says " + said(helper, folk) + " at the wall");
         folk.build(null);
         folk.restAt(seat, true);
-        helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " before setting off");
+        helper.assertTrue(said(helper, folk).startsWith(usual), "says " + said(helper, folk) + " before setting off");
         folk.moveTo(seat.spot().getBottomCenter());
         folk.walk(new Trip(List.of(seat.spot())));
-        helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " on the way");
+        helper.assertTrue(said(helper, folk).startsWith(usual), "says " + said(helper, folk) + " on the way");
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(folk.isSitting(), "doesn't sit"))
                 .thenExecute(() -> {
-                    helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.hut."), "says " + said(helper, folk) + " on the bench");
+                    helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.hut." + job + "."), "says " + said(helper, folk) + " on the bench");
                     folk.restAt(null, false);
-                    helper.assertTrue(said(helper, folk).startsWith("folk.vaelith.householder."), "says " + said(helper, folk) + " after the hut");
+                    helper.assertTrue(said(helper, folk).startsWith(usual), "says " + said(helper, folk) + " after the hut");
                 })
                 .thenSucceed();
     }
@@ -549,10 +560,10 @@ public class FolkGameTests {
         walkAll(helper, outside, trips);
     }
 
-    private static void walkTheHut(GameTestHelper helper) {
-        FolkTheme.Lodge lodge = lodge();
+    private static void walkTheHut(GameTestHelper helper, String theme) {
+        FolkTheme.Lodge lodge = lodge(theme);
         BlockPos outside = lodge.door().south(2);
-        Hut hut = putHut(helper, lodge);
+        Hut hut = putHut(helper, theme, lodge);
         Deque<Trip> trips = new ArrayDeque<>();
         for (FolkTheme.Spot spot : lodge.spots()) {
             List<BlockPos> in = List.of(world(helper, outside), hut.toWorld(lodge.door()), hut.toWorld(spot.pos()));
@@ -562,9 +573,9 @@ public class FolkGameTests {
         walkAll(helper, outside, trips);
     }
 
-    private static void restInTheHut(GameTestHelper helper) {
-        FolkTheme.Lodge lodge = lodge();
-        Hut hut = putHut(helper, lodge);
+    private static void restInTheHut(GameTestHelper helper, String theme) {
+        FolkTheme.Lodge lodge = lodge(theme);
+        Hut hut = putHut(helper, theme, lodge);
         List<Stop> spots = lodge.spots().stream().map(spot -> new Stop(hut.toWorld(spot.pos()), hut.toWorld(lodge.door()), hut.rotation().rotate(spot.facing()))).toList();
         helper.assertTrue(KingdomFolk.postureAt(spots.get(1).spot()) != KingdomFolk.postureAt(spots.get(2).spot()), "both sit the same way");
         List<KingdomFolk> crew = new ArrayList<>();
@@ -583,21 +594,24 @@ public class FolkGameTests {
         });
     }
 
-    private static FolkTheme.Lodge lodge() {
-        return FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().hut().orElseThrow();
+    private static FolkTheme.Lodge lodge(String theme) {
+        return FolkTheme.Loader.INSTANCE.get(theme).works().orElseThrow().hut().orElseThrow();
     }
 
-    private static Hut putHut(GameTestHelper helper, FolkTheme.Lodge lodge) {
+    private static Hut putHut(GameTestHelper helper, String theme, FolkTheme.Lodge lodge) {
         Vec3i size = lodge.size();
         for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, size.getX(), size.getY(), size.getZ() + 2)) {
             helper.setBlock(pos, pos.getY() == 0 ? Blocks.STONE : Blocks.AIR);
         }
         Hut hut = new Hut(BoundingBox.fromCorners(world(helper, BlockPos.ZERO), world(helper, new BlockPos(size.getX() - 1, size.getY() - 1, size.getZ() - 1))), helper.getTestRotation());
-        KingdomBuildingPiece.put(helper.getLevel(), lodge.template(), hut.box(), hut.rotation(), Constants.MOD_ID + ":palette/dominion");
+        KingdomBuildingPiece.put(helper.getLevel(), lodge.template(), hut.box(), hut.rotation(), Constants.MOD_ID + ":palette/" + theme);
         helper.assertTrue(hut.toWorld(lodge.door()).equals(world(helper, lodge.door())), "the way in is at " + hut.toWorld(lodge.door()));
         helper.assertTrue(helper.getLevel().getBlockState(hut.toWorld(new BlockPos(5, 0, 4))).is(Blocks.GRINDSTONE), "no grindstone");
         long blocks = BlockPos.betweenClosedStream(hut.box()).filter(pos -> !helper.getLevel().getBlockState(pos).isAir()).count();
-        helper.assertTrue(blocks == 126, "has " + blocks + " blocks");
+        CompoundTag template = helper.getLevel().getStructureManager().getOrCreate(lodge.template()).save(new CompoundTag());
+        ListTag palette = template.getList("palette", Tag.TAG_COMPOUND);
+        long drawn = template.getList("blocks", Tag.TAG_COMPOUND).stream().filter(block -> !palette.getCompound(((CompoundTag) block).getInt("state")).getString("Name").equals("minecraft:air")).count();
+        helper.assertTrue(blocks == drawn, "has " + blocks + " blocks of " + drawn);
         ChunkPos.rangeClosed(new ChunkPos(world(helper, new BlockPos(0, 0, 0))), new ChunkPos(world(helper, new BlockPos(size.getX() - 1, 0, size.getZ() + 2))))
                 .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
         return hut;

@@ -24,6 +24,9 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
 
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"), "main");
     private static final float FLOOR = 24.016f;
+    private static final int UPPER_CAPE = 8;
+    private static final int LOWER_CAPE = 9;
+    private static final float LAID_OUT = 0.75f;
 
     private final ModelPart root;
     private final ModelPart body;
@@ -44,6 +47,8 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
     private final ModelPart bodyMantle;
     private final ModelPart bodyMantle2;
     private final ModelPart bodyMantle4;
+    private final ModelPart bodyMantle7;
+    private final ModelPart bodyMantle8;
     private final ModelPart headVeil2;
     private final ModelPart extraApronCloth;
     private final ModelPart extraApronWaxed;
@@ -100,6 +105,8 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         this.bodyMantle = body.getChild("body_mantle");
         this.bodyMantle2 = body.getChild("body_mantle_2");
         this.bodyMantle4 = body.getChild("body_mantle_4");
+        this.bodyMantle7 = body.getChild("body_mantle_7");
+        this.bodyMantle8 = bodyMantle4.getChild("body_mantle_8");
         this.headVeil2 = head.getChild("head_veil_2");
         this.extraApronCloth = body.getChild("extra_apron_cloth");
         this.extraApronWaxed = body.getChild("extra_apron_waxed");
@@ -122,7 +129,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
                 "head_cap", "head_scarf", "head_veil", "head_veil_2", "head_circlet");
         options(body, "head_hood_down", "body_coat", "body_coat_2", "body_coat_3", "body_shawl", "body_shawl_2", "body_shawl_3", "body_shawl_6", "body_robe", "body_robe_2",
                 "body_robe_3", "body_jacket", "extra_pouch", "extra_flask", "extra_ink", "extra_apron_cloth", "extra_apron_waxed", "extra_apron_waxed_2",
-                "extra_apron_leather", "extra_apron_leather_2", "body_mantle", "body_mantle_2", "body_mantle_3", "body_mantle_4",
+                "extra_apron_leather", "extra_apron_leather_2", "body_mantle", "body_mantle_2", "body_mantle_3", "body_mantle_4", "body_mantle_7",
                 "extra_glass_case", "extra_star_chart");
         options(rightArm, "body_shawl_4", "sleeves_full", "sleeves_gloves", "sleeves_rolled", "extra_lantern", "extra_hammer", "body_mantle_5");
         options(leftArm, "body_shawl_5", "sleeves_full_2", "sleeves_gloves_2", "sleeves_rolled_2", "body_mantle_6");
@@ -332,14 +339,18 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
                         .texOffs(92, 60).addBox(-5, 0, -3.5f, 10, 9, 4, new CubeDeformation(-0.05f)),
                 PartPose.offset(0, 0, 3));
         body.addOrReplaceChild("body_mantle_3", CubeListBuilder.create()
-                        .texOffs(64, 73).addBox(-4.5f, 0, -2.5f, 9, 8, 5)
                         .texOffs(64, 97).addBox(-6, -10, -4, 12, 3, 8, new CubeDeformation(0.1f))
                         .texOffs(104, 97).addBox(-2, -7, -3.2f, 4, 7, 1),
                 PartPose.ZERO);
-        body.addOrReplaceChild("body_mantle_4", CubeListBuilder.create()
-                        .texOffs(64, 86).addBox(-6, 0, 0, 12, 8, 1)
-                        .texOffs(90, 86).addBox(-8, 8, 0, 16, 9, 2),
+        PartDefinition cape = body.addOrReplaceChild("body_mantle_4", CubeListBuilder.create()
+                        .texOffs(64, 86).addBox(-6, 0, 0, 12, UPPER_CAPE, 1),
                 PartPose.offset(0, -7.5f, 3));
+        body.addOrReplaceChild("body_mantle_7", CubeListBuilder.create()
+                        .texOffs(64, 73).addBox(-4.5f, 0, -2.5f, 9, 8, 5),
+                PartPose.ZERO);
+        cape.addOrReplaceChild("body_mantle_8", CubeListBuilder.create()
+                        .texOffs(90, 86).addBox(-8, 0, 0, 16, LOWER_CAPE, 2),
+                PartPose.offset(0, UPPER_CAPE, 0));
         rightArm.addOrReplaceChild("body_mantle_5", CubeListBuilder.create()
                         .texOffs(92, 73).addBox(-2.5f, -2.3f, -3, 5, 6, 6, new CubeDeformation(0.1f)),
                 PartPose.ZERO);
@@ -440,35 +451,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         float partial = ageInTicks - entity.tickCount;
         float work = entity.work(partial);
         if (work > 0) {
-            HammerSwing swing = HammerSwing.at(entity.beatAt(partial), entity.strokes());
-            float resting = swing.resting();
-            float lean = mix(swing, 0.1f, -0.02f, 0.13f, 0.12f);
-            float twist = mix(swing, 0, 0.22f, -0.05f, 0);
-            float feel = Mth.sin(swing.rest() * 9) * resting;
-            float glance = Mth.sin(swing.rest() * Mth.TWO_PI) * resting;
-            body.xRot = Mth.lerp(work, body.xRot, lean);
-            body.yRot = Mth.lerp(work, body.yRot, twist);
-            rightArm.xRot = Mth.lerp(work, rightArm.xRot, mix(swing, -1.15f, -2.55f + swing.aim(), -0.88f + swing.aim(), -0.1f));
-            rightArm.yRot = Mth.lerp(work, rightArm.yRot, mix(swing, 0.35f, 0, 0.36f, 0));
-            rightArm.zRot = Mth.lerp(work, rightArm.zRot, mix(swing, 0, -0.45f, 0, 0.08f) - swing.raised() * (1 - swing.raised()));
-            extraHammer.xRot = Mth.lerp(work, extraHammer.xRot, mix(swing, -0.75f, 0.25f, -0.72f, 0.5f));
-            float hanging = 1 - work * (1 - resting);
-            float pull = 4 * hanging * (1 - hanging);
-            rightArm.xRot += 0.5f * pull;
-            extraHammer.xRot -= pull;
-            extraHammer.x -= 0.15f * pull;
-            leftArm.xRot = Mth.lerp(work, leftArm.xRot, -1.42f - lean + 0.25f * feel);
-            leftArm.yRot = Mth.lerp(work, leftArm.yRot, 0.02f - twist);
-            leftArm.zRot = Mth.lerp(work, leftArm.zRot, -0.04f);
-            head.xRot = Mth.lerp(work, head.xRot, Mth.lerp(resting, 0.34f, -0.12f) - lean);
-            head.yRot = Mth.lerp(work, head.yRot, Mth.lerp(resting, 0.3f, 0) - twist - 0.55f * glance);
-            leftLeg.xRot = Mth.lerp(work, leftLeg.xRot, -0.2f);
-            rightLeg.xRot = Mth.lerp(work, rightLeg.xRot, 0.16f);
-            bodyCoat.xRot = Mth.lerp(work, bodyCoat.xRot, -0.23f);
-            bodyShawl.xRot = Mth.lerp(work, bodyShawl.xRot, -0.23f);
-            extraPouch.xRot = Mth.lerp(work, extraPouch.xRot, -0.23f);
-            bodyCoat2.xRot = Mth.lerp(work, bodyCoat2.xRot, 0.23f);
-            bodyShawl2.xRot = Mth.lerp(work, bodyShawl2.xRot, 0.23f);
+            swing(HammerSwing.at(entity.beatAt(partial), entity.strokes()), work);
         }
 
         float grind = entity.grind(partial);
@@ -494,12 +477,53 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
             talk(talk, Math.max(work, grind), seat, ageInTicks, entity.sitsMirrored());
         }
 
+        dangle(flare, seat, grind * (1 - whetting.look()));
+    }
+
+    void dangle(float flare, float seat, float lift) {
         float turn = Math.abs(head.yRot);
-        beardLong.xRot = -Math.max(head.xRot + seat * body.xRot, 0) - turn * 0.35f - 0.75f * grind * (1 - whetting.look());
+        beardLong.xRot = -Math.max(head.xRot + seat * body.xRot, 0) - turn * 0.35f - 0.75f * lift;
         float hang = -head.xRot + Math.abs(head.xRot) * 0.6f + turn * 0.5f;
         hairLong2.xRot = hang + flare * 0.2f;
         hairTied2.xRot = hang + flare * 0.4f;
-        headVeil2.xRot = hang + flare * 0.2f;
+        headVeil2.xRot = hang - turn * 0.25f + flare * 0.2f;
+        headVeil2.yRot = -0.4f * head.yRot;
+        headVeil2.z += 2 * turn;
+    }
+
+    void swing(HammerSwing swing, float work) {
+        float resting = swing.resting();
+        float lean = mix(swing, 0.1f, -0.02f, 0.13f, 0.12f);
+        float twist = mix(swing, 0, 0.22f, -0.05f, 0);
+        float feel = Mth.sin(swing.rest() * 9) * resting;
+        float glance = Mth.sin(swing.rest() * Mth.TWO_PI) * resting;
+        body.xRot = Mth.lerp(work, body.xRot, lean);
+        body.yRot = Mth.lerp(work, body.yRot, twist);
+        rightArm.xRot = Mth.lerp(work, rightArm.xRot, mix(swing, -1.15f, -2.55f + swing.aim(), -0.88f + swing.aim(), -0.1f));
+        rightArm.yRot = Mth.lerp(work, rightArm.yRot, mix(swing, 0.35f, 0, 0.36f, 0));
+        rightArm.zRot = Mth.lerp(work, rightArm.zRot, mix(swing, 0, -0.45f, 0, 0.08f) - swing.raised() * (1 - swing.raised()));
+        extraHammer.xRot = Mth.lerp(work, extraHammer.xRot, mix(swing, -0.75f, 0.25f, -0.72f, 0.5f));
+        float hanging = 1 - work * (1 - resting);
+        float pull = 4 * hanging * (1 - hanging);
+        rightArm.xRot += 0.5f * pull;
+        extraHammer.xRot -= pull;
+        extraHammer.x -= 0.15f * pull;
+        if (look.wears("body_mantle")) {
+            extraHammer.xRot += 0.6f * work * 4 * resting * (1 - resting);
+        }
+        leftArm.xRot = Mth.lerp(work, leftArm.xRot, -1.42f - lean + 0.25f * feel);
+        leftArm.yRot = Mth.lerp(work, leftArm.yRot, 0.02f - twist);
+        leftArm.zRot = Mth.lerp(work, leftArm.zRot, -0.04f);
+        head.xRot = Mth.lerp(work, head.xRot, Mth.lerp(resting, 0.34f, -0.12f) - lean);
+        head.yRot = Mth.lerp(work, head.yRot, Mth.lerp(resting, 0.3f, 0) - twist - 0.55f * glance);
+        leftLeg.xRot = Mth.lerp(work, leftLeg.xRot, -0.2f);
+        rightLeg.xRot = Mth.lerp(work, rightLeg.xRot, 0.16f);
+        bodyCoat.xRot = Mth.lerp(work, bodyCoat.xRot, -0.23f);
+        bodyShawl.xRot = Mth.lerp(work, bodyShawl.xRot, -0.23f);
+        extraPouch.xRot = Mth.lerp(work, extraPouch.xRot, -0.23f);
+        bodyCoat2.xRot = Mth.lerp(work, bodyCoat2.xRot, 0.23f);
+        bodyShawl2.xRot = Mth.lerp(work, bodyShawl2.xRot, 0.23f);
+        stride(work);
     }
 
     void sharpen(Whetting whetting, float grind) {
@@ -526,6 +550,13 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         rightLeg.xRot = Mth.lerp(grind, rightLeg.xRot, 0.16f);
         laps.forEach(part -> part.xRot = Mth.lerp(grind, part.xRot, -0.23f));
         tails.forEach(part -> part.xRot = Mth.lerp(grind, part.xRot, 0.23f));
+        stride(grind);
+    }
+
+    private void stride(float work) {
+        bodyMantle.xRot = Mth.lerp(work, bodyMantle.xRot, -0.32f);
+        bodyMantle2.xRot = Mth.lerp(work, bodyMantle2.xRot, 0.16f);
+        bodyMantle4.xRot = Mth.lerp(work, bodyMantle4.xRot, 0.114f);
     }
 
     void sit(Seat sitting, float seat, float time, float breath, boolean mirrored) {
@@ -569,9 +600,34 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         }
         bodyJacket.y -= 2.95f * seat;
 
+        float gather = Math.min(Mth.sqrt(2 * seat), 1);
+        place(bodyMantle, gather, upper.y - 2.3f * Mth.sin(knees) - 0.4f * Mth.cos(knees), upper.z - 2.3f * Mth.cos(knees) + 0.4f * Mth.sin(knees));
+        bodyMantle.xRot = Mth.lerp(seat, bodyMantle.xRot, -Math.max(nearFold, farFold)) - lean;
+        bodyMantle.xScale = 1 + 0.16f * seat;
+        bodyMantle2.xRot *= 1 - gather;
+        for (ModelPart part : List.of(bodyMantle2, bodyMantle7)) {
+            part.y -= 0.35f * gather;
+            part.yScale = 1 - 0.95f * gather;
+        }
+        drape(seat, gather, FLOOR - bench - 0.1f);
+
         float sway = 0.015f * breath + 0.02f * shift;
-        rest(mirrored ? leftArm : rightArm, seat, sitting.near(), side, sway);
+        rest(mirrored ? leftArm : rightArm, seat, look.wears("body_mantle") ? sitting.far() : sitting.near(), side, sway);
         rest(mirrored ? rightArm : leftArm, seat, sitting.far(), -side, sway);
+    }
+
+    private void drape(float seat, float gather, float bench) {
+        float drop = bench - body.y - bodyMantle4.y * Mth.cos(body.xRot) + bodyMantle4.z * Mth.sin(body.xRot);
+        float slant = bodyMantle4.xRot + body.xRot;
+        float fall = UPPER_CAPE * Mth.cos(slant);
+        bodyMantle4.yScale = Math.min(1, drop / fall);
+        float left = Math.max(drop - fall, 0);
+        float flat = (float) Math.acos(Math.min(left / (LOWER_CAPE * LAID_OUT), 1)) - slant;
+        float out = Mth.clamp((seat - 0.45f) / 0.55f, 0, 1);
+        bodyMantle8.xRot = gather * gather * gather * flat;
+        bodyMantle8.xScale = 1 - 0.1f * seat;
+        bodyMantle8.yScale = Mth.lerp(out, 1 - 0.85f * gather, LAID_OUT) / bodyMantle4.yScale;
+        bodyMantle8.zScale = 1 - 0.5f * gather;
     }
 
     void talk(float talk, float busy, float seat, float time, boolean mirrored) {

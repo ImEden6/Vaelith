@@ -225,7 +225,7 @@ public final class Rota {
             List<Stop> plaza = town.plaza();
             boolean[] taken = new boolean[plaza.size()];
             Stop[] evening = new Stop[folk.size()];
-            for (int who = 0; who < evening.length; who++) {
+            for (int who : IntStream.range(0, evening.length).boxed().sorted(Comparator.comparing(i -> jobs.get(i) == spare)).toList()) {
                 if (jobs.get(who).schedule().stream().noneMatch(slot -> slot.where() == Where.PLAZA)) {
                     continue;
                 }
