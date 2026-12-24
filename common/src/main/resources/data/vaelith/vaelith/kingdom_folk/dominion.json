@@ -92,16 +92,16 @@
       "work": {
         "lampkeeper": [
           { "pos": [30, 1, 45], "facing": "north", "outside": true },
-          { "pos": [35, 1, 32], "facing": "west", "outside": true },
-          { "pos": [35, 1, 26], "facing": "west", "outside": true },
-          { "pos": [35, 1, 20], "facing": "west", "outside": true },
-          { "pos": [35, 1, 14], "facing": "west", "outside": true },
+          { "pos": [35, 1, 29], "facing": "west", "outside": true },
+          { "pos": [35, 1, 23], "facing": "west", "outside": true },
+          { "pos": [35, 1, 17], "facing": "west", "outside": true },
+          { "pos": [35, 1, 11], "facing": "west", "outside": true },
           { "pos": [23, 1, -1], "facing": "south", "outside": true },
           { "pos": [11, 1, -1], "facing": "south", "outside": true },
-          { "pos": [-1, 1, 14], "facing": "east", "outside": true },
-          { "pos": [-1, 1, 20], "facing": "east", "outside": true },
-          { "pos": [-1, 1, 26], "facing": "east", "outside": true },
-          { "pos": [-1, 1, 32], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 11], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 17], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 23], "facing": "east", "outside": true },
+          { "pos": [-1, 1, 29], "facing": "east", "outside": true },
           { "pos": [4, 1, 45], "facing": "north", "outside": true },
           { "pos": [20, 1, 28], "facing": "east" },
           { "pos": [20, 1, 22], "facing": "east" },
@@ -199,6 +199,14 @@
     },
     "adds": {
       "vaelith:kingdom/palace": [
+        [
+          { "pos": [11, 6, 39], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [11, 7, 39], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [23, 6, 39], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [23, 7, 39], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }
+        ],
         [{ "pos": [14, 6, 43], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
         [{ "pos": [20, 6, 43], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
         [{ "pos": [17, 9, 43], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
@@ -214,14 +222,20 @@
           { "pos": [25, 18, 39], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }
         ],
         [
-          { "pos": [11, 17, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [11, 16, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [11, 15, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+          { "pos": [11, 15, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 14, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 13, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 12, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 11, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 10, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
         ],
         [
-          { "pos": [23, 17, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [23, 16, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [23, 15, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+          { "pos": [23, 15, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 14, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 13, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 12, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 11, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [23, 10, 39], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
         ],
         [
           { "pos": [0, 25, 42], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y" } } },
@@ -240,14 +254,18 @@
           { "pos": [26, 24, 42], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }
         ],
         [
-          { "pos": [4, 24, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [4, 23, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [4, 22, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+          { "pos": [4, 7, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [4, 6, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [4, 5, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [4, 4, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [4, 3, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
         ],
         [
-          { "pos": [30, 24, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [30, 23, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
-          { "pos": [30, 22, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+          { "pos": [30, 7, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [30, 6, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [30, 5, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [30, 4, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [30, 3, 43], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
         ],
         [{ "pos": [17, 27, 8], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
         [{ "pos": [12, 22, 8], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
@@ -291,12 +309,18 @@
         [
           { "pos": [12, 15, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
           { "pos": [12, 14, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
-          { "pos": [12, 13, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "true" } } }
+          { "pos": [12, 13, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
+          { "pos": [12, 12, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
+          { "pos": [12, 11, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
+          { "pos": [12, 10, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "true" } } }
         ],
         [
           { "pos": [22, 15, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
           { "pos": [22, 14, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
-          { "pos": [22, 13, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "true" } } }
+          { "pos": [22, 13, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
+          { "pos": [22, 12, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
+          { "pos": [22, 11, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "false" } } },
+          { "pos": [22, 10, 0], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "north", "tail": "true" } } }
         ]
       ],
       "vaelith:kingdom/archive": [

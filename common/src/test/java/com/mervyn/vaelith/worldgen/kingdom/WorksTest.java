@@ -95,7 +95,7 @@ class WorksTest {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : THEME.works().orElseThrow().adds().entrySet()) {
             var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
-            assertTrue(spots.size() <= (adds.getKey().getPath().endsWith("/palace") ? 60 : 12), adds.getKey() + " has " + spots.size());
+            assertTrue(spots.size() <= (adds.getKey().getPath().endsWith("/palace") ? 80 : 12), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
             for (BlockPos pos : spots) {
                 assertTrue(pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0 && pos.getX() < size.getInt(0) && pos.getY() < size.getInt(1) && pos.getZ() < size.getInt(2), adds.getKey() + " " + pos);

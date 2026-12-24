@@ -47,6 +47,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -63,6 +64,7 @@ public class DominionGameTests {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("honour_guard_spawns", Constants.MOD_ID + ":" + PALACE, 400, DominionGameTests::honourGuardSpawns));
         tests.add(test("treasury_holds_trim", Constants.MOD_ID + ":" + PALACE, 20, DominionGameTests::treasuryHoldsTrim));
+        tests.add(test("palace_windows_have_lamps", Constants.MOD_ID + ":" + PALACE, 20, DominionGameTests::windowsHaveLamps));
         tests.add(test("trim_applies_at_smithing_table", FLOOR, 20, DominionGameTests::trimApplies));
         tests.add(test("trim_template_copies", FLOOR, 20, DominionGameTests::trimCopies));
         tests.add(test("books_have_pages", FLOOR, 20, DominionGameTests::booksHavePages));
@@ -116,6 +118,20 @@ public class DominionGameTests {
             boolean found = table.getRandomItems(params, seed).stream().anyMatch(s -> s.is(VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get()));
             helper.assertTrue(found, "treasury roll " + seed + " had no trim template");
         }
+        helper.succeed();
+    }
+
+    private static void windowsHaveLamps(GameTestHelper helper) {
+        place(helper, PALACE, "dominion");
+        Map<BlockPos, Direction> panes = Map.of(
+                new BlockPos(17, 19, 38), Direction.NORTH,
+                new BlockPos(17, 14, 1), Direction.SOUTH,
+                new BlockPos(29, 22, 42), Direction.NORTH,
+                new BlockPos(28, 8, 11), Direction.WEST);
+        panes.forEach((pane, in) -> {
+            helper.assertBlockPresent(VaelithBlocks.AMBER_LEADED_GLASS_PANE.get(), pane);
+            helper.assertBlockPresent(VaelithBlocks.ANCIENT_METAL_LAMP.get(), pane.relative(in));
+        });
         helper.succeed();
     }
 

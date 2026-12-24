@@ -49,8 +49,16 @@ public class TemplateGameTests {
             new Altar("kingdom/palace", new BlockPos(17, 2, 17), true),
             new Altar("kingdom/landmark_citadel", new BlockPos(17, 4, 10), true)
     );
+    private static final List<Window> CITADEL_WINDOWS = List.of(
+            new Window(new BlockPos(15, 14, 28), new BlockPos(19, 18, 28), Direction.NORTH, 12),
+            new Window(new BlockPos(16, 19, 6), new BlockPos(18, 21, 6), Direction.SOUTH, 5),
+            new Window(new BlockPos(5, 19, 31), new BlockPos(7, 21, 31), Direction.NORTH, 6)
+    );
 
     private record Altar(String template, BlockPos pos, boolean sealed) {
+    }
+
+    private record Window(BlockPos from, BlockPos to, Direction behind, int panes) {
     }
 
     @GameTestGenerator
@@ -74,6 +82,7 @@ public class TemplateGameTests {
             }
         }
         tests.add(test("citadel_chests_clear_the_dais", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelChestsClearTheDais));
+        tests.add(test("citadel_windows_have_lamps", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelWindowsHaveLamps));
         tests.add(test("archive_sentinel_leaves_altar", Constants.MOD_ID + ":kingdom/archive", 200, TemplateGameTests::archiveSentinelLeavesAltar));
         tests.add(test("creative_tab_hides_placeholders", FLOOR, 20, TemplateGameTests::creativeTabHidesPlaceholders));
         return tests;
@@ -127,6 +136,21 @@ public class TemplateGameTests {
         helper.assertBlockPresent(Blocks.CHEST, new BlockPos(22, 2, 9));
         helper.assertBlockPresent(Blocks.AIR, new BlockPos(13, 2, 9));
         helper.assertBlockPresent(Blocks.AIR, new BlockPos(21, 2, 9));
+        helper.succeed();
+    }
+
+    private static void citadelWindowsHaveLamps(GameTestHelper helper) {
+        place(helper, "kingdom/landmark_citadel", "celestial");
+        for (Window window : CITADEL_WINDOWS) {
+            int panes = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(window.from(), window.to())) {
+                if (helper.getBlockState(pos).is(VaelithBlocks.CELESTIAL_LEADED_GLASS_PANE.get())) {
+                    helper.assertBlockPresent(VaelithBlocks.PALE_STONE_LAMP.get(), pos.relative(window.behind()));
+                    panes++;
+                }
+            }
+            helper.assertTrue(panes == window.panes(), panes + " panes in the window at " + window.from().toShortString() + ", not " + window.panes());
+        }
         helper.succeed();
     }
 
