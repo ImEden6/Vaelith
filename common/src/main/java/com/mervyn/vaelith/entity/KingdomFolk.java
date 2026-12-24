@@ -433,7 +433,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         if (!turnTo(hut.facing().toYRot())) {
             return false;
         }
-        if (seated) {
+        if (isSitting()) {
             return true;
         }
         getLookControl().setLookAt(getX() + hut.facing().getStepX(), getEyeY(), getZ() + hut.facing().getStepZ());

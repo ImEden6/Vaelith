@@ -278,7 +278,12 @@ public class FolkGameTests {
         boolean[] there = new boolean[1];
         float[] yaw = {180};
         int[] sitting = new int[1];
+        boolean[] lookedBack = new boolean[1];
         helper.onEachTick(() -> {
+            if (!lookedBack[0] && there[0] && Mth.degreesDifferenceAbs(folk.getYRot(), seat.facing().toYRot()) < 25) {
+                lookedBack[0] = true;
+                folk.setYHeadRot(folk.getYRot() + 170);
+            }
             float turned = Mth.degreesDifferenceAbs(folk.getYRot(), yaw[0]);
             helper.assertTrue(!there[0] || folk.tickCount > 60 || turned < 21, "turned by " + turned + " in one tick");
             there[0] = folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.2;
