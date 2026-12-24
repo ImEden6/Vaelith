@@ -1,0 +1,7 @@
+{
+  "wants": [{ "item": "minecraft:polished_diorite", "count": 32 }, { "item": "minecraft:white_wool", "count": 8 }],
+  "pays": { "id": "minecraft:gold_nugget", "count": 6 },
+  "wares": [
+    { "buy": { "id": "minecraft:gold_ingot", "count": 1 }, "sell": { "id": "vaelith:pale_stone_relief", "count": 2 }, "maxUses": 4 }
+  ]
+}

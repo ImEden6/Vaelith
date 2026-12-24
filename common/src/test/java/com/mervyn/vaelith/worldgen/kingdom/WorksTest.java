@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.LongFunction;
 import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,13 +46,20 @@ class WorksTest {
     private static final FolkTheme PALE = theme("celestial");
     private static final Set<String> LANDMARKS = Set.of("vaelith:kingdom/palace", "vaelith:kingdom/landmark_citadel");
     private static final Set<String> BANNERS = Set.of("vaelith:dominion_banner", "vaelith:celestial_banner");
-    private static final String COMMISSIONS = "/data/vaelith/vaelith/commissions/dominion/";
+    private static final List<City> CITIES = List.of(new City("dominion", THEME, KingdomPlannerTest::plan), new City("celestial", PALE, FolkTest::planCelestial));
+
+    private record City(String name, FolkTheme theme, LongFunction<KingdomLayout> layout) {
+    }
 
     @Test
     void theOrderIsSmallestFirstAndThePalaceLast() {
+        CITIES.forEach(WorksTest::theOrderIsSmallestFirstAndThePalaceLast);
+    }
+
+    private static void theOrderIsSmallestFirstAndThePalaceLast(City city) {
         int[] loads = LongStream.range(0, 400).parallel().mapToInt(seed -> {
-            List<Quarter> plan = plan(seed);
-            assertEquals(plan, plan(seed), "seed " + seed);
+            List<Quarter> plan = plan(city, seed);
+            assertEquals(plan, plan(city, seed), "seed " + seed);
             assertEquals("landmark", plan.getLast().id(), "seed " + seed);
             assertEquals(8, plan.getLast().loads(), "seed " + seed);
             BlockPos plaza = BlockPos.ZERO;
@@ -64,19 +72,24 @@ class WorksTest {
             }
             return plan.stream().mapToInt(Quarter::loads).sum();
         }).sorted().toArray();
-        System.out.println("loads per city " + loads[0] + " to " + loads[399] + ", median " + loads[200]);
+        System.out.println(city.name() + " loads per city " + loads[0] + " to " + loads[399] + ", median " + loads[200]);
         assertTrue(loads[0] >= 15 && loads[399] <= 60, loads[0] + " to " + loads[399]);
     }
 
     @Test
     void everyQuarterHasItsCommission() {
+        CITIES.forEach(WorksTest::everyQuarterHasItsCommission);
+    }
+
+    private static void everyQuarterHasItsCommission(City city) {
         JsonObject lang = json("/assets/vaelith/lang/en_us.json");
         Set<String> quarters = new HashSet<>(Set.of("palace"));
-        json("/data/vaelith/worldgen/structure/dominion_kingdom.json").getAsJsonArray("districts").forEach(d -> quarters.add(d.getAsJsonObject().get("name").getAsString()));
-        String palette = json("/data/vaelith/worldgen/processor_list/palette/dominion.json").toString();
+        json("/data/vaelith/worldgen/structure/" + city.name() + "_kingdom.json").getAsJsonArray("districts").forEach(d -> quarters.add(d.getAsJsonObject().get("name").getAsString()));
+        String palette = json("/data/vaelith/worldgen/processor_list/palette/" + city.name() + ".json").toString();
         for (String quarter : quarters) {
-            JsonObject commission = json(COMMISSIONS + quarter + ".json");
-            assertTrue(lang.has("commission.vaelith." + quarter), quarter);
+            JsonObject commission = json("/data/vaelith/vaelith/commissions/" + city.name() + "/" + quarter + ".json");
+            String title = commission.has("title") ? commission.get("title").getAsString() : "commission.vaelith." + quarter;
+            assertTrue(lang.has(title), title);
             for (JsonElement want : commission.getAsJsonArray("wants")) {
                 assertTrue(want.getAsJsonObject().get("count").getAsInt() <= 64, quarter);
                 String goods = want.getAsJsonObject().has("item") ? want.getAsJsonObject().get("item").getAsString() : null;
@@ -84,11 +97,11 @@ class WorksTest {
             }
             assertTrue(commission.getAsJsonObject("pays").get("count").getAsInt() <= 64, quarter);
         }
-        for (String poster : THEME.works().orElseThrow().postedBy()) {
-            assertTrue(lang.has("message.vaelith.altar.works." + poster), poster);
+        for (List<String> posters : city.theme().works().orElseThrow().postedBy()) {
+            assertTrue(lang.has("message.vaelith.altar.works." + String.join("_", posters)), posters.toString());
         }
         for (String key : List.of("container.vaelith.works", "folk.vaelith.works.one", "folk.vaelith.works.two", "message.vaelith.altar.later", "message.vaelith.altar.mending",
-                "message.vaelith.altar.mended", "message.vaelith.works.mended", "message.vaelith.works.rebuilt.dominion")) {
+                "message.vaelith.altar.mended", "message.vaelith.works.mended", "message.vaelith.works.rebuilt." + city.name())) {
             assertTrue(lang.has(key), key);
         }
     }
@@ -220,20 +233,20 @@ class WorksTest {
         return blocks;
     }
 
-    private static List<Quarter> plan(long seed) {
-        KingdomLayout layout = KingdomPlannerTest.plan(seed);
+    private static List<Quarter> plan(City city, long seed) {
+        KingdomLayout layout = city.layout().apply(seed);
         Map<String, List<Building>> quarters = new TreeMap<>();
         for (Lot lot : layout.lots()) {
             List<Building> buildings = quarters.computeIfAbsent("quarter#" + lot.district(), id -> new ArrayList<>());
-            buildings.add(building(lot, buildings.size()));
+            buildings.add(building(city, lot, buildings.size()));
         }
         return Works.plan(quarters.entrySet().stream().map(q -> new Quarter(q.getKey(), q.getValue())).toList(),
-                new Quarter("landmark", List.of(building(layout.landmark(), 0))), BlockPos.ZERO);
+                new Quarter("landmark", List.of(building(city, layout.landmark(), 0))), BlockPos.ZERO);
     }
 
-    private static Building building(Lot lot, int place) {
-        String name = KingdomPlannerTest.NAMES.get(lot.template());
-        int loads = THEME.works().orElseThrow().loads().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name))
+    private static Building building(City city, Lot lot, int place) {
+        String name = FolkTest.name(lot.template());
+        int loads = city.theme().works().orElseThrow().loads().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name))
                 .map(Map.Entry::getValue).findFirst().orElse(1);
         return new Building(ResourceLocation.withDefaultNamespace(name), StreetsTest.box(lot.rect()), place, loads);
     }

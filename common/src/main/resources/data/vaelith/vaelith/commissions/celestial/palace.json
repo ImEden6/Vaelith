@@ -1,0 +1,5 @@
+{
+  "title": "commission.vaelith.citadel",
+  "wants": [{ "item": "minecraft:polished_diorite", "count": 32 }, { "item": "minecraft:glass", "count": 16 }],
+  "pays": { "id": "minecraft:gold_nugget", "count": 10 }
+}

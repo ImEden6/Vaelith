@@ -60,6 +60,7 @@ public final class FolkLife {
     private static final int TICK_EVERY = 10;
     private static final int STAND_IN_REACH = 8;
     private static final double BARE_FLOOR = 0.78;
+    private static final int NOBODY = -1;
 
     private final KingdomRecord record;
     private final FolkTheme theme;
@@ -70,6 +71,7 @@ public final class FolkLife {
     @Nullable
     private final Works works;
     private final List<Hut> lots;
+    private int desk = NOBODY;
 
     private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works, List<Hut> lots) {
         this.record = record;
@@ -135,7 +137,7 @@ public final class FolkLife {
         Lodge lodge = works.hut().get();
         List<BoundingBox> roads = pieces.stream().filter(KingdomRoadPiece.class::isInstance).map(StructurePiece::getBoundingBox).toList();
         List<BoundingBox> buildings = pieces.stream().filter(KingdomBuildingPiece.class::isInstance).map(StructurePiece::getBoundingBox).toList();
-        BlockPos near = town.work(works.postedBy().getFirst()).stream().map(Stop::spot).findFirst().orElse(town.square().getCenter());
+        BlockPos near = town.work(works.postedBy().getFirst().getFirst()).stream().map(Stop::spot).findFirst().orElse(town.square().getCenter());
         return Hut.plan(town.square(), roads, buildings, town.streets(), pos -> isBare(cavern, pos.getX() - cavern.centerX(), pos.getZ() - cavern.centerZ()), near, lodge.size(), lodge.door());
     }
 
@@ -384,7 +386,8 @@ public final class FolkLife {
         Resident resident = record.folk().get(who);
         long today = today(level);
         MerchantOffers offers = new MerchantOffers();
-        if (posts(who)) {
+        if (posts(who) && !isDeskTaken(who)) {
+            desk = who;
             offers.addAll(works.post());
         }
         int rows = offers.size();
@@ -404,12 +407,20 @@ public final class FolkLife {
     }
 
     public boolean posts(int who) {
-        return works != null && record.folk().get(who).job().equals(works.poster(record.folk()));
+        return works != null && works.posters(record.folk()).contains(record.folk().get(who).job());
+    }
+
+    public boolean isAtDesk(int who) {
+        return desk == who;
+    }
+
+    private boolean isDeskTaken(int who) {
+        return desk != NOBODY && desk != who && bodies[desk] != null && bodies[desk].getTradingPlayer() != null;
     }
 
     public boolean sold(ServerLevel level, int who, int offer) {
         KingdomRevivalData.get(level).setDirty();
-        if (posts(who)) {
+        if (isAtDesk(who)) {
             if (offer < works.rows()) {
                 return works.handIn(offer);
             }

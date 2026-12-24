@@ -246,13 +246,17 @@
   "commission.vaelith.garrison": "Garrison works",
   "commission.vaelith.necropolis": "Necropolis works",
   "commission.vaelith.palace": "Palace works",
-  "folk.vaelith.works.one": "%s next, %s loads to go. Bring me %s %s a load.",
-  "folk.vaelith.works.two": "%s next, %s loads to go. Bring me %s %s and %s %s a load.",
+  "commission.vaelith.citadel": "Citadel works",
+  "folk.vaelith.works.one": "%s next, %s to go. A load is %s %s.",
+  "folk.vaelith.works.two": "%s next, %s to go. A load is %s %s and %s %s.",
   "message.vaelith.altar.works.stonecutter": "%s: %s of %s loads. The stonecutter at the market takes them.",
   "message.vaelith.altar.works.archivist": "%s: %s of %s loads. The archivist takes them.",
+  "message.vaelith.altar.works.mason_glassblower": "%s: %s of %s loads. The mason takes them at night, the glassblower by day.",
+  "message.vaelith.altar.works.astronomer": "%s: %s of %s loads. The astronomer takes them at night.",
   "message.vaelith.altar.later": "%s: %s of %s loads. The %s come first.",
   "message.vaelith.altar.mending": "%s: every load is in, and they're still at it.",
   "message.vaelith.altar.mended": "%s: done.",
   "message.vaelith.works.mended": "%s are done.",
-  "message.vaelith.works.rebuilt.dominion": "Vaelith Stands"
+  "message.vaelith.works.rebuilt.dominion": "Vaelith Stands",
+  "message.vaelith.works.rebuilt.celestial": "The Celestial Vault Stands"
 }

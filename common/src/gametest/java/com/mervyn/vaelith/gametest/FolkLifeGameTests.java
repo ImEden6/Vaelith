@@ -42,6 +42,7 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,7 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
@@ -110,6 +112,8 @@ public class FolkLifeGameTests {
         add(tests, "traders_leave_their_benches", 8000, "celestial", false, FolkLifeGameTests::leaveTheBenches);
         add(tests, "guests_are_not_replaced", 2400, "celestial", false, FolkLifeGameTests::guestsStayGone);
         add(tests, "loads_are_handed_in", 3000, true, FolkLifeGameTests::handInLoads);
+        add(tests, "loads_go_in_day_and_night", 6000, "celestial", false, FolkLifeGameTests::loadsDayAndNight);
+        add(tests, "works_wait_for_the_mason", 200, "celestial", false, FolkLifeGameTests::noMason);
         add(tests, "the_city_gets_rebuilt", 2400, true, FolkLifeGameTests::rebuild);
         add(tests, "works_wait_for_the_stonecutter", 2400, true, FolkLifeGameTests::noStonecutter);
         add(tests, "extra_works_come_after_the_quarter", 400, true, FolkLifeGameTests::extraWorks);
@@ -707,6 +711,91 @@ public class FolkLifeGameTests {
                     village.sendPlayerAway();
                 })
                 .thenSucceed();
+    }
+
+    private static void loadsDayAndNight(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        FolkLife life = village.restore();
+        ServerPlayer player = village.bringPlayer();
+        KingdomRecord record = village.record;
+        List<String> jobs = record.folk().stream().map(Resident::job).toList();
+        int glassblower = jobs.indexOf("glassblower");
+        int mason = jobs.indexOf("mason");
+        long today = Math.floorDiv(village.level.getDayTime(), Rota.DAY);
+        helper.startSequence()
+                .thenWaitUntil(() -> village.isAtWork(glassblower, "glassblower"))
+                .thenExecute(() -> {
+                    for (int i = 0; i < 3; i++) {
+                        player.getInventory().add(new ItemStack(Items.POLISHED_DIORITE, 32));
+                    }
+                    player.getInventory().add(new ItemStack(Items.WHITE_WOOL, 16));
+                    helper.assertTrue(altarSays(village, "residential#0").equals("message.vaelith.altar.works.mason_glassblower"), "the altar says " + altarSays(village, "residential#0"));
+                    helper.assertTrue(village.opensTrades(life.body(glassblower)), "the glassblower won't trade");
+                    helper.assertTrue(life.isAtDesk(glassblower) && isLoad(life.body(glassblower).getOffers().getFirst(), Items.WHITE_WOOL, 2), "the glassblower takes no loads");
+                    List<MerchantOffer> beside = life.offers(village.level, mason);
+                    helper.assertTrue(!life.isAtDesk(mason) && beside.stream().noneMatch(offer -> offer.getCostA().is(Items.POLISHED_DIORITE)), "the works are open twice");
+                    life.sold(village.level, mason, 0);
+                    helper.assertTrue(record.commissions().isEmpty() && record.folk().get(mason).used(0, today) == 1, "one of the mason's own trades counts as a load");
+                    handInOne(player);
+                    helper.assertTrue(record.commission("residential#0", "celestial/residential").loads() == 1, "the glassblower's load is gone");
+                    player.closeContainer();
+                    helper.assertTrue(isLoad(life.offers(village.level, mason).getFirst(), Items.WHITE_WOOL, 1), "the works stay closed after the customer left");
+                    village.level.setDayTime(NIGHT);
+                })
+                .thenWaitUntil(() -> village.isAtWork(mason, "mason"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.opensTrades(life.body(mason)) && life.isAtDesk(mason), "the mason takes no loads");
+                    handInOne(player);
+                    helper.assertTrue(record.commission("residential#0", "celestial/residential").loads() == 2, "the mason's load went somewhere else");
+                    helper.assertTrue(player.getInventory().countItem(Items.GOLD_NUGGET) == 12, player.getInventory().countItem(Items.GOLD_NUGGET) + " nuggets for two loads");
+                    player.closeContainer();
+                    helper.assertTrue(isLoad(life.offers(village.level, mason).getFirst(), Items.GLASS, 8), "the citadel isn't next");
+                    helper.assertTrue(life.works().title().getString().equals("Citadel works, 0 of 8"), life.works().title().getString());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "the houses aren't done"))
+                .thenExecute(() -> {
+                    List<MerchantOffer> masons = life.offers(village.level, mason);
+                    helper.assertTrue(masons.getLast().getResult().is(VaelithBlocks.PALE_STONE_RELIEF.get().asItem()), "the mason sells no reliefs");
+                    life.sold(village.level, mason, masons.size() - 1);
+                    helper.assertTrue(life.offers(village.level, mason).getLast().getUses() == 1, "the relief didn't count");
+                    MerchantOffer other = life.offers(village.level, glassblower).getLast();
+                    helper.assertTrue(other.getResult().is(VaelithBlocks.PALE_STONE_RELIEF.get().asItem()) && other.getUses() == 0, "the glassblower's reliefs are the mason's");
+                    village.finishEverything();
+                    helper.assertTrue(life.works().title() == null && village.weathered().isEmpty(), village.weathered().size() + " blocks still weathered");
+                    helper.assertTrue(record.allQuarters().stream().allMatch(quarter -> quarter.revivalStage() == KingdomRevivalData.REBUILT), "a quarter isn't rebuilt");
+                    village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static boolean isLoad(MerchantOffer offer, Item second, int left) {
+        return offer.getCostA().is(Items.POLISHED_DIORITE) && offer.getCostB().is(second) && offer.getMaxUses() == left;
+    }
+
+    private static void handInOne(ServerPlayer player) {
+        MerchantMenu menu = (MerchantMenu) player.containerMenu;
+        menu.setSelectionHint(0);
+        menu.tryMoveItems(0);
+        menu.clicked(2, 0, ClickType.PICKUP, player);
+        player.getInventory().add(menu.getCarried());
+        menu.setCarried(ItemStack.EMPTY);
+    }
+
+    private static String altarSays(Village village, String quarter) {
+        return ((TranslatableContents) village.life().works().status(village.record.quarter(quarter), village.record.folk()).getContents()).getKey();
+    }
+
+    private static void noMason(GameTestHelper helper, Village village) {
+        FolkLife life = village.restore();
+        List<Resident> folk = village.record.folk();
+        int astronomer = folk.stream().map(Resident::job).toList().indexOf("astronomer");
+        helper.assertFalse(life.posts(astronomer), "the astronomer takes loads in a city with a mason");
+        folk.stream().filter(resident -> resident.job().equals("mason")).forEach(resident -> resident.takeJob("watcher"));
+        helper.assertFalse(life.posts(astronomer), "the astronomer takes loads in a city with a glassblower");
+        folk.stream().filter(resident -> resident.job().equals("glassblower")).forEach(resident -> resident.takeJob("watcher"));
+        helper.assertTrue(life.posts(astronomer) && isLoad(life.offers(village.level, astronomer).getFirst(), Items.WHITE_WOOL, 2), "nobody takes loads in a city without homes");
+        helper.assertTrue(altarSays(village, "residential#0").equals("message.vaelith.altar.works.astronomer"), "the altar says " + altarSays(village, "residential#0"));
+        helper.succeed();
     }
 
     private static void rebuild(GameTestHelper helper, Village village) {

@@ -155,10 +155,11 @@ public class FolkGameTests {
             }
         }
         Map<Commission, String> works = new HashMap<>();
-        for (String quarter : List.of("residential", "scholars", "garrison", "necropolis", "palace")) {
-            Commission commission = Commission.Loader.INSTANCE.get("dominion/" + quarter, level.registryAccess()).orElseThrow();
+        for (String quarter : List.of("dominion/residential", "dominion/scholars", "dominion/garrison", "dominion/necropolis", "dominion/palace",
+                "celestial/residential", "celestial/garrison", "celestial/necropolis", "celestial/palace")) {
+            Commission commission = Commission.Loader.INSTANCE.get(quarter, level.registryAccess()).orElseThrow();
             works.put(commission, quarter);
-            helper.assertTrue(commission.wares().size() == 1 && commission.rows(1).size() == 1, quarter + " offers the wrong things");
+            helper.assertTrue(commission.wares().size() == (quarter.equals("celestial/palace") ? 0 : 1) && commission.rows(1).size() == 1, quarter + " offers the wrong things");
             commission.wares().forEach(ware -> costs.merge(ware.getResult().getItem(), (double) worth(ware.getCostA()) / ware.getResult().getCount(), Math::min));
         }
         for (int step = 0; step < 4; step++) {

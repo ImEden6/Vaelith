@@ -117,8 +117,8 @@ public final class Works {
         return upkeep.hut().orElse(null);
     }
 
-    public String poster(List<Resident> folk) {
-        return upkeep.postedBy().stream().filter(job -> folk.stream().anyMatch(r -> r.job().equals(job))).findFirst().orElse("");
+    public List<String> posters(List<Resident> folk) {
+        return upkeep.posters(folk);
     }
 
     private int handedIn(Quarter quarter) {
@@ -238,7 +238,7 @@ public final class Works {
         if (open != quarter) {
             return Component.translatable("message.vaelith.altar.later", name, handedIn(quarter), quarter.loads(), name(open.file(record.theme())));
         }
-        return Component.translatable("message.vaelith.altar.works." + poster(folk), name, handedIn(quarter), quarter.loads());
+        return Component.translatable("message.vaelith.altar.works." + String.join("_", posters(folk)), name, handedIn(quarter), quarter.loads());
     }
 
     public void startDay(ServerLevel level, long day) {

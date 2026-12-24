@@ -142,7 +142,7 @@
     }
   },
   "works": {
-    "posted_by": ["stonecutter", "archivist"],
+    "posted_by": [["stonecutter"], ["archivist"]],
     "clean": {
       "vaelith:placeholder_wall": "vaelith:ancient_stone_bricks",
       "vaelith:placeholder_wall_alt": "vaelith:dark_marble_bricks",

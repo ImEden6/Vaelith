@@ -142,15 +142,19 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         ).apply(i, Lodge::new));
     }
 
-    public record Upkeep(List<String> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Optional<Lodge> hut) {
+    public record Upkeep(List<List<String>> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Optional<Lodge> hut) {
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
+                ExtraCodecs.nonEmptyList(ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
                 Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
                 Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
                 Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders),
                 Lodge.CODEC.optionalFieldOf("hut").forGetter(Upkeep::hut)
         ).apply(i, Upkeep::new));
+
+        public List<String> posters(List<Resident> folk) {
+            return postedBy.stream().filter(group -> folk.stream().anyMatch(r -> group.contains(r.job()))).findFirst().orElse(List.of());
+        }
     }
 
     public static class Loader extends SimpleJsonResourceReloadListener {

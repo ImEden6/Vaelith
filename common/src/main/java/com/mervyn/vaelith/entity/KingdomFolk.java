@@ -535,7 +535,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         stopTalking();
         getNavigation().stop();
         customer = player;
-        Component works = life.posts(who) ? life.works().title() : null;
+        Component works = life.isAtDesk(who) ? life.works().title() : null;
         openTradingScreen(player, works == null ? getName() : works, 0);
         return true;
     }
@@ -554,9 +554,9 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         customer = player;
         if (player == null && was != null && was.isAlive() && isAlive()) {
             talk(was);
-            Component works = life != null && life.posts(who) ? life.works().line() : null;
+            Component works = life != null && life.isAtDesk(who) ? life.works().line() : null;
             if (works != null) {
-                was.displayClientMessage(Component.translatable("folk.vaelith.says", getName(), works), true);
+                was.displayClientMessage(works, true);
             }
         }
     }

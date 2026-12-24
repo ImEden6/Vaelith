@@ -79,7 +79,7 @@
     }
   },
   "works": {
-    "posted_by": ["mason", "astronomer"],
+    "posted_by": [["mason", "glassblower"], ["astronomer"]],
     "clean": {
       "vaelith:placeholder_wall": "vaelith:pale_stone_bricks",
       "vaelith:placeholder_wall_alt": "vaelith:ancient_stone_bricks",

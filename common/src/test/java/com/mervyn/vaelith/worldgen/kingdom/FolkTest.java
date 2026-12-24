@@ -85,6 +85,20 @@ class FolkTest {
     }
 
     @Test
+    void somebodyTakesTheLoads() {
+        for (City city : CITIES) {
+            List<List<String>> groups = city.theme().works().orElseThrow().postedBy();
+            LongStream.range(0, 400).parallel().forEach(seed -> {
+                Town town = city.town(seed);
+                List<Resident> folk = city.settle(seed, town);
+                List<String> posters = city.theme().works().orElseThrow().posters(folk);
+                assertTrue(!posters.isEmpty() && folk.stream().map(Resident::job).toList().containsAll(posters), city.name() + " " + seed + " is missing one of " + posters);
+            });
+            assertEquals(groups.getLast(), city.theme().works().orElseThrow().posters(city.settle(3, fewer(city.town(3), 0))), city.name() + " without homes");
+        }
+    }
+
+    @Test
     void jobsFillInOrder() {
         Town town = town(3);
         List<Resident> pair = settle("dominion:1:1", fewer(town, 1));
@@ -514,7 +528,7 @@ class FolkTest {
         return new Town(town.streets(), town.square(), places, town.stalls(), Map.of());
     }
 
-    private static KingdomLayout planCelestial(long seed) {
+    static KingdomLayout planCelestial(long seed) {
         JsonObject city = json("/data/vaelith/worldgen/structure/celestial_kingdom.json");
         List<DistrictSpec> districts = city.getAsJsonArray("districts").asList().stream().map(JsonElement::getAsJsonObject).map(d -> new DistrictSpec(
                 d.get("name").getAsString(), d.get("weight").getAsInt(), d.getAsJsonArray("buildings").asList().stream().map(FolkTest::template).toList(),
@@ -536,7 +550,7 @@ class FolkTest {
         return new Template(size.id(), building.getAsJsonObject().get("weight").getAsInt(), size.sizeX(), size.sizeY(), size.sizeZ());
     }
 
-    private static String name(int template) {
+    static String name(int template) {
         return template == CITADEL ? "citadel" : KingdomPlannerTest.NAMES.get(template);
     }
 
