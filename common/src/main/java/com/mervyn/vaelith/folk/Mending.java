@@ -4,6 +4,7 @@ import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -45,7 +46,10 @@ public final class Mending {
     }
 
     private static Map<BlockPos, Block> placeholders(StructurePiece piece, Set<Block> wanted) {
-        return piece instanceof KingdomRoadPiece road ? road.placeholders(wanted) : ((KingdomBuildingPiece) piece).placeholders(wanted);
+        if (piece instanceof KingdomRoadPiece road) {
+            return road.placeholders(wanted);
+        }
+        return piece instanceof KingdomJunctionPiece junction ? junction.placeholders(wanted) : ((KingdomBuildingPiece) piece).placeholders(wanted);
     }
 
     public boolean isDone(int share, int shares) {

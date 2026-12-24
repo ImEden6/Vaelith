@@ -17,13 +17,11 @@ import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.folk.Town.Place;
 import com.mervyn.vaelith.folk.Town.Stall;
-import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -37,7 +35,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongFunction;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -337,8 +334,7 @@ class FolkTest {
     }
 
     @Test
-    void buildersGetToTheFrontOfEveryBuilding() {
-        Map<String, Integer> cramped = new ConcurrentHashMap<>();
+    void buildersGetToTheWallOfEveryBuilding() {
         LongStream.range(0, 400).parallel().forEach(seed -> {
             Town town = town(seed);
             List<Resident> folk = settle("dominion:" + seed + ":0", town);
@@ -348,15 +344,8 @@ class FolkTest {
             List<List<Stop>> fronts = new ArrayList<>();
             for (Lot lot : lots) {
                 String name = name(lot.template());
-                THEME.sites().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name)).findFirst().ifPresent(e -> {
-                    BlockPos door = turn(lot, e.getValue().door());
-                    List<Stop> front = Works.front(town.streets(), door, Rotation.values()[lot.turns() & 3].rotate(Direction.SOUTH));
-                    if (front.size() != 3) {
-                        cramped.merge(name + front.size(), 1, Integer::sum);
-                    }
-                    assertTrue(front.stream().noneMatch(stop -> stop.spot().closerThan(door, 2)), "seed " + seed + " " + name + " somebody blocks the door");
-                    fronts.add(front);
-                });
+                THEME.works().orElseThrow().builders().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name)).findFirst()
+                        .ifPresent(e -> fronts.add(e.getValue().stream().map(spot -> new Stop(turn(lot, spot.pos()), null, Rotation.values()[lot.turns() & 3].rotate(spot.facing()))).toList()));
             }
             Rota rota = new Rota(town, THEME, folk, day -> fronts.get((int) (day % fronts.size())));
             List<Integer> builders = IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals("householder")).limit(3).boxed().toList();
@@ -370,7 +359,6 @@ class FolkTest {
                 }
             }
         });
-        assertTrue(cramped.isEmpty(), "no room out front of " + cramped);
     }
 
     private static List<Resident> settle(String id, Town town) {

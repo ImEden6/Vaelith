@@ -12,6 +12,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -19,6 +20,10 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
 public class KingdomJunctionPiece extends StructurePiece {
 
@@ -111,6 +116,20 @@ public class KingdomJunctionPiece extends StructurePiece {
             templates.getOrCreate(template).placeInWorld(level, at, at,
                     KingdomBuildingPiece.settings(level.registryAccess(), rotation, palette).setBoundingBox(box), random, 2);
         }
+    }
+
+    public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
+        if (template != null) {
+            return Map.of();
+        }
+        Map<BlockPos, Block> found = new HashMap<>();
+        for (int x = boundingBox.minX(); x <= boundingBox.maxX(); x++) {
+            for (int z = boundingBox.minZ(); z <= boundingBox.maxZ(); z++) {
+                found.put(new BlockPos(x, floorY - 1, z), BuiltInRegistries.BLOCK.get(paving(x, z)));
+            }
+        }
+        found.values().retainAll(wanted);
+        return found;
     }
 
     // a plaza mouth keeps the border on the branch's edge columns so the corners stay closed, a tee opens the whole

@@ -54,7 +54,7 @@ public final class FolkLife {
     private static final int APPEARS_WITHIN = 64;
     private static final int LEAVES_BEYOND = 80;
     private static final int TICK_EVERY = 10;
-    private static final int SWING_EVERY = 5;
+    private static final int SWING_EVERY = 3;
     private static final int STAND_IN_REACH = 8;
 
     private final KingdomRecord record;
@@ -70,7 +70,7 @@ public final class FolkLife {
         this.record = record;
         this.theme = theme;
         this.town = town;
-        this.rota = new Rota(town, theme, record.folk(), day -> works == null ? List.of() : works.site(town.streets(), day));
+        this.rota = new Rota(town, theme, record.folk(), day -> works == null ? List.of() : works.site(day));
         this.palette = palette;
         this.bodies = new KingdomFolk[record.folk().size()];
         this.works = works;

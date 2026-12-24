@@ -71,6 +71,7 @@ public class FolkGameTests {
         tests.add(test("folk_trades_make_sense", FLOOR, 20, FolkGameTests::tradesMakeSense));
         tests.add(test("folk_trades_need_their_mod", FLOOR, 20, FolkGameTests::tradesNeedTheirMod));
         tests.add(test("crates_go_on_the_stall", FLOOR, 20, FolkGameTests::cratesOnTheStall));
+        tests.add(test("folk_hammer", FLOOR, 40, FolkGameTests::hammer));
         SITES.forEach(site -> tests.addAll(walks("dominion", site)));
         PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
         return tests;
@@ -203,6 +204,16 @@ public class FolkGameTests {
         helper.succeed();
     }
 
+    private static void hammer(GameTestHelper helper) {
+        BlockPos.betweenClosed(2, 1, 2, 4, 1, 4).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+        KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), new BlockPos(3, 2, 3));
+        folk.hammer(folk.blockPosition());
+        helper.startSequence()
+                .thenExecuteAfter(3, () -> helper.assertTrue(folk.getAttackAnim(1) > 0, "the arm doesn't move"))
+                .thenExecuteAfter(9, () -> helper.assertTrue(folk.getAttackAnim(1) == 0, "the arm is still up"))
+                .thenSucceed();
+    }
+
     private static void shareDoorway(GameTestHelper helper) {
         BlockPos gap = new BlockPos(3, 2, 4);
         for (BlockPos pos : BlockPos.betweenClosed(0, 2, 4, 7, 4, 5)) {
@@ -266,6 +277,11 @@ public class FolkGameTests {
             trips.add(new Trip(in));
             trips.add(new Trip(in.reversed()));
         }
+        FolkTheme.Loader.INSTANCE.get(theme).works().ifPresent(works -> works.builders().getOrDefault(id(template), List.of()).forEach(spot -> {
+            List<BlockPos> along = List.of(world(helper, outside), world(helper, spot.pos()));
+            trips.add(new Trip(along));
+            trips.add(new Trip(along.reversed()));
+        }));
         if (!site.homes().isEmpty() && !site.work().isEmpty()) {
             BlockPos bed = world(helper, site.homes().getFirst().pos());
             BlockPos work = world(helper, site.work().values().iterator().next().getLast().pos());

@@ -396,6 +396,11 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
         head.xRot = headPitch * Mth.DEG_TO_RAD - body.xRot;
         rightArm.xRot = -stride * 0.7f + breath * 0.02f;
         leftArm.xRot = stride * 0.7f - breath * 0.02f;
+        if (attackTime > 0) {
+            float left = 1 - attackTime;
+            float hit = Mth.sin((1 - left * left * left * left) * Mth.PI);
+            rightArm.xRot -= hit * 1.2f + Mth.sin(attackTime * Mth.PI) * (0.7f - head.xRot) * 0.75f;
+        }
 
         if (lantern) {
             rightArm.xRot = -1.3f + breath * 0.02f;

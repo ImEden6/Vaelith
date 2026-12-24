@@ -62,6 +62,7 @@ public class WorksGameTests {
         BlockPos corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(0, 0, -512 - (BUILDINGS.indexOf(building) * 4 + rotation.ordinal()) * 64);
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), template, rotation, corner.getX(), corner.getY(), corner.getZ());
         KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, Constants.MOD_ID + ":palette/dominion", "residential#0");
+        KingdomBuildingPiece.markQuarters(List.of(piece));
         BoundingBox box = piece.getBoundingBox();
         KingdomBuildingPiece.put(level, template, box, rotation, Constants.MOD_ID + ":palette/dominion");
 
@@ -97,6 +98,10 @@ public class WorksGameTests {
             }
         });
 
+        List<BlockPos> pads = walls.keySet().stream().filter(wall -> wall.getY() < box.minY()).toList();
+        helper.assertTrue(pads.size() == (piece.hasYardAltar() ? 5 : 0), pads.size() + " blocks under the yard altar");
+        pads.forEach(pad -> level.setBlock(pad, VaelithBlocks.TARNISHED_ANCIENT_METAL_BRICKS.get().defaultBlockState(), 2));
+
         Mending half = new Mending(piece, upkeep);
         for (int share = 1; share <= SHARES / 2; share++) {
             while (!half.isDone(share, SHARES)) {
@@ -126,6 +131,10 @@ public class WorksGameTests {
         });
         contents.forEach((spot, was) -> helper.assertTrue(was.equals(level.getBlockEntity(spot).saveWithFullMetadata(level.registryAccess())), "touched what's in " + spot.subtract(corner)));
         helper.assertTrue(level.getBlockState(own).is(Mending.WEATHERED), "cleaned a brick that isn't the city's");
+        pads.forEach(pad -> {
+            helper.assertTrue(level.getBlockState(pad).is(VaelithBlocks.ANCIENT_METAL_BRICKS.get()), "the altar stands on " + level.getBlockState(pad));
+            level.setBlock(pad, Blocks.AIR.defaultBlockState(), 2);
+        });
         BlockPos.betweenClosedStream(box).forEach(spot -> {
             level.setBlock(spot, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         });

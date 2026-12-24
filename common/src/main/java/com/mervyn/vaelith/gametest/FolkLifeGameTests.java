@@ -11,6 +11,7 @@ import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
@@ -26,6 +27,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
@@ -705,7 +707,17 @@ public class FolkLifeGameTests {
         }
         helper.assertTrue(record.quarter("scholars#1").revivalStage() == KingdomRevivalData.REBUILT, "the scholars' quarter isn't done");
         helper.assertTrue(record.palace().revivalStage() == KingdomRevivalData.POPULATED && village.weathered().stream().anyMatch(village.palace::isInside), "the palace came early");
-        helper.assertTrue(works.handInFree(100) == 8 && works.open() == null && works.title() == null, "the palace takes eight");
+        helper.assertTrue(works.handInFree(1) == 1, "didn't take one load");
+        for (int i = 0; i < 2000; i++) {
+            works.mend(village.level);
+        }
+        KingdomBuildingPiece palace = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece b && b.templateName().equals("vaelith:kingdom/palace")).map(piece -> (KingdomBuildingPiece) piece).findFirst().orElseThrow();
+        List<BlockPos> lights = FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().adds().get(id("kingdom/palace")).stream().map(List::getFirst).map(Fixture::pos).map(palace::toWorld).toList();
+        int up = lights.size() / 8;
+        helper.assertTrue(up > 0 && lights.stream().limit(up).noneMatch(pos -> village.level.getBlockState(pos).isAir()), "one load didn't hang " + up + " lights");
+        helper.assertTrue(lights.stream().skip(up).allMatch(pos -> village.level.getBlockState(pos).isAir()), "the later lights are up after one load");
+        helper.assertTrue(record.palace().revivalStage() == KingdomRevivalData.POPULATED, "one load finished the palace");
+        helper.assertTrue(works.handInFree(100) == 7 && works.open() == null && works.title() == null, "the palace takes seven more");
         for (int i = 0; i < 2000; i++) {
             works.mend(village.level);
         }
@@ -830,12 +842,14 @@ public class FolkLifeGameTests {
                 }
             }
             BoundingBox square = new BoundingBox(corner.getX() - 14, corner.getY(), corner.getZ() + 16, corner.getX() + 48, corner.getY() + 5, corner.getZ() + 78);
+            BoundingBox cross = new BoundingBox(corner.getX() - 24, corner.getY(), corner.getZ() + 40, corner.getX() - 22, corner.getY() + 3, corner.getZ() + 42);
             KingdomBuildingPiece landmark = building(city.equals("dominion") ? "kingdom/palace" : "kingdom/landmark_citadel", 0, 25, Rotation.CLOCKWISE_180, "landmark");
             this.palace = landmark.getBoundingBox();
             List<StructurePiece> pieces = new ArrayList<>(List.of(
                     new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 47, new KingdomCavern(100, 90, 60, 10, 1),
                             new int[0], new int[0], palette, id(city + "_kingdom")),
                     new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], palette, RoadSet.DEFAULT, new int[0]),
+                    new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.STREET_CROSS, 0, cross, corner.getY() + 1, palette, RoadSet.DEFAULT, cross, cross),
                     landmark,
                     building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
                     building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0")));
@@ -846,6 +860,8 @@ public class FolkLifeGameTests {
             for (StructurePiece piece : pieces.subList(1, pieces.size())) {
                 piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
             }
+            BlockPos.betweenClosedStream(cross).filter(pos -> pos.getY() == cross.minY() && pos.getX() != cross.getCenter().getX() && pos.getZ() != cross.getCenter().getZ())
+                    .forEach(pos -> level.setBlock(pos, VaelithBlocks.TARNISHED_ANCIENT_METAL_BRICKS.get().defaultBlockState(), 2));
             var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(city + "_kingdom")));
             StructureStart kingdom = new StructureStart(structure, start, 0, new PiecesContainer(pieces));
             level.getChunk(start.x, start.z).setStartForStructure(structure, kingdom);
@@ -896,7 +912,8 @@ public class FolkLifeGameTests {
             List<BlockPos> worn = new ArrayList<>();
             pieces.forEach(piece -> {
                 Set<Block> walls = Set.of(VaelithBlocks.PLACEHOLDER_WALL.get(), VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), VaelithBlocks.PLACEHOLDER_TRIM.get(), VaelithBlocks.PLACEHOLDER_ROOF.get());
-                Set<BlockPos> spots = piece instanceof KingdomBuildingPiece building ? building.placeholders(walls).keySet() : piece instanceof KingdomRoadPiece road ? road.placeholders(walls).keySet() : Set.of();
+                Set<BlockPos> spots = piece instanceof KingdomBuildingPiece building ? building.placeholders(walls).keySet() : piece instanceof KingdomRoadPiece road ? road.placeholders(walls).keySet()
+                        : piece instanceof KingdomJunctionPiece junction ? junction.placeholders(walls).keySet() : Set.of();
                 spots.stream().filter(pos -> level.getBlockState(pos).is(Mending.WEATHERED)).sorted().forEach(worn::add);
             });
             return worn;

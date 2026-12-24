@@ -131,12 +131,13 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         public static final Codec<Map<ResourceLocation, List<List<Fixture>>>> ADDS = Codec.unboundedMap(ResourceLocation.CODEC, CODEC.listOf().listOf());
     }
 
-    public record Upkeep(List<String> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds) {
+    public record Upkeep(List<String> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders) {
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
                 Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
-                Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds)
+                Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
+                Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders)
         ).apply(i, Upkeep::new));
     }
 

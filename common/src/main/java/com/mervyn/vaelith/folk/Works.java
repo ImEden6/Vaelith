@@ -1,6 +1,6 @@
 package com.mervyn.vaelith.folk;
 
-import com.mervyn.vaelith.folk.FolkTheme.Site;
+import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -9,10 +9,10 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.WorkOrder;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -30,7 +30,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.IntStream;
 
 public final class Works {
 
@@ -54,13 +53,9 @@ public final class Works {
     private static final ResourceLocation STREETS = ResourceLocation.withDefaultNamespace("empty");
 
     private static final int DAYS_KEPT = 2;
-    private static final int BUILDERS = 3;
-    private static final int FRONT_REACH = 6;
-    private static final int FURTHEST_KERB = 24;
 
     private final KingdomRecord record;
     private final Upkeep upkeep;
-    private final Map<ResourceLocation, Site> sites;
     private final List<Quarter> quarters;
     private final Map<BoundingBox, StructurePiece> pieces = new HashMap<>();
     private final Map<Building, Mending> underWay = new HashMap<>();
@@ -71,7 +66,6 @@ public final class Works {
     public Works(ServerLevel level, KingdomRecord record, FolkTheme theme, List<StructurePiece> built, Commission.Loader files) {
         this.record = record;
         this.upkeep = theme.works().orElseThrow();
-        this.sites = theme.sites();
         Map<String, List<Building>> grouped = new HashMap<>();
         List<Building> streets = new ArrayList<>();
         for (StructurePiece piece : built) {
@@ -81,7 +75,7 @@ public final class Works {
                 int place = record.quarter(building.district()).pieceBounds().indexOf(box);
                 grouped.computeIfAbsent(building.district(), id -> new ArrayList<>()).add(new Building(template, box, place, upkeep.loads().getOrDefault(template, 1)));
                 pieces.put(box, piece);
-            } else if (piece instanceof KingdomRoadPiece) {
+            } else if (piece instanceof KingdomRoadPiece || piece instanceof KingdomJunctionPiece) {
                 streets.add(new Building(STREETS, box, record.palace().pieceBounds().size() + streets.size(), 0));
                 pieces.put(box, piece);
             }
@@ -238,7 +232,7 @@ public final class Works {
         if (record.sites().containsKey(day)) {
             return;
         }
-        String next = quarters.stream().flatMap(quarter -> quarter.buildings().stream().filter(building -> sites.containsKey(building.template()) && !isMended(quarter, building))
+        String next = quarters.stream().flatMap(quarter -> quarter.buildings().stream().filter(building -> upkeep.builders().containsKey(building.template()) && !isMended(quarter, building))
                 .map(building -> quarter.id() + "/" + building.place())).findFirst().orElse("");
         record.sites().keySet().removeIf(old -> Math.abs(old - day) > DAYS_KEPT);
         record.sites().put(day, next);
@@ -250,35 +244,18 @@ public final class Works {
         return order != null && order.mended().contains(building.place());
     }
 
-    public List<Stop> site(Streets streets, long day) {
+    public List<Stop> site(long day) {
         String at = record.sites().getOrDefault(day, "");
         for (Quarter quarter : quarters) {
             for (Building building : quarter.buildings()) {
-                if (at.equals(quarter.id() + "/" + building.place()) && sites.containsKey(building.template()) && pieces.get(building.box()) instanceof KingdomBuildingPiece piece) {
-                    return front(streets, piece.toWorld(sites.get(building.template()).door()), piece.getRotation().rotate(Direction.SOUTH));
+                if (at.equals(quarter.id() + "/" + building.place()) && pieces.get(building.box()) instanceof KingdomBuildingPiece piece) {
+                    return upkeep.builders().getOrDefault(building.template(), List.of()).stream()
+                            .map(spot -> new Stop(piece.toWorld(spot.pos()), null, piece.getRotation().rotate(spot.facing())))
+                            .filter(stop -> !piece.hasYardAltar() || stop.spot().distManhattan(piece.altarPos()) > 3).toList();
                 }
             }
         }
         return List.of();
-    }
-
-    public static List<Stop> front(Streets streets, BlockPos door, Direction out) {
-        List<Stop> spots = new ArrayList<>();
-        BlockPos kerb = IntStream.rangeClosed(1, FURTHEST_KERB).mapToObj(steps -> door.relative(out, steps)).filter(pos -> streets.isOpen(pos.getX(), pos.getZ())).findFirst().orElseGet(() -> streets.nearestOpen(door));
-        if (kerb == null) {
-            return spots;
-        }
-        for (int steps = 0; steps < FRONT_REACH; steps++) {
-            for (int side = 2; side <= FRONT_REACH && spots.size() < BUILDERS; side++) {
-                for (Direction way : List.of(out.getClockWise(), out.getCounterClockWise())) {
-                    BlockPos spot = kerb.relative(out, steps).relative(way, side);
-                    if (spots.size() < BUILDERS && streets.isOpen(spot.getX(), spot.getZ()) && spots.stream().noneMatch(taken -> taken.spot().distManhattan(spot) < 2)) {
-                        spots.add(new Stop(spot, null, out.getOpposite()));
-                    }
-                }
-            }
-        }
-        return spots;
     }
 
     public void mend(ServerLevel level) {
@@ -314,8 +291,11 @@ public final class Works {
                 continue;
             }
             mending.clean(level, share, shares);
+            if (mending.isDone(share, shares)) {
+                List<List<Fixture>> groups = upkeep.adds().getOrDefault(building.template(), List.of());
+                mending.hang(level, groups.subList(0, groups.size() * share / shares));
+            }
             if (share == shares && mending.isDone(share, shares)) {
-                mending.hang(level, upkeep.adds().getOrDefault(building.template(), List.of()));
                 underWay.remove(building);
                 order.mended().add(building.place());
                 if (quarter.buildings().stream().allMatch(b -> order.mended().contains(b.place()))) {

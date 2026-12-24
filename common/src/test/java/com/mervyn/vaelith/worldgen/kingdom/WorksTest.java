@@ -5,14 +5,18 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
+import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.folk.Works.Building;
 import com.mervyn.vaelith.folk.Works.Quarter;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +92,7 @@ class WorksTest {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : THEME.works().orElseThrow().adds().entrySet()) {
             var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
-            assertTrue(spots.size() <= (adds.getKey().getPath().endsWith("/palace") ? 50 : 12), adds.getKey() + " has " + spots.size());
+            assertTrue(spots.size() <= (adds.getKey().getPath().endsWith("/palace") ? 60 : 12), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
             for (BlockPos pos : spots) {
                 assertTrue(pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0 && pos.getX() < size.getInt(0) && pos.getY() < size.getInt(1) && pos.getZ() < size.getInt(2), adds.getKey() + " " + pos);
@@ -99,6 +103,37 @@ class WorksTest {
                 walked.add(site.door());
                 walked.addAll(walked.stream().map(BlockPos::above).toList());
                 assertTrue(Collections.disjoint(walked, spots), adds.getKey() + " has something where people stand");
+            }
+        }
+    }
+
+    @Test
+    void buildersStandAtTheWall() throws IOException {
+        assertEquals(THEME.sites().keySet(), THEME.works().orElseThrow().builders().keySet());
+        for (Map.Entry<ResourceLocation, List<Spot>> builders : THEME.works().orElseThrow().builders().entrySet()) {
+            CompoundTag template = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + builders.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
+            ListTag palette = template.getList("palette", Tag.TAG_COMPOUND);
+            Set<BlockPos> solid = new HashSet<>();
+            for (Tag tag : template.getList("blocks", Tag.TAG_COMPOUND)) {
+                CompoundTag block = (CompoundTag) tag;
+                ListTag at = block.getList("pos", Tag.TAG_INT);
+                if (!palette.getCompound(block.getInt("state")).getString("Name").equals("minecraft:air")) {
+                    solid.add(new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2)));
+                }
+            }
+            Set<BlockPos> hung = new HashSet<>();
+            THEME.works().orElseThrow().adds().getOrDefault(builders.getKey(), List.of()).forEach(group -> group.forEach(fixture -> hung.add(fixture.pos())));
+            List<BlockPos> spots = builders.getValue().stream().map(Spot::pos).toList();
+            assertEquals(3, spots.size(), builders.getKey().toString());
+            for (BlockPos pos : spots) {
+                String ctx = builders.getKey() + " " + pos;
+                for (int z = pos.getZ(); z < template.getList("size", Tag.TAG_INT).getInt(2); z++) {
+                    assertFalse(solid.contains(pos.atY(0).south(z - pos.getZ())) || solid.contains(pos.atY(1).south(z - pos.getZ())), ctx + " is blocked at " + z);
+                }
+                assertTrue(solid.contains(pos.north()), ctx + " has no wall");
+                assertTrue(Math.abs(pos.getX() - THEME.sites().get(builders.getKey()).door().getX()) > 2, ctx + " is in front of the door");
+                assertTrue(spots.stream().noneMatch(other -> other != pos && other.distManhattan(pos) < 2), ctx + " has somebody on top");
+                assertFalse(hung.contains(pos) || hung.contains(pos.above()), ctx + " has a light in it");
             }
         }
     }

@@ -394,6 +394,12 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     }
 
     @Override
+    public void aiStep() {
+        updateSwingTime();
+        super.aiStep();
+    }
+
+    @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (alarm > 0) {
