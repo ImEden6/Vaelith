@@ -20,9 +20,9 @@ import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.folk.Town.Place;
 import com.mervyn.vaelith.folk.Town.Stall;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.DistrictSpec;
+import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.Template;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,12 +52,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FolkTest {
 
     private static final FolkTheme THEME = theme("dominion");
-    private static final List<City> CITIES = List.of(new City("dominion", THEME, KingdomPlannerTest::plan), new City("celestial", theme("celestial"), FolkTest::planCelestial));
+    private static final List<City> CITIES = List.of(new City("dominion", THEME, OldPlannerTest::plan), new City("celestial", theme("celestial"), FolkTest::planCelestial));
     private static final int DAY = Rota.DAY;
     private static final int CITADEL = 11;
     private static final String TRADES = "/data/vaelith/vaelith/folk_trades/";
 
-    private record City(String name, FolkTheme theme, LongFunction<KingdomLayout> plan) {
+    private record City(String name, FolkTheme theme, LongFunction<OldLayout> plan) {
 
         Town town(long seed) {
             return FolkTest.town(plan.apply(seed), theme);
@@ -227,7 +227,7 @@ class FolkTest {
     void threeStallsFitBesideThePalace() {
         LongStream.range(0, 400).parallel().forEach(seed -> {
             Town town = town(seed);
-            BoundingBox hall = StreetsTest.box(KingdomPlannerTest.plan(seed).landmark().rect());
+            BoundingBox hall = StreetsTest.box(OldPlannerTest.plan(seed).landmark().rect());
             BoundingBox square = town.square();
             assertEquals(3, town.stalls().size(), "seed " + seed);
             for (Stall stall : town.stalls()) {
@@ -360,7 +360,7 @@ class FolkTest {
     @Test
     void buildersGetToTheWallOfEveryBuilding() {
         CITIES.forEach(city -> LongStream.range(0, 400).parallel().forEach(seed -> {
-            KingdomLayout layout = city.plan().apply(seed);
+            OldLayout layout = city.plan().apply(seed);
             Town town = town(layout, city.theme());
             List<Resident> folk = city.settle(seed, town);
             List<List<Stop>> fronts = fronts(layout, city.theme());
@@ -381,7 +381,7 @@ class FolkTest {
     @Test
     void theBuildingWaitsForTheFirstBuilder() {
         CITIES.forEach(city -> LongStream.range(0, 100).parallel().forEach(seed -> {
-            KingdomLayout layout = city.plan().apply(seed);
+            OldLayout layout = city.plan().apply(seed);
             Town town = town(layout, city.theme());
             List<Resident> folk = city.settle(seed, town);
             List<List<Stop>> fronts = fronts(layout, city.theme());
@@ -408,7 +408,7 @@ class FolkTest {
     @Test
     void pickingTheBuildingOnlyMovesTheBuilders() {
         CITIES.forEach(city -> LongStream.range(0, 60).parallel().forEach(seed -> {
-            KingdomLayout layout = city.plan().apply(seed);
+            OldLayout layout = city.plan().apply(seed);
             Town town = town(layout, city.theme());
             List<Resident> folk = city.settle(seed, town);
             List<List<Stop>> fronts = fronts(layout, city.theme());
@@ -437,7 +437,7 @@ class FolkTest {
     @Test
     void buildersSpendTheRestOfTheDayInTheHut() {
         CITIES.forEach(city -> LongStream.range(0, 150).parallel().forEach(seed -> {
-            KingdomLayout layout = city.plan().apply(seed);
+            OldLayout layout = city.plan().apply(seed);
             Town town = town(layout, city.theme());
             List<Resident> folk = city.settle(seed, town);
             List<List<Stop>> fronts = fronts(layout, city.theme());
@@ -490,7 +490,7 @@ class FolkTest {
     @Test
     void theHutIsMindedByTurnsWhenTheCityIsDone() {
         CITIES.forEach(city -> LongStream.range(0, 100).parallel().forEach(seed -> {
-            KingdomLayout layout = city.plan().apply(seed);
+            OldLayout layout = city.plan().apply(seed);
             Town town = town(layout, city.theme());
             List<Resident> folk = city.settle(seed, town);
             List<Stop> seats = seats(layout, town, city.theme());
@@ -514,7 +514,7 @@ class FolkTest {
         return IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals(theme.jobs().getLast().id())).limit(3).boxed().toList();
     }
 
-    private static List<List<Stop>> fronts(KingdomLayout layout, FolkTheme theme) {
+    private static List<List<Stop>> fronts(OldLayout layout, FolkTheme theme) {
         List<Lot> lots = new ArrayList<>(layout.lots());
         lots.add(layout.landmark());
         List<List<Stop>> fronts = new ArrayList<>();
@@ -526,7 +526,7 @@ class FolkTest {
         return fronts;
     }
 
-    private static List<Stop> seats(KingdomLayout layout, Town town, FolkTheme theme) {
+    private static List<Stop> seats(OldLayout layout, Town town, FolkTheme theme) {
         Lodge lodge = theme.works().orElseThrow().hut().orElseThrow();
         Hut hut = lots(layout, town, theme).getFirst();
         return lodge.spots().stream().map(spot -> new Stop(hut.toWorld(spot.pos()), hut.toWorld(lodge.door()), hut.rotation().rotate(spot.facing()))).toList();
@@ -535,7 +535,7 @@ class FolkTest {
     @Test
     void everyCityHasRoomForTheHut() {
         CITIES.forEach(city -> LongStream.range(0, 400).parallel().forEach(seed -> {
-            KingdomLayout layout = city.plan().apply(seed);
+            OldLayout layout = city.plan().apply(seed);
             Town town = town(layout, city.theme());
             List<Hut> lots = lots(layout, town, city.theme());
             assertEquals(lots, lots(layout, town, city.theme()), city.name() + " seed " + seed);
@@ -559,7 +559,7 @@ class FolkTest {
         }));
     }
 
-    private static List<Hut> lots(KingdomLayout layout, Town town, FolkTheme theme) {
+    private static List<Hut> lots(OldLayout layout, Town town, FolkTheme theme) {
         Lodge lodge = theme.works().orElseThrow().hut().orElseThrow();
         List<Lot> buildings = new ArrayList<>(layout.lots());
         buildings.add(layout.landmark());
@@ -590,14 +590,14 @@ class FolkTest {
         return new Town(town.streets(), town.square(), places, town.stalls(), Map.of());
     }
 
-    static KingdomLayout planCelestial(long seed) {
-        JsonObject city = json("/data/vaelith/worldgen/structure/celestial_kingdom.json");
+    static OldLayout planCelestial(long seed) {
+        JsonObject city = json("/old_celestial_kingdom.json");
         List<DistrictSpec> districts = city.getAsJsonArray("districts").asList().stream().map(JsonElement::getAsJsonObject).map(d -> new DistrictSpec(
                 d.get("name").getAsString(), d.get("weight").getAsInt(), d.getAsJsonArray("buildings").asList().stream().map(FolkTest::template).toList(),
                 null, d.has("required") && d.get("required").getAsBoolean())).toList();
         RandomSource random = RandomSource.create(seed * 31 + 7);
-        return KingdomPlanner.plan(RandomSource.create(seed), new KingdomPlanner.Input(roll(random, city, "radius"), roll(random, city, "building_budget"),
-                roll(random, city, "district_count"), new Template(CITADEL, 1, 35, 44, 35), districts, RoadSet.DEFAULT));
+        return OldPlanner.plan(RandomSource.create(seed), new OldPlanner.Input(roll(random, city, "radius"), roll(random, city, "building_budget"),
+                roll(random, city, "district_count"), new Template(CITADEL, 1, 35, 44, 35), districts, OldRoadSet.DEFAULT));
     }
 
     private static int roll(RandomSource random, JsonObject city, String range) {
@@ -607,20 +607,20 @@ class FolkTest {
 
     private static Template template(JsonElement building) {
         String path = building.getAsJsonObject().get("template").getAsString();
-        Template size = Stream.of(KingdomPlannerTest.BURIAL, KingdomPlannerTest.SHRINE, KingdomPlannerTest.OUTPOST, KingdomPlannerTest.VAULT, KingdomPlannerTest.ROW,
-                KingdomPlannerTest.TOWER).filter(t -> path.endsWith("_" + name(t.id())) || path.endsWith("/" + name(t.id()))).findFirst().orElseThrow();
+        Template size = Stream.of(OldPlannerTest.BURIAL, OldPlannerTest.SHRINE, OldPlannerTest.OUTPOST, OldPlannerTest.VAULT, OldPlannerTest.ROW,
+                OldPlannerTest.TOWER).filter(t -> path.endsWith("_" + name(t.id())) || path.endsWith("/" + name(t.id()))).findFirst().orElseThrow();
         return new Template(size.id(), building.getAsJsonObject().get("weight").getAsInt(), size.sizeX(), size.sizeY(), size.sizeZ());
     }
 
     static String name(int template) {
-        return template == CITADEL ? "citadel" : KingdomPlannerTest.NAMES.get(template);
+        return template == CITADEL ? "citadel" : OldPlannerTest.NAMES.get(template);
     }
 
     private static Town town(long seed) {
-        return town(KingdomPlannerTest.plan(seed), THEME);
+        return town(OldPlannerTest.plan(seed), THEME);
     }
 
-    private static Town town(KingdomLayout layout, FolkTheme theme) {
+    private static Town town(OldLayout layout, FolkTheme theme) {
         List<Place> places = new ArrayList<>();
         Set<Integer> quarters = new HashSet<>();
         List<Lot> lots = new ArrayList<>(layout.lots());

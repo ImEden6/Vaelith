@@ -2,7 +2,7 @@ package com.mervyn.vaelith.folk;
 
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -79,7 +79,7 @@ public final class Town {
         List<Place> places = new ArrayList<>();
         List<Stall> planned = new ArrayList<>();
         for (StructurePiece piece : built) {
-            if (piece instanceof KingdomRoadPiece road && road.kind() == KingdomLayout.RoadKind.PLAZA) {
+            if (piece instanceof KingdomRoadPiece road && road.kind() == OldLayout.RoadKind.PLAZA) {
                 square = road.getBoundingBox();
             } else if (piece instanceof KingdomBuildingPiece building) {
                 FolkTheme.Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));

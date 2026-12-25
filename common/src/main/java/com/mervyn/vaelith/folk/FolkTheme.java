@@ -151,7 +151,7 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
-                Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.POSITIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
+                Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.NON_NEGATIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
                 Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
                 Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders),
                 Lodge.CODEC.optionalFieldOf("hut").forGetter(Upkeep::hut)

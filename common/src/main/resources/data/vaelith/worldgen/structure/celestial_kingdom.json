@@ -14,27 +14,60 @@
       "absolute": -14
     }
   },
-  "radius": {
-    "type": "minecraft:uniform",
-    "min_inclusive": 92,
-    "max_inclusive": 112
-  },
-  "building_budget": {
-    "type": "minecraft:uniform",
-    "min_inclusive": 26,
-    "max_inclusive": 38
-  },
-  "district_count": {
-    "type": "minecraft:uniform",
-    "min_inclusive": 2,
-    "max_inclusive": 4
-  },
   "biome": "vaelith:celestial_kingdom",
-  "roads": {
-    "plaza": { "floor": "vaelith:pale_stone_tiles" },
-    "avenue": { "profile": ["vaelith:placeholder_trim", "vaelith:pale_stone_tiles", "vaelith:placeholder_wall_alt", "vaelith:pale_stone_tiles", "vaelith:placeholder_trim"] },
-    "street": { "profile": ["vaelith:placeholder_wall_alt", "vaelith:pale_stone_tiles", "vaelith:placeholder_wall_alt"], "worn": "vaelith:mossy_ancient_stone_bricks" }
+  "cavern": {
+    "radius": [98, 104],
+    "squash": [0.96, 1.0],
+    "corners": 2,
+    "dome": 68,
+    "rim_height": [8, 11],
+    "vault": {
+      "layers": [
+        { "from": -64, "block": "minecraft:deepslate" },
+        { "from": 14, "block": "minecraft:smooth_basalt" }
+      ],
+      "step": 4, "swell": 4, "swell_size": 30
+    },
+    "rim": { "type": "vaelith:tiers", "start": 0.965, "tiers": [1, 3, 6], "body": "minecraft:tuff", "lip": "minecraft:calcite" },
+    "ground": { "block": "minecraft:gravel", "border": "vaelith:ancient_stone_tiles" },
+    "glow": { "block": "minecraft:glow_lichen", "from": 0.55, "field": 0.15, "density": 0.06, "behind_landmark": 60 },
+    "stars": { "cell": 17, "chance": 0.6, "dead": 0.07, "cross": 0.12, "block": "vaelith:pale_stone_lamp" }
   },
+  "layout": {
+    "type": "vaelith:terraces",
+    "town_level": -6,
+    "low_level": -11,
+    "shore": 0.83,
+    "forum": { "lengths": [36, 40, 44], "arcade": "vaelith:kingdom/arcade_bay" },
+    "bastion": { "size": 25, "north_chance": 0.7, "south_chance": 0.7 },
+    "side_quarter_chance": 0.62,
+    "lower_reach": [44, 52, 60],
+    "setback": { "forum": 1, "elsewhere": 2 },
+    "portal": "vaelith:kingdom/portal",
+    "bed": ["minecraft:deepslate", "minecraft:gravel"],
+    "orders": [
+      ["residential", "garrison", "necropolis"],
+      ["garrison", "necropolis", "residential"],
+      ["necropolis", "residential", "garrison"],
+      ["garrison", "residential", "necropolis"]
+    ]
+  },
+  "roads": {
+    "avenue": { "profile": ["vaelith:ancient_stone_tiles", "vaelith:dark_marble_bricks", "vaelith:pale_stone_tiles", "vaelith:pale_stone_tiles", "vaelith:pale_stone_tiles", "vaelith:ancient_stone_bricks", "vaelith:pale_stone_tiles", "vaelith:pale_stone_tiles", "vaelith:pale_stone_tiles", "vaelith:dark_marble_bricks", "vaelith:ancient_stone_tiles"] },
+    "plaza": { "floor": "vaelith:pale_stone_tiles", "line": "vaelith:ancient_stone_bricks" },
+    "street": [{ "block": "vaelith:ancient_stone_tiles", "weight": 82 }, { "block": "vaelith:ancient_stone_bricks", "weight": 18 }],
+    "court": [{ "block": "vaelith:ancient_stone_tiles", "weight": 70 }, { "block": "vaelith:ancient_stone_bricks", "weight": 30 }],
+    "stair": "vaelith:pale_stone_brick_stairs",
+    "parapet": "vaelith:pale_stone_brick_wall",
+    "beam": "vaelith:pale_stone_bricks"
+  },
+  "lamp": [
+    {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
+    {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
+    {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
+    {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
+    {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
+  ],
   "wear": {
     "paving": "vaelith:cracked_ancient_stone_bricks",
     "mended_paving": "vaelith:pale_stone_tiles",
@@ -169,16 +202,18 @@
           {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}}
         ],
         "revived": [
-          {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_bricks"}},
+          {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
           {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
-          {"pos": [0, 2, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
-          {"pos": [0, 3, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
+          {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
+          {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
+          {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
         ],
         "rebuilt": [
-          {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_bricks"}},
+          {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
           {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
-          {"pos": [0, 2, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
-          {"pos": [0, 3, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
+          {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
+          {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
+          {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
         ]
       },
     "litter": [
@@ -200,32 +235,30 @@
     ]
   },
   "landmark": "vaelith:kingdom/landmark_citadel",
+  "altar_court": "vaelith:kingdom/altar_court_celestial",
+  "hut_plot": [11, 8],
+  "homes": [
+    { "template": "vaelith:kingdom/home_domed", "weight": 3, "door": 5 },
+    { "template": "vaelith:kingdom/home_loggia", "weight": 3, "door": 5 },
+    { "template": "vaelith:kingdom/home_observatory", "weight": 2, "door": 5 }
+  ],
+  "corner_homes": {
+    "east": { "template": "vaelith:kingdom/home_rotunda", "door": 4 },
+    "west": { "template": "vaelith:kingdom/home_rotunda_w", "door": 8 }
+  },
   "districts": [
     {
       "name": "necropolis",
-      "weight": 2,
-      "buildings": [
-        { "template": "vaelith:crypt/tier1_burial_chamber", "weight": 3 },
-        { "template": "vaelith:shrine/tier1_shrine", "weight": 2 }
-      ]
+      "anchors": ["vaelith:crypt/tier1_burial_chamber", "vaelith:shrine/tier1_shrine", "vaelith:crypt/tier1_burial_chamber"]
     },
     {
       "name": "garrison",
-      "weight": 2,
-      "buildings": [
-        { "template": "vaelith:outpost/tier1_subterranean_outpost", "weight": 3 },
-        { "template": "vaelith:vault/tier1_sealed_vault", "weight": 2 }
-      ]
+      "anchors": ["vaelith:outpost/tier1_subterranean_outpost", "vaelith:vault/tier1_sealed_vault"]
     },
     {
       "name": "residential",
-      "weight": 3,
       "required": true,
-      "buildings": [
-        { "template": "vaelith:kingdom/dwelling_row", "weight": 4 },
-        { "template": "vaelith:kingdom/dwelling_tower", "weight": 3 },
-        { "template": "vaelith:shrine/tier1_shrine", "weight": 1 }
-      ]
+      "anchors": ["vaelith:shrine/tier1_shrine"]
     }
   ]
 }

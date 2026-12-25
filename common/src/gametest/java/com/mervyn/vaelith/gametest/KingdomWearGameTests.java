@@ -10,11 +10,11 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
-import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
@@ -108,7 +108,7 @@ public class KingdomWearGameTests {
         });
         Prop lamp = wear.fallenLamp();
         fits(helper, lamp.dead(), new BoundingBox(0, 0, 0, 4, 1, 1));
-        int lantern = 1 + kingdom.roads().lampPostHeight();
+        int lantern = kingdom.lamp().stream().mapToInt(part -> part.pos().getY()).max().orElseThrow();
         fits(helper, lamp.revived(), new BoundingBox(0, 0, 0, 0, lantern, 0));
         helper.assertTrue(lamp.revived().stream().anyMatch(part -> part.pos().getY() == lantern && part.block().getValue(LampBlock.LIT)), "the lamp put back up has no light at " + lantern);
         helper.assertTrue(lamp.rebuilt().equals(lamp.revived()), "rebuilding changes the lamp");
@@ -116,7 +116,7 @@ public class KingdomWearGameTests {
         Stream.concat(lamp.dead().stream(), wear.litter().stream().flatMap(List::stream)).filter(part -> part.pos().getZ() == 1)
                 .forEach(part -> helper.assertTrue(part.block().getBlock() instanceof CarpetBlock, "the middle lane has " + part));
         props(helper.getLevel(), city).stream().flatMap(prop -> prop.dead().stream()).forEach(part -> helper.assertTrue(part.block().getLightEmission() == 0, "light in the dead city, " + part));
-        BlockState worn = BuiltInRegistries.BLOCK.get(kingdom.roads().street().worn().orElseThrow()).defaultBlockState();
+        BlockState worn = wear.paving().defaultBlockState();
         helper.assertTrue(worn.is(Mending.WEATHERED), "nobody mends " + worn);
         helper.succeed();
     }
@@ -213,13 +213,13 @@ public class KingdomWearGameTests {
 
     private static void streetWearsOut(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        RoadSet roads = RoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"street\": {\"worn\": \"minecraft:mossy_cobblestone\"}}")).getOrThrow();
+        OldRoadSet roads = OldRoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"street\": {\"worn\": \"minecraft:mossy_cobblestone\"}}")).getOrThrow();
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 2));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 4, min.getZ() + 2);
         BlockPos lit = min.offset(0, 1, 0);
         BlockPos dead = min.offset(2, 1, 2);
         BlockPos fallen = min.offset(3, 1, 0);
-        CompoundTag saved = new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, true, box, min.getY() + 1,
+        CompoundTag saved = new KingdomRoadPiece(OldLayout.RoadKind.STREET, true, box, min.getY() + 1,
                 new int[]{lit.getX(), lit.getZ(), dead.getX(), dead.getZ(), fallen.getX(), fallen.getZ()}, new int[0], Constants.MOD_ID + ":gametest/no_palette", roads, new int[0],
                 new KingdomRoadPiece.Wear("garrison#0", new int[]{dead.getX(), dead.getZ()}, new int[]{fallen.getX(), fallen.getZ()}, 4)).createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece piece = new KingdomRoadPiece(saved);

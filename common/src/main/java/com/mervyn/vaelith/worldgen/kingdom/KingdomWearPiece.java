@@ -21,11 +21,12 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class KingdomWearPiece extends StructurePiece {
+public class KingdomWearPiece extends StructurePiece implements Mendable {
 
     public static final int DEAD = 0;
     public static final int REVIVED = 1;
@@ -74,8 +75,19 @@ public class KingdomWearPiece extends StructurePiece {
         return at;
     }
 
+    @Override
     public String quarter() {
         return quarter;
+    }
+
+    @Override
+    public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
+        return Map.of();
+    }
+
+    @Override
+    public List<BlockPos> deadLights() {
+        return List.of();
     }
 
     @Override

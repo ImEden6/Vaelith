@@ -6,6 +6,7 @@ import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
+import com.mervyn.vaelith.item.VisitedSites;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -41,6 +42,7 @@ public class VaelithFabric implements ModInitializer {
         ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
         ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);
+        ServerTickEvents.END_WORLD_TICK.register(VisitedSites::onLevelTick);
     }
 
     private static void reload(String name, PreparableReloadListener listener) {

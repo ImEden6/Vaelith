@@ -12,10 +12,10 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class RoadSetTest {
+class OldRoadSetTest {
 
-    private static DataResult<RoadSet> read(String json) {
-        return RoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json));
+    private static DataResult<OldRoadSet> read(String json) {
+        return OldRoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json));
     }
 
     private static String avenue(String... blocks) {
@@ -29,8 +29,8 @@ class RoadSetTest {
 
     @Test
     void emptyBlockKeepsTodaysRoads() {
-        RoadSet roads = read("{}").getOrThrow();
-        assertEquals(RoadSet.DEFAULT, roads);
+        OldRoadSet roads = read("{}").getOrThrow();
+        assertEquals(OldRoadSet.DEFAULT, roads);
         assertEquals(List.of("placeholder_trim", "placeholder_floor", "placeholder_wall_alt", "placeholder_floor", "placeholder_trim"), paths(roads.avenue().profile()));
         assertEquals(List.of("placeholder_wall_alt", "placeholder_floor", "placeholder_wall_alt"), paths(roads.street().profile()));
         assertEquals("placeholder_trim", roads.plaza().border().getPath());
@@ -48,12 +48,12 @@ class RoadSetTest {
 
     @Test
     void fieldsOverrideOneAtATime() {
-        RoadSet roads = read("{\"plaza\": {\"grid\": {\"spacing\": 0}, \"statues\": false}, \"street\": {\"lamp_spacing\": 20}, \"lamp_post_height\": 3}").getOrThrow();
+        OldRoadSet roads = read("{\"plaza\": {\"grid\": {\"spacing\": 0}, \"statues\": false}, \"street\": {\"lamp_spacing\": 20}, \"lamp_post_height\": 3}").getOrThrow();
         assertEquals(0, roads.plaza().grid().spacing());
-        assertEquals(RoadSet.Grid.DEFAULT.block(), roads.plaza().grid().block());
+        assertEquals(OldRoadSet.Grid.DEFAULT.block(), roads.plaza().grid().block());
         assertEquals(false, roads.plaza().statues());
         assertEquals(20, roads.street().lampSpacing());
-        assertEquals(RoadSet.Strip.STREET.profile(), roads.street().profile());
+        assertEquals(OldRoadSet.Strip.STREET.profile(), roads.street().profile());
         assertEquals(3, roads.lampPostHeight());
     }
 
@@ -75,17 +75,17 @@ class RoadSetTest {
 
     @Test
     void roundTrips() {
-        RoadSet roads = read("{\"avenue\": {\"profile\": [\"stone\", \"dirt\", \"stone\"]}, \"junctions\": {\"plaza_mouth\": \"a:b\"}}").getOrThrow();
-        var saved = RoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow();
-        assertEquals(roads, RoadSet.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
+        OldRoadSet roads = read("{\"avenue\": {\"profile\": [\"stone\", \"dirt\", \"stone\"]}, \"junctions\": {\"plaza_mouth\": \"a:b\"}}").getOrThrow();
+        var saved = OldRoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow();
+        assertEquals(roads, OldRoadSet.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow());
     }
 
     @Test
     void wornBlockIsOptionalAndSurvivesASave() {
-        RoadSet roads = read("{\"street\": {\"worn\": \"a:b\"}}").getOrThrow();
+        OldRoadSet roads = read("{\"street\": {\"worn\": \"a:b\"}}").getOrThrow();
         assertEquals("a:b", roads.street().worn().orElseThrow().toString());
-        assertTrue(roads.avenue().worn().isEmpty() && RoadSet.DEFAULT.street().worn().isEmpty());
+        assertTrue(roads.avenue().worn().isEmpty() && OldRoadSet.DEFAULT.street().worn().isEmpty());
         assertTrue(roads.blocks().anyMatch(id -> id.toString().equals("a:b")), "nobody checks that the worn block exists");
-        assertEquals(roads, RoadSet.CODEC.parse(JsonOps.INSTANCE, RoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow()).getOrThrow());
+        assertEquals(roads, OldRoadSet.CODEC.parse(JsonOps.INSTANCE, OldRoadSet.CODEC.encodeStart(JsonOps.INSTANCE, roads).getOrThrow()).getOrThrow());
     }
 }

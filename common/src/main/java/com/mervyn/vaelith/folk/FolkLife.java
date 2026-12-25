@@ -151,7 +151,7 @@ public final class FolkLife {
     }
 
     private static boolean isBare(KingdomCavernPiece cavern, int dx, int dz) {
-        return cavern.cavern().depth(dx, dz) < BARE_FLOOR && !cavern.pillarNear(dx, dz);
+        return cavern.cavern().depth(dx, dz) < BARE_FLOOR;
     }
 
     @Nullable

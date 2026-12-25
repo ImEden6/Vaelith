@@ -7,13 +7,13 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.SpreadPlacement;
 import com.google.gson.JsonParser;
@@ -78,11 +78,11 @@ public class KingdomGameTests {
 
     private static void roadStyleFromData(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        RoadSet style = roads("{\"plaza\": {\"grid\": {\"spacing\": 0}, \"statues\": false}, \"lamp_post_height\": 3}");
+        OldRoadSet style = roads("{\"plaza\": {\"grid\": {\"spacing\": 0}, \"statues\": false}, \"lamp_post_height\": 3}");
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
         BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
-        KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
+        KingdomRoadPiece piece = new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
                 new int[]{lamp.getX(), lamp.getZ()}, new int[0], NO_PALETTE, style, new int[0]);
         CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
@@ -104,7 +104,7 @@ public class KingdomGameTests {
         BlockPos foot = helper.absolutePos(new BlockPos(3, 2, 3));
         BlockPos lantern = new BlockPos(3, 5, 3);
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 4, min.getZ() + 6);
-        CompoundTag saved = new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, box, min.getY() + 1, new int[0],
+        CompoundTag saved = new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, box, min.getY() + 1, new int[0],
                 new int[]{foot.getX(), foot.getZ()}, NO_PALETTE, roads("{\"plaza\": {\"statues\": false}}"), new int[0]).createTag(StructurePieceSerializationContext.fromLevel(level));
         KingdomRoadPiece piece = new KingdomRoadPiece(saved);
         helper.assertTrue(piece.obstacles().equals(List.of(foot)), "people walk into " + foot + ", in the way are " + piece.obstacles());
@@ -130,26 +130,18 @@ public class KingdomGameTests {
 
     private static void kingdomRoadData(GameTestHelper helper) {
         var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
-        ResourceLocation trim = BuiltInRegistries.BLOCK.getKey(VaelithBlocks.PLACEHOLDER_TRIM.get());
         for (String name : List.of("dominion_kingdom", "celestial_kingdom")) {
             var key = ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name));
             RoadSet style = ((KingdomStructure) structures.getOrThrow(key)).roads();
             ResourceLocation floor = style.plaza().floor();
             helper.assertFalse(floor.getPath().startsWith("placeholder_"), name + " plaza floor rolls variants");
-            helper.assertTrue(style.avenue().profile().get(1).equals(floor) && style.avenue().profile().get(3).equals(floor)
-                    && style.street().profile().get(1).equals(floor), name + " roads and plaza don't share one floor");
-            helper.assertTrue(style.plaza().innerLamps() == name.equals("dominion_kingdom"), name + " has the wrong inner lamps: " + style.plaza().innerLamps());
-            if (name.equals("dominion_kingdom")) {
-                for (RoadSet.Strip strip : List.of(style.avenue(), style.street())) {
-                    helper.assertTrue(strip.profile().getFirst().equals(trim) && strip.profile().getLast().equals(trim), "dominion edge is " + strip.profile());
-                }
-            }
+            helper.assertTrue(style.avenue().profile().contains(floor), name + " avenue and plaza don't share one floor");
         }
         helper.succeed();
     }
 
-    private static RoadSet roads(String json) {
-        return RoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
+    private static OldRoadSet roads(String json) {
+        return OldRoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
     }
 
     private static void roadProfileFromData(GameTestHelper helper) {
@@ -161,7 +153,7 @@ public class KingdomGameTests {
         String ids = profile.stream().map(b -> "\"" + BuiltInRegistries.BLOCK.getKey(b) + "\"").collect(Collectors.joining(","));
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
         BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 2, min.getZ() + 6);
-        KingdomRoadPiece piece = new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0], new int[0],
+        KingdomRoadPiece piece = new KingdomRoadPiece(OldLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0], new int[0],
                 NO_PALETTE, roads("{\"avenue\": {\"profile\": [" + ids + "]}}"), new int[0]);
         piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
         for (int x = 0; x <= 7; x++) {
@@ -183,11 +175,11 @@ public class KingdomGameTests {
         int[] over = {min.getX() + 2, min.getZ() + 5, min.getX() + 4, min.getZ() + 7};
         var templates = level.getStructureManager();
         List<StructurePiece> pieces = List.of(
-                new KingdomRoadPiece(KingdomLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], new int[0], NO_PALETTE, RoadSet.DEFAULT, mouth),
-                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, false, branch, y + 1, new int[0], new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
-                new KingdomRoadPiece(KingdomLayout.RoadKind.STREET, true, street, y + 1, new int[0], new int[0], NO_PALETTE, RoadSet.DEFAULT, over),
-                new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, RoadSet.DEFAULT, avenue, branch),
-                new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch));
+                new KingdomRoadPiece(OldLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], new int[0], NO_PALETTE, OldRoadSet.DEFAULT, mouth),
+                new KingdomRoadPiece(OldLayout.RoadKind.STREET, false, branch, y + 1, new int[0], new int[0], NO_PALETTE, OldRoadSet.DEFAULT, over),
+                new KingdomRoadPiece(OldLayout.RoadKind.STREET, true, street, y + 1, new int[0], new int[0], NO_PALETTE, OldRoadSet.DEFAULT, over),
+                new KingdomJunctionPiece(templates, OldLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, OldRoadSet.DEFAULT, avenue, branch),
+                new KingdomJunctionPiece(templates, OldLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, OldRoadSet.DEFAULT, street, branch));
         for (StructurePiece piece : pieces) {
             paintReloaded(helper, piece, flat(min, 0, 0, 7, 7), min);
         }
@@ -207,7 +199,7 @@ public class KingdomGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(0, 1, 5));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(6, 1, 7));
 
-        paintReloaded(helper, new KingdomJunctionPiece(templates, KingdomLayout.JunctionType.STREET_CROSS, 0, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, RoadSet.DEFAULT, street, branch),
+        paintReloaded(helper, new KingdomJunctionPiece(templates, OldLayout.JunctionType.STREET_CROSS, 0, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, OldRoadSet.DEFAULT, street, branch),
                 flat(min, 0, 0, 7, 7), min);
         for (int[] corner : new int[][]{{2, 5}, {4, 5}, {2, 7}, {4, 7}}) {
             helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(corner[0], 1, corner[1]));
@@ -216,8 +208,8 @@ public class KingdomGameTests {
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 6));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(2, 1, 6));
 
-        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
-                NO_PALETTE, RoadSet.DEFAULT, flat(min, 0, 0, 7, 7), flat(min, 2, 8, 6, 9)), flat(min, 0, 0, 7, 7), min);
+        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
+                NO_PALETTE, OldRoadSet.DEFAULT, flat(min, 0, 0, 7, 7), flat(min, 2, 8, 6, 9)), flat(min, 0, 0, 7, 7), min);
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(2, 1, 7));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 7));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(4, 1, 7));
@@ -228,17 +220,17 @@ public class KingdomGameTests {
     private static void junctionTemplate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
-        RoadSet style = roads("{\"junctions\": {\"plaza_mouth\": \"" + Constants.MOD_ID + ":gametest/junction_fixture\"}}");
+        OldRoadSet style = roads("{\"junctions\": {\"plaza_mouth\": \"" + Constants.MOD_ID + ":gametest/junction_fixture\"}}");
         int[][] gold = {{0, 0}, {2, 0}, {4, 2}, {0, 4}};
         int[][] iron = {{4, 0}, {2, 4}, {0, 2}, {0, 0}};
         for (int turns = 0; turns < 4; turns++) {
             BoundingBox box = turns % 2 == 0 ? flat(min, 0, 0, 4, 2) : flat(min, 0, 0, 2, 4);
-            paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, turns, box,
+            paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.PLAZA_MOUTH, turns, box,
                     min.getY() + 1, NO_PALETTE, style, flat(min, 0, 0, 7, 7), flat(min, 0, 6, 4, 7)), flat(min, 0, 0, 7, 7), min);
             helper.assertBlockPresent(Blocks.GOLD_BLOCK, new BlockPos(gold[turns][0], 1, gold[turns][1]));
             helper.assertBlockPresent(Blocks.IRON_BLOCK, new BlockPos(iron[turns][0], 1, iron[turns][1]));
         }
-        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 0, 0, 4, 3),
+        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 0, 0, 4, 3),
                 min.getY() + 1, NO_PALETTE, style, flat(min, 0, 0, 7, 7), flat(min, 0, 6, 4, 7)), flat(min, 0, 0, 7, 7), min);
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 0));
         helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(4, 1, 0));
@@ -302,13 +294,13 @@ public class KingdomGameTests {
         BlockPos min = helper.absolutePos(new BlockPos(3, 1, 3));
         ResourceLocation biome = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom");
         BlockPos corner = new BlockPos(min.getX() & ~15, min.getY(), min.getZ() & ~15);
-        KingdomCavernPiece piece = new KingdomCavernPiece(corner.getX(), corner.getY(), corner.getZ(), new KingdomCavern(4, 4, 12, 8, 1),
-                new int[0], new int[0], NO_PALETTE, biome);
+        KingdomCavernPiece piece = GameTestKit.cavern(level, "dominion", corner, 4, 4);
         paintReloaded(helper, piece, new BoundingBox(min), min);
         helper.assertTrue(biomeAt(level, corner.above(2)).is(biome), "inside the footprint is " + biomeAt(level, corner.above(2)));
         helper.assertTrue(biomeAt(level, corner.offset(8, 2, 0)).is(biome), "the edge of the dome is " + biomeAt(level, corner.offset(8, 2, 0)));
         helper.assertFalse(biomeAt(level, corner.offset(15, 2, 15)).is(biome), "stamped outside the footprint");
-        helper.assertFalse(biomeAt(level, corner.above(32)).is(biome), "stamped above the cavern");
+        BlockPos above = corner.above(piece.cavern().top() + 2 * QuartPos.SIZE);
+        helper.assertFalse(biomeAt(level, above).is(biome), "stamped above the cavern");
         helper.succeed();
     }
 

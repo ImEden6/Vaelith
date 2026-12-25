@@ -20,12 +20,12 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
+import com.mervyn.vaelith.worldgen.kingdom.CitySettings;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
-import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -61,6 +61,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
@@ -348,10 +349,10 @@ public class AltarGameTests {
             KingdomStructure kingdom = (KingdomStructure) structures.getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(theme + "_kingdom")));
             helper.assertTrue(INSIDE.contains(kingdom.landmark().getPath()), kingdom.landmark() + " has no altar test");
             helper.assertTrue(EngineRegistry.INSTANCE.get(theme, "palace") != null, theme + " palace has no engines");
-            for (KingdomStructure.DistrictEntry district : kingdom.districts()) {
+            for (CitySettings.DistrictEntry district : kingdom.districts()) {
                 helper.assertTrue(EngineRegistry.INSTANCE.get(theme, district.name()) != null, theme + " " + district.name() + " has no engines");
-                district.hero().ifPresent(hero -> helper.assertTrue(INSIDE.contains(hero.getPath()), hero + " has no altar test"));
-                for (KingdomStructure.BuildingEntry b : district.buildings()) {
+                district.hero().ifPresent(hero -> helper.assertTrue(INSIDE.contains(hero.template().getPath()), hero.template() + " has no altar test"));
+                for (CitySettings.BuildingEntry b : Stream.concat(district.anchors().stream(), kingdom.city().homes(district).stream()).toList()) {
                     helper.assertTrue(YARD.contains(b.template().getPath()), b.template() + " has no altar test");
                 }
             }
@@ -367,10 +368,9 @@ public class AltarGameTests {
         BlockPos row = c.offset(-60, 0, 0);
         BlockPos tower = c.offset(0, 0, 80);
         List<StructurePiece> pieces = List.of(
-                new KingdomCavernPiece(c.getX(), c.getY(), c.getZ(), new KingdomCavern(100, 90, 60, 10, 1),
-                        new int[0], new int[0], NO_PALETTE, id("dominion_kingdom")),
-                new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, new BoundingBox(c), c.getY(), new int[]{c.getX() + 5, c.getZ()}, new int[]{c.getX() + 3, c.getZ() - 4},
-                        NO_PALETTE, RoadSet.DEFAULT, new int[0]),
+                GameTestKit.cavern(level, "dominion", c, 100, 90),
+                new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, new BoundingBox(c), c.getY(), new int[]{c.getX() + 5, c.getZ()}, new int[]{c.getX() + 3, c.getZ() - 4},
+                        NO_PALETTE, OldRoadSet.DEFAULT, new int[0]),
                 palace, sanctuary,
                 building(level, "kingdom/dwelling_row", row, Rotation.NONE, "residential#1"),
                 building(level, "kingdom/mausoleum", c.offset(60, 0, 40), Rotation.NONE, "necropolis#0"),
@@ -389,7 +389,7 @@ public class AltarGameTests {
         assertAnchor(helper, record, "residential#1", row.offset(1, 0, 13));
         assertAnchor(helper, record, "residential#3", tower.offset(-1, 0, -12));
         helper.assertTrue(record.quarter("necropolis#0").pieceBounds().size() == 2, "necropolis lost a building");
-        List<BlockPos> plazaLamps = List.of(c.offset(3, 1 + RoadSet.DEFAULT.lampPostHeight(), -4));
+        List<BlockPos> plazaLamps = List.of(c.offset(3, 1 + OldRoadSet.DEFAULT.lampPostHeight(), -4));
         helper.assertTrue(record.palace().roadLamps().equals(plazaLamps) && record.palace().pieceBounds().size() == 1, "the palace has lamps at " + record.palace().roadLamps() + ", boxes " + record.palace().pieceBounds());
         for (QuarterState quarter : record.allQuarters()) {
             helper.assertFalse(quarter.engines().isEmpty(), quarter.quarterId() + " has no engines");

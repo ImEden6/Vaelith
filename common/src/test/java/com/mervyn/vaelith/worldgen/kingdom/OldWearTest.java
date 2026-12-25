@@ -1,14 +1,14 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Junction;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomWear.Kind;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomWear.RoadWear;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomWear.Site;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Road;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.RoadKind;
+import com.mervyn.vaelith.worldgen.kingdom.OldWear.Kind;
+import com.mervyn.vaelith.worldgen.kingdom.OldWear.RoadWear;
+import com.mervyn.vaelith.worldgen.kingdom.OldWear.Site;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -19,29 +19,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class KingdomWearTest {
+class OldWearTest {
 
     private static final int SEEDS = 100;
     private static final int ROADSIDES = 3;
     private static final int LITTER = 2;
 
-    private record City(String name, LongFunction<KingdomLayout> plan) {
+    private record City(String name, LongFunction<OldLayout> plan) {
     }
 
     private interface Check {
-        void of(KingdomLayout layout, KingdomWear wear, String ctx);
+        void of(OldLayout layout, OldWear wear, String ctx);
     }
 
-    private static final List<City> CITIES = List.of(new City("dominion", KingdomPlannerTest::plan), new City("celestial", FolkTest::planCelestial));
+    private static final List<City> CITIES = List.of(new City("dominion", OldPlannerTest::plan), new City("celestial", FolkTest::planCelestial));
 
-    private static KingdomWear wear(KingdomLayout layout) {
-        return KingdomWear.plan(layout, ROADSIDES, LITTER);
+    private static OldWear wear(OldLayout layout) {
+        return OldWear.plan(layout, ROADSIDES, LITTER);
     }
 
     private static void everyCity(Check check) {
         for (City city : CITIES) {
             for (long seed = 0; seed < SEEDS; seed++) {
-                KingdomLayout layout = city.plan().apply(seed);
+                OldLayout layout = city.plan().apply(seed);
                 check.of(layout, wear(layout), city.name() + " seed " + seed);
             }
         }
@@ -120,19 +120,19 @@ class KingdomWearTest {
     void sameWearForSameSeedAndTheLayoutStays() {
         for (City city : CITIES) {
             for (long seed = 0; seed < SEEDS; seed++) {
-                KingdomLayout layout = city.plan().apply(seed);
+                OldLayout layout = city.plan().apply(seed);
                 assertEquals(wear(layout), wear(layout), city.name() + " seed " + seed);
                 assertEquals(city.plan().apply(seed), layout, city.name() + " seed " + seed);
             }
         }
     }
 
-    private static boolean isInAStreet(KingdomLayout layout, Rect rect) {
+    private static boolean isInAStreet(OldLayout layout, Rect rect) {
         return layout.roads().stream().filter(road -> road.kind() == RoadKind.STREET).map(Road::rect)
                 .anyMatch(road -> road.contains(rect.minX(), rect.minZ()) && road.contains(rect.maxX(), rect.maxZ()));
     }
 
-    private static Rect wayIn(KingdomLayout layout, Lot lot) {
+    private static Rect wayIn(OldLayout layout, Lot lot) {
         Rect r = lot.rect();
         Rect road = layout.roads().stream().filter(other -> other.id() == lot.road()).findFirst().orElseThrow().rect();
         Point door = middle(r);

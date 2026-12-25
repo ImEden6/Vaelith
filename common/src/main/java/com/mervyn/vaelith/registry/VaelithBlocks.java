@@ -2,6 +2,7 @@ package com.mervyn.vaelith.registry;
 
 import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.block.GlassLampBlock;
 import com.mervyn.vaelith.block.InscribedTabletBlock;
 import com.mervyn.vaelith.block.KingdomLanternBlock;
 import com.mervyn.vaelith.block.LampBlock;
@@ -133,6 +134,7 @@ public class VaelithBlocks {
             "celestial_leaded_glass_pane",
             () -> new StainedGlassPaneBlock(DyeColor.LIGHT_BLUE, leadedGlassProps())
     );
+    public static final Supplier<Block> CELESTIAL_DOME_GLASS = register("celestial_dome_glass", () -> new GlassLampBlock(domeGlassProps()));
     public static final Supplier<Block> SMOKED_LEADED_GLASS = register(
             "smoked_leaded_glass",
             () -> new StainedGlassBlock(DyeColor.GRAY, leadedGlassProps())
@@ -214,6 +216,8 @@ public class VaelithBlocks {
             () -> new StainedGlassPaneBlock(DyeColor.CYAN, leadedGlassProps())
     );
 
+    public static final Supplier<Block> PLACEHOLDER_DOME_GLASS = register("placeholder_dome_glass", () -> new GlassLampBlock(domeGlassProps()));
+
     public static final Supplier<Block> PLACEHOLDER_STATUE = register("placeholder_statue", () -> new StatueBlock(placeholderProps().noOcclusion().lightLevel(state -> state.getValue(StatueBlock.HALF) == DoubleBlockHalf.UPPER ? 7 : 0)));
     public static final Supplier<Block> PLACEHOLDER_RELIEF = register("placeholder_relief", () -> new ReliefBlock(placeholderProps()));
     public static final Supplier<Block> PLACEHOLDER_TABLET = register("placeholder_tablet", () -> new InscribedTabletBlock(placeholderProps().noOcclusion()));
@@ -251,6 +255,10 @@ public class VaelithBlocks {
 
     private static BlockBehaviour.Properties paleStoneProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(2.0f, 6.0f).sound(SoundType.STONE);
+    }
+
+    private static BlockBehaviour.Properties domeGlassProps() {
+        return leadedGlassProps().lightLevel(state -> state.getValue(LampBlock.LIT) ? 8 : 0);
     }
 
     private static BlockBehaviour.Properties leadedGlassProps() {

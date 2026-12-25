@@ -4,11 +4,13 @@ import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -35,10 +37,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class KingdomBuildingPiece extends TemplateStructurePiece {
+public class KingdomBuildingPiece extends TemplateStructurePiece implements Mendable {
 
     private final String palette;
     private final String district;
+    private final Set<Side> flanks;
     private boolean yardAltar;
 
     public KingdomBuildingPiece(
@@ -50,10 +53,24 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
             String palette,
             String district
     ) {
+        this(templates, access, template, pos, rotation, palette, district, Set.of());
+    }
+
+    public KingdomBuildingPiece(
+            StructureTemplateManager templates,
+            RegistryAccess access,
+            ResourceLocation template,
+            BlockPos pos,
+            Rotation rotation,
+            String palette,
+            String district,
+            Set<Side> flanks
+    ) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), 2, templates, template, template.toString(),
                 dead(access, template, rotation, palette), pos);
         this.palette = palette;
         this.district = district;
+        this.flanks = flanks;
     }
 
     public KingdomBuildingPiece(StructurePieceSerializationContext context, CompoundTag tag) {
@@ -61,6 +78,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
                 id -> dead(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette")));
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
+        this.flanks = Set.copyOf(Side.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Flanks")).getOrThrow());
         this.yardAltar = tag.getBoolean("YardAltar");
     }
 
@@ -74,7 +92,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         return settings;
     }
 
-    private static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette) {
+    static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette) {
         StructurePlaceSettings settings = settings(access, rotation, palette);
         access.registryOrThrow(Registries.PROCESSOR_LIST)
                 .getOptional(template.withPrefix("lights_out/"))
@@ -106,6 +124,24 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         return district;
     }
 
+    @Override
+    public String quarter() {
+        return district;
+    }
+
+    public int level() {
+        return templatePosition.getY();
+    }
+
+    public Set<Side> flanks() {
+        return flanks;
+    }
+
+    @Override
+    public List<BlockPos> deadLights() {
+        return List.of();
+    }
+
     public BlockPos toWorld(BlockPos inTemplate) {
         return StructureTemplate.calculateRelativePosition(new StructurePlaceSettings().setRotation(getRotation()), inTemplate).offset(templatePosition);
     }
@@ -124,6 +160,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         return template.filterBlocks(templatePosition, turned, VaelithBlocks.OATH_ALTAR.get());
     }
 
+    @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
         StructurePlaceSettings turned = new StructurePlaceSettings().setRotation(getRotation());
         Map<BlockPos, Block> found = new HashMap<>();
@@ -195,6 +232,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece {
         tag.putString("Rot", placeSettings.getRotation().name());
         tag.putString("Palette", palette);
         tag.putString("District", district);
+        tag.put("Flanks", Side.CODEC.listOf().encodeStart(NbtOps.INSTANCE, flanks.stream().sorted().toList()).getOrThrow());
         tag.putBoolean("YardAltar", yardAltar);
     }
 

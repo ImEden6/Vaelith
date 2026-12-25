@@ -6,6 +6,7 @@ import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
+import com.mervyn.vaelith.item.VisitedSites;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.platform.NeoForgeRegistryHelper;
 import com.mervyn.vaelith.revival.EngineRegistry;
@@ -52,6 +53,7 @@ public class VaelithNeoForge {
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post e) -> {
             if (e.getLevel() instanceof ServerLevel server) {
                 KingdomRevival.onLevelTick(server);
+                VisitedSites.onLevelTick(server);
             }
         });
     }

@@ -161,7 +161,7 @@ public class VaelithCommands {
         }
         KingdomStructure.Plan plan = replanned.get();
         List<StructurePiece> pieces = start.getPieces();
-        int expected = 1 + plan.layout().roads().size() + plan.layout().junctions().size() + plan.layout().buildingCount() + structure.wear(plan.layout()).sites().size();
+        int expected = 2 + plan.layout().districts().size() + plan.layout().walls().size() + plan.layout().fixtures().size() + plan.layout().buildingCount() + structure.wear(plan.layout()).sites().size();
         int floor = pieces.getFirst() instanceof KingdomCavernPiece cavern ? cavern.floorY() : Integer.MIN_VALUE;
         boolean matches = expected == pieces.size() && floor == plan.center().getY();
 
@@ -174,9 +174,9 @@ public class VaelithCommands {
         String header = "start chunk " + start.getChunkPos() + " center " + c.toShortString()
                 + " pieces " + pieces.size() + " replan_pieces " + expected + " deterministic " + matches + "\n"
                 + "box " + start.getBoundingBox() + "\n";
-        Files.writeString(text, header + plan.layout().describe(plan.templateNames()));
+        Files.writeString(text, header + plan.layout().describe());
         if (image != null) {
-            KingdomLayoutRenderer.write(plan.layout(), Math.floorMod(c.getX(), 16), Math.floorMod(c.getZ(), 16), image);
+            KingdomLayoutRenderer.write(plan.layout(), image);
         }
         String summary = "kingdom at " + c.toShortString() + ": " + plan.layout().districts().size() + " districts, "
                 + plan.layout().buildingCount() + " buildings, " + pieces.size() + " pieces, replan "

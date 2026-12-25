@@ -6,6 +6,7 @@ import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.item.DominionHalberdItem;
+import com.mervyn.vaelith.item.VisitedSites;
 import com.mervyn.vaelith.item.WardensLanternItem;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -22,6 +23,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -45,15 +47,23 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+
+import it.unimi.dsi.fastutil.longs.LongSet;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -109,6 +119,8 @@ public class ArtefactGameTests {
         tests.add(test("dwelling_row_has_a_chest", "vaelith:kingdom/dwelling_row", 20, ArtefactGameTests::dwellingRowHasAChest));
         tests.add(test("astrolabe_waits_for_its_search", FLOOR, 40, ArtefactGameTests::astrolabeWaits));
         tests.add(test("structure_search_finds_the_nearest", FLOOR, 1200, ArtefactGameTests::structureSearch));
+        tests.add(test("structure_search_skips_visited_places", FLOOR, 1200, ArtefactGameTests::searchSkipsVisited));
+        tests.add(test("standing_in_a_site_marks_it_visited", FLOOR, 20, ArtefactGameTests::standingInASiteMarksIt));
         tests.add(test("astrolabe_takes_focus_from_the_other_hand", FLOOR, 20, ArtefactGameTests::astrolabeTakesFocusFromTheOtherHand));
         return tests;
     }
@@ -494,6 +506,51 @@ public class ArtefactGameTests {
                     }
                 })
                 .thenSucceed();
+    }
+
+    private static void searchSkipsVisited(GameTestHelper helper) {
+        ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+        BlockPos from = new BlockPos(-2000, 64, 1000);
+        CompletableFuture<BlockPos> first = StructureSearch.nearest(nether, StructureTags.RUINED_PORTAL, from);
+        CompletableFuture<BlockPos> second = first.thenCompose(found ->
+                StructureSearch.nearest(nether, StructureTags.RUINED_PORTAL, from, LongSet.of(ChunkPos.asLong(found))));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(second.isDone(), "still searching"))
+                .thenExecute(() -> {
+                    BlockPos near = first.join();
+                    BlockPos next = second.join();
+                    helper.assertTrue(next != null && !next.equals(near), "visited " + near + " and got " + next);
+                    helper.assertTrue(next.distToLowCornerSqr(from.getX(), next.getY(), from.getZ()) >= near.distToLowCornerSqr(from.getX(), near.getY(), from.getZ()),
+                            next + " is nearer than the first answer " + near);
+                })
+                .thenSucceed();
+    }
+
+    private static void standingInASiteMarksIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos inside = helper.absolutePos(new BlockPos(1, 2, 1));
+        LevelChunk chunk = level.getChunkAt(inside);
+        Structure catacomb = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
+                .get(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_catacomb"));
+        chunk.setStartForStructure(catacomb, new StructureStart(catacomb, chunk.getPos(), 0,
+                new PiecesContainer(List.of(new BuriedTreasurePieces.BuriedTreasurePiece(inside)))));
+        chunk.addReferenceForStructure(catacomb, chunk.getPos().toLong());
+
+        ServerPlayer visitor = listener(helper);
+        ServerPlayer passerby = listener(helper);
+        VisitedSites sites = new VisitedSites();
+        visitor.setPos(Vec3.atBottomCenterOf(inside));
+        passerby.setPos(Vec3.atBottomCenterOf(inside.above(3)));
+        sites.visit(level, visitor);
+        sites.visit(level, passerby);
+        chunk.setAllStarts(Map.of());
+        chunk.setAllReferences(Map.of());
+
+        helper.assertTrue(sites.of(visitor).equals(LongSet.of(chunk.getPos().toLong())), "visitor has been to " + sites.of(visitor));
+        helper.assertTrue(sites.of(passerby).isEmpty(), "standing above counted as a visit");
+        VisitedSites loaded = VisitedSites.load(sites.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
+        helper.assertTrue(loaded.of(visitor).equals(sites.of(visitor)), "forgotten after a restart: " + loaded.of(visitor));
+        helper.succeed();
     }
 
     private static void astrolabeTakesFocusFromTheOtherHand(GameTestHelper helper) {

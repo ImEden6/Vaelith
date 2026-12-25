@@ -1,5 +1,12 @@
 package com.mervyn.vaelith.gametest;
 
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Portal;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.Constants;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
@@ -57,6 +64,15 @@ final class GameTestKit {
     static BlockHitResult hit(GameTestHelper helper, BlockPos pos) {
         BlockPos abs = helper.absolutePos(pos);
         return new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false);
+    }
+
+    static KingdomCavernPiece cavern(ServerLevel level, String city, BlockPos origin, int radiusX, int radiusZ) {
+        ResourceLocation kingdom = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, city + "_kingdom");
+        KingdomStructure structure = (KingdomStructure) level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, kingdom));
+        KingdomCavern cavern = new KingdomCavern(structure.city().cavern(), radiusX, radiusZ, 10, 1, 0, 0, List.of());
+        Rect floor = Rect.centered(0, 0, radiusX * 2, radiusZ * 2);
+        return new KingdomCavernPiece(origin, cavern, new KingdomGround.Draft(floor).paint(floor, KingdomGround.Kind.BARE, 0, KingdomGround.LANDMARK).build(),
+                new Portal(new Point(0, radiusZ), 0, 0, 0), List.of(), Constants.MOD_ID + ":palette/" + city, kingdom);
     }
 
     static TestFunction test(String name, String structure, int ticks, Consumer<GameTestHelper> body) {

@@ -1,15 +1,15 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Junction;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.JunctionType;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.DistrictSpec;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Input;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Road;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.RoadKind;
+import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.DistrictSpec;
+import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.Input;
+import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.Template;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class KingdomPlannerTest {
+class OldPlannerTest {
 
     static final List<String> NAMES = List.of(
             "palace", "burial_chamber", "shrine", "outpost", "sealed_vault", "dwelling_row", "dwelling_tower",
@@ -56,11 +56,11 @@ class KingdomPlannerTest {
 
     static Input input(long seed) {
         RandomSource r = RandomSource.create(seed * 31 + 7);
-        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS, RoadSet.DEFAULT);
+        return new Input(96 + r.nextInt(17), 28 + r.nextInt(13), 2 + r.nextInt(3), LANDMARK, DISTRICTS, OldRoadSet.DEFAULT);
     }
 
-    static KingdomLayout plan(long seed) {
-        return KingdomPlanner.plan(RandomSource.create(seed), input(seed));
+    static OldLayout plan(long seed) {
+        return OldPlanner.plan(RandomSource.create(seed), input(seed));
     }
 
     @Test
@@ -84,15 +84,15 @@ class KingdomPlannerTest {
     void layoutInvariantsHoldAcrossSeeds() {
         for (long seed = 0; seed < 300; seed++) {
             Input in = input(seed);
-            KingdomLayout layout = KingdomPlanner.plan(RandomSource.create(seed), in);
+            OldLayout layout = OldPlanner.plan(RandomSource.create(seed), in);
             String ctx = "seed " + seed;
-            KingdomCavern cavern = layout.cavern();
+            OldCavern cavern = layout.cavern();
 
-            assertTrue(cavern.extent() <= KingdomPlanner.MAX_EXTENT, ctx + " extent " + cavern.extent());
+            assertTrue(cavern.extent() <= OldPlanner.MAX_EXTENT, ctx + " extent " + cavern.extent());
             assertTrue(cavern.extent() * 2 >= 180, ctx + " too small " + cavern.extent());
             assertEquals(Math.max(2, Math.min(4, in.districtCount())), layout.districts().size(), ctx);
             int mask = 0;
-            for (KingdomLayout.District d : layout.districts()) {
+            for (OldLayout.District d : layout.districts()) {
                 assertEquals(0, mask & d.quadrants(), ctx + " quadrant owned twice");
                 mask |= d.quadrants();
             }
@@ -102,7 +102,7 @@ class KingdomPlannerTest {
             assertTrue(layout.lots().size() >= Math.min(in.budget(), 12), ctx + " only " + layout.lots().size() + " lots");
             assertEquals(4, layout.roads().stream().filter(r -> r.kind() == RoadKind.AVENUE).count(), ctx);
 
-            for (KingdomLayout.District d : layout.districts()) {
+            for (OldLayout.District d : layout.districts()) {
                 assertTrue(layout.lots().stream().anyMatch(l -> l.district() == d.index()), ctx + " empty district " + d.label());
             }
 
@@ -122,44 +122,44 @@ class KingdomPlannerTest {
                 }
             }
             for (Road r : layout.roads()) {
-                for (KingdomLayout.Point p : r.lamps()) {
+                for (Point p : r.lamps()) {
                     assertTrue(r.rect().contains(p.x(), p.z()), ctx + " lamp off road");
                 }
                 assertTrue(cavern.depth(r.rect().minX(), r.rect().minZ()) < 1.0, ctx + " road outside cavern");
                 assertTrue(cavern.depth(r.rect().maxX(), r.rect().maxZ()) < 1.0, ctx + " road outside cavern");
             }
-            assertTrue(layout.landmark().sizeY() + KingdomPlanner.CLEARANCE <= cavern.ceiling(0, 0), ctx + " landmark hits ceiling");
+            assertTrue(layout.landmark().sizeY() + OldPlanner.CLEARANCE <= cavern.ceiling(0, 0), ctx + " landmark hits ceiling");
         }
     }
 
-    private static RoadSet widths(int avenue, int street) {
-        return new RoadSet(RoadSet.Plaza.DEFAULT, strip(avenue, 10), strip(street, 14), 2, Map.of());
+    private static OldRoadSet widths(int avenue, int street) {
+        return new OldRoadSet(OldRoadSet.Plaza.DEFAULT, strip(avenue, 10), strip(street, 14), 2, Map.of());
     }
 
-    private static RoadSet.Strip strip(int width, int lampSpacing) {
+    private static OldRoadSet.Strip strip(int width, int lampSpacing) {
         List<ResourceLocation> profile = new ArrayList<>(Collections.nCopies(width, ResourceLocation.withDefaultNamespace("stone")));
         profile.set(0, ResourceLocation.withDefaultNamespace("dirt"));
         profile.set(width - 1, ResourceLocation.withDefaultNamespace("dirt"));
-        return new RoadSet.Strip(profile, lampSpacing);
+        return new OldRoadSet.Strip(profile, lampSpacing);
     }
 
-    private static KingdomLayout plan(long seed, RoadSet roads) {
+    private static OldLayout plan(long seed, OldRoadSet roads) {
         Input in = input(seed);
-        return KingdomPlanner.plan(RandomSource.create(seed),
+        return OldPlanner.plan(RandomSource.create(seed),
                 new Input(in.radius(), in.budget(), in.districtCount(), in.landmark(), in.districts(), roads));
     }
 
     @Test
     void plazaLampsStayClearOfStatues() {
         for (long seed = 0; seed < 100; seed++) {
-            KingdomLayout layout = plan(seed);
+            OldLayout layout = plan(seed);
             Rect plaza = layout.plaza();
-            int border = RoadSet.Plaza.DEFAULT.borderWidth();
+            int border = OldRoadSet.Plaza.DEFAULT.borderWidth();
             int minX = plaza.minX() + border;
             int maxX = plaza.maxX() - border;
             int minZ = plaza.minZ() + border;
             int maxZ = plaza.maxZ() - border;
-            int mouth = RoadSet.DEFAULT.avenue().half() + 2;
+            int mouth = OldRoadSet.DEFAULT.avenue().half() + 2;
             int[][] statues = {
                     {minX, minZ}, {maxX, minZ}, {minX, maxZ}, {maxX, maxZ},
                     {-mouth, minZ}, {mouth, minZ}, {-mouth, maxZ}, {mouth, maxZ},
@@ -169,7 +169,7 @@ class KingdomPlannerTest {
                 if (r.kind() != RoadKind.PLAZA) {
                     continue;
                 }
-                for (KingdomLayout.Point lamp : r.lamps()) {
+                for (Point lamp : r.lamps()) {
                     for (int[] s : statues) {
                         assertFalse(Math.abs(lamp.x() - s[0]) <= 1 && Math.abs(lamp.z() - s[1]) <= 1,
                                 "seed " + seed + " plaza lamp " + lamp + " too close to statue " + s[0] + "," + s[1]);
@@ -182,7 +182,7 @@ class KingdomPlannerTest {
     @Test
     void innerLampsKeepClear() {
         for (long seed = 0; seed < 100; seed++) {
-            KingdomLayout layout = plan(seed);
+            OldLayout layout = plan(seed);
             Rect plaza = layout.plaza();
             Rect hall = layout.landmark().rect();
             List<Point> lamps = StreetsTest.LIT.innerLamps(plaza, hall);
@@ -199,7 +199,7 @@ class KingdomPlannerTest {
                 assertTrue(statues.stream().allMatch(statue -> statue.distSqr(new BlockPos(lamp.x(), 0, lamp.z())) >= 9), ctx + " too close to a statue");
                 assertTrue(all.contains(new Point(-lamp.x(), lamp.z())) && all.contains(new Point(lamp.x(), -lamp.z())), ctx + " has no twin");
             }
-            assertTrue(RoadSet.DEFAULT.innerLamps(plaza, hall).isEmpty(), "seed " + seed);
+            assertTrue(OldRoadSet.DEFAULT.innerLamps(plaza, hall).isEmpty(), "seed " + seed);
         }
     }
 
@@ -220,9 +220,9 @@ class KingdomPlannerTest {
         int placed = 0;
         int wanted = 0;
         for (long seed = 0; seed < 100; seed++) {
-            KingdomLayout layout = plan(seed, widths(RoadSet.WIDEST_AVENUE, RoadSet.WIDEST_STREET));
+            OldLayout layout = plan(seed, widths(OldRoadSet.WIDEST_AVENUE, OldRoadSet.WIDEST_STREET));
             String ctx = "seed " + seed;
-            assertTrue(layout.plaza().sizeX() >= RoadSet.WIDEST_AVENUE + 2 * RoadSet.Plaza.DEFAULT.borderWidth() + 4, ctx + " plaza " + layout.plaza());
+            assertTrue(layout.plaza().sizeX() >= OldRoadSet.WIDEST_AVENUE + 2 * OldRoadSet.Plaza.DEFAULT.borderWidth() + 4, ctx + " plaza " + layout.plaza());
             List<Lot> all = new ArrayList<>(layout.lots());
             all.add(layout.landmark());
             for (int i = 0; i < all.size(); i++) {
@@ -237,7 +237,7 @@ class KingdomPlannerTest {
                     assertDoorFacesRoad(layout, a, ctx);
                 }
             }
-            for (KingdomLayout.District d : layout.districts()) {
+            for (OldLayout.District d : layout.districts()) {
                 Template hero = DISTRICTS.get(d.spec()).hero();
                 if (hero != null) {
                     wanted++;
@@ -255,12 +255,12 @@ class KingdomPlannerTest {
         Set<JunctionType> seen = new HashSet<>();
         for (long seed = 0; seed < 100; seed++) {
             seen.addAll(checkJunctions(plan(seed), "seed " + seed));
-            checkJunctions(plan(seed, widths(RoadSet.WIDEST_AVENUE, RoadSet.WIDEST_STREET)), "wide seed " + seed);
+            checkJunctions(plan(seed, widths(OldRoadSet.WIDEST_AVENUE, OldRoadSet.WIDEST_STREET)), "wide seed " + seed);
         }
         assertEquals(Set.of(JunctionType.values()), seen);
     }
 
-    private static Set<JunctionType> checkJunctions(KingdomLayout layout, String ctx) {
+    private static Set<JunctionType> checkJunctions(OldLayout layout, String ctx) {
         Set<JunctionType> seen = new HashSet<>();
         int meetings = 0;
         for (Road a : layout.roads()) {
@@ -290,7 +290,7 @@ class KingdomPlannerTest {
         }
         assertEquals(meetings, layout.junctions().size(), ctx);
         for (Road r : layout.roads()) {
-            for (KingdomLayout.Point p : r.lamps()) {
+            for (Point p : r.lamps()) {
                 for (Junction j : layout.junctions()) {
                     assertFalse(j.rect().inflate(1).contains(p.x(), p.z()), ctx + " " + r.label() + " lamp at " + p + " stands in " + j);
                 }
@@ -319,11 +319,11 @@ class KingdomPlannerTest {
         int placed = 0;
         int wanted = 0;
         for (long seed = 0; seed < 300; seed++) {
-            KingdomLayout layout = plan(seed);
+            OldLayout layout = plan(seed);
             String ctx = "seed " + seed;
             for (int spec = 0; spec < 2; spec++) {
                 int s = spec;
-                KingdomLayout.District d = layout.districts().stream().filter(x -> x.spec() == s).findFirst().orElse(null);
+                OldLayout.District d = layout.districts().stream().filter(x -> x.spec() == s).findFirst().orElse(null);
                 assertTrue(d != null, ctx + " required district " + DISTRICTS.get(spec).name() + " missing");
                 Template hero = DISTRICTS.get(spec).hero();
                 List<Lot> heroes = layout.lots().stream().filter(l -> l.template() == hero.id()).toList();
@@ -341,7 +341,7 @@ class KingdomPlannerTest {
         assertTrue(placed * 100 >= wanted * 95, "heroes placed " + placed + "/" + wanted);
     }
 
-    private static void checkInsideAndClear(KingdomCavern cavern, Lot lot, String ctx) {
+    private static void checkInsideAndClear(OldCavern cavern, Lot lot, String ctx) {
         Rect r = lot.rect();
         for (int x = r.minX(); x <= r.maxX(); x++) {
             for (int z = r.minZ(); z <= r.maxZ(); z++) {
@@ -354,7 +354,7 @@ class KingdomPlannerTest {
         }
     }
 
-    private static void assertDoorFacesRoad(KingdomLayout layout, Lot lot, String ctx) {
+    private static void assertDoorFacesRoad(OldLayout layout, Lot lot, String ctx) {
         Road road = layout.roads().stream().filter(r -> r.id() == lot.road()).findFirst().orElseThrow();
         Rect a = lot.rect();
         Rect b = road.rect();
@@ -372,8 +372,8 @@ class KingdomPlannerTest {
         Path dir = Path.of("build", "kingdom-plans");
         Files.createDirectories(dir);
         for (long seed = 1; seed <= 8; seed++) {
-            KingdomLayout layout = plan(seed);
-            KingdomLayoutRenderer.write(layout, 8, 8, dir.resolve("seed_" + seed + ".png"));
+            OldLayout layout = plan(seed);
+            OldLayoutRenderer.write(layout, 8, 8, dir.resolve("seed_" + seed + ".png"));
             Files.writeString(dir.resolve("seed_" + seed + ".txt"), layout.describe(NAMES));
         }
     }

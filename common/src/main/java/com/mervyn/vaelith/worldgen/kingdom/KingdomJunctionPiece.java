@@ -1,7 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.registry.VaelithStructures;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.JunctionType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,13 +31,13 @@ public class KingdomJunctionPiece extends StructurePiece {
     private final int turns;
     private final int floorY;
     private final String palette;
-    private final RoadSet roads;
+    private final OldRoadSet roads;
     private final BoundingBox through;
     private final BoundingBox branch;
     private final ResourceLocation template;
 
     public KingdomJunctionPiece(StructureTemplateManager templates, JunctionType type, int turns, BoundingBox box, int floorY,
-                                String palette, RoadSet roads, BoundingBox through, BoundingBox branch) {
+                                String palette, OldRoadSet roads, BoundingBox through, BoundingBox branch) {
         super(VaelithStructures.KINGDOM_JUNCTION.get(), 1, box);
         this.type = type;
         this.turns = turns;
@@ -56,7 +56,7 @@ public class KingdomJunctionPiece extends StructurePiece {
         this.turns = tag.getInt("Turns");
         this.floorY = tag.getInt("FY");
         this.palette = tag.getString("Palette");
-        this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
+        this.roads = OldRoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
         this.through = BoundingBox.CODEC.parse(NbtOps.INSTANCE, tag.get("Through")).getOrThrow();
         this.branch = BoundingBox.CODEC.parse(NbtOps.INSTANCE, tag.get("Branch")).getOrThrow();
         this.template = tag.contains("Template") ? ResourceLocation.parse(tag.getString("Template")) : null;
@@ -77,7 +77,7 @@ public class KingdomJunctionPiece extends StructurePiece {
         tag.putInt("Turns", turns);
         tag.putInt("FY", floorY);
         tag.putString("Palette", palette);
-        tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
+        tag.put("Roads", OldRoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
         tag.put("Through", BoundingBox.CODEC.encodeStart(NbtOps.INSTANCE, through).getOrThrow());
         tag.put("Branch", BoundingBox.CODEC.encodeStart(NbtOps.INSTANCE, branch).getOrThrow());
         if (template != null) {
@@ -140,10 +140,10 @@ public class KingdomJunctionPiece extends StructurePiece {
             int across = overX ? x : z;
             boolean corner = !branch.isInside(x, floorY, z)
                     && (across == (overX ? branch.minX() : branch.minZ()) || across == (overX ? branch.maxX() : branch.maxZ()));
-            RoadSet.Plaza plaza = roads.plaza();
+            OldRoadSet.Plaza plaza = roads.plaza();
             return corner ? plaza.border() : plaza.inside(x - through.minX() - through.getXSpan() / 2, z - through.minZ() - through.getZSpan() / 2);
         }
-        RoadSet.Strip strip = type == JunctionType.AVENUE_TEE ? roads.avenue() : roads.street();
+        OldRoadSet.Strip strip = type == JunctionType.AVENUE_TEE ? roads.avenue() : roads.street();
         boolean corner = type == JunctionType.STREET_CROSS
                 && (x == boundingBox.minX() || x == boundingBox.maxX())
                 && (z == boundingBox.minZ() || z == boundingBox.maxZ());

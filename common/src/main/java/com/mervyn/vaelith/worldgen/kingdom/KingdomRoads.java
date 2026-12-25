@@ -1,12 +1,12 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.District;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Junction;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.JunctionType;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.District;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Junction;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.JunctionType;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Road;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Road;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.RoadKind;
 import net.minecraft.util.RandomSource;
 
 import java.util.ArrayList;
@@ -19,8 +19,8 @@ final class KingdomRoads {
     private static final int[][] QUADRANT_SIGNS = {{1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
 
     private final RandomSource random;
-    private final KingdomPlanner.Input input;
-    private final KingdomCavern cavern;
+    private final OldPlanner.Input input;
+    private final OldCavern cavern;
     private final Rect plaza;
     private final int half;
     private final int avenueHalf;
@@ -28,7 +28,7 @@ final class KingdomRoads {
     private final List<Road> roads = new ArrayList<>();
     private final List<Junction> junctions = new ArrayList<>();
 
-    private KingdomRoads(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half) {
+    private KingdomRoads(RandomSource random, OldPlanner.Input input, OldCavern cavern, int half) {
         this.random = random;
         this.input = input;
         this.cavern = cavern;
@@ -46,14 +46,14 @@ final class KingdomRoads {
         return junctions;
     }
 
-    static KingdomRoads layCore(RandomSource random, KingdomPlanner.Input input, KingdomCavern cavern, int half) {
+    static KingdomRoads layCore(RandomSource random, OldPlanner.Input input, OldCavern cavern, int half) {
         KingdomRoads network = new KingdomRoads(random, input, cavern, half);
         network.roads.add(new Road(0, RoadKind.PLAZA, network.plaza, true, -1, List.of()));
         network.layAvenues();
         return network;
     }
 
-    void finish(List<District> districts, int[] owner, List<KingdomLayout.Lot> heroes) {
+    void finish(List<District> districts, int[] owner, List<OldLayout.Lot> heroes) {
         layStreets(districts, owner, heroes);
         joinRoads();
         lightRoads();
@@ -82,14 +82,14 @@ final class KingdomRoads {
         }
     }
 
-    private void layStreets(List<District> districts, int[] owner, List<KingdomLayout.Lot> heroes) {
+    private void layStreets(List<District> districts, int[] owner, List<OldLayout.Lot> heroes) {
         int[] spacing = new int[districts.size()];
         int[] first = new int[districts.size()];
         for (District d : districts) {
-            List<KingdomPlanner.Template> pool = input.districts().get(d.spec()).buildings();
+            List<OldPlanner.Template> pool = input.districts().get(d.spec()).buildings();
             int depth = 0;
             int weight = 0;
-            for (KingdomPlanner.Template t : pool) {
+            for (OldPlanner.Template t : pool) {
                 depth += t.sizeZ() * Math.max(1, t.weight());
                 weight += Math.max(1, t.weight());
             }
@@ -111,7 +111,7 @@ final class KingdomRoads {
         }
     }
 
-    private void addStreet(int district, boolean alongX, int across, int sign, int start, List<KingdomLayout.Lot> heroes) {
+    private void addStreet(int district, boolean alongX, int across, int sign, int start, List<OldLayout.Lot> heroes) {
         int end = start - 1;
         while (true) {
             int k = end + 1;
@@ -126,7 +126,7 @@ final class KingdomRoads {
                     ? new Rect(a, across - streetHalf, a, across + streetHalf)
                     : new Rect(across - streetHalf, a, across + streetHalf, a);
             boolean hitsHero = false;
-            for (KingdomLayout.Lot hero : heroes) {
+            for (OldLayout.Lot hero : heroes) {
                 if (slice.intersects(hero.rect().inflate(1))) {
                     hitsHero = true;
                     break;
@@ -222,7 +222,7 @@ final class KingdomRoads {
             Road r = roads.get(i);
             List<Point> lamps = new ArrayList<>();
             Rect rect = r.rect();
-            RoadSet style = input.roads();
+            OldRoadSet style = input.roads();
             if (r.kind() == RoadKind.PLAZA) {
                 int border = style.plaza().borderWidth();
                 for (int t = rect.minX() + border; t <= rect.maxX() - border; t += style.plaza().lampSpacing()) {

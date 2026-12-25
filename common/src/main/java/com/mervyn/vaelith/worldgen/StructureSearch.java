@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.worldgen;
 
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
@@ -47,10 +49,14 @@ public class StructureSearch {
     }
 
     public static CompletableFuture<BlockPos> nearest(ServerLevel level, TagKey<Structure> tag, BlockPos from) {
+        return nearest(level, tag, from, LongSets.EMPTY_SET);
+    }
+
+    public static CompletableFuture<BlockPos> nearest(ServerLevel level, TagKey<Structure> tag, BlockPos from, LongSet skippedChunks) {
         if (!level.getServer().getWorldData().worldGenOptions().generateStructures()) {
             return CompletableFuture.completedFuture(null);
         }
-        return CompletableFuture.supplyAsync(() -> candidates(level, tag, from).iterator(), THREADS)
+        return CompletableFuture.supplyAsync(() -> candidates(level, tag, from).stream().filter(c -> !skippedChunks.contains(c.chunk().toLong())).iterator(), THREADS)
                 .thenCompose(candidates -> next(level, candidates));
     }
 

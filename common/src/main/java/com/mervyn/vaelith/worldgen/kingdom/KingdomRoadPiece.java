@@ -2,7 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.RoadKind;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.RoadKind;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.block.StatueBlock;
 import net.minecraft.core.BlockPos;
@@ -46,15 +46,15 @@ public class KingdomRoadPiece extends StructurePiece {
     private final int[] lamps;
     private final int[] innerLamps;
     private final String palette;
-    private final RoadSet roads;
+    private final OldRoadSet roads;
     private final int[] junctions;
     private final Wear wear;
 
-    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, RoadSet roads, int[] junctions) {
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, OldRoadSet roads, int[] junctions) {
         this(kind, alongX, box, floorY, lamps, innerLamps, palette, roads, junctions, Wear.NONE);
     }
 
-    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, RoadSet roads, int[] junctions, Wear wear) {
+    public KingdomRoadPiece(RoadKind kind, boolean alongX, BoundingBox box, int floorY, int[] lamps, int[] innerLamps, String palette, OldRoadSet roads, int[] junctions, Wear wear) {
         super(VaelithStructures.KINGDOM_ROAD.get(), 1, box);
         this.kind = kind;
         this.alongX = alongX;
@@ -75,7 +75,7 @@ public class KingdomRoadPiece extends StructurePiece {
         this.lamps = tag.getIntArray("Lamps");
         this.innerLamps = tag.getIntArray("InnerLamps");
         this.palette = tag.getString("Palette");
-        this.roads = RoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
+        this.roads = OldRoadSet.CODEC.parse(NbtOps.INSTANCE, tag.get("Roads")).getOrThrow();
         this.junctions = tag.getIntArray("Junctions");
         this.wear = new Wear(tag.getString("Quarter"), tag.getIntArray("DeadLamps"), tag.getIntArray("FallenLamps"), tag.getInt("Fray"));
     }
@@ -100,7 +100,7 @@ public class KingdomRoadPiece extends StructurePiece {
         tag.putIntArray("Lamps", lamps);
         tag.putIntArray("InnerLamps", innerLamps);
         tag.putString("Palette", palette);
-        tag.put("Roads", RoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
+        tag.put("Roads", OldRoadSet.CODEC.encodeStart(NbtOps.INSTANCE, roads).getOrThrow());
         tag.putIntArray("Junctions", junctions);
         tag.putString("Quarter", wear.quarter);
         tag.putIntArray("DeadLamps", wear.dead);
@@ -215,7 +215,7 @@ public class KingdomRoadPiece extends StructurePiece {
         return false;
     }
 
-    private RoadSet.Strip strip() {
+    private OldRoadSet.Strip strip() {
         return kind == RoadKind.AVENUE ? roads.avenue() : roads.street();
     }
 
@@ -246,7 +246,7 @@ public class KingdomRoadPiece extends StructurePiece {
             return false;
         }
         int lane = alongX ? z - boundingBox.minZ() : x - boundingBox.minX();
-        int start = (int) (KingdomCavern.hash01(FRAY_SALT, alongX ? end : boundingBox.minX(), alongX ? boundingBox.minZ() : end) * length);
+        int start = (int) (OldCavern.hash01(FRAY_SALT, alongX ? end : boundingBox.minX(), alongX ? boundingBox.minZ() : end) * length);
         int gone = 1 + (start + 2 * lane) % length;
         return fromEnd < gone && fromEnd != gone - LOOSE;
     }
@@ -264,7 +264,7 @@ public class KingdomRoadPiece extends StructurePiece {
         if (kind != RoadKind.PLAZA) {
             return strip().profile().get(alongX ? z - boundingBox.minZ() : x - boundingBox.minX());
         }
-        RoadSet.Plaza plaza = roads.plaza();
+        OldRoadSet.Plaza plaza = roads.plaza();
         int lx = x - boundingBox.minX();
         int lz = z - boundingBox.minZ();
         int sx = boundingBox.getXSpan();

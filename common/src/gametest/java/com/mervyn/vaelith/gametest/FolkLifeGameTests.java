@@ -28,13 +28,12 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
-import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
@@ -1454,10 +1453,9 @@ public class FolkLifeGameTests {
             KingdomBuildingPiece landmark = building(city.equals("dominion") ? "kingdom/palace" : "kingdom/landmark_citadel", 0, 25, Rotation.CLOCKWISE_180, "landmark");
             this.palace = landmark.getBoundingBox();
             List<StructurePiece> pieces = new ArrayList<>(List.of(
-                    new KingdomCavernPiece(corner.getX() + 17, corner.getY(), corner.getZ() + 47, new KingdomCavern(100, 90, 60, 10, 1),
-                            new int[0], new int[0], palette, id(city + "_kingdom")),
-                    new KingdomRoadPiece(KingdomLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], new int[0], palette, RoadSet.DEFAULT, new int[0]),
-                    new KingdomJunctionPiece(level.getStructureManager(), KingdomLayout.JunctionType.STREET_CROSS, 0, cross, corner.getY() + 1, palette, RoadSet.DEFAULT, cross, cross),
+                    GameTestKit.cavern(level, city, corner.offset(17, 0, 47), 100, 90),
+                    new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], new int[0], palette, OldRoadSet.DEFAULT, new int[0]),
+                    new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.STREET_CROSS, 0, cross, corner.getY() + 1, palette, OldRoadSet.DEFAULT, cross, cross),
                     landmark,
                     building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
                     building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0")));

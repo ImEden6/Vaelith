@@ -5,9 +5,12 @@ import com.mervyn.vaelith.worldgen.SpreadPlacement;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWallPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
@@ -22,6 +25,15 @@ public class VaelithStructures {
 
     public static final Supplier<StructurePieceType> KINGDOM_CAVERN =
             Services.REGISTRY.registerStructurePiece("kingdom_cavern", () -> (StructurePieceType.ContextlessType) KingdomCavernPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_GROUND =
+            Services.REGISTRY.registerStructurePiece("kingdom_ground", () -> (StructurePieceType.ContextlessType) KingdomGroundPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_WALL =
+            Services.REGISTRY.registerStructurePiece("kingdom_wall", () -> (StructurePieceType.ContextlessType) KingdomWallPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_FIXTURE =
+            Services.REGISTRY.registerStructurePiece("kingdom_fixture", () -> KingdomFixturePiece::new);
 
     public static final Supplier<StructurePieceType> KINGDOM_ROAD =
             Services.REGISTRY.registerStructurePiece("kingdom_road", () -> (StructurePieceType.ContextlessType) KingdomRoadPiece::new);

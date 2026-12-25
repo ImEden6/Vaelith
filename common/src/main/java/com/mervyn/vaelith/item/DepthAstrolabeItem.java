@@ -71,7 +71,7 @@ public class DepthAstrolabeItem extends Item {
             return InteractionResultHolder.fail(astrolabe);
         }
         player.getCooldowns().addCooldown(this, COOLDOWN);
-        turn(server, serverPlayer, StructureSearch.nearest(server, MAJOR_SITES, player.blockPosition()), FUEL, 0.7f);
+        turn(server, serverPlayer, StructureSearch.nearest(server, MAJOR_SITES, player.blockPosition(), VisitedSites.get(server).of(serverPlayer)), FUEL, 0.7f);
         return InteractionResultHolder.consume(astrolabe);
     }
 

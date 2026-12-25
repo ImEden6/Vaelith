@@ -10,7 +10,7 @@ import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.folk.Works.Building;
 import com.mervyn.vaelith.folk.Works.Quarter;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Lot;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,9 +49,9 @@ class WorksTest {
     private static final Set<String> BANNERS = Set.of("vaelith:dominion_banner", "vaelith:celestial_banner");
     private static final int HALL_FRONT = 29;
     private static final int ROW_EAVES = 7;
-    private static final List<City> CITIES = List.of(new City("dominion", THEME, KingdomPlannerTest::plan), new City("celestial", PALE, FolkTest::planCelestial));
+    private static final List<City> CITIES = List.of(new City("dominion", THEME, OldPlannerTest::plan), new City("celestial", PALE, FolkTest::planCelestial));
 
-    private record City(String name, FolkTheme theme, LongFunction<KingdomLayout> layout) {
+    private record City(String name, FolkTheme theme, LongFunction<OldLayout> layout) {
     }
 
     @Test
@@ -361,7 +361,7 @@ class WorksTest {
     }
 
     private static List<Quarter> plan(City city, long seed) {
-        KingdomLayout layout = city.layout().apply(seed);
+        OldLayout layout = city.layout().apply(seed);
         Map<String, List<Building>> quarters = new TreeMap<>();
         for (Lot lot : layout.lots()) {
             List<Building> buildings = quarters.computeIfAbsent("quarter#" + lot.district(), id -> new ArrayList<>());
