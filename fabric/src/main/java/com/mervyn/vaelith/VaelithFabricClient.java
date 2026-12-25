@@ -3,6 +3,7 @@ package com.mervyn.vaelith;
 import com.mervyn.vaelith.client.BronzeSentinelModel;
 import com.mervyn.vaelith.client.BronzeSentinelRenderer;
 import com.mervyn.vaelith.client.EmberParticle;
+import com.mervyn.vaelith.client.Haze;
 import com.mervyn.vaelith.client.KingdomFolkModel;
 import com.mervyn.vaelith.client.KingdomFolkRenderer;
 import com.mervyn.vaelith.client.MoteParticle;
@@ -18,6 +19,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.server.packs.PackType;
 
 import java.util.List;
 
@@ -32,6 +34,7 @@ public class VaelithFabricClient implements ClientModInitializer {
         BlockEntityRenderers.register(VaelithBlockEntities.OATH_ALTAR.get(), OathAltarRenderer::new);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.EMBER.get(), EmberParticle::provider);
         ParticleFactoryRegistry.getInstance().register(VaelithParticles.MOTE.get(), MoteParticle::provider);
+        VaelithFabric.reload(PackType.CLIENT_RESOURCES, "biome_haze", Haze.Loader.INSTANCE);
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.ANCIENT_METAL_LANTERN.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.PALE_STONE_LANTERN.get(), RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.PLACEHOLDER_LANTERN.get(), RenderType.cutout());

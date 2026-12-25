@@ -5,7 +5,7 @@
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["PlayerMixin"],
-  "client": ["LevelRendererMixin", "ReactiveMusicMixin"],
+  "client": ["FogRendererMixin", "LevelRendererMixin", "ReactiveMusicMixin"],
   "server": [],
   "injectors": {
     "defaultRequire": 1

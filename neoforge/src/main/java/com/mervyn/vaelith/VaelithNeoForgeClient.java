@@ -3,6 +3,7 @@ package com.mervyn.vaelith;
 import com.mervyn.vaelith.client.BronzeSentinelModel;
 import com.mervyn.vaelith.client.BronzeSentinelRenderer;
 import com.mervyn.vaelith.client.EmberParticle;
+import com.mervyn.vaelith.client.Haze;
 import com.mervyn.vaelith.client.KingdomFolkModel;
 import com.mervyn.vaelith.client.KingdomFolkRenderer;
 import com.mervyn.vaelith.client.MoteParticle;
@@ -12,6 +13,7 @@ import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 public class VaelithNeoForgeClient {
@@ -30,5 +32,6 @@ public class VaelithNeoForgeClient {
             e.registerSpriteSet(VaelithParticles.EMBER.get(), EmberParticle::provider);
             e.registerSpriteSet(VaelithParticles.MOTE.get(), MoteParticle::provider);
         });
+        eventBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(Haze.Loader.INSTANCE));
     }
 }

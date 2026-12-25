@@ -35,18 +35,18 @@ public class VaelithFabric implements ModInitializer {
         FabricDefaultAttributeRegistry.register(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes());
         FabricDefaultAttributeRegistry.register(VaelithEntities.KINGDOM_FOLK.get(), KingdomFolk.createAttributes());
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> VaelithCommands.register(dispatcher));
-        reload("kingdom_engines", EngineRegistry.INSTANCE);
-        reload("kingdom_folk", FolkTheme.Loader.INSTANCE);
-        reload("folk_trades", FolkTrades.INSTANCE);
-        reload("commissions", Commission.Loader.INSTANCE);
+        reload(PackType.SERVER_DATA, "kingdom_engines", EngineRegistry.INSTANCE);
+        reload(PackType.SERVER_DATA, "kingdom_folk", FolkTheme.Loader.INSTANCE);
+        reload(PackType.SERVER_DATA, "folk_trades", FolkTrades.INSTANCE);
+        reload(PackType.SERVER_DATA, "commissions", Commission.Loader.INSTANCE);
         ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
         ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);
         ServerTickEvents.END_WORLD_TICK.register(VisitedSites::onLevelTick);
     }
 
-    private static void reload(String name, PreparableReloadListener listener) {
-        ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new IdentifiableResourceReloadListener() {
+    static void reload(PackType type, String name, PreparableReloadListener listener) {
+        ResourceManagerHelper.get(type).registerReloadListener(new IdentifiableResourceReloadListener() {
             @Override
             public ResourceLocation getFabricId() {
                 return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name);
