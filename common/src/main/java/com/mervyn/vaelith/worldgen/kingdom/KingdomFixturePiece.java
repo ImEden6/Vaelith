@@ -1,29 +1,34 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.StructureManager;
-import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 public class KingdomFixturePiece extends TemplateStructurePiece implements Mendable {
+
+    private static final List<Supplier<Block>> LIGHTS = List.of(VaelithBlocks.PLACEHOLDER_LIGHT, VaelithBlocks.PLACEHOLDER_LANTERN, VaelithBlocks.PLACEHOLDER_BRAZIER);
 
     private final String palette;
     private final String quarter;
@@ -54,7 +59,8 @@ public class KingdomFixturePiece extends TemplateStructurePiece implements Menda
     }
 
     private static StructurePlaceSettings settings(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, boolean lit) {
-        return lit ? KingdomBuildingPiece.settings(access, rotation, palette) : KingdomBuildingPiece.dead(access, template, rotation, palette);
+        StructurePlaceSettings settings = lit ? KingdomBuildingPiece.settings(access, rotation, palette) : KingdomBuildingPiece.dead(access, template, rotation, palette);
+        return settings.setKnownShape(true);
     }
 
     public String templateName() {
@@ -72,24 +78,33 @@ public class KingdomFixturePiece extends TemplateStructurePiece implements Menda
 
     @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
-        return Map.of();
+        Map<BlockPos, Block> found = new HashMap<>();
+        wanted.forEach(block -> inTemplate(block).forEach(at -> found.put(toWorld(at), block)));
+        return found;
     }
 
     @Override
     public List<BlockPos> deadLights() {
-        return List.of();
+        return placeSettings.getProcessors().stream()
+                .filter(LightsOutProcessor.class::isInstance)
+                .map(LightsOutProcessor.class::cast)
+                .flatMap(out -> LIGHTS.stream().flatMap(light -> inTemplate(light.get())).filter(at -> !out.staysLit().contains(at)))
+                .map(this::toWorld)
+                .sorted()
+                .toList();
     }
 
     @Override
-    public void postProcess(
-            WorldGenLevel level,
-            StructureManager structureManager,
-            ChunkGenerator generator,
-            RandomSource random,
-            BoundingBox box,
-            ChunkPos chunkPos,
-            BlockPos pivot
-    ) {
+    public List<BlockPos> dryBasins() {
+        return lit ? List.of() : inTemplate(Blocks.WATER).map(this::toWorld).sorted().toList();
+    }
+
+    private Stream<BlockPos> inTemplate(Block block) {
+        return template.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), block, false).stream().map(StructureTemplate.StructureBlockInfo::pos);
+    }
+
+    private BlockPos toWorld(BlockPos at) {
+        return StructureTemplate.calculateRelativePosition(new StructurePlaceSettings().setRotation(getRotation()), at).offset(templatePosition);
     }
 
     @Override

@@ -16,6 +16,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.StructureSearch;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -120,6 +121,7 @@ public class ArtefactGameTests {
         tests.add(test("astrolabe_waits_for_its_search", FLOOR, 40, ArtefactGameTests::astrolabeWaits));
         tests.add(test("structure_search_finds_the_nearest", FLOOR, 1200, ArtefactGameTests::structureSearch));
         tests.add(test("structure_search_skips_visited_places", FLOOR, 1200, ArtefactGameTests::searchSkipsVisited));
+        tests.add(test("cities_are_found_by_their_portal", FLOOR, 20, ArtefactGameTests::cityFoundByItsPortal));
         tests.add(test("standing_in_a_site_marks_it_visited", FLOOR, 20, ArtefactGameTests::standingInASiteMarksIt));
         tests.add(test("astrolabe_takes_focus_from_the_other_hand", FLOOR, 20, ArtefactGameTests::astrolabeTakesFocusFromTheOtherHand));
         return tests;
@@ -511,19 +513,47 @@ public class ArtefactGameTests {
     private static void searchSkipsVisited(GameTestHelper helper) {
         ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
         BlockPos from = new BlockPos(-2000, 64, 1000);
-        CompletableFuture<BlockPos> first = StructureSearch.nearest(nether, StructureTags.RUINED_PORTAL, from);
-        CompletableFuture<BlockPos> second = first.thenCompose(found ->
-                StructureSearch.nearest(nether, StructureTags.RUINED_PORTAL, from, LongSet.of(ChunkPos.asLong(found))));
+        CompletableFuture<List<StructureSearch.Candidate>> search = CompletableFuture.supplyAsync(() -> {
+            StructureSearch.Candidate near = StructureSearch.scan(nether, StructureSearch.candidates(nether, StructureTags.RUINED_PORTAL, from).iterator());
+            LongSet visited = LongSet.of(near.chunk().toLong());
+            return List.of(near, StructureSearch.scan(nether, StructureSearch.candidates(nether, StructureTags.RUINED_PORTAL, from, visited).iterator()));
+        });
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(second.isDone(), "still searching"))
+                .thenWaitUntil(() -> helper.assertTrue(search.isDone(), "still searching"))
                 .thenExecute(() -> {
-                    BlockPos near = first.join();
-                    BlockPos next = second.join();
-                    helper.assertTrue(next != null && !next.equals(near), "visited " + near + " and got " + next);
-                    helper.assertTrue(next.distToLowCornerSqr(from.getX(), next.getY(), from.getZ()) >= near.distToLowCornerSqr(from.getX(), near.getY(), from.getZ()),
+                    ChunkPos near = search.join().getFirst().chunk();
+                    ChunkPos next = search.join().getLast().chunk();
+                    helper.assertFalse(next.equals(near), "visited " + near + " and got it again");
+                    helper.assertTrue(next.getWorldPosition().atY(0).distSqr(from.atY(0)) >= near.getWorldPosition().atY(0).distSqr(from.atY(0)),
                             next + " is nearer than the first answer " + near);
                 })
                 .thenSucceed();
+    }
+
+    private static void cityFoundByItsPortal(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
+        BlockPos located = origin.offset(3, 0, 5);
+        LevelChunk chunk = level.getChunkAt(origin);
+        for (String city : GameTestKit.PALETTES) {
+            KingdomCavernPiece cavern = GameTestKit.cavern(level, city, origin, 30, 40);
+            Structure kingdom = GameTestKit.kingdom(level, city);
+            StructureStart start = new StructureStart(kingdom, chunk.getPos(), 0, new PiecesContainer(List.of(cavern)));
+            helper.assertTrue(StructureSearch.wayIn(start, located).equals(origin.offset(0, 0, 40)), city + " is found at " + StructureSearch.wayIn(start, located));
+
+            chunk.setStartForStructure(kingdom, start);
+            chunk.addReferenceForStructure(kingdom, chunk.getPos().toLong());
+            ServerPlayer visitor = listener(helper);
+            visitor.setPos(Vec3.atBottomCenterOf(origin));
+            VisitedSites sites = new VisitedSites();
+            sites.visit(level, visitor);
+            chunk.setAllStarts(Map.of());
+            chunk.setAllReferences(Map.of());
+            helper.assertTrue(sites.of(visitor).equals(LongSet.of(chunk.getPos().toLong())), "remembers " + sites.of(visitor) + " and not the chunk the city starts in");
+        }
+        StructureStart other = new StructureStart(GameTestKit.kingdom(level, "dominion"), chunk.getPos(), 0, new PiecesContainer(List.of(new BuriedTreasurePieces.BuriedTreasurePiece(origin))));
+        helper.assertTrue(StructureSearch.wayIn(other, located).equals(located), "a site without a portal is found at " + StructureSearch.wayIn(other, located));
+        helper.succeed();
     }
 
     private static void standingInASiteMarksIt(GameTestHelper helper) {

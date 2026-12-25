@@ -15,24 +15,21 @@ import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
 import com.mervyn.vaelith.folk.Rota.Leg;
 import com.mervyn.vaelith.folk.Rota.Worksite;
-import com.mervyn.vaelith.folk.Streets;
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.folk.Town.Place;
 import com.mervyn.vaelith.folk.Town.Stall;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Lot;
-import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.DistrictSpec;
-import com.mervyn.vaelith.worldgen.kingdom.OldPlanner.Template;
-import com.mojang.serialization.JsonOps;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Rotation;
+import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -40,10 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.LongFunction;
 import java.util.stream.IntStream;
-import java.util.stream.LongStream;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -51,21 +45,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FolkTest {
 
-    private static final FolkTheme THEME = theme("dominion");
-    private static final List<City> CITIES = List.of(new City("dominion", THEME, OldPlannerTest::plan), new City("celestial", theme("celestial"), FolkTest::planCelestial));
+    private static final FolkTheme THEME = FolkCity.theme("dominion");
+    private static final List<FolkTheme> THEMES = List.of(THEME, FolkCity.theme("celestial"));
     private static final int DAY = Rota.DAY;
-    private static final int CITADEL = 11;
     private static final String TRADES = "/data/vaelith/vaelith/folk_trades/";
 
-    private record City(String name, FolkTheme theme, LongFunction<OldLayout> plan) {
+    static List<Resident> settle(FolkCity city, Town town) {
+        return settle(city.name() + ":" + city.seed() + ":0", town, city.theme());
+    }
 
-        Town town(long seed) {
-            return FolkTest.town(plan.apply(seed), theme);
-        }
-
-        List<Resident> settle(long seed, Town town) {
-            return FolkTest.settle(name + ":" + seed + ":0", town, theme);
-        }
+    private static Town town(int seed) {
+        return FolkCity.dominion().get(seed).town();
     }
 
     @Test
@@ -87,16 +77,14 @@ class FolkTest {
 
     @Test
     void somebodyTakesTheLoads() {
-        for (City city : CITIES) {
-            List<List<String>> groups = city.theme().works().orElseThrow().postedBy();
-            LongStream.range(0, 400).parallel().forEach(seed -> {
-                Town town = city.town(seed);
-                List<Resident> folk = city.settle(seed, town);
-                List<String> posters = city.theme().works().orElseThrow().posters(folk);
-                assertTrue(!posters.isEmpty() && folk.stream().map(Resident::job).toList().containsAll(posters), city.name() + " " + seed + " is missing one of " + posters);
-            });
-            assertEquals(groups.getLast(), city.theme().works().orElseThrow().posters(city.settle(3, fewer(city.town(3), 0))), city.name() + " without homes");
-        }
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            FolkTheme.Upkeep works = city.theme().works().orElseThrow();
+            List<String> posters = works.posters(folk);
+            assertTrue(!posters.isEmpty() && folk.stream().map(Resident::job).toList().containsAll(posters), city + " is missing one of " + posters);
+            assertEquals(works.postedBy().getLast(), works.posters(settle(city, fewer(town, 0))), city + " without homes");
+        });
     }
 
     @Test
@@ -126,8 +114,9 @@ class FolkTest {
 
     @Test
     void scholarsLiveWhereTheyWork() {
-        LongStream.range(0, 400).parallel().forEach(seed -> {
-            Town town = town(seed);
+        FolkCity.dominion().parallelStream().forEach(city -> {
+            long seed = city.seed();
+            Town town = city.town();
             List<Resident> before = FolkLife.settle("dominion:" + seed + ":0", town, THEME);
             FolkLife.staff(before, THEME, town.rounds("lampkeeper").size());
             List<String> were = describe(before);
@@ -156,11 +145,10 @@ class FolkTest {
 
     @Test
     void thePaleCityAlwaysHasSomebodyInIt() {
-        City city = CITIES.getLast();
-        LongStream.range(0, 400).parallel().forEach(seed -> {
-            Town town = city.town(seed);
-            List<Resident> folk = city.settle(seed, town);
-            String ctx = "seed " + seed;
+        FolkCity.celestial().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            String ctx = city.toString();
             int homes = (int) town.places().stream().filter(p -> p.homes().size() == 2).count();
             assertTrue(homes > 0, ctx + " has no homes");
             assertEquals(Math.min(8, homes) * 2 + 1 + (homes > 8 ? 2 : 0), folk.size(), ctx);
@@ -183,26 +171,26 @@ class FolkTest {
 
     @Test
     void everythingSaidAndWrittenHasText() {
-        JsonObject lang = json("/assets/vaelith/lang/en_us.json");
-        List<String> jobs = CITIES.stream().flatMap(city -> city.theme().jobs().stream()).map(FolkTheme.Job::id).toList();
+        JsonObject lang = FolkCity.json("/assets/vaelith/lang/en_us.json");
+        List<String> jobs = THEMES.stream().flatMap(theme -> theme.jobs().stream()).map(FolkTheme.Job::id).toList();
         assertEquals(jobs.size(), new HashSet<>(jobs).size(), "two cities use the same job name");
         for (String job : jobs) {
             for (int line = 0; line < 4; line++) {
                 assertTrue(lang.has("folk.vaelith." + job + "." + line), job + " has no line " + line);
             }
         }
-        for (City city : CITIES) {
+        for (FolkTheme theme : THEMES) {
             for (int line = 0; line < 4; line++) {
-                assertTrue(lang.has("folk.vaelith.hut." + city.theme().jobs().getLast().id() + "." + line), "the hut in " + city.name() + " has no line " + line);
+                assertTrue(lang.has("folk.vaelith.hut." + theme.jobs().getLast().id() + "." + line), "the hut of " + theme.jobs().getLast().id() + " has no line " + line);
             }
         }
         for (String seller : List.of("dominion/archivist", "celestial/astronomer")) {
-            String chart = json(TRADES + seller + ".json").getAsJsonObject("chart").get("name").getAsString();
+            String chart = FolkCity.json(TRADES + seller + ".json").getAsJsonObject("chart").get("name").getAsString();
             assertTrue(lang.has(chart) && lang.has(chart + ".depth"), "the chart has no name");
         }
         Map<String, List<String>> onSale = new LinkedHashMap<>();
         for (String seller : List.of("dominion/copyist", "celestial/astronomer")) {
-            for (JsonElement offer : json(TRADES + seller + ".json").getAsJsonArray("offers")) {
+            for (JsonElement offer : FolkCity.json(TRADES + seller + ".json").getAsJsonArray("offers")) {
                 JsonObject sell = offer.getAsJsonObject().getAsJsonObject("sell");
                 if (sell.has("components")) {
                     JsonObject book = sell.getAsJsonObject("components").getAsJsonObject("minecraft:written_book_content");
@@ -215,7 +203,7 @@ class FolkTest {
         }
         assertEquals(9, onSale.size());
         for (String name : List.of("lamp_oath", "ledger", "last_entry")) {
-            JsonArray functions = json("/data/vaelith/loot_table/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
+            JsonArray functions = FolkCity.json("/data/vaelith/loot_table/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
                     .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
             JsonObject cover = functions.get(0).getAsJsonObject();
             assertEquals(functions.get(1).getAsJsonObject().getAsJsonArray("pages").asList().stream().map(page -> page.getAsJsonObject().get("translate").getAsString()).toList(),
@@ -224,22 +212,23 @@ class FolkTest {
     }
 
     @Test
-    void threeStallsFitBesideThePalace() {
-        LongStream.range(0, 400).parallel().forEach(seed -> {
-            Town town = town(seed);
-            BoundingBox hall = StreetsTest.box(OldPlannerTest.plan(seed).landmark().rect());
+    void threeStallsFitOnTheMarket() {
+        FolkCity.dominion().parallelStream().forEach(city -> {
+            Town town = city.town();
             BoundingBox square = town.square();
-            assertEquals(3, town.stalls().size(), "seed " + seed);
+            assertEquals(3, town.stalls().size(), city.toString());
             for (Stall stall : town.stalls()) {
-                String ctx = "seed " + seed + " " + stall;
-                BoundingBox room = stall.box().inflatedBy(3);
-                assertTrue(room.minX() > hall.maxX() || room.maxX() < hall.minX() || room.minZ() > hall.maxZ() || room.maxZ() < hall.minZ(), ctx + " too close to the palace");
-                assertTrue(room.minX() >= square.minX() && room.maxX() <= square.maxX() && room.minZ() >= square.minZ() && room.maxZ() <= square.maxZ(), ctx + " too close to the edge");
-                assertTrue(stall.box().isInside(stall.stand().spot()) && stall.box().isInside(stall.stand().door()), ctx);
+                String ctx = city + " " + stall;
+                BoundingBox box = stall.box();
+                assertTrue(box.minX() >= square.minX() && box.maxX() <= square.maxX() && box.minZ() >= square.minZ() && box.maxZ() <= square.maxZ(), ctx + " is off the square");
+                assertEquals(square.minY(), box.minY(), ctx);
+                ListTag size = FolkCity.template(stall.template()).getList("size", Tag.TAG_INT);
+                assertEquals(new Vec3i(size.getInt(0), size.getInt(1), size.getInt(2)), new Vec3i(box.getXSpan(), box.getYSpan(), box.getZSpan()), ctx + " isn't as big as its template");
+                assertTrue(box.isInside(stall.stand().spot()) && box.isInside(stall.stand().door()), ctx);
                 BlockPos ahead = stall.stand().spot().relative(stall.stand().facing(), 5);
-                assertTrue(ahead.distSqr(hall.getCenter()) > stall.stand().spot().distSqr(hall.getCenter()), ctx + " faces the palace");
-                assertTrue(town.streets().isOpen(ahead.getX(), ahead.getZ()), ctx + " no room for customers");
-                assertTrue(town.plaza().stream().noneMatch(stop -> stall.box().isInside(stop.spot())), ctx + " somebody spends the evening in it");
+                assertTrue(town.streets().isOpen(ahead), ctx + " no room for customers");
+                assertTrue(town.plaza().stream().noneMatch(stop -> box.isInside(stop.spot())), ctx + " somebody spends the evening in it");
+                assertTrue(town.stalls().stream().noneMatch(other -> other != stall && other.box().inflatedBy(1).intersects(box)), ctx + " leans on another");
                 assertEquals(List.of(stall.stand()), town.work(stall.job()), ctx);
             }
         });
@@ -247,13 +236,14 @@ class FolkTest {
 
     @Test
     void lampkeepersMissNothingForTwoNights() {
-        LongStream.range(0, 400).parallel().forEach(seed -> {
-            Town town = town(seed);
-            List<Resident> folk = settle("dominion:" + seed + ":0", town);
+        FolkCity.dominion().parallelStream().forEach(city -> {
+            long seed = city.seed();
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
             Rota rota = new Rota(town, THEME, folk);
             List<List<Stop>> rounds = town.rounds("lampkeeper");
             assertEquals(18, rounds.getFirst().size(), "seed " + seed);
-            assertTrue(rounds.getFirst().stream().filter(stop -> stop.door() == null).allMatch(stop -> town.streets().isOpen(stop.spot().getX(), stop.spot().getZ())), "seed " + seed + " a stop is off the plaza");
+            assertTrue(rounds.getFirst().stream().filter(stop -> stop.door() == null).allMatch(stop -> town.streets().isOpen(stop.spot())), "seed " + seed + " a stop is off the plaza");
             List<Integer> keepers = IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals("lampkeeper")).boxed().toList();
             for (int i = 0; i < keepers.size(); i++) {
                 Set<Stop> reached = new HashSet<>();
@@ -273,9 +263,9 @@ class FolkTest {
 
     @Test
     void nobodyWalksLongerThanHalfTheirSlot() {
-        CITIES.forEach(city -> LongStream.range(0, 400).parallel().forEach(seed -> {
-            Town town = city.town(seed);
-            List<Resident> folk = city.settle(seed, town);
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
             Rota rota = new Rota(town, city.theme(), folk);
             Set<Stop> beds = new HashSet<>();
             for (int who = 0; who < folk.size(); who++) {
@@ -284,7 +274,7 @@ class FolkTest {
                     int lasts = Math.floorMod(slots.get((i + 1) % slots.size()).at() - slots.get(i).at(), DAY);
                     Leg before = rota.legAt(who, 5L * DAY + slots.get(i).at() - 1);
                     Leg leg = rota.legAt(who, 5L * DAY + slots.get(i).at() + Rota.LATEST_START);
-                    String ctx = city.name() + " seed " + seed + " " + folk.get(who).job() + " " + slots.get(i).where() + " " + leg.trip().ticks() + " ticks";
+                    String ctx = city + " " + folk.get(who).job() + " " + slots.get(i).where() + " " + leg.trip().ticks() + " ticks";
                     assertTrue(leg.trip().points().size() > 1 || before.to().spot().equals(leg.to().spot()), ctx + " cut off");
                     assertTrue(leg.trip().ticks() + Rota.LATEST_START < lasts / 2, ctx);
                     if (slots.get(i).where() == Where.PLAZA) {
@@ -292,22 +282,22 @@ class FolkTest {
                     }
                 }
             }
-        }));
+        });
     }
 
     @Test
     void everyLegStartsWhereTheLastOneEnded() {
-        CITIES.forEach(city -> LongStream.range(0, 6).forEach(seed -> {
-            Town town = city.town(seed);
-            List<Resident> folk = city.settle(seed, town);
+        FolkCity.planned().stream().filter(city -> city.seed() < 6).forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
             Rota rota = new Rota(town, city.theme(), folk);
             for (int who = 0; who < folk.size(); who++) {
                 Leg last = null;
                 int legs = 0;
-                for (long time = 3L * DAY; time < 5L * DAY; time += 20) {
+                for (long time = 3L * DAY; time < 5L * DAY; time += 5) {
                     Leg leg = rota.legAt(who, time);
                     if (last != null && leg.leaves() != last.leaves()) {
-                        String ctx = city.name() + " seed " + seed + " person " + who + " at " + time;
+                        String ctx = city + " person " + who + " at " + time;
                         legs++;
                         assertEquals(last.to().spot(), leg.trip().points().getFirst(), ctx);
                         assertTrue(leg.leaves() >= last.arrives(), ctx + " left before they got there");
@@ -317,7 +307,7 @@ class FolkTest {
                 }
                 assertTrue(legs >= rota.job(who).schedule().size() * 2 - 1, "person " + who + " only made " + legs + " trips");
             }
-        }));
+        });
     }
 
     @Test
@@ -359,90 +349,86 @@ class FolkTest {
 
     @Test
     void buildersGetToTheWallOfEveryBuilding() {
-        CITIES.forEach(city -> LongStream.range(0, 400).parallel().forEach(seed -> {
-            OldLayout layout = city.plan().apply(seed);
-            Town town = town(layout, city.theme());
-            List<Resident> folk = city.settle(seed, town);
-            List<List<Stop>> fronts = fronts(layout, city.theme());
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            List<List<Stop>> fronts = fronts(city);
             Rota rota = new Rota(town, city.theme(), folk, day -> new Worksite(fronts.get((int) (day % fronts.size())), Worksite.NOT_YET, List.of()));
             List<Integer> builders = builders(folk, city.theme());
             for (long day = 5; day < 5 + fronts.size(); day++) {
                 for (int i = 0; i < Math.min(builders.size(), fronts.get((int) (day % fronts.size())).size()); i++) {
                     Leg leg = rota.legAt(builders.get(i), day * DAY + city.theme().shiftStarts() + Rota.LATEST_START);
-                    String ctx = city.name() + " seed " + seed + " day " + day + " builder " + i;
+                    String ctx = city + " day " + day + " builder " + i;
                     assertEquals(fronts.get((int) (day % fronts.size())).get(i), leg.to(), ctx);
                     assertTrue(rota.isBuilding(builders.get(i), day, leg.to()), ctx);
                     assertTrue(leg.trip().points().size() > 1 && leg.trip().ticks() + Rota.LATEST_START < 4750, ctx + " walks " + leg.trip().ticks() + " ticks");
                 }
             }
-        }));
+        });
     }
 
     @Test
     void theBuildingWaitsForTheFirstBuilder() {
-        CITIES.forEach(city -> LongStream.range(0, 100).parallel().forEach(seed -> {
-            OldLayout layout = city.plan().apply(seed);
-            Town town = town(layout, city.theme());
-            List<Resident> folk = city.settle(seed, town);
-            List<List<Stop>> fronts = fronts(layout, city.theme());
-            Worksite site = new Worksite(fronts.get((int) (seed % fronts.size())), Worksite.NOT_YET, List.of());
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            List<List<Stop>> fronts = fronts(city);
+            Worksite site = new Worksite(fronts.get((int) (city.seed() % fronts.size())), Worksite.NOT_YET, List.of());
             Rota rota = new Rota(town, city.theme(), folk, day -> day == 5 ? site : Worksite.NONE);
             List<Integer> builders = builders(folk, city.theme());
             long shift = 5L * DAY + city.theme().shiftStarts();
             long[] arrivals = builders.stream().mapToLong(who -> rota.legAt(who, shift + Rota.LATEST_START).arrives()).sorted().toArray();
             for (long time = shift; time < 6L * DAY + city.theme().shiftStarts() + 1000; time += 10) {
-                String ctx = city.name() + " seed " + seed + " at " + time + ", they arrive at " + Arrays.toString(arrivals);
+                String ctx = city + " at " + time + ", they arrive at " + Arrays.toString(arrivals);
                 assertEquals(arrivals.length > 0 && time < arrivals[0], rota.areBuildersOnTheWay(time), ctx);
             }
             if (arrivals.length == 0) {
                 return;
             }
-            String ctx = city.name() + " seed " + seed;
+            String ctx = city.toString();
             assertTrue(rota.areBuildersOnTheWay(shift), ctx + " doesn't wait after the time is set back");
             assertTrue(!new Rota(town, city.theme(), folk).areBuildersOnTheWay(shift), ctx + " waits without a spot at the wall");
             builders.forEach(who -> folk.get(who).leaveUntil(9));
             assertTrue(!rota.areBuildersOnTheWay(shift), ctx + " waits for people who are gone");
-        }));
+        });
     }
 
     @Test
     void pickingTheBuildingOnlyMovesTheBuilders() {
-        CITIES.forEach(city -> LongStream.range(0, 60).parallel().forEach(seed -> {
-            OldLayout layout = city.plan().apply(seed);
-            Town town = town(layout, city.theme());
-            List<Resident> folk = city.settle(seed, town);
-            List<List<Stop>> fronts = fronts(layout, city.theme());
-            List<Stop> seats = seats(layout, town, city.theme());
-            Worksite site = new Worksite(fronts.get((int) (seed % fronts.size())), Worksite.NOT_YET, seats);
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            List<List<Stop>> fronts = fronts(city);
+            List<Stop> seats = seats(city);
+            Worksite site = new Worksite(fronts.get((int) (city.seed() % fronts.size())), Worksite.NOT_YET, seats);
             boolean[] picked = new boolean[1];
             Rota running = new Rota(town, city.theme(), folk, day -> day == 5 && !picked[0] ? new Worksite(List.of(), Worksite.NOT_YET, seats) : site);
             Rota opened = new Rota(town, city.theme(), folk, day -> site);
             Leg[] last = new Leg[folk.size()];
-            for (long time = 5L * DAY; time < 6L * DAY; time += 20) {
+            for (long time = 5L * DAY; time < 6L * DAY; time += 5) {
                 if (!picked[0] && time >= 5L * DAY + city.theme().shiftStarts()) {
                     picked[0] = true;
                     running.forget();
                 }
                 for (int who = 0; who < last.length; who++) {
-                    String ctx = city.name() + " seed " + seed + " " + folk.get(who).job() + " " + who + " at " + time;
+                    String ctx = city + " " + folk.get(who).job() + " " + who + " at " + time;
                     Leg leg = running.legAt(who, time);
                     assertTrue(same(leg, opened.legAt(who, time)), ctx + " a kingdom that was just opened says something else");
                     assertTrue(last[who] == null || leg.leaves() == last[who].leaves() || last[who].to().spot().equals(leg.trip().points().getFirst()), ctx + " sets off from somewhere else");
                     last[who] = leg;
                 }
             }
-        }));
+        });
     }
 
     @Test
     void buildersSpendTheRestOfTheDayInTheHut() {
-        CITIES.forEach(city -> LongStream.range(0, 150).parallel().forEach(seed -> {
-            OldLayout layout = city.plan().apply(seed);
-            Town town = town(layout, city.theme());
-            List<Resident> folk = city.settle(seed, town);
-            List<List<Stop>> fronts = fronts(layout, city.theme());
-            List<Stop> wall = fronts.get((int) (seed % fronts.size()));
-            List<Stop> seats = seats(layout, town, city.theme());
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            List<List<Stop>> fronts = fronts(city);
+            List<Stop> wall = fronts.get((int) (city.seed() % fronts.size()));
+            List<Stop> seats = seats(city);
             long shift = 5L * DAY + city.theme().shiftStarts();
             Rota plain = new Rota(town, city.theme(), folk, day -> new Worksite(wall, Worksite.NOT_YET, seats));
             for (int after : new int[]{-800, 2000, 5000, 8000, 11000}) {
@@ -458,7 +444,7 @@ class FolkTest {
                     Leg last = null;
                     Leg rest = null;
                     for (long time = 5L * DAY; time < 6L * DAY + 2000; time += 20) {
-                        String ctx = city.name() + " seed " + seed + " builder " + i + " done " + after + " into the shift, at " + time;
+                        String ctx = city + " builder " + i + " done " + after + " into the shift, at " + time;
                         if (time >= done && known[0] != done) {
                             known[0] = done;
                             running.forget();
@@ -480,30 +466,29 @@ class FolkTest {
                         assertTrue(time != shift + 12500 || leg.to().equals(plain.legAt(who, time).to()), ctx + " has another evening spot");
                         last = leg;
                     }
-                    assertTrue(after > 5000 || rest != null, city.name() + " seed " + seed + " builder " + i + " done " + after + " into the shift never went");
-                    assertTrue(after < 11000 || rest == null, city.name() + " seed " + seed + " builder " + i + " went in the evening");
+                    assertTrue(after > 5000 || rest != null, city + " builder " + i + " done " + after + " into the shift never went");
+                    assertTrue(after < 11000 || rest == null, city + " builder " + i + " went in the evening");
                 }
             }
-        }));
+        });
     }
 
     @Test
     void theHutIsMindedByTurnsWhenTheCityIsDone() {
-        CITIES.forEach(city -> LongStream.range(0, 100).parallel().forEach(seed -> {
-            OldLayout layout = city.plan().apply(seed);
-            Town town = town(layout, city.theme());
-            List<Resident> folk = city.settle(seed, town);
-            List<Stop> seats = seats(layout, town, city.theme());
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Town town = city.town();
+            List<Resident> folk = settle(city, town);
+            List<Stop> seats = seats(city);
             Rota rota = new Rota(town, city.theme(), folk, day -> new Worksite(List.of(), Worksite.NOT_YET, seats));
             List<Integer> builders = builders(folk, city.theme());
             for (long day = 6; day < 9; day++) {
-                String ctx = city.name() + " seed " + seed + " day " + day;
+                String ctx = city + " day " + day;
                 long halfway = day * DAY + city.theme().shiftStarts() + 5000;
                 List<Integer> inside = IntStream.range(0, folk.size()).filter(who -> seats.contains(rota.legAt(who, halfway).to())).boxed().toList();
                 assertEquals(builders.stream().skip(day - 6).limit(1).toList(), inside, ctx);
                 assertTrue(inside.isEmpty() || rota.legAt(inside.getFirst(), halfway).to().equals(seats.getFirst()), ctx);
             }
-        }));
+        });
     }
 
     private static boolean same(Leg a, Leg b) {
@@ -514,58 +499,33 @@ class FolkTest {
         return IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals(theme.jobs().getLast().id())).limit(3).boxed().toList();
     }
 
-    private static List<List<Stop>> fronts(OldLayout layout, FolkTheme theme) {
-        List<Lot> lots = new ArrayList<>(layout.lots());
-        lots.add(layout.landmark());
-        List<List<Stop>> fronts = new ArrayList<>();
-        for (Lot lot : lots) {
-            String name = name(lot.template());
-            theme.works().orElseThrow().builders().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name)).findFirst()
-                    .ifPresent(e -> fronts.add(e.getValue().stream().map(spot -> new Stop(turn(lot, spot.pos()), null, Rotation.values()[lot.turns() & 3].rotate(spot.facing()))).toList()));
-        }
-        return fronts;
+    private static List<List<Stop>> fronts(FolkCity city) {
+        Map<ResourceLocation, List<Spot>> builders = city.theme().works().orElseThrow().builders();
+        return city.buildings().stream().filter(lot -> builders.containsKey(lot.template())).map(lot -> FolkCity.stops(lot, null, builders.get(lot.template()).stream()
+                .map(spot -> new Spot(spot.pos(), spot.facing(), true)).toList())).toList();
     }
 
-    private static List<Stop> seats(OldLayout layout, Town town, FolkTheme theme) {
-        Lodge lodge = theme.works().orElseThrow().hut().orElseThrow();
-        Hut hut = lots(layout, town, theme).getFirst();
+    private static List<Stop> seats(FolkCity city) {
+        Lodge lodge = city.theme().works().orElseThrow().hut().orElseThrow();
+        Hut hut = city.hut();
         return lodge.spots().stream().map(spot -> new Stop(hut.toWorld(spot.pos()), hut.toWorld(lodge.door()), hut.rotation().rotate(spot.facing()))).toList();
     }
 
     @Test
     void everyCityHasRoomForTheHut() {
-        CITIES.forEach(city -> LongStream.range(0, 400).parallel().forEach(seed -> {
-            OldLayout layout = city.plan().apply(seed);
-            Town town = town(layout, city.theme());
-            List<Hut> lots = lots(layout, town, city.theme());
-            assertEquals(lots, lots(layout, town, city.theme()), city.name() + " seed " + seed);
-            assertTrue(lots.size() >= 3, city.name() + " seed " + seed + " only has " + lots.size());
-            List<Lot> buildings = new ArrayList<>(layout.lots());
-            buildings.add(layout.landmark());
-            for (Hut hut : lots) {
-                String ctx = city.name() + " seed " + seed + " " + hut;
-                BoundingBox room = hut.box().inflatedBy(1);
-                assertTrue(layout.roads().stream().map(road -> StreetsTest.box(road.rect())).noneMatch(road -> room.intersects(road.minX(), road.minZ(), road.maxX(), road.maxZ())), ctx + " is on a street");
-                assertTrue(buildings.stream().map(lot -> StreetsTest.box(lot.rect()).inflatedBy(1)).noneMatch(lot -> room.intersects(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ())), ctx + " leans on a building");
-                assertTrue(lots.stream().noneMatch(other -> other != hut && other.box().intersects(room)), ctx + " overlaps another");
-                assertTrue(layout.pillars().stream().allMatch(pillar -> Math.hypot(Math.max(0, Math.max(room.minX() - pillar.x(), pillar.x() - room.maxX())),
-                        Math.max(0, Math.max(room.minZ() - pillar.z(), pillar.z() - room.maxZ()))) > pillar.radius() + 3.6), ctx + " is on a pillar");
-                assertTrue(BlockPos.betweenClosedStream(room).allMatch(pos -> layout.cavern().floor(pos.getX(), pos.getZ()) == 0 && layout.cavern().depth(pos.getX(), pos.getZ()) < 0.8), ctx + " is on a slope or moss");
-                BlockPos door = hut.toWorld(city.theme().works().orElseThrow().hut().orElseThrow().door());
-                Direction out = hut.rotation().rotate(Direction.SOUTH);
-                assertTrue(hut.box().isInside(door) && !hut.box().isInside(door.relative(out)), ctx + " has its way in at " + door);
-                assertTrue(town.streets().isOpen(door.relative(out, 2).getX(), door.relative(out, 2).getZ()), ctx + " faces something");
-            }
-        }));
-    }
-
-    private static List<Hut> lots(OldLayout layout, Town town, FolkTheme theme) {
-        Lodge lodge = theme.works().orElseThrow().hut().orElseThrow();
-        List<Lot> buildings = new ArrayList<>(layout.lots());
-        buildings.add(layout.landmark());
-        return Hut.plan(town.square(), layout.roads().stream().map(road -> StreetsTest.box(road.rect())).toList(), buildings.stream().map(lot -> StreetsTest.box(lot.rect())).toList(), town.streets(),
-                pos -> layout.cavern().depth(pos.getX(), pos.getZ()) < 0.78 && layout.pillars().stream().noneMatch(p -> Math.abs(p.x() - pos.getX()) <= p.radius() + 4 && Math.abs(p.z() - pos.getZ()) <= p.radius() + 4),
-                town.work(theme.works().orElseThrow().postedBy().getFirst().getFirst()).getFirst().spot(), lodge.size(), lodge.door());
+        FolkCity.planned().parallelStream().forEach(city -> {
+            Hut hut = city.hut();
+            Rect plot = city.layout().hutPlot().rect();
+            KingdomGround ground = city.layout().ground();
+            String ctx = city + " " + hut;
+            assertTrue(BlockPos.betweenClosedStream(hut.box()).allMatch(pos -> plot.contains(pos.getX(), pos.getZ()) && ground.kind(pos.getX(), pos.getZ()) == Kind.PLOT
+                    && ground.walkable(pos.getX(), pos.getZ()) && ground.level(pos.getX(), pos.getZ()) == hut.box().minY()), ctx + " doesn't fit on its plot");
+            BlockPos door = hut.toWorld(city.theme().works().orElseThrow().hut().orElseThrow().door());
+            Direction out = hut.rotation().rotate(Direction.SOUTH);
+            assertTrue(hut.box().isInside(door) && !hut.box().isInside(door.relative(out)), ctx + " has its way in at " + door);
+            assertTrue(plot.contains(door.relative(out).getX(), door.relative(out).getZ()), ctx + " has no step in front of its way in");
+            assertTrue(city.town().streets().isOpen(door.relative(out, 2)), ctx + " faces something");
+        });
     }
 
     private static List<Resident> settle(String id, Town town) {
@@ -588,88 +548,5 @@ class FolkTest {
         List<Place> places = new ArrayList<>(town.places().stream().filter(p -> p.homes().size() < 2).toList());
         town.places().stream().filter(p -> p.homes().size() == 2).limit(dwellings).forEach(places::add);
         return new Town(town.streets(), town.square(), places, town.stalls(), Map.of());
-    }
-
-    static OldLayout planCelestial(long seed) {
-        JsonObject city = json("/old_celestial_kingdom.json");
-        List<DistrictSpec> districts = city.getAsJsonArray("districts").asList().stream().map(JsonElement::getAsJsonObject).map(d -> new DistrictSpec(
-                d.get("name").getAsString(), d.get("weight").getAsInt(), d.getAsJsonArray("buildings").asList().stream().map(FolkTest::template).toList(),
-                null, d.has("required") && d.get("required").getAsBoolean())).toList();
-        RandomSource random = RandomSource.create(seed * 31 + 7);
-        return OldPlanner.plan(RandomSource.create(seed), new OldPlanner.Input(roll(random, city, "radius"), roll(random, city, "building_budget"),
-                roll(random, city, "district_count"), new Template(CITADEL, 1, 35, 44, 35), districts, OldRoadSet.DEFAULT));
-    }
-
-    private static int roll(RandomSource random, JsonObject city, String range) {
-        JsonObject limits = city.getAsJsonObject(range);
-        return random.nextIntBetweenInclusive(limits.get("min_inclusive").getAsInt(), limits.get("max_inclusive").getAsInt());
-    }
-
-    private static Template template(JsonElement building) {
-        String path = building.getAsJsonObject().get("template").getAsString();
-        Template size = Stream.of(OldPlannerTest.BURIAL, OldPlannerTest.SHRINE, OldPlannerTest.OUTPOST, OldPlannerTest.VAULT, OldPlannerTest.ROW,
-                OldPlannerTest.TOWER).filter(t -> path.endsWith("_" + name(t.id())) || path.endsWith("/" + name(t.id()))).findFirst().orElseThrow();
-        return new Template(size.id(), building.getAsJsonObject().get("weight").getAsInt(), size.sizeX(), size.sizeY(), size.sizeZ());
-    }
-
-    static String name(int template) {
-        return template == CITADEL ? "citadel" : OldPlannerTest.NAMES.get(template);
-    }
-
-    private static Town town(long seed) {
-        return town(OldPlannerTest.plan(seed), THEME);
-    }
-
-    private static Town town(OldLayout layout, FolkTheme theme) {
-        List<Place> places = new ArrayList<>();
-        Set<Integer> quarters = new HashSet<>();
-        List<Lot> lots = new ArrayList<>(layout.lots());
-        lots.add(layout.landmark());
-        List<Stall> stalls = new ArrayList<>();
-        for (Lot lot : lots) {
-            String name = name(lot.template());
-            theme.sites().forEach((id, site) -> {
-                if (!id.getPath().endsWith("/" + name) && !id.getPath().endsWith("_" + name)) {
-                    return;
-                }
-                BlockPos door = turn(lot, site.door());
-                site.benches().forEach((job, bench) -> stalls.add(new Stall(job, bench.template(), BoundingBox.fromCorners(turn(lot, bench.from()), turn(lot, bench.to())),
-                        Rotation.values()[lot.turns() & 3], stops(lot, door, List.of(bench.stand())).getFirst(), true)));
-                Map<String, List<Stop>> work = new LinkedHashMap<>();
-                site.work().forEach((job, spots) -> work.put(job, stops(lot, door, spots)));
-                places.add(new Place(lot == layout.landmark() ? "landmark" : "quarter#" + lot.district(), door, stops(lot, door, site.homes()), work,
-                        stops(lot, door, site.visit()), quarters.add(lot.district()) && lot != layout.landmark() && !name.equals("archive") && !name.equals("sanctuary") ? new Stop(door, null) : null));
-            });
-        }
-        Streets streets = StreetsTest.streets(layout);
-        theme.market().ifPresent(market -> stalls.addAll(Town.planStalls(streets, StreetsTest.box(layout.landmark().rect()), 1,
-                lots.stream().filter(lot -> name(lot.template()).equals("archive")).map(lot -> StreetsTest.box(lot.rect()).getCenter()).findFirst().orElseThrow(),
-                market, theme.jobs())));
-        return new Town(streets, StreetsTest.box(layout.plaza()), places, stalls, Map.of());
-    }
-
-    private static List<Stop> stops(Lot lot, BlockPos door, List<Spot> spots) {
-        return spots.stream().map(s -> new Stop(turn(lot, s.pos()), s.outside() ? null : door, Rotation.values()[lot.turns() & 3].rotate(s.facing()))).toList();
-    }
-
-    private static BlockPos turn(Lot lot, BlockPos pos) {
-        int width = lot.rect().maxX() - lot.rect().minX();
-        int depth = lot.rect().maxZ() - lot.rect().minZ();
-        int x = pos.getX();
-        int z = pos.getZ();
-        return switch (lot.turns() & 3) {
-            case 1 -> new BlockPos(lot.rect().minX() + width - z, 1, lot.rect().minZ() + x);
-            case 2 -> new BlockPos(lot.rect().minX() + width - x, 1, lot.rect().minZ() + depth - z);
-            case 3 -> new BlockPos(lot.rect().minX() + z, 1, lot.rect().minZ() + depth - x);
-            default -> new BlockPos(lot.rect().minX() + x, 1, lot.rect().minZ() + z);
-        };
-    }
-
-    private static FolkTheme theme(String name) {
-        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, json("/data/vaelith/vaelith/kingdom_folk/" + name + ".json")).getOrThrow();
-    }
-
-    private static JsonObject json(String path) {
-        return JsonParser.parseReader(new InputStreamReader(FolkTest.class.getResourceAsStream(path), StandardCharsets.UTF_8)).getAsJsonObject();
     }
 }

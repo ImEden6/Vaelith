@@ -1,6 +1,5 @@
 package com.mervyn.vaelith.gametest;
 
-import com.google.gson.JsonParser;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.folk.Mending;
@@ -10,16 +9,17 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -70,7 +70,7 @@ public class KingdomWearGameTests {
             tests.add(test(city + "_props_stand", FLOOR, 20, helper -> propsStand(helper, city)));
             tests.add(test(city + "_props_change_with_the_city", FLOOR, 20, helper -> propsChange(helper, city)));
         }
-        tests.add(test("street_wears_out", FLOOR, 20, KingdomWearGameTests::streetWearsOut));
+        tests.add(test("street_lamps_stand_as_drawn", FLOOR, 20, KingdomWearGameTests::streetLampsStand));
         tests.add(test("street_lamps_light_with_their_quarter", FLOOR, 20, KingdomWearGameTests::lampsLightWithTheirQuarter));
         tests.add(test("props_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::propsSpareThePlayer));
         return tests;
@@ -211,50 +211,33 @@ public class KingdomWearGameTests {
         helper.assertTrue(all == parts.size(), all + " blocks up instead of " + parts.size());
     }
 
-    private static void streetWearsOut(GameTestHelper helper) {
+    private static void streetLampsStand(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        OldRoadSet roads = OldRoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"street\": {\"worn\": \"minecraft:mossy_cobblestone\"}}")).getOrThrow();
-        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 2));
-        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 4, min.getZ() + 2);
-        BlockPos lit = min.offset(0, 1, 0);
-        BlockPos dead = min.offset(2, 1, 2);
-        BlockPos fallen = min.offset(3, 1, 0);
-        CompoundTag saved = new KingdomRoadPiece(OldLayout.RoadKind.STREET, true, box, min.getY() + 1,
-                new int[]{lit.getX(), lit.getZ(), dead.getX(), dead.getZ(), fallen.getX(), fallen.getZ()}, new int[0], Constants.MOD_ID + ":gametest/no_palette", roads, new int[0],
-                new KingdomRoadPiece.Wear("garrison#0", new int[]{dead.getX(), dead.getZ()}, new int[]{fallen.getX(), fallen.getZ()}, 4)).createTag(StructurePieceSerializationContext.fromLevel(level));
-        KingdomRoadPiece piece = new KingdomRoadPiece(saved);
-        helper.assertTrue(piece.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "didn't survive a save, " + saved);
-        int lantern = 1 + roads.lampPostHeight();
-        helper.assertTrue(piece.quarter().equals("garrison#0") && piece.deadLanterns().equals(List.of(dead.above(lantern))), piece.quarter() + " has dead lanterns at " + piece.deadLanterns());
-        helper.assertTrue(Set.copyOf(piece.obstacles()).equals(Set.of(lit, dead, fallen)), "people walk round " + piece.obstacles());
-        Set<BlockPos> paved = paving(piece, min.getY());
-        List<BlockPos> bare = BlockPos.betweenClosedStream(box).filter(pos -> pos.getY() == min.getY() && !paved.contains(pos)).map(BlockPos::immutable).toList();
-        helper.assertTrue(!bare.isEmpty() && bare.stream().allMatch(pos -> pos.getX() > min.getX() + 3) && bare.stream().map(BlockPos::getZ).distinct().count() > 1, "frays at " + bare);
+        for (String city : PALETTES) {
+            clear(helper);
+            BlockPos origin = helper.absolutePos(new BlockPos(0, 2, 0));
+            Rect street = new Rect(0, 2, 7, 4);
+            KingdomGround ground = new KingdomGround.Draft(street).paint(street, KingdomGround.Kind.STREET, 0, 1).block(0, 2).block(2, 4).build();
+            StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+            CompoundTag saved = GameTestKit.ground(level, city, origin, ground, 1, "garrison#0", GameTestKit.lamps(new Lamp(new Point(0, 2), 0, true), new Lamp(new Point(2, 4), 0, false))).createTag(context);
+            KingdomGroundPiece piece = new KingdomGroundPiece(saved);
+            helper.assertTrue(piece.createTag(context).equals(saved), "didn't survive a save, " + saved);
+            List<Part> lamp = kingdom(level, city).lamp();
+            List<BlockPos> lights = lamp.stream().filter(part -> part.block().hasProperty(LampBlock.LIT)).map(Part::pos).toList();
+            BlockPos lit = origin.offset(0, 0, 2);
+            BlockPos dead = origin.offset(2, 0, 4);
+            helper.assertTrue(!lights.isEmpty() && piece.quarter().equals("garrison#0"), city + " lamps have no light, or stand in " + piece.quarter());
+            helper.assertTrue(Set.copyOf(piece.deadLights()).equals(lights.stream().map(dead::offset).collect(Collectors.toSet())), piece.quarter() + " has dead lights at " + piece.deadLights());
 
-        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
-        bare.forEach(pos -> helper.assertTrue(level.getBlockState(pos).is(Blocks.STONE), "paved the frayed end at " + pos));
-        paved.forEach(pos -> helper.assertFalse(level.getBlockState(pos).is(Blocks.STONE), "left a hole at " + pos));
-        for (int x = 0; x < 4; x++) {
-            helper.assertBlockPresent(Blocks.MOSSY_COBBLESTONE, new BlockPos(x, 1, 2));
-            helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, 3));
-            helper.assertBlockPresent(Blocks.MOSSY_COBBLESTONE, new BlockPos(x, 1, 4));
+            GameTestKit.draw(level, piece);
+            for (BlockPos foot : List.of(lit, dead)) {
+                lamp.forEach(part -> helper.assertTrue(level.getBlockState(foot.offset(part.pos())).is(part.block().getBlock()), city + " lamp has " + level.getBlockState(foot.offset(part.pos())) + " for " + part));
+                lights.forEach(light -> helper.assertTrue(level.getBlockState(foot.offset(light)).getValue(LampBlock.LIT) == foot.equals(lit), city + " has the wrong light at " + foot.subtract(origin)));
+            }
+            BlockPos.betweenClosed(origin.offset(0, -1, 2), origin.offset(7, -1, 4)).forEach(pos -> helper.assertFalse(level.getBlockState(pos).is(Blocks.STONE), "left a hole at " + pos.subtract(origin)));
         }
-        helper.assertTrue(level.getBlockState(lit.above(lantern)).getValue(LampBlock.LIT), "the lit lamp is out");
-        helper.assertFalse(level.getBlockState(dead.above(lantern)).getValue(LampBlock.LIT), "the dead lamp burns");
-        helper.assertTrue(level.isEmptyBlock(fallen) && level.isEmptyBlock(fallen.above(lantern)), "the fallen lamp stands");
-
-        for (String tag : List.of("Quarter", "DeadLamps", "FallenLamps", "Fray")) {
-            saved.remove(tag);
-        }
-        KingdomRoadPiece old = new KingdomRoadPiece(saved);
-        helper.assertTrue(old.quarter().isEmpty() && old.deadLanterns().isEmpty() && paving(old, min.getY()).size() == 24, "an old street is worn, " + old.deadLanterns() + ", " + paving(old, min.getY()).size() + " paved");
-        old.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
-        List.of(lit, dead, fallen).forEach(foot -> helper.assertTrue(level.getBlockState(foot.above(lantern)).getValue(LampBlock.LIT), "an old street has a dead lamp at " + foot));
+        clear(helper);
         helper.succeed();
-    }
-
-    private static Set<BlockPos> paving(KingdomRoadPiece piece, int y) {
-        return piece.placeholders(Set.of(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), VaelithBlocks.PLACEHOLDER_FLOOR.get())).keySet().stream().filter(pos -> pos.getY() == y).collect(Collectors.toSet());
     }
 
     private static void lampsLightWithTheirQuarter(GameTestHelper helper) {

@@ -6,9 +6,9 @@ import com.mervyn.vaelith.block.KingdomLanternBlock;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.OathAltarBlockEntity;
-import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
-import com.mervyn.vaelith.folk.Town;
+import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -19,13 +19,15 @@ import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
-import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.Mendable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,6 +36,7 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.StructureUtils;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -46,25 +49,29 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.PALETTES;
@@ -73,12 +80,14 @@ import static com.mervyn.vaelith.gametest.GameTestKit.test;
 public class AltarGameTests {
 
     private static final String NO_PALETTE = Constants.MOD_ID + ":gametest/no_palette";
+    private static final Map<String, String> COURTS = Map.of("dominion", "kingdom/altar_court_dominion", "celestial", "kingdom/altar_court_celestial");
     private static final List<String> INSIDE = List.of(
-            "kingdom/sanctuary", "kingdom/archive", "kingdom/palace", "kingdom/landmark_citadel");
-    private static final List<String> YARD = List.of(
-            "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault", "kingdom/dwelling_row", "kingdom/dwelling_tower",
-            "shrine/tier1_shrine", "crypt/tier1_burial_chamber", "kingdom/mausoleum", "kingdom/scriptorium");
-    private static final List<String> TIGHT = List.of("kingdom/dwelling_tower", "kingdom/mausoleum", "kingdom/scriptorium");
+            "kingdom/sanctuary", "kingdom/archive", "kingdom/palace", "kingdom/landmark_citadel", "kingdom/altar_court_dominion", "kingdom/altar_court_celestial");
+
+    private static final int FRONT = 9;
+    private static final int ROSE = 3;
+    private static final int TOWER_TOPS = 18;
+    private static final List<String> KEEP_A_LIGHT = List.of("palace", "landmark_citadel", "sanctuary", "archive", "portal", "gatehouse", "altar_court_dominion", "altar_court_celestial");
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -87,34 +96,32 @@ public class AltarGameTests {
             for (String template : INSIDE) {
                 tests.add(turned("altar_inside_", template, rotation, AltarGameTests::altarInside));
             }
-            for (String template : YARD) {
-                tests.add(turned("altar_in_yard_", template, rotation, AltarGameTests::altarInYard));
-            }
         }
-        tests.add(test("every_district_has_altar_and_engines", FLOOR, 20, AltarGameTests::everyDistrictCovered));
+        tests.add(test("every_quarter_has_one_altar_and_engines", FLOOR, 20, AltarGameTests::everyQuarterCovered));
         tests.add(test("kingdom_registers_without_its_chunks", FLOOR, 20, AltarGameTests::registersWithoutChunks));
         tests.add(test("template_altar_is_kept", FLOOR, 20, AltarGameTests::templateAltarKept));
         tests.add(test("altar_appears_on_chunk_load", FLOOR, 100, AltarGameTests::appearsOnChunkLoad));
         tests.add(test("astrolabe_picks_the_dead_twin", FLOOR, 20, AltarGameTests::astrolabePicksDeadTwin));
-        tests.add(test("altar_yard_first_building_only", FLOOR, 20, AltarGameTests::yardMarks));
+        tests.add(test("kingdom_keeps_its_theme_once_restored", FLOOR, 20, AltarGameTests::themeOutlivesTheBiome));
         for (String theme : PALETTES) {
             tests.add(test("dead_building_is_dark_" + theme, Constants.MOD_ID + ":kingdom/" + (theme.equals("dominion") ? "palace" : "landmark_citadel"), 20,
                     helper -> deadBuilding(helper, theme)));
-            tests.add(test("altar_yard_lights_" + theme, Constants.MOD_ID + ":kingdom/dwelling_tower", 20, helper -> yardLights(helper, theme)));
+            tests.add(test("altar_court_lights_with_its_quarter_" + theme, Constants.MOD_ID + ":" + COURTS.get(theme), 20, helper -> courtLights(helper, theme)));
+            tests.add(test("flanks_light_with_their_quarter_" + theme, FLOOR, 200, helper -> flanksLight(helper, theme)));
         }
         for (String theme : PALETTES) {
             tests.add(paletteAltar(theme, "kingdom/palace"));
+            tests.add(paletteAltar(theme, COURTS.get(theme)));
         }
         tests.add(paletteAltar("celestial", "kingdom/landmark_citadel"));
-        tests.add(test("only_the_landmarks_keep_a_light", FLOOR, 20, AltarGameTests::onlyTheLandmarksKeepALight));
-        tests.add(test("yard_altar_follows_theme", FLOOR, 20, AltarGameTests::yardAltarFollowsTheme));
+        tests.add(test("only_these_keep_a_light", FLOOR, 20, AltarGameTests::onlyTheseKeepALight));
+        tests.add(test("quarter_altar_follows_theme", FLOOR, 20, AltarGameTests::quarterAltarFollowsTheme));
         tests.add(test("altars_drop_themselves", FLOOR, 20, AltarGameTests::altarsDropThemselves));
-        int plot = 0;
-        for (String template : TIGHT) {
+        for (String theme : PALETTES) {
             for (Rotation rotation : Rotation.values()) {
-                int z = plot++ * 96;
-                tests.add(test("guardian_leaves_yard_altar_" + template.replace('/', '_') + "_" + rotation.getSerializedName(), FLOOR, 6000,
-                        helper -> guardianLeaves(helper, template, rotation, z)));
+                int z = (PALETTES.indexOf(theme) * 4 + rotation.ordinal()) * 96;
+                tests.add(test("guardian_leaves_altar_court_" + theme + "_" + rotation.getSerializedName(), FLOOR, 6000,
+                        helper -> guardianLeaves(helper, theme, rotation, z)));
             }
         }
         return tests;
@@ -158,165 +165,135 @@ public class AltarGameTests {
         helper.succeed();
     }
 
-    private static void altarInYard(GameTestHelper helper, String template) {
-        ServerLevel level = helper.getLevel();
-        KingdomBuildingPiece piece = clippedPiece(helper, template);
-        BlockPos altar = piece.altarPos();
-        int depth = level.getStructureManager().getOrCreate(id(template)).getSize().getZ();
-        BlockPos corner = helper.absolutePos(new BlockPos(1, 1, depth - 2));
-        helper.assertTrue(altar.equals(corner), template + " anchor is " + altar + ", front corner is " + corner);
-        KingdomBuildingPiece.markQuarters(List.of(piece));
-        paintYard(level, piece);
-        Rotation turn = helper.getTestRotation();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                BlockPos pos = altar.offset(new BlockPos(dx, -1, dz).rotate(turn));
-                Block pad = dx == 0 || dz == 0 ? VaelithBlocks.PLACEHOLDER_TRIM.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
-                helper.assertTrue(level.getBlockState(pos).is(pad), template + " pad has " + level.getBlockState(pos) + " at " + pos);
-            }
-        }
-        Map<BlockPos, Block> yard = new HashMap<>();
-        for (int dx = -1; dx <= 1; dx += 2) {
-            yard.put(altar.offset(new BlockPos(dx, 0, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_PARAPET.get());
-            yard.put(altar.offset(new BlockPos(dx, 1, -1).rotate(turn)), VaelithBlocks.PLACEHOLDER_LANTERN.get());
-            yard.put(altar.offset(new BlockPos(dx, 0, 0).rotate(turn)), VaelithBlocks.PLACEHOLDER_BRAZIER.get());
-        }
-        BlockPos stop = Town.yardStop(piece).spot();
-        helper.assertFalse(piece.getBoundingBox().isInside(stop), template + " lamp-keeper stops on the lot at " + stop);
-        for (BlockPos pos : BlockPos.betweenClosed(altar.offset(-1, 0, -1), altar.offset(1, 4, 1))) {
-            BlockState state = level.getBlockState(pos);
-            Block wanted = yard.getOrDefault(pos.immutable(), Blocks.AIR);
-            helper.assertTrue(state.is(wanted), template + " has " + state + " at " + pos + ", wanted " + wanted);
-            if (wanted == VaelithBlocks.PLACEHOLDER_BRAZIER.get()) {
-                helper.assertFalse(state.getValue(BrazierBlock.LIT), template + " yard brazier starts lit");
-                helper.assertTrue(stop.distSqr(pos) <= 4 * 4, template + " yard brazier at " + pos + " is too far from the stop at " + stop);
-                for (BlockPos near : BlockPos.betweenClosed(pos.offset(-4, -2, -4), pos.offset(4, 2, 4))) {
-                    helper.assertFalse(piece.getBoundingBox().isInside(near) && level.getBlockState(near).getBlock() instanceof VaultSealBlock,
-                            template + " yard brazier is in reach of a seal at " + near);
-                }
-            }
-        }
-        level.setBlock(altar, VaelithBlocks.OATH_ALTAR.get().defaultBlockState(), Block.UPDATE_CLIENTS);
-        assertGuardianFits(helper, altar, template);
-        helper.succeed();
+    private static List<BlockPos> lights(ServerLevel level, BoundingBox box) {
+        return BlockPos.betweenClosedStream(box).filter(pos -> {
+            Block block = level.getBlockState(pos).getBlock();
+            return block instanceof LampBlock || block instanceof KingdomLanternBlock || block instanceof BrazierBlock;
+        }).map(BlockPos::immutable).toList();
     }
 
-    private static void paintYard(ServerLevel level, KingdomBuildingPiece piece) {
-        BoundingBox b = piece.getBoundingBox();
-        BlockPos origin = piece.templatePosition();
-        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
-                new BoundingBox(b.minX(), b.minY() - 1, b.minZ(), b.maxX(), b.maxY(), b.maxZ()), new ChunkPos(origin), origin);
+    private static Set<BlockPos> burning(ServerLevel level, KingdomBuildingPiece piece) {
+        return lights(level, piece.getBoundingBox()).stream().filter(pos -> level.getBlockState(pos).getLightEmission() > 0).map(pos -> pos.subtract(piece.templatePosition())).collect(Collectors.toSet());
     }
 
-    private static void yardMarks(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(6144, 20, 6144);
-        KingdomBuildingPiece sanctuary = building(level, "kingdom/sanctuary", c, Rotation.NONE, "necropolis#0");
-        KingdomBuildingPiece mausoleum = building(level, "kingdom/mausoleum", c.offset(60, 0, 0), Rotation.NONE, "necropolis#0");
-        KingdomBuildingPiece row = building(level, "kingdom/dwelling_row", c.offset(0, 0, 60), Rotation.NONE, "residential#1");
-        KingdomBuildingPiece tower = building(level, "kingdom/dwelling_tower", c.offset(60, 0, 60), Rotation.NONE, "residential#1");
-        KingdomBuildingPiece.markQuarters(List.of(sanctuary, mausoleum, row, tower));
-        helper.assertFalse(sanctuary.hasYardAltar(), "a template altar got a yard");
-        helper.assertFalse(mausoleum.hasYardAltar() || tower.hasYardAltar(), "a later building got a yard altar");
-        helper.assertTrue(row.hasYardAltar(), "first building without a template altar has no yard altar");
-        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
-        helper.assertTrue(new KingdomBuildingPiece(context, row.createTag(context)).hasYardAltar(), "yard altar lost on reload");
-        helper.succeed();
+    private static Set<BlockPos> staysLit(ServerLevel level, String template) {
+        return level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).getOptional(id("lights_out/" + template)).stream().flatMap(AltarGameTests::staysLit).collect(Collectors.toSet());
     }
 
-    private static void yardLights(GameTestHelper helper, String theme) {
+    private static Stream<BlockPos> staysLit(StructureProcessorList list) {
+        return list.list().stream().filter(LightsOutProcessor.class::isInstance).flatMap(processor -> ((LightsOutProcessor) processor).staysLit().stream());
+    }
+
+    private static void bringBack(ServerLevel level, QuarterState quarter) {
+        quarter.chunks().forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), quarter, false));
+    }
+
+    private static void courtLights(GameTestHelper helper, String theme) {
         ServerLevel level = helper.getLevel();
-        KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id("kingdom/dwelling_tower"),
+        String template = COURTS.get(theme);
+        KingdomBuildingPiece court = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template),
                 helper.absolutePos(new BlockPos(0, 1, 0)), Rotation.NONE, Constants.MOD_ID + ":palette/" + theme, "residential#0");
-        KingdomBuildingPiece.markQuarters(List.of(piece));
-        paintYard(level, piece);
-        BlockPos altar = piece.altarPos();
+        GameTestKit.draw(level, court);
+        List<BlockPos> lights = lights(level, court.getBoundingBox());
+        long bowls = lights.stream().filter(pos -> level.getBlockState(pos).getBlock() instanceof BrazierBlock).count();
         boolean dominion = theme.equals("dominion");
-        Block lantern = dominion ? VaelithBlocks.ANCIENT_METAL_LANTERN.get() : VaelithBlocks.PALE_STONE_LANTERN.get();
-        Block brazier = dominion ? VaelithBlocks.ANCIENT_METAL_BRAZIER.get() : VaelithBlocks.PALE_STONE_BRAZIER.get();
-        for (BlockPos pos : BlockPos.betweenClosed(altar.offset(-1, -1, -1), altar.offset(1, -1, 1))) {
-            BlockState pad = level.getBlockState(pos);
-            helper.assertTrue(!pad.isAir() && !BuiltInRegistries.BLOCK.getKey(pad.getBlock()).getPath().startsWith("placeholder"), theme + " pad is " + pad);
-        }
-        for (BlockPos pos : BlockPos.betweenClosed(altar.offset(-1, 1, -1), altar.offset(1, 1, 1))) {
-            boolean onPost = pos.getX() != altar.getX() && pos.getZ() == altar.getZ() - 1;
-            helper.assertTrue(onPost || level.getBlockState(pos).isAir(), theme + " has " + level.getBlockState(pos) + " above the yard at " + pos);
-        }
-        QuarterState quarter = new QuarterState("residential#0", "residential", altar, List.of(piece.getBoundingBox()));
-        for (int dx = -1; dx <= 1; dx += 2) {
-            BlockState onPost = level.getBlockState(altar.offset(dx, 1, -1));
-            helper.assertTrue(onPost.is(lantern) && onPost.getValue(LampBlock.LIT), theme + " has " + onPost + " on its post");
-            BlockPos pos = altar.offset(dx, 0, 0);
-            helper.assertTrue(level.getBlockState(pos).is(brazier), theme + " has no brazier");
-            helper.assertFalse(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier starts lit");
-        }
-        for (int dx = -1; dx <= 1; dx += 2) {
-            BlockPos pos = altar.offset(dx, 0, 0);
-            KingdomRevival.applyQuarterPass(level, level.getChunkAt(pos), quarter, false);
-            helper.assertTrue(level.getBlockState(pos).getValue(BrazierBlock.LIT), theme + " brazier stayed cold after revival");
-        }
+        helper.assertTrue(lights.size() - bowls == 5 && bowls == (dominion ? 0 : 2), lights.size() + " lights, " + bowls + " of them bowls");
+        helper.assertTrue(burning(level, court).equals(staysLit(level, template)), "starts with light at " + burning(level, court) + ", wanted " + staysLit(level, template));
+        Block lantern = (dominion ? VaelithBlocks.ANCIENT_METAL_LANTERN : VaelithBlocks.PALE_STONE_LANTERN).get();
+        helper.assertTrue(lights.stream().map(level::getBlockState).allMatch(state -> state.getBlock() instanceof BrazierBlock ? state.is(VaelithBlocks.PALE_STONE_BRAZIER.get()) : state.is(lantern)),
+                "burns " + lights.stream().map(level::getBlockState).toList());
+        QuarterState quarter = new QuarterState("residential#0", "residential", court.altarPos(), List.of(court.getBoundingBox()), court.deadLights());
+        bringBack(level, quarter);
+        lights.forEach(pos -> helper.assertTrue(level.getBlockState(pos).getValue(BlockStateProperties.LIT), theme + " still has " + level.getBlockState(pos) + " after its altar was won"));
         helper.succeed();
     }
 
+    private static void flanksLight(GameTestHelper helper, String theme) {
+        ServerLevel level = helper.getLevel();
+        FolkTheme.Upkeep upkeep = FolkTheme.Loader.INSTANCE.get(theme).works().orElseThrow();
+        helper.assertTrue(upkeep.flanks().size() == 5, upkeep.flanks().size() + " homes have flanks");
+        int plot = 0;
+        for (ResourceLocation home : upkeep.flanks().keySet().stream().sorted().toList()) {
+            for (Rotation rotation : Rotation.values()) {
+                BlockPos corner = helper.absolutePos(BlockPos.ZERO).offset(-8192, 30, (PALETTES.indexOf(theme) * 20 + plot++) * 32);
+                BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), home, rotation, corner.getX(), corner.getY(), corner.getZ());
+                KingdomBuildingPiece fresh = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + theme, "residential#0", upkeep.flanks().get(home).keySet());
+                StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+                KingdomBuildingPiece piece = new KingdomBuildingPiece(context, fresh.createTag(context));
+                String name = home + " " + rotation;
+                helper.assertTrue(piece.flanks().equals(fresh.flanks()), name + " lost its flanks in a save");
+                GameTestKit.draw(level, piece);
+                List<BlockPos> lights = lights(level, piece.getBoundingBox());
+                helper.assertTrue(!lights.isEmpty() && lights.containsAll(piece.deadLights()), name + " has no light at " + piece.deadLights().stream().filter(light -> !lights.contains(light)).toList());
+                helper.assertTrue(burning(level, piece).isEmpty(), name + " burns in the dead city at " + burning(level, piece));
+                upkeep.flanks().get(home).values().stream().flatMap(List::stream).forEach(fixture -> helper.assertTrue(
+                        level.getBlockState(piece.toWorld(fixture.pos())).isAir() == NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).isAir(),
+                        name + " has " + level.getBlockState(piece.toWorld(fixture.pos())) + " at " + fixture.pos()));
+                bringBack(level, new QuarterState("residential#0", "residential", corner, List.of(piece.getBoundingBox()), piece.deadLights()));
+                lights.forEach(light -> helper.assertTrue(level.getBlockState(light).getValue(BlockStateProperties.LIT), name + " stays dark at " + light.subtract(corner)));
+                Mending mending = new Mending(piece, upkeep);
+                while (!mending.isDone(1, 1)) {
+                    mending.clean(level, 1, 1);
+                }
+                helper.assertTrue(BlockPos.betweenClosedStream(piece.getBoundingBox()).noneMatch(spot -> level.getBlockState(spot).is(Mending.WEATHERED)), name + " is still weathered");
+            }
+        }
+        helper.succeed();
+    }
     private static void deadBuilding(GameTestHelper helper, String theme) {
         ServerLevel level = helper.getLevel();
         String template = theme.equals("dominion") ? "kingdom/palace" : "kingdom/landmark_citadel";
         KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template),
                 helper.absolutePos(new BlockPos(0, 1, 0)), Rotation.NONE, Constants.MOD_ID + ":palette/" + theme, "palace#0");
-        paintYard(level, piece);
+        GameTestKit.draw(level, piece);
         BoundingBox box = piece.getBoundingBox();
-        List<BlockPos> lights = BlockPos.betweenClosedStream(box).filter(pos -> {
-            Block block = level.getBlockState(pos).getBlock();
-            return block instanceof LampBlock || block instanceof KingdomLanternBlock || block instanceof BrazierBlock;
-        }).map(BlockPos::immutable).toList();
+        List<BlockPos> lights = lights(level, box);
         helper.assertTrue(lights.size() > 90, template + " only has " + lights.size() + " lights");
-        Set<BlockPos> staysLit = level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).getOptional(id("lights_out/" + template)).orElseThrow().list().stream()
-                .flatMap(processor -> ((LightsOutProcessor) processor).staysLit().stream())
-                .collect(Collectors.toSet());
-        Set<BlockPos> burning = lights.stream()
-                .filter(pos -> level.getBlockState(pos).getLightEmission() > 0)
-                .map(pos -> pos.subtract(piece.templatePosition()))
-                .collect(Collectors.toSet());
+        Set<BlockPos> staysLit = staysLit(level, template);
+        Set<BlockPos> burning = burning(level, piece);
         helper.assertTrue(burning.equals(staysLit), template + " starts with light at " + burning + ", wanted " + staysLit);
-        helper.assertTrue(burning.size() * 6 < lights.size(), template + " keeps " + burning.size() + " of " + lights.size() + " lights, that isn't dead");
+        Predicate<BlockPos> behindTheFront = pos -> pos.getY() <= TOWER_TOPS && (pos.getZ() < box.getZSpan() - FRONT || Math.abs(pos.getX() - box.getXSpan() / 2) > ROSE);
+        long inside = lights.stream().map(pos -> pos.subtract(piece.templatePosition())).filter(behindTheFront).count();
+        long stillBurning = burning.stream().filter(behindTheFront).count();
+        helper.assertTrue(stillBurning * 6 < inside, template + " keeps " + stillBurning + " of " + inside + " lights behind its front, that isn't dead");
         QuarterState palace = new QuarterState("palace#0", "palace", piece.altarPos(), List.of(box));
-        ChunkPos.rangeClosed(new ChunkPos(new BlockPos(box.minX(), 0, box.minZ())), new ChunkPos(new BlockPos(box.maxX(), 0, box.maxZ())))
-                .forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), palace, false));
+        bringBack(level, palace);
         for (BlockPos pos : lights) {
             helper.assertTrue(level.getBlockState(pos).getLightEmission() > 0, template + " has " + level.getBlockState(pos) + " after its quarter came back");
         }
         helper.succeed();
     }
 
-    private static void onlyTheLandmarksKeepALight(GameTestHelper helper) {
-        Set<ResourceLocation> lists = helper.getLevel().registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).keySet().stream()
-                .filter(list -> list.getPath().startsWith("lights_out/"))
+    private static void onlyTheseKeepALight(GameTestHelper helper) {
+        Set<ResourceLocation> lists = helper.getLevel().registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).entrySet().stream()
+                .filter(entry -> entry.getKey().location().getPath().startsWith("lights_out/") && staysLit(entry.getValue()).findAny().isPresent())
+                .map(entry -> entry.getKey().location())
                 .collect(Collectors.toSet());
-        helper.assertTrue(lists.equals(Set.of(id("lights_out/kingdom/palace"), id("lights_out/kingdom/landmark_citadel"))), "lights stay on in " + lists);
+        helper.assertTrue(lists.equals(KEEP_A_LIGHT.stream().map(name -> id("lights_out/kingdom/" + name)).collect(Collectors.toSet())), "lights stay on in " + lists);
         helper.succeed();
     }
 
-    private static void guardianLeaves(GameTestHelper helper, String template, Rotation rotation, int z) {
+    private static void guardianLeaves(GameTestHelper helper, String theme, Rotation rotation, int z) {
+        String template = COURTS.get(theme);
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(BlockPos.ZERO).offset(-6144, 30, 6144 + z);
         KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template),
-                origin, rotation, Constants.MOD_ID + ":palette/dominion", "gametest#0");
-        KingdomBuildingPiece.markQuarters(List.of(piece));
+                origin, rotation, Constants.MOD_ID + ":palette/" + theme, "gametest#0");
         BlockPos altar = piece.altarPos();
         Direction front = rotation.rotate(Direction.SOUTH);
         BoundingBox plot = piece.getBoundingBox().inflatedBy(10);
         List<ChunkPos> chunks = ChunkPos.rangeClosed(new ChunkPos(new BlockPos(plot.minX(), 0, plot.minZ())),
                 new ChunkPos(new BlockPos(plot.maxX(), 0, plot.maxZ()))).toList();
         chunks.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, true));
-        for (BlockPos pos : BlockPos.betweenClosed(plot.minX(), altar.getY() - 1, plot.minZ(), plot.maxX(), altar.getY() - 1, plot.maxZ())) {
+        for (BlockPos pos : BlockPos.betweenClosed(plot.minX(), piece.level() - 1, plot.minZ(), plot.maxX(), piece.level() - 1, plot.maxZ())) {
             level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
-        paintYard(level, piece);
+        GameTestKit.draw(level, piece);
         level.setBlock(altar, VaelithBlocks.OATH_ALTAR.get().defaultBlockState(), Block.UPDATE_CLIENTS);
         BronzeSentinel sentinel = VaelithEntities.BRONZE_SENTINEL.get().create(level, null, altar.above(), MobSpawnType.EVENT, true, false);
         sentinel.setPersistenceRequired();
         level.addFreshEntity(sentinel);
-        Vec3 goal = Vec3.atBottomCenterOf(altar.relative(front, 8));
+        Vec3 goal = Vec3.atBottomCenterOf(altar.relative(front, 8).atY(piece.level()));
         helper.onEachTick(() -> {
             if (helper.getTick() % 20 == 0) {
                 sentinel.getNavigation().moveTo(goal.x, goal.y, goal.z, 1.0);
@@ -343,54 +320,92 @@ public class AltarGameTests {
                 template + " altar has no way off");
     }
 
-    private static void everyDistrictCovered(GameTestHelper helper) {
-        var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
+    private static void everyQuarterCovered(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
         for (String theme : PALETTES) {
-            KingdomStructure kingdom = (KingdomStructure) structures.getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(theme + "_kingdom")));
+            KingdomStructure kingdom = GameTestKit.kingdom(level, theme);
             helper.assertTrue(INSIDE.contains(kingdom.landmark().getPath()), kingdom.landmark() + " has no altar test");
+            helper.assertTrue(altarsIn(level, kingdom.landmark()) == 1, kingdom.landmark() + " has " + altarsIn(level, kingdom.landmark()) + " altars");
             helper.assertTrue(EngineRegistry.INSTANCE.get(theme, "palace") != null, theme + " palace has no engines");
+            ResourceLocation court = kingdom.city().altarCourt();
+            helper.assertTrue(court.equals(id(COURTS.get(theme))) && altarsIn(level, court) == 1, theme + " has " + altarsIn(level, court) + " altars in its court " + court);
             for (CitySettings.DistrictEntry district : kingdom.districts()) {
                 helper.assertTrue(EngineRegistry.INSTANCE.get(theme, district.name()) != null, theme + " " + district.name() + " has no engines");
-                district.hero().ifPresent(hero -> helper.assertTrue(INSIDE.contains(hero.template().getPath()), hero.template() + " has no altar test"));
+                district.hero().ifPresent(hero -> helper.assertTrue(INSIDE.contains(hero.template().getPath()) && altarsIn(level, hero.template()) == 1, hero.template() + " has no altar test, or not one altar"));
                 for (CitySettings.BuildingEntry b : Stream.concat(district.anchors().stream(), kingdom.city().homes(district).stream()).toList()) {
-                    helper.assertTrue(YARD.contains(b.template().getPath()), b.template() + " has no altar test");
+                    helper.assertTrue(altarsIn(level, b.template()) == 0, b.template() + " gives its quarter a second altar");
                 }
             }
         }
         helper.succeed();
     }
 
+    private static int altarsIn(ServerLevel level, ResourceLocation template) {
+        return level.getStructureManager().getOrCreate(template).filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), VaelithBlocks.OATH_ALTAR.get()).size();
+    }
+
+    private static void themeOutlivesTheBiome(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (String theme : PALETTES) {
+            BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(-12288, 20, 4096 + PALETTES.indexOf(theme) * 512);
+            KingdomCavernPiece cavern = GameTestKit.cavern(level, theme, c, 40, 40);
+            helper.assertTrue(cavern.biome().equals(id(theme + "_kingdom")), theme + " city lies in " + cavern.biome());
+            List<StructurePiece> pieces = List.of(cavern,
+                    building(level, GameTestKit.kingdom(level, theme).landmark().getPath(), c, Rotation.NONE, "landmark"),
+                    building(level, COURTS.get(theme), c.offset(50, 0, 0), Rotation.NONE, "residential#0"));
+            LevelChunk chunk = level.getChunkAt(c);
+            BlockPos middle = chunk.getPos().getMiddleBlockPosition(c.getY());
+            chunk.fillBiomesFromNoise((x, y, z, sampler) -> level.registryAccess().registryOrThrow(Registries.BIOME)
+                    .getHolderOrThrow(ResourceKey.create(Registries.BIOME, id(theme + "_kingdom"))), level.getChunkSource().randomState().sampler());
+            KingdomRecord record = KingdomRevival.registerFromStructureStart(level, start(level, theme, c, pieces));
+            helper.assertTrue(record != null && record.theme().equals(theme), theme + " city isn't registered as one");
+            KingdomRevival.applyBiomeSwap(level, chunk, record);
+            helper.assertTrue(level.getBiome(middle).is(id(theme + "_kingdom_restored")), "the biome is still " + level.getBiome(middle));
+            StructureStart loaded = start(level, theme, c.offset(16, 0, 0), pieces);
+            KingdomRecord again = KingdomRevival.registerFromStructureStart(level, loaded);
+            helper.assertTrue(again != null && again != record && again.theme().equals(theme), "the theme went with the biome in the restored " + theme + " city");
+            helper.assertTrue(FolkTheme.Loader.INSTANCE.get(again.theme()) != null, "no folk for " + again.theme());
+        }
+        helper.succeed();
+    }
+
+    private static StructureStart start(ServerLevel level, String theme, BlockPos at, List<StructurePiece> pieces) {
+        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(theme + "_kingdom")));
+        ChunkPos chunk = new ChunkPos(at);
+        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+        return StructureStart.loadStaticStart(context, new StructureStart(structure, chunk, 0, new PiecesContainer(pieces)).createTag(context, chunk), level.getSeed());
+    }
     private static void registersWithoutChunks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos c = helper.absolutePos(BlockPos.ZERO).offset(4096, 20, 4096);
         KingdomBuildingPiece palace = building(level, "kingdom/palace", c, Rotation.CLOCKWISE_90, "landmark");
         KingdomBuildingPiece sanctuary = building(level, "kingdom/sanctuary", c.offset(60, 0, 0), Rotation.CLOCKWISE_180, "necropolis#0");
-        BlockPos row = c.offset(-60, 0, 0);
-        BlockPos tower = c.offset(0, 0, 80);
+        KingdomBuildingPiece west = building(level, COURTS.get("dominion"), c.offset(-60, 0, 0), Rotation.NONE, "residential#1");
+        KingdomBuildingPiece south = building(level, COURTS.get("dominion"), c.offset(0, 0, 80), Rotation.CLOCKWISE_180, "residential#3");
+        Rect floor = new Rect(-8, -8, 8, 8);
+        KingdomGround ground = new KingdomGround.Draft(floor).paint(floor, KingdomGround.Kind.PLAZA, 0, KingdomGround.LANDMARK).build();
         List<StructurePiece> pieces = List.of(
                 GameTestKit.cavern(level, "dominion", c, 100, 90),
-                new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, new BoundingBox(c), c.getY(), new int[]{c.getX() + 5, c.getZ()}, new int[]{c.getX() + 3, c.getZ() - 4},
-                        NO_PALETTE, OldRoadSet.DEFAULT, new int[0]),
-                palace, sanctuary,
-                building(level, "kingdom/dwelling_row", row, Rotation.NONE, "residential#1"),
+                GameTestKit.ground(level, "dominion", c, ground, KingdomGround.LANDMARK, "landmark",
+                        GameTestKit.lamps(new Lamp(new Point(5, 0), 0, true), new Lamp(new Point(3, -4), 0, false))),
+                palace, sanctuary, west,
+                building(level, "kingdom/home_gabled", c.offset(-60, 0, 20), Rotation.NONE, "residential#1"),
                 building(level, "kingdom/mausoleum", c.offset(60, 0, 40), Rotation.NONE, "necropolis#0"),
-                building(level, "kingdom/dwelling_tower", tower, Rotation.CLOCKWISE_180, "residential#3"));
-        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, id("dominion_kingdom")));
-        ChunkPos chunk = new ChunkPos(c);
-        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
-        StructureStart start = StructureStart.loadStaticStart(context,
-                new StructureStart(structure, chunk, 0, new PiecesContainer(pieces)).createTag(context, chunk), level.getSeed());
+                south);
+        StructureStart start = start(level, "dominion", c, pieces);
+        List<BlockPos> dead = pieces.get(1) instanceof Mendable part ? part.deadLights() : List.of();
 
         KingdomRecord record = KingdomRevival.registerFromStructureStart(level, start);
+        helper.assertTrue(record != null, "the kingdom isn't registered");
         helper.assertTrue(record.quarters().keySet().equals(Set.of("necropolis#0", "residential#1", "residential#3")), "quarters are " + record.quarters().keySet());
         assertAnchor(helper, record, "landmark", palace.altarPos());
         assertAnchor(helper, record, "necropolis#0", sanctuary.altarPos());
-        assertAnchor(helper, record, "residential#1", row.offset(1, 0, 13));
-        assertAnchor(helper, record, "residential#3", tower.offset(-1, 0, -12));
+        assertAnchor(helper, record, "residential#1", west.templatePosition().offset(5, 1, 5));
+        assertAnchor(helper, record, "residential#3", south.templatePosition().offset(-5, 1, -5));
         helper.assertTrue(record.quarter("necropolis#0").pieceBounds().size() == 2, "necropolis lost a building");
-        List<BlockPos> plazaLamps = List.of(c.offset(3, 1 + OldRoadSet.DEFAULT.lampPostHeight(), -4));
-        helper.assertTrue(record.palace().roadLamps().equals(plazaLamps) && record.palace().pieceBounds().size() == 1, "the palace has lamps at " + record.palace().roadLamps() + ", boxes " + record.palace().pieceBounds());
+        int lantern = GameTestKit.kingdom(level, "dominion").lamp().stream().mapToInt(lamp -> lamp.pos().getY()).max().orElseThrow();
+        helper.assertTrue(dead.equals(List.of(c.offset(3, lantern, -4))), "the plaza has dead lamps at " + dead);
+        helper.assertTrue(record.palace().deadLights().equals(dead) && record.palace().pieceBounds().size() == 1, "the palace has lamps at " + record.palace().deadLights() + ", boxes " + record.palace().pieceBounds());
         for (QuarterState quarter : record.allQuarters()) {
             helper.assertFalse(quarter.engines().isEmpty(), quarter.quarterId() + " has no engines");
             helper.assertFalse(level.isLoaded(quarter.anchorPos()), quarter.quarterId() + " chunk was loaded to find its anchor");
@@ -441,7 +456,7 @@ public class AltarGameTests {
         ServerLevel level = helper.getLevel();
         KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template),
                 helper.absolutePos(new BlockPos(0, 1, 0)), Rotation.NONE, Constants.MOD_ID + ":palette/" + theme, "landmark");
-        paintYard(level, piece);
+        GameTestKit.draw(level, piece);
         BlockPos pos = piece.altarPos();
         Block wanted = themeAltar(theme);
         helper.assertTrue(level.getBlockState(pos).is(wanted), theme + " " + template + " placed " + level.getBlockState(pos));
@@ -457,17 +472,17 @@ public class AltarGameTests {
         helper.succeed();
     }
 
-    private static void yardAltarFollowsTheme(GameTestHelper helper) {
+    private static void quarterAltarFollowsTheme(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         for (String theme : PALETTES) {
             BlockPos pos = new BlockPos(theme.equals("celestial") ? 5 : 2, 2, 2);
-            QuarterState yard = quarter("residential#0", helper.absolutePos(pos));
-            KingdomRecord record = new KingdomRecord(theme + ":yard_altar", theme, yard.anchorPos(), new BoundingBox(yard.anchorPos()),
-                    quarter("landmark", helper.absolutePos(new BlockPos(2, 2, 5))), Map.of("residential#0", yard));
-            KingdomRevival.ensureAltar(level, record, yard);
+            QuarterState outer = quarter("residential#0", helper.absolutePos(pos));
+            KingdomRecord record = new KingdomRecord(theme + ":quarter_altar", theme, outer.anchorPos(), new BoundingBox(outer.anchorPos()),
+                    quarter("landmark", helper.absolutePos(new BlockPos(2, 2, 5))), Map.of("residential#0", outer));
+            KingdomRevival.ensureAltar(level, record, outer);
             helper.assertBlockPresent(themeAltar(theme), pos);
             OathAltarBlockEntity altar = helper.getBlockEntity(pos);
-            helper.assertTrue(altar.kingdomId().equals(record.kingdomId()) && altar.quarterId().equals("residential#0"), theme + " yard altar isn't bound");
+            helper.assertTrue(altar.kingdomId().equals(record.kingdomId()) && altar.quarterId().equals("residential#0"), theme + " quarter altar isn't bound");
         }
         helper.succeed();
     }

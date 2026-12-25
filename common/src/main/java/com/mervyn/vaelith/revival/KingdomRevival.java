@@ -7,8 +7,7 @@ import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.OathAltarBlockEntity;
 import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.folk.FolkLife;
-import com.mervyn.vaelith.registry.VaelithBlocks;
-import com.mervyn.vaelith.registry.VaelithParticles;
+import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineProgress;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
@@ -17,10 +16,12 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.Mendable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -64,6 +65,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -93,7 +95,7 @@ public final class KingdomRevival {
     }
 
     public static String stripDistrictIndex(String label) {
-        if ("landmark".equals(label)) {
+        if (KingdomLayout.LANDMARK.equals(label)) {
             return "palace";
         }
         int hash = label.indexOf('#');
@@ -108,8 +110,10 @@ public final class KingdomRevival {
         if (!(start.getPieces().getFirst() instanceof KingdomCavernPiece cavern)) {
             return null;
         }
-        ResourceLocation biomeId = cavern.biome();
-        String theme = biomeId != null && biomeId.getPath().contains("celestial") ? "celestial" : "dominion";
+        String theme = FolkTheme.Loader.INSTANCE.themeOf(cavern.biome());
+        if (theme == null) {
+            return null;
+        }
         String id = KingdomRevivalData.kingdomId(theme, start.getChunkPos());
         KingdomRevivalData data = KingdomRevivalData.get(level);
         KingdomRecord existing = data.findById(id);
@@ -126,26 +130,42 @@ public final class KingdomRevival {
                 grouped.computeIfAbsent(building.district(), k -> new ArrayList<>()).add(building);
             }
         }
-        List<KingdomBuildingPiece> landmark = grouped.remove("landmark");
-        Map<String, List<BlockPos>> lamps = new HashMap<>();
+        List<KingdomBuildingPiece> landmark = grouped.remove(KingdomLayout.LANDMARK);
+        Map<String, List<BlockPos>> lights = new HashMap<>();
+        Map<String, List<BlockPos>> basins = new HashMap<>();
         for (StructurePiece piece : start.getPieces()) {
-            if (piece instanceof KingdomRoadPiece road) {
-                lamps.computeIfAbsent(grouped.containsKey(road.quarter()) ? road.quarter() : "landmark", k -> new ArrayList<>()).addAll(road.deadLanterns());
+            if (piece instanceof Mendable part) {
+                lights.computeIfAbsent(part.quarter(), k -> new ArrayList<>()).addAll(part.deadLights());
+                basins.computeIfAbsent(part.quarter(), k -> new ArrayList<>()).addAll(part.dryBasins());
             }
         }
-        QuarterState palace = buildQuarterState("landmark", theme, landmark, lamps.getOrDefault("landmark", List.of()));
+        QuarterState palace = buildQuarterState(KingdomLayout.LANDMARK, theme, landmark, lights, basins);
+        if (palace == null) {
+            return null;
+        }
         Map<String, QuarterState> quarters = new LinkedHashMap<>();
-        grouped.forEach((quarterId, buildings) -> quarters.put(quarterId, buildQuarterState(quarterId, theme, buildings, lamps.getOrDefault(quarterId, List.of()))));
+        grouped.forEach((quarterId, buildings) -> {
+            QuarterState quarter = buildQuarterState(quarterId, theme, buildings, lights, basins);
+            if (quarter != null) {
+                quarters.put(quarterId, quarter);
+            }
+        });
 
         KingdomRecord record = new KingdomRecord(id, theme, center, cavernBounds, palace, quarters);
         data.put(record);
         return record;
     }
 
-    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, List<BlockPos> roadLamps) {
+    @Nullable
+    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, Map<String, List<BlockPos>> lights, Map<String, List<BlockPos>> basins) {
+        BlockPos altar = buildings.stream().map(KingdomBuildingPiece::altarPos).filter(Objects::nonNull).findFirst().orElse(null);
+        if (altar == null) {
+            Constants.LOG.error("No building in {} at {} has an altar", quarterId, buildings.getFirst().getBoundingBox().getCenter());
+            return null;
+        }
         String districtType = stripDistrictIndex(quarterId);
         List<BoundingBox> boxes = buildings.stream().map(StructurePiece::getBoundingBox).toList();
-        QuarterState qs = new QuarterState(quarterId, districtType, buildings.getFirst().altarPos(), boxes, roadLamps);
+        QuarterState qs = new QuarterState(quarterId, districtType, altar, boxes, lights.getOrDefault(quarterId, List.of()), basins.getOrDefault(quarterId, List.of()));
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(theme, districtType);
         if (mapping != null) {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
@@ -228,10 +248,14 @@ public final class KingdomRevival {
     }
 
     public static void ensureAltar(ServerLevel level, KingdomRecord record, QuarterState quarter) {
+        FolkTheme theme = FolkTheme.Loader.INSTANCE.get(record.theme());
+        if (theme == null) {
+            return;
+        }
         BlockPos pos = quarter.anchorPos();
-        BlockState altar = ("celestial".equals(record.theme()) ? VaelithBlocks.CELESTIAL_OATH_ALTAR : VaelithBlocks.OATH_ALTAR).get().defaultBlockState()
-                .setValue(OathAltarBlock.LIT, quarter.isRevived())
-                .setValue(OathAltarBlock.SEALED, quarter == record.palace() && !record.allOuterQuartersRevived());
+        BlockState altar = BuiltInRegistries.BLOCK.get(theme.altar()).defaultBlockState()
+                .trySetValue(OathAltarBlock.LIT, quarter.isRevived())
+                .trySetValue(OathAltarBlock.SEALED, quarter == record.palace() && !record.allOuterQuartersRevived());
         if (level.getBlockState(pos) != altar) {
             level.setBlock(pos, altar, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
@@ -261,14 +285,8 @@ public final class KingdomRevival {
                     for (int y = box.minY(); y <= box.maxY(); y++) {
                         pos.set(x, y, z);
                         BlockState state = level.getBlockState(pos);
-                        if (state.getBlock() instanceof BrazierBlock && !state.getValue(BrazierBlock.LIT)) {
-                            BrazierBlock.light(level, pos.immutable(), null);
-                        } else if ((state.getBlock() instanceof CandleBlock || state.getBlock() instanceof CampfireBlock)
-                                && state.hasProperty(BlockStateProperties.LIT) && !state.getValue(BlockStateProperties.LIT)) {
-                            level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
-                        } else if (LampBlock.canLight(state)) {
-                            level.setBlock(pos, state.setValue(LampBlock.LIT, true), Block.UPDATE_ALL);
-                        } else if (state.getBlock() instanceof VaultSealBlock && !state.getValue(VaultSealBlock.UNLOCKED)) {
+                        relight(level, pos, state);
+                        if (state.getBlock() instanceof VaultSealBlock && !state.getValue(VaultSealBlock.UNLOCKED)) {
                             VaultSealBlock.unlock(level, pos.immutable());
                         } else if (restored && state.is(Blocks.SPAWNER)) {
                             level.removeBlock(pos.immutable(), false);
@@ -277,10 +295,24 @@ public final class KingdomRevival {
                 }
             }
         }
-        for (BlockPos lamp : quarter.roadLamps()) {
-            if (new ChunkPos(lamp).equals(cp) && LampBlock.canLight(level.getBlockState(lamp))) {
-                level.setBlock(lamp, level.getBlockState(lamp).setValue(LampBlock.LIT, true), Block.UPDATE_ALL);
+        for (BlockPos light : quarter.deadLights()) {
+            if (new ChunkPos(light).equals(cp)) {
+                relight(level, light, level.getBlockState(light));
             }
+        }
+        for (BlockPos basin : quarter.dryBasins()) {
+            if (new ChunkPos(basin).equals(cp) && level.isEmptyBlock(basin)) {
+                level.setBlock(basin, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    private static void relight(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof BrazierBlock) {
+            BrazierBlock.light(level, pos.immutable(), null);
+        } else if ((state.getBlock() instanceof CandleBlock || state.getBlock() instanceof CampfireBlock) && !state.getValue(BlockStateProperties.LIT)
+                || LampBlock.canLight(state)) {
+            level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
         }
     }
 
@@ -333,23 +365,13 @@ public final class KingdomRevival {
             quarter.setRevivalStage(2);
             record.incrementRevision();
 
-            List<BoundingBox> touched = new ArrayList<>(quarter.pieceBounds());
-            quarter.roadLamps().forEach(lamp -> touched.add(new BoundingBox(lamp)));
-            for (BoundingBox box : touched) {
-                int minCx = box.minX() >> 4;
-                int maxCx = box.maxX() >> 4;
-                int minCz = box.minZ() >> 4;
-                int maxCz = box.maxZ() >> 4;
-                for (int cx = minCx; cx <= maxCx; cx++) {
-                    for (int cz = minCz; cz <= maxCz; cz++) {
-                        LevelChunk loaded = level.getChunkSource().getChunkNow(cx, cz);
-                        if (loaded != null) {
-                            applyQuarterPass(level, loaded, quarter, record.isRestored());
-                            record.chunkRevisions().put(loaded.getPos().toLong(), record.revision());
-                        }
-                    }
+            quarter.chunks().forEach(chunk -> {
+                LevelChunk loaded = level.getChunkSource().getChunkNow(chunk.x, chunk.z);
+                if (loaded != null) {
+                    applyQuarterPass(level, loaded, quarter, record.isRestored());
+                    record.chunkRevisions().put(chunk.toLong(), record.revision());
                 }
-            }
+            });
 
             if (level.isLoaded(quarter.anchorPos())) {
                 BlockState altarState = level.getBlockState(quarter.anchorPos());
@@ -441,12 +463,14 @@ public final class KingdomRevival {
             wave.tick++;
             double radius = (wave.tick / (double) WAVE_TICKS) * 64.0;
             BlockPos c = wave.record.center();
-            var particle = "celestial".equals(wave.record.theme()) ? VaelithParticles.MOTE.get() : VaelithParticles.EMBER.get();
-            for (int i = 0; i < 12; i++) {
-                double angle = (i / 12.0) * Math.PI * 2.0 + wave.tick * 0.1;
-                double px = c.getX() + 0.5 + Math.cos(angle) * radius;
-                double pz = c.getZ() + 0.5 + Math.sin(angle) * radius;
-                level.sendParticles(particle, px, c.getY() + 2.0, pz, 2, 0.2, 0.4, 0.2, 0.02);
+            FolkTheme theme = FolkTheme.Loader.INSTANCE.get(wave.record.theme());
+            if (theme != null && BuiltInRegistries.PARTICLE_TYPE.get(theme.waveParticle()) instanceof ParticleOptions particle) {
+                for (int i = 0; i < 12; i++) {
+                    double angle = (i / 12.0) * Math.PI * 2.0 + wave.tick * 0.1;
+                    double px = c.getX() + 0.5 + Math.cos(angle) * radius;
+                    double pz = c.getZ() + 0.5 + Math.sin(angle) * radius;
+                    level.sendParticles(particle, px, c.getY() + 2.0, pz, 2, 0.2, 0.4, 0.2, 0.02);
+                }
             }
             if (wave.tick >= WAVE_TICKS) {
                 it.remove();

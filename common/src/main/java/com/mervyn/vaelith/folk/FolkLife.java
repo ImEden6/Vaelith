@@ -19,8 +19,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
@@ -32,6 +31,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.minecraft.world.level.ChunkPos;
@@ -49,6 +49,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +57,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public final class FolkLife {
 
@@ -65,7 +67,6 @@ public final class FolkLife {
     private static final int LEAVES_BEYOND = 80;
     private static final int TICK_EVERY = 10;
     private static final int STAND_IN_REACH = 8;
-    private static final double BARE_FLOOR = 0.78;
     private static final int NOBODY = -1;
 
     private final KingdomRecord record;
@@ -76,11 +77,14 @@ public final class FolkLife {
     private final KingdomFolk[] bodies;
     @Nullable
     private final Works works;
-    private final List<Hut> lots;
+    @Nullable
+    private final Hut plot;
+    private final Map<BlockPos, BlockState> ruins;
     private final List<KingdomWearPiece> wear;
     private int desk = NOBODY;
 
-    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works, List<Hut> lots, List<KingdomWearPiece> wear) {
+    private FolkLife(KingdomRecord record, FolkTheme theme, Town town, String palette, @Nullable Works works, @Nullable Hut plot, Map<BlockPos, BlockState> ruins,
+                     List<KingdomWearPiece> wear) {
         this.record = record;
         this.theme = theme;
         this.town = town;
@@ -88,7 +92,8 @@ public final class FolkLife {
         this.palette = palette;
         this.bodies = new KingdomFolk[record.folk().size()];
         this.works = works;
-        this.lots = lots;
+        this.plot = plot;
+        this.ruins = ruins;
         this.wear = wear;
     }
 
@@ -131,27 +136,14 @@ public final class FolkLife {
                     .ifPresent(chart -> record.setChart(chart.draw(level, record.center())));
         }
         KingdomRevivalData.get(level).setDirty();
-        String palette = start.getPieces().stream().filter(p -> p instanceof KingdomRoadPiece).map(p -> ((KingdomRoadPiece) p).palette()).findFirst().orElseThrow();
         List<StructurePiece> pieces = start.getPieces();
-        List<Hut> lots = record.hut() == null ? theme.works().map(works -> lots(pieces, town, works)).orElse(List.of()) : List.of();
-        return new FolkLife(record, theme, town, palette, theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null, lots,
+        KingdomGroundPiece centre = pieces.stream().filter(KingdomGroundPiece.class::isInstance).map(KingdomGroundPiece.class::cast)
+                .filter(ground -> ground.square().isPresent()).findFirst().orElseThrow();
+        Hut plot = theme.works().flatMap(Upkeep::hut).flatMap(lodge -> centre.hutPlot().map(place -> Hut.on(place, lodge.size()))).orElse(null);
+        Map<BlockPos, BlockState> ruins = new HashMap<>(centre.footings());
+        ruins.putAll(centre.stallRemains());
+        return new FolkLife(record, theme, town, centre.palette(), theme.works().isPresent() ? new Works(level, record, theme, pieces, Commission.Loader.INSTANCE) : null, plot, ruins,
                 pieces.stream().filter(KingdomWearPiece.class::isInstance).map(KingdomWearPiece.class::cast).toList());
-    }
-
-    public static List<Hut> lots(List<StructurePiece> pieces, Town town, Upkeep works) {
-        KingdomCavernPiece cavern = pieces.stream().filter(KingdomCavernPiece.class::isInstance).map(KingdomCavernPiece.class::cast).findFirst().orElse(null);
-        if (cavern == null || works.hut().isEmpty()) {
-            return List.of();
-        }
-        Lodge lodge = works.hut().get();
-        List<BoundingBox> roads = pieces.stream().filter(KingdomRoadPiece.class::isInstance).map(StructurePiece::getBoundingBox).toList();
-        List<BoundingBox> buildings = pieces.stream().filter(KingdomBuildingPiece.class::isInstance).map(StructurePiece::getBoundingBox).toList();
-        BlockPos near = town.work(works.postedBy().getFirst().getFirst()).stream().map(Stop::spot).findFirst().orElse(town.square().getCenter());
-        return Hut.plan(town.square(), roads, buildings, town.streets(), pos -> isBare(cavern, pos.getX() - cavern.centerX(), pos.getZ() - cavern.centerZ()), near, lodge.size(), lodge.door());
-    }
-
-    private static boolean isBare(KingdomCavernPiece cavern, int dx, int dz) {
-        return cavern.cavern().depth(dx, dz) < BARE_FLOOR;
     }
 
     @Nullable
@@ -321,7 +313,9 @@ public final class FolkLife {
                 continue;
             }
             Optional<BlockPos> standIn = Optional.empty();
-            if (hasRoom(level, box, Set.of())) {
+            Set<BlockPos> ruin = ruin(level, box);
+            if (hasRoom(level, box, ruin)) {
+                clear(level, ruin);
                 KingdomBuildingPiece.put(level, stall.template(), box, stall.rotation(), palette);
                 stock(level, box, produce());
             } else {
@@ -338,21 +332,22 @@ public final class FolkLife {
         if (record.hut() != null || works == null || works.lodge() == null || rota.isCrewless()) {
             return;
         }
-        for (Hut lot : lots) {
-            BoundingBox box = lot.box();
-            BoundingBox room = new BoundingBox(box.minX() - 1, box.minY(), box.minZ() - 1, box.maxX() + 1, box.maxY(), box.maxZ() + 1);
-            if (!level.hasChunksAt(room.minX(), room.minZ(), room.maxX(), room.maxZ()) || !level.getEntitiesOfClass(Player.class, AABB.of(room)).isEmpty()) {
+        if (plot != null) {
+            BoundingBox box = plot.box();
+            if (!level.hasChunksAt(box.minX(), box.minZ(), box.maxX(), box.maxZ()) || !level.getEntitiesOfClass(Player.class, AABB.of(box)).isEmpty()) {
                 return;
             }
-            List<KingdomWearPiece> inTheWay = wear.stream().filter(spot -> spot.getBoundingBox().intersects(room) && stage(spot) < KingdomWearPiece.GONE).toList();
-            Set<BlockPos> movable = inTheWay.stream().flatMap(spot -> spot.standing(level, stage(spot)).stream()).collect(Collectors.toSet());
-            if (hasRoom(level, room, movable)) {
+            List<KingdomWearPiece> inTheWay = wear.stream().filter(spot -> spot.getBoundingBox().intersects(box) && stage(spot) < KingdomWearPiece.GONE).toList();
+            Set<BlockPos> ruin = ruin(level, box);
+            Set<BlockPos> movable = Stream.concat(ruin.stream(), inTheWay.stream().flatMap(spot -> spot.standing(level, stage(spot)).stream())).collect(Collectors.toSet());
+            if (hasRoom(level, box, movable)) {
+                clear(level, ruin);
                 inTheWay.forEach(spot -> {
                     spot.clear(level, stage(spot));
                     record.wear().put(spot.at(), KingdomWearPiece.GONE);
                 });
-                KingdomBuildingPiece.put(level, works.lodge().template(), box, lot.rotation(), palette);
-                record.setHut(Optional.of(lot));
+                KingdomBuildingPiece.put(level, works.lodge().template(), box, plot.rotation(), palette);
+                record.setHut(Optional.of(plot));
                 rota.forget();
                 KingdomRevivalData.get(level).setDirty();
                 return;
@@ -360,6 +355,15 @@ public final class FolkLife {
         }
         record.setHut(Optional.empty());
         KingdomRevivalData.get(level).setDirty();
+    }
+
+    private Set<BlockPos> ruin(ServerLevel level, BoundingBox box) {
+        return ruins.entrySet().stream().filter(left -> box.isInside(left.getKey()) && level.getBlockState(left.getKey()).is(left.getValue().getBlock())
+                && !(level.getBlockEntity(left.getKey()) instanceof Container container && !container.isEmpty())).map(Map.Entry::getKey).collect(Collectors.toSet());
+    }
+
+    private static void clear(ServerLevel level, Set<BlockPos> ruin) {
+        ruin.forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
     }
 
     private int stage(KingdomWearPiece spot) {
@@ -402,7 +406,7 @@ public final class FolkLife {
     private BlockPos standIn(ServerLevel level, Stall stall) {
         BlockPos stand = stall.stand().spot();
         return BlockPos.betweenClosedStream(stall.box().inflatedBy(STAND_IN_REACH)).filter(pos -> pos.getY() == stand.getY())
-                .filter(pos -> (stall.indoors() ? stall.box().isInside(pos) : town.streets().isOpen(pos.getX(), pos.getZ())) && level.isLoaded(pos) && canStand(level, pos))
+                .filter(pos -> (stall.indoors() ? stall.box().isInside(pos) : town.streets().isOpen(pos)) && level.isLoaded(pos) && canStand(level, pos))
                 .map(BlockPos::immutable).min(Comparator.comparingDouble(stand::distSqr)).orElse(stand);
     }
 

@@ -1,0 +1,11 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:lights_out",
+      "stays_lit": [
+        [5, 5, 1],
+        [0, 5, 12]
+      ]
+    }
+  ]
+}

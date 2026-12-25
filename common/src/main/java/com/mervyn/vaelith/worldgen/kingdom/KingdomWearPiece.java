@@ -14,6 +14,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -114,6 +115,9 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
                 level.setBlock(slab.above(up), Blocks.CAVE_AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }));
+        Stream.of(prop.dead(), prop.revived(), prop.rebuilt()).flatMap(List::stream).map(part -> toWorld(part).above(part.pos().getY() < 0 ? 1 : 0))
+                .filter(pos -> box.isInside(pos) && level.getBlockState(pos).getBlock() instanceof BushBlock)
+                .forEach(pos -> level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
         for (Part part : prop.dead()) {
             BlockPos pos = toWorld(part);
             if (box.isInside(pos)) {

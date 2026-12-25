@@ -63,6 +63,10 @@ public class VaelithCommands {
         if (record.folk() != null) {
             sb.append(" | folk=").append(record.folk().stream().filter(r -> !r.isAway()).count()).append("/").append(record.folk().size());
         }
+        StructureStart start = findKingdom(level, BlockPos.containing(source.getPosition()));
+        if (start != null && start.getPieces().getFirst() instanceof KingdomCavernPiece cavern) {
+            sb.append(" | portal=").append(cavern.portalPos().toShortString());
+        }
         source.sendSuccess(() -> Component.literal(sb.toString()), false);
         return 1;
     }
@@ -162,8 +166,8 @@ public class VaelithCommands {
         KingdomStructure.Plan plan = replanned.get();
         List<StructurePiece> pieces = start.getPieces();
         int expected = 2 + plan.layout().districts().size() + plan.layout().walls().size() + plan.layout().fixtures().size() + plan.layout().buildingCount() + structure.wear(plan.layout()).sites().size();
-        int floor = pieces.getFirst() instanceof KingdomCavernPiece cavern ? cavern.floorY() : Integer.MIN_VALUE;
-        boolean matches = expected == pieces.size() && floor == plan.center().getY();
+        KingdomCavernPiece cavern = (KingdomCavernPiece) pieces.getFirst();
+        boolean matches = expected == pieces.size() && cavern.floorY() == plan.center().getY();
 
         BlockPos c = plan.center();
         String stem = "kingdom_" + c.getX() + "_" + c.getZ();
@@ -178,7 +182,7 @@ public class VaelithCommands {
         if (image != null) {
             KingdomLayoutRenderer.write(plan.layout(), image);
         }
-        String summary = "kingdom at " + c.toShortString() + ": " + plan.layout().districts().size() + " districts, "
+        String summary = "kingdom at " + c.toShortString() + ", portal at " + cavern.portalPos().toShortString() + ": " + plan.layout().districts().size() + " districts, "
                 + plan.layout().buildingCount() + " buildings, " + pieces.size() + " pieces, replan "
                 + (matches ? "matches" : "DIFFERS") + " -> " + text.toAbsolutePath();
         return new Dump(summary, text, image, matches);

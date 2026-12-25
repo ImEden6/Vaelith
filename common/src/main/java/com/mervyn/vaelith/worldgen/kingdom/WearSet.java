@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
-                      List<Prop> beds, List<Prop> trees) {
+                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees) {
 
     public record Part(BlockPos pos, BlockState block) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -49,6 +49,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             Prop.CODEC.fieldOf("fallen_lamp").forGetter(WearSet::fallenLamp),
             ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("litter").forGetter(WearSet::litter),
             Prop.CODEC.listOf().optionalFieldOf("beds", List.of()).forGetter(WearSet::beds),
+            Prop.CODEC.listOf().optionalFieldOf("small_beds", List.of()).forGetter(WearSet::smallBeds),
             Prop.CODEC.listOf().optionalFieldOf("trees", List.of()).forGetter(WearSet::trees)
     ).apply(i, WearSet::new));
 
@@ -61,12 +62,13 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             case FALLEN_LAMP -> fallenLamp;
             case LITTER -> new Prop(litter.get(site.pick()), List.of(), List.of(), Optional.empty());
             case BED -> beds.get(site.pick());
+            case SMALL_BED -> smallBeds.get(site.pick());
             case TREE -> trees.get(site.pick());
         };
     }
 
     Map<KingdomWear.Kind, Integer> choices() {
         return Map.of(KingdomWear.Kind.ROADSIDE, roadsides.size(), KingdomWear.Kind.FALLEN_LAMP, 1, KingdomWear.Kind.LITTER, litter.size(),
-                KingdomWear.Kind.BED, beds.size(), KingdomWear.Kind.TREE, trees.size());
+                KingdomWear.Kind.BED, beds.size(), KingdomWear.Kind.SMALL_BED, smallBeds.size(), KingdomWear.Kind.TREE, trees.size());
     }
 }

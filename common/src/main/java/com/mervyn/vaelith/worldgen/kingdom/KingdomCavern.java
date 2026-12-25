@@ -1,6 +1,8 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Columns;
+import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Glow;
+import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Stars;
 import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Tiers;
 import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Vault;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
@@ -10,6 +12,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -33,6 +36,12 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
     private static final long TIER_SALT = 42;
     private static final int TIER_CELL = 14;
     private static final double TIER_WOBBLE = 0.02;
+    private static final long GLOW_SALT = 13;
+    private static final int GLOW_CELL = 32;
+    private static final int GLOW_OVERLAP = 8;
+    private static final long STAR_SALT = 51;
+    private static final long STAR_PICK_SALT = 53;
+    private static final double STAR_DEPTH = 0.8;
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     public record Hollow(Rect rect, int ceiling) {
@@ -42,7 +51,10 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
         ).apply(i, Hollow::new));
     }
 
-    private record Cell(double x, double z, int i, int j) {
+    public record Star(Point at, boolean lit, boolean cross) {
+    }
+
+    record Cell(double x, double z, int i, int j) {
     }
 
     public static final Codec<KingdomCavern> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -119,9 +131,9 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
     private int rimHeight(Point at) {
         return switch (shape.rim()) {
             case Columns columns -> {
-                Cell column = nearest(at, columns.size(), COLUMN_SALT);
+                Cell column = column(at, columns.size());
                 double q = Mth.clamp((drawnDepth(column.x, column.z) - columns.start()) / (1 - columns.start()), 0, 1);
-                double rough = COLUMN_ROUGH * hash01(seed + COLUMN_HEIGHT_SALT, column.i, column.j) * Math.min(1, COLUMN_ROUGH_RISE * q);
+                double rough = COLUMN_ROUGH * roughness(column) * Math.min(1, COLUMN_ROUGH_RISE * q);
                 yield (int) Math.round(columns.height() * Math.pow(q, COLUMN_CURVE) + rough);
             }
             case Tiers tiers -> {
@@ -130,6 +142,36 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
                 yield t < tiers.start() ? 0 : tiers.tiers().get(Math.min(steps - 1, (int) ((t - tiers.start()) / (1 - tiers.start()) * steps)));
             }
         };
+    }
+
+    public boolean glows(int dx, int dz, int landmarkBack) {
+        Glow glow = shape.glow();
+        Point at = new Point(dx, dz).turned(-turns);
+        if (hash01(seed + GLOW_SALT, at.x(), at.z()) >= glow.density() || drawnDepth(at.x(), at.z()) <= glow.from()) {
+            return false;
+        }
+        return at.z() < landmarkBack + GLOW_OVERLAP && Math.abs(at.x()) < glow.behindLandmark()
+                || noise(seed + GLOW_SALT + 1, at.x(), at.z(), GLOW_CELL) > glow.field();
+    }
+
+    public List<Star> stars() {
+        return shape.stars().stream().flatMap(this::stars).toList();
+    }
+
+    private Stream<Star> stars(Stars stars) {
+        int cells = extent() / stars.cell() + 1;
+        List<Star> found = new ArrayList<>();
+        for (int i = -cells; i <= cells; i++) {
+            for (int j = -cells; j <= cells; j++) {
+                double pick = hash01(seed + STAR_PICK_SALT, i, j);
+                Cell cell = cell(i, j, stars.cell(), STAR_SALT);
+                Point at = new Point(Mth.floor(cell.x), Mth.floor(cell.z));
+                if (pick < stars.chance() && drawnDepth(at.x(), at.z()) < STAR_DEPTH) {
+                    found.add(new Star(at.turned(turns), pick < stars.dead(), pick < stars.cross()));
+                }
+            }
+        }
+        return found.stream();
     }
 
     public int roof(int dx, int dz) {
@@ -172,7 +214,11 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
     }
 
     public boolean hasBiome(int dx, int h, int dz, int lowest) {
-        return outsideDistance(dx, dz) <= BIOME_EDGE && h >= lowest - FOUNDATION && h <= Math.max(ceiling(dx, dz), tallestRim()) + SHELL;
+        return h >= lowest - BIOME_EDGE && h <= biomeTop(dx, dz);
+    }
+
+    public int biomeTop(int dx, int dz) {
+        return outsideDistance(dx, dz) <= BIOME_EDGE ? Math.max(ceiling(dx, dz), tallestRim()) + BIOME_EDGE : Integer.MIN_VALUE;
     }
 
     private int tallestRim() {
@@ -182,6 +228,14 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
         };
     }
 
+    Cell column(Point at, int size) {
+        return nearest(at, size, COLUMN_SALT);
+    }
+
+    double roughness(Cell column) {
+        return hash01(seed + COLUMN_HEIGHT_SALT, column.i, column.j);
+    }
+
     private Cell nearest(Point at, int size, long salt) {
         int ci = Math.floorDiv(at.x(), size);
         int cj = Math.floorDiv(at.z(), size);
@@ -189,16 +243,21 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
         double least = Double.MAX_VALUE;
         for (int i = ci - 1; i <= ci + 1; i++) {
             for (int j = cj - 1; j <= cj + 1; j++) {
-                double x = (i + 0.5 + JITTER * (hash01(seed + salt, i, j) - 0.5)) * size;
-                double z = (j + 0.5 + JITTER * (hash01(seed + salt + 1, i, j) - 0.5)) * size;
-                double far = Mth.lengthSquared(at.x() - x, at.z() - z);
+                Cell cell = cell(i, j, size, salt);
+                double far = Mth.lengthSquared(at.x() - cell.x, at.z() - cell.z);
                 if (far < least) {
                     least = far;
-                    best = new Cell(x, z, i, j);
+                    best = cell;
                 }
             }
         }
         return best;
+    }
+
+    private Cell cell(int i, int j, int size, long salt) {
+        double x = (i + 0.5 + JITTER * (hash01(seed + salt, i, j) - 0.5)) * size;
+        double z = (j + 0.5 + JITTER * (hash01(seed + salt + 1, i, j) - 0.5)) * size;
+        return new Cell(x, z, i, j);
     }
 
     static double noise(long seed, int x, int z, int cell) {

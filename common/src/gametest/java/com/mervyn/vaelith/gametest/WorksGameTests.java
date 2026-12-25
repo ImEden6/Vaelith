@@ -38,17 +38,21 @@ import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 
 public class WorksGameTests {
 
-    private record Site(String city, String building) {
+    private record Site(String city, String building, int worn) {
+        private Site(String city, String building) {
+            this(city, building, 50);
+        }
     }
 
-    private static final List<Site> SITES = Stream.concat(
+    private static final List<Site> SITES = Stream.of(
             Stream.of("kingdom/palace", "kingdom/archive", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/mausoleum",
                     "kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w",
                     "crypt/tier1_burial_chamber", "shrine/tier1_shrine", "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("dominion", building)),
             Stream.of("kingdom/landmark_citadel", "kingdom/dwelling_row", "kingdom/dwelling_tower",
                     "kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory", "kingdom/home_rotunda", "kingdom/home_rotunda_w",
                     "crypt/tier1_burial_chamber", "shrine/tier1_shrine",
-                    "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("celestial", building))).toList();
+                    "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("celestial", building)),
+            Stream.of(new Site("dominion", "kingdom/altar_court_dominion", 20), new Site("celestial", "kingdom/altar_court_celestial", 5))).flatMap(sites -> sites).toList();
     private static final int SHARES = 4;
 
     @GameTestGenerator
@@ -70,7 +74,6 @@ public class WorksGameTests {
         BlockPos corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(0, 0, -512 - (SITES.indexOf(site) * 4 + rotation.ordinal()) * 64);
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), template, rotation, corner.getX(), corner.getY(), corner.getZ());
         KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, palette, "residential#0");
-        KingdomBuildingPiece.markQuarters(List.of(piece));
         BoundingBox box = piece.getBoundingBox();
         KingdomBuildingPiece.put(level, template, box, rotation, palette);
 
@@ -79,7 +82,7 @@ public class WorksGameTests {
         upkeep.clean().keySet().forEach(block -> weatherable.add(BuiltInRegistries.BLOCK.get(block)));
         Map<BlockPos, Block> walls = piece.placeholders(weatherable);
         List<BlockPos> worn = walls.keySet().stream().filter(wall -> level.getBlockState(wall).is(Mending.WEATHERED)).sorted().toList();
-        helper.assertTrue(worn.size() > 50, "only " + worn.size() + " weathered blocks to begin with");
+        helper.assertTrue(worn.size() > site.worn(), "only " + worn.size() + " weathered blocks to begin with");
         List<BlockPos> empty = BlockPos.betweenClosedStream(box).filter(spot -> level.getBlockState(spot).isAir()).map(BlockPos::immutable).toList();
 
         List<List<Fixture>> groups = upkeep.adds().getOrDefault(template, List.of());
@@ -107,10 +110,6 @@ public class WorksGameTests {
                 contents.put(spot, level.getBlockEntity(spot).saveWithFullMetadata(level.registryAccess()));
             }
         });
-
-        List<BlockPos> pads = walls.keySet().stream().filter(wall -> wall.getY() < box.minY()).toList();
-        helper.assertTrue(pads.size() == (piece.hasYardAltar() ? 5 : 0), pads.size() + " blocks under the yard altar");
-        pads.forEach(pad -> level.setBlock(pad, VaelithBlocks.TARNISHED_ANCIENT_METAL_BRICKS.get().defaultBlockState(), 2));
 
         Mending half = new Mending(piece, upkeep);
         for (int share = 1; share <= SHARES / 2; share++) {
@@ -141,10 +140,6 @@ public class WorksGameTests {
         });
         contents.forEach((spot, was) -> helper.assertTrue(was.equals(level.getBlockEntity(spot).saveWithFullMetadata(level.registryAccess())), "touched what's in " + spot.subtract(corner)));
         helper.assertTrue(level.getBlockState(own).is(Mending.WEATHERED), "cleaned a brick that isn't the city's");
-        pads.forEach(pad -> {
-            helper.assertTrue(level.getBlockState(pad).is(BuiltInRegistries.BLOCK.get(upkeep.clean().get(BuiltInRegistries.BLOCK.getKey(walls.get(pad))))), "the altar stands on " + level.getBlockState(pad));
-            level.setBlock(pad, Blocks.AIR.defaultBlockState(), 2);
-        });
         BlockPos.betweenClosedStream(box).forEach(spot -> {
             level.setBlock(spot, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         });

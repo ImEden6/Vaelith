@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "vaelith:block/celestial_dome_glass"
+    },
+    "lit=false": {
+      "model": "vaelith:block/celestial_dome_glass_unlit"
+    }
+  }
+}

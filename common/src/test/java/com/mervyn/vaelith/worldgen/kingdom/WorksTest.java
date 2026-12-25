@@ -10,8 +10,7 @@ import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.folk.Works.Building;
 import com.mervyn.vaelith.folk.Works.Quarter;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout.Lot;
-import com.mojang.serialization.JsonOps;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -21,6 +20,7 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -34,8 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.LongFunction;
-import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,54 +41,65 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorksTest {
 
-    private static final FolkTheme THEME = theme("dominion");
-    private static final FolkTheme PALE = theme("celestial");
+    private static final FolkTheme THEME = FolkCity.theme("dominion");
+    private static final FolkTheme PALE = FolkCity.theme("celestial");
     private static final Set<String> LANDMARKS = Set.of("vaelith:kingdom/palace", "vaelith:kingdom/landmark_citadel");
     private static final Set<String> BANNERS = Set.of("vaelith:dominion_banner", "vaelith:celestial_banner");
     private static final int HALL_FRONT = 29;
     private static final int ROW_EAVES = 7;
-    private static final List<City> CITIES = List.of(new City("dominion", THEME, OldPlannerTest::plan), new City("celestial", PALE, FolkTest::planCelestial));
-
-    private record City(String name, FolkTheme theme, LongFunction<OldLayout> layout) {
-    }
+    private static final Map<String, FolkTheme> THEMES = Map.of("dominion", THEME, "celestial", PALE);
 
     @Test
     void theOrderIsSmallestFirstAndThePalaceLast() {
-        CITIES.forEach(WorksTest::theOrderIsSmallestFirstAndThePalaceLast);
+        for (List<FolkCity> cities : List.of(FolkCity.dominion(), FolkCity.celestial())) {
+            int[] loads = cities.stream().mapToInt(WorksTest::loadsInOrder).sorted().toArray();
+            System.out.println(cities.getFirst().name() + " loads per city " + loads[0] + " to " + loads[loads.length - 1] + ", median " + loads[loads.length / 2]);
+            assertTrue(loads[0] >= 15 && loads[loads.length - 1] <= 60, loads[0] + " to " + loads[loads.length - 1]);
+        }
     }
 
-    private static void theOrderIsSmallestFirstAndThePalaceLast(City city) {
-        int[] loads = LongStream.range(0, 400).parallel().mapToInt(seed -> {
-            List<Quarter> plan = plan(city, seed);
-            assertEquals(plan, plan(city, seed), "seed " + seed);
-            assertEquals("landmark", plan.getLast().id(), "seed " + seed);
-            assertEquals(8, plan.getLast().loads(), "seed " + seed);
-            BlockPos plaza = BlockPos.ZERO;
-            for (int i = 0; i + 1 < plan.size(); i++) {
-                Quarter quarter = plan.get(i);
-                assertTrue(i == 0 || quarter.loads() >= plan.get(i - 1).loads(), "seed " + seed);
-                for (int j = 1; j < quarter.buildings().size(); j++) {
-                    assertTrue(quarter.buildings().get(j).box().getCenter().atY(0).distSqr(plaza) >= quarter.buildings().get(j - 1).box().getCenter().atY(0).distSqr(plaza), "seed " + seed);
-                }
+    private static int loadsInOrder(FolkCity city) {
+        List<Quarter> plan = plan(city);
+        assertEquals(plan, plan(city), city.toString());
+        assertEquals("landmark", plan.getLast().id(), city.toString());
+        assertEquals(8, plan.getLast().loads(), city.toString());
+        for (int i = 0; i + 1 < plan.size(); i++) {
+            Quarter quarter = plan.get(i);
+            assertTrue(i == 0 || quarter.loads() >= plan.get(i - 1).loads(), city.toString());
+            for (int j = 1; j < quarter.buildings().size(); j++) {
+                Building before = quarter.buildings().get(j - 1);
+                Building next = quarter.buildings().get(j);
+                assertTrue(before.loads() > 0 || next.loads() == 0, city + " mends something unpaid before " + next);
+                assertTrue(before.loads() > 0 != next.loads() > 0 || fromMarket(next) >= fromMarket(before), city.toString());
             }
-            return plan.stream().mapToInt(Quarter::loads).sum();
-        }).sorted().toArray();
-        System.out.println(city.name() + " loads per city " + loads[0] + " to " + loads[399] + ", median " + loads[200]);
-        assertTrue(loads[0] >= 15 && loads[399] <= 60, loads[0] + " to " + loads[399]);
+        }
+        return plan.stream().mapToInt(Quarter::loads).sum();
+    }
+
+    private static double fromMarket(Building building) {
+        return building.box().getCenter().atY(0).distSqr(BlockPos.ZERO);
+    }
+
+    @Test
+    void aQuarterOfHomesStillWantsOneLoad() {
+        BoundingBox box = new BoundingBox(BlockPos.ZERO);
+        ResourceLocation home = ResourceLocation.withDefaultNamespace("home");
+        assertEquals(1, new Quarter("residential#0", List.of(new Building(home, box, 0, 0), new Building(home, box, 1, 0))).loads());
+        assertEquals(3, new Quarter("residential#0", List.of(new Building(home, box, 0, 0), new Building(home, box, 1, 3))).loads());
     }
 
     @Test
     void everyQuarterHasItsCommission() {
-        CITIES.forEach(WorksTest::everyQuarterHasItsCommission);
+        THEMES.forEach(WorksTest::everyQuarterHasItsCommission);
     }
 
-    private static void everyQuarterHasItsCommission(City city) {
+    private static void everyQuarterHasItsCommission(String city, FolkTheme theme) {
         JsonObject lang = json("/assets/vaelith/lang/en_us.json");
         Set<String> quarters = new HashSet<>(Set.of("palace"));
-        json("/data/vaelith/worldgen/structure/" + city.name() + "_kingdom.json").getAsJsonArray("districts").forEach(d -> quarters.add(d.getAsJsonObject().get("name").getAsString()));
-        String palette = json("/data/vaelith/worldgen/processor_list/palette/" + city.name() + ".json").toString();
+        json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").getAsJsonArray("districts").forEach(d -> quarters.add(d.getAsJsonObject().get("name").getAsString()));
+        String palette = json("/data/vaelith/worldgen/processor_list/palette/" + city + ".json").toString();
         for (String quarter : quarters) {
-            JsonObject commission = json("/data/vaelith/vaelith/commissions/" + city.name() + "/" + quarter + ".json");
+            JsonObject commission = json("/data/vaelith/vaelith/commissions/" + city + "/" + quarter + ".json");
             String title = commission.has("title") ? commission.get("title").getAsString() : "commission.vaelith." + quarter;
             assertTrue(lang.has(title), title);
             for (JsonElement want : commission.getAsJsonArray("wants")) {
@@ -100,11 +109,11 @@ class WorksTest {
             }
             assertTrue(commission.getAsJsonObject("pays").get("count").getAsInt() <= 64, quarter);
         }
-        for (List<String> posters : city.theme().works().orElseThrow().postedBy()) {
+        for (List<String> posters : theme.works().orElseThrow().postedBy()) {
             assertTrue(lang.has("message.vaelith.altar.works." + String.join("_", posters)), posters.toString());
         }
         for (String key : List.of("container.vaelith.works", "folk.vaelith.works.one", "folk.vaelith.works.two", "message.vaelith.altar.later", "message.vaelith.altar.mending",
-                "message.vaelith.altar.mended", "message.vaelith.works.mended", "message.vaelith.works.rebuilt." + city.name())) {
+                "message.vaelith.altar.mended", "message.vaelith.works.mended", "message.vaelith.works.rebuilt." + city)) {
             assertTrue(lang.has(key), key);
         }
     }
@@ -231,7 +240,14 @@ class WorksTest {
     }
 
     private static void buildersStandAtTheWall(FolkTheme theme) throws IOException {
-        assertEquals(theme.sites().keySet(), theme.works().orElseThrow().builders().keySet());
+        Set<ResourceLocation> wanted = new HashSet<>(theme.sites().keySet());
+        for (ResourceLocation site : theme.sites().keySet()) {
+            boolean unpaid = theme.works().orElseThrow().loads().getOrDefault(site, 1) == 0;
+            if (unpaid && StreetsTest.altar(template(site)).isPresent()) {
+                wanted.remove(site);
+            }
+        }
+        assertEquals(wanted, theme.works().orElseThrow().builders().keySet());
         for (Map.Entry<ResourceLocation, List<Spot>> builders : theme.works().orElseThrow().builders().entrySet()) {
             CompoundTag template = template(builders.getKey());
             Set<BlockPos> solid = solid(template);
@@ -360,26 +376,18 @@ class WorksTest {
         return blocks;
     }
 
-    private static List<Quarter> plan(City city, long seed) {
-        OldLayout layout = city.layout().apply(seed);
+    private static List<Quarter> plan(FolkCity city) {
         Map<String, List<Building>> quarters = new TreeMap<>();
-        for (Lot lot : layout.lots()) {
-            List<Building> buildings = quarters.computeIfAbsent("quarter#" + lot.district(), id -> new ArrayList<>());
+        for (Lot lot : city.layout().lots()) {
+            List<Building> buildings = quarters.computeIfAbsent(city.layout().quarter(lot.district()), id -> new ArrayList<>());
             buildings.add(building(city, lot, buildings.size()));
         }
         return Works.plan(quarters.entrySet().stream().map(q -> new Quarter(q.getKey(), q.getValue())).toList(),
-                new Quarter("landmark", List.of(building(city, layout.landmark(), 0))), BlockPos.ZERO);
+                new Quarter("landmark", List.of(building(city, city.layout().landmark(), 0))), BlockPos.ZERO);
     }
 
-    private static Building building(City city, Lot lot, int place) {
-        String name = FolkTest.name(lot.template());
-        int loads = city.theme().works().orElseThrow().loads().entrySet().stream().filter(e -> e.getKey().getPath().endsWith("/" + name) || e.getKey().getPath().endsWith("_" + name))
-                .map(Map.Entry::getValue).findFirst().orElse(1);
-        return new Building(ResourceLocation.withDefaultNamespace(name), StreetsTest.box(lot.rect()), place, loads);
-    }
-
-    private static FolkTheme theme(String city) {
-        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, json("/data/vaelith/vaelith/kingdom_folk/" + city + ".json")).getOrThrow();
+    private static Building building(FolkCity city, Lot lot, int place) {
+        return new Building(lot.template(), FolkCity.flat(lot.rect(), lot.level()), place, city.theme().works().orElseThrow().loads().getOrDefault(lot.template(), 1));
     }
 
     private static JsonObject json(String path) {

@@ -12,8 +12,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.WorkOrder;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.Mendable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,7 +48,7 @@ public final class Works {
     public record Quarter(String id, List<Building> buildings) {
 
         public int loads() {
-            return buildings.stream().mapToInt(Building::loads).sum();
+            return Math.max(1, buildings.stream().mapToInt(Building::loads).sum());
         }
 
         private String file(String theme) {
@@ -60,16 +59,16 @@ public final class Works {
     private record Row(String quarterId, String file, MerchantOffer offer) {
     }
 
-    private static final ResourceLocation STREETS = ResourceLocation.withDefaultNamespace("empty");
-
     private static final int DAYS_KEPT = 2;
 
     private final KingdomRecord record;
     private final Upkeep upkeep;
     private final int shiftStarts;
     private final List<Quarter> quarters;
-    private final Map<BoundingBox, StructurePiece> pieces = new HashMap<>();
+    private final Map<Building, KingdomBuildingPiece> pieces = new HashMap<>();
+    private final Map<String, List<Mendable>> grounds = new HashMap<>();
     private final Map<Building, Mending> underWay = new HashMap<>();
+    private final Map<Mendable, Sweep> sweeps = new HashMap<>();
     private final Map<String, Commission> commissions = new HashMap<>();
     private final Map<String, List<String>> extras = new HashMap<>();
     private final List<Row> posted = new ArrayList<>();
@@ -79,23 +78,23 @@ public final class Works {
         this.upkeep = theme.works().orElseThrow();
         this.shiftStarts = theme.shiftStarts();
         Map<String, List<Building>> grouped = new HashMap<>();
-        List<Building> streets = new ArrayList<>();
         for (StructurePiece piece : built) {
-            BoundingBox box = piece.getBoundingBox();
-            if (piece instanceof KingdomBuildingPiece building && record.quarter(building.district()) != null) {
+            if (!(piece instanceof Mendable part) || record.quarter(part.quarter()) == null) {
+                continue;
+            }
+            if (piece instanceof KingdomBuildingPiece building) {
+                BoundingBox box = piece.getBoundingBox();
                 ResourceLocation template = ResourceLocation.parse(building.templateName());
-                int place = record.quarter(building.district()).pieceBounds().indexOf(box);
-                grouped.computeIfAbsent(building.district(), id -> new ArrayList<>()).add(new Building(template, box, place, upkeep.loads().getOrDefault(template, 1)));
-                pieces.put(box, piece);
-            } else if (piece instanceof KingdomRoadPiece || piece instanceof KingdomJunctionPiece) {
-                streets.add(new Building(STREETS, box, record.palace().pieceBounds().size() + streets.size(), 0));
-                pieces.put(box, piece);
+                int place = record.quarter(part.quarter()).pieceBounds().indexOf(box);
+                Building one = new Building(template, box, place, upkeep.loads().getOrDefault(template, 1));
+                grouped.computeIfAbsent(part.quarter(), id -> new ArrayList<>()).add(one);
+                pieces.put(one, building);
+            } else {
+                grounds.computeIfAbsent(part.quarter(), id -> new ArrayList<>()).add(part);
             }
         }
         List<Quarter> outer = record.quarters().keySet().stream().map(id -> new Quarter(id, grouped.getOrDefault(id, List.of()))).toList();
-        List<Building> palace = new ArrayList<>(grouped.getOrDefault(record.palace().quarterId(), List.of()));
-        this.quarters = plan(outer, new Quarter(record.palace().quarterId(), palace), record.center());
-        palace.addAll(streets);
+        this.quarters = plan(outer, new Quarter(record.palace().quarterId(), grouped.getOrDefault(record.palace().quarterId(), List.of())), record.center());
         for (Quarter quarter : quarters) {
             String file = quarter.file(record.theme());
             extras.put(file, files.extras(file));
@@ -106,7 +105,7 @@ public final class Works {
 
     public static List<Quarter> plan(List<Quarter> outer, Quarter palace, BlockPos plaza) {
         List<Quarter> order = new ArrayList<>(outer.stream().map(quarter -> new Quarter(quarter.id(), quarter.buildings().stream()
-                .sorted(Comparator.comparingDouble(building -> building.box().getCenter().atY(plaza.getY()).distSqr(plaza))).toList()))
+                .sorted(Comparator.comparing((Building building) -> building.loads() == 0).thenComparingDouble(building -> building.box().getCenter().atY(plaza.getY()).distSqr(plaza))).toList()))
                 .sorted(Comparator.comparingInt(Quarter::loads)).toList());
         order.add(palace);
         return order;
@@ -278,10 +277,10 @@ public final class Works {
         String at = record.sites().getOrDefault(day, "");
         for (Quarter quarter : quarters) {
             for (Building building : quarter.buildings()) {
-                if (at.equals(address(quarter, building)) && pieces.get(building.box()) instanceof KingdomBuildingPiece piece) {
+                if (at.equals(address(quarter, building))) {
+                    KingdomBuildingPiece piece = pieces.get(building);
                     List<Stop> wall = upkeep.builders().getOrDefault(building.template(), List.of()).stream()
-                            .map(spot -> new Stop(piece.toWorld(spot.pos()), null, piece.getRotation().rotate(spot.facing())))
-                            .filter(stop -> !piece.hasYardAltar() || stop.spot().distManhattan(piece.altarPos()) > 3).toList();
+                            .map(spot -> new Stop(piece.toWorld(spot.pos()), null, piece.getRotation().rotate(spot.facing()))).toList();
                     return new Worksite(wall, record.doneAt().getOrDefault(day, Worksite.NOT_YET), hut);
                 }
             }
@@ -367,7 +366,7 @@ public final class Works {
             if (order.mended().contains(building.place()) || !isLoaded(level, building.box())) {
                 continue;
             }
-            Mending mending = underWay.computeIfAbsent(building, b -> new Mending(pieces.get(b.box()), upkeep));
+            Mending mending = underWay.computeIfAbsent(building, b -> new Mending(pieces.get(b), upkeep));
             if (share < shares && mending.isDone(share, shares)) {
                 continue;
             }
@@ -386,21 +385,33 @@ public final class Works {
                 if (picked) {
                     record.doneAt().put(today, level.getDayTime());
                 }
-                if (quarter.buildings().stream().allMatch(b -> order.mended().contains(b.place()))) {
-                    finish(level, quarter, order);
-                }
                 KingdomRevivalData.get(level).setDirty();
             }
             return true;
         }
-        return false;
+        if (!quarter.buildings().stream().allMatch(b -> order.mended().contains(b.place()))) {
+            return false;
+        }
+        boolean allClean = true;
+        for (Mendable part : grounds.getOrDefault(quarter.id(), List.of())) {
+            Sweep sweep = sweeps.computeIfAbsent(part, p -> new Sweep(p, upkeep));
+            if (sweep.clean(level)) {
+                return true;
+            }
+            allClean &= sweep.isDone();
+        }
+        if (allClean) {
+            finish(level, quarter, order);
+            KingdomRevivalData.get(level).setDirty();
+        }
+        return allClean;
     }
 
     private void hang(ServerLevel level, Quarter quarter, WorkOrder order, Commission commission) {
         List<Building> wanted = quarter.buildings().stream().filter(b -> commission.adds().containsKey(b.template())).toList();
         for (Building building : wanted) {
             if (!order.mended().contains(building.place()) && isLoaded(level, building.box())) {
-                new Mending(pieces.get(building.box()), upkeep).hang(level, commission.adds().get(building.template()));
+                new Mending(pieces.get(building), upkeep).hang(level, commission.adds().get(building.template()));
                 order.mended().add(building.place());
                 KingdomRevivalData.get(level).setDirty();
             }
@@ -412,8 +423,8 @@ public final class Works {
     }
 
     void furnish(ServerLevel level, FolkTheme theme, BlockPos bed) {
-        for (StructurePiece piece : pieces.values()) {
-            if (piece instanceof KingdomBuildingPiece building && building.getBoundingBox().isInside(bed)) {
+        for (KingdomBuildingPiece building : pieces.values()) {
+            if (building.getBoundingBox().isInside(bed)) {
                 Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
                 for (int i = 0; i < site.furniture().size(); i++) {
                     if (building.toWorld(site.homes().get(i).pos()).equals(bed)) {

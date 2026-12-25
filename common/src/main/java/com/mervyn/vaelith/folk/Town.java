@@ -2,8 +2,10 @@ package com.mervyn.vaelith.folk;
 
 import com.mervyn.vaelith.folk.Streets.Stop;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +15,6 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -24,12 +25,9 @@ import java.util.Optional;
 public final class Town {
 
     private static final int PLAZA_MARGIN = 3;
-    private static final int STALL = 5;
-    private static final int STALL_GAP = 2;
-    private static final int FROM_HALL = 4;
-    private static final int FROM_AVENUE = 6;
+    private static final int STALL_HEIGHT = 5;
 
-    public record Place(String quarter, BlockPos door, List<Stop> homes, Map<String, List<Stop>> work, List<Stop> visit, @Nullable Stop yardStop) {
+    public record Place(String quarter, BlockPos door, List<Stop> homes, Map<String, List<Stop>> work, List<Stop> visit) {
     }
 
     public record Stall(String job, ResourceLocation template, BoundingBox box, Rotation rotation, Stop stand, boolean indoors) {
@@ -47,18 +45,18 @@ public final class Town {
     public Town(Streets streets, BoundingBox square, List<Place> places, List<Stall> stalls, Map<String, Stop> standIns) {
         this.streets = streets;
         this.square = square;
-        this.places = places.stream().sorted(Comparator.comparingDouble(p -> distance(square, p.door()))).toList();
+        this.places = places.stream().sorted(Comparator.comparing((Place p) -> !p.quarter().equals(KingdomLayout.LANDMARK)).thenComparingDouble(p -> distance(square, p.door()))).toList();
         this.stalls = stalls;
         this.market = new HashMap<>(standIns);
+        streets.close(stalls.stream().map(Stall::box).toList());
         for (Stall stall : stalls) {
-            streets.set(stall.box(), false);
             market.put(stall.job(), stall.stand());
         }
         for (int x = square.minX() + PLAZA_MARGIN; x + 2 <= square.maxX() - PLAZA_MARGIN; x += 5) {
             for (int z = square.minZ() + PLAZA_MARGIN; z <= square.maxZ() - PLAZA_MARGIN; z += 3) {
                 if (streets.isOpen(x, z) && streets.isOpen(x + 1, z) && streets.isOpen(x + 2, z)) {
-                    plaza.add(new Stop(new BlockPos(x, square.minY() + 1, z), null, Direction.EAST));
-                    plaza.add(new Stop(new BlockPos(x + 2, square.minY() + 1, z), null, Direction.WEST));
+                    plaza.add(new Stop(new BlockPos(x, square.minY(), z), null, Direction.EAST));
+                    plaza.add(new Stop(new BlockPos(x + 2, square.minY(), z), null, Direction.WEST));
                 }
             }
         }
@@ -74,13 +72,18 @@ public final class Town {
 
     @Nullable
     public static Town of(List<StructurePiece> pieces, FolkTheme theme, Map<String, Optional<BlockPos>> laid) {
-        List<StructurePiece> built = pieces.stream().filter(p -> p instanceof KingdomRoadPiece || p instanceof KingdomBuildingPiece).toList();
-        BoundingBox square = null;
+        KingdomCavernPiece cavern = null;
+        KingdomGroundPiece centre = null;
         List<Place> places = new ArrayList<>();
         List<Stall> planned = new ArrayList<>();
-        for (StructurePiece piece : built) {
-            if (piece instanceof KingdomRoadPiece road && road.kind() == OldLayout.RoadKind.PLAZA) {
-                square = road.getBoundingBox();
+        List<BoundingBox> inTheWay = new ArrayList<>();
+        for (StructurePiece piece : pieces) {
+            if (piece instanceof KingdomCavernPiece whole) {
+                cavern = whole;
+            } else if (piece instanceof KingdomGroundPiece ground && ground.square().isPresent()) {
+                centre = ground;
+            } else if (piece instanceof KingdomWearPiece) {
+                inTheWay.add(piece.getBoundingBox());
             } else if (piece instanceof KingdomBuildingPiece building) {
                 FolkTheme.Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
                 if (site != null) {
@@ -92,82 +95,44 @@ public final class Town {
                 }
             }
         }
-        if (square == null) {
+        if (cavern == null || centre == null) {
             return null;
         }
-        Streets streets = Streets.of(built, StructurePiece.createBoundingBox(built.stream()), square.minY() + 1);
+        Streets streets = new Streets(cavern.ground(), cavern.origin());
+        centre.hutPlot().ifPresent(plot -> inTheWay.add(plot.box()));
+        streets.close(inTheWay);
+        planned.addAll(planStalls(centre.stalls(), theme));
         List<Stall> stalls = new ArrayList<>();
         Map<String, Stop> standIns = new HashMap<>();
-        planned.addAll(planStalls(built, streets, square, theme));
         for (Stall stall : planned) {
             laid.getOrDefault(stall.job(), Optional.empty()).ifPresentOrElse(
                     pos -> standIns.put(stall.job(), new Stop(pos, stall.indoors() ? stall.stand().door() : null, stall.stand().facing())), () -> stalls.add(stall));
         }
-        Town town = new Town(streets, square, places, stalls, standIns);
+        Town town = new Town(streets, centre.square().get(), places, stalls, standIns);
         return town.plaza.isEmpty() ? null : town;
     }
 
-    private static List<Stall> planStalls(List<StructurePiece> built, Streets streets, BoundingBox square, FolkTheme theme) {
-        if (theme.market().isEmpty()) {
-            return List.of();
-        }
-        BoundingBox hall = null;
-        BlockPos near = square.getCenter();
-        for (StructurePiece piece : built) {
-            if (piece instanceof KingdomBuildingPiece building) {
-                BlockPos middle = building.getBoundingBox().getCenter();
-                if (square.isInside(middle.atY(square.minY()))) {
-                    hall = building.getBoundingBox();
-                } else if (building.templateName().equals(theme.market().get().near().toString())) {
-                    near = middle;
-                }
-            }
-        }
-        return hall == null ? List.of() : planStalls(streets, hall, square.minY() + 1, near, theme.market().get(), theme.jobs());
-    }
-
-    public static List<Stall> planStalls(Streets streets, BoundingBox hall, int y, BlockPos near, FolkTheme.Market market, List<FolkTheme.Job> jobs) {
-        boolean alongX = hall.getXSpan() > hall.getZSpan();
-        BlockPos middle = hall.getCenter().atY(y);
-        Direction east = near.getX() < middle.getX() ? Direction.WEST : Direction.EAST;
-        Direction south = near.getZ() < middle.getZ() ? Direction.NORTH : Direction.SOUTH;
-        Direction front = alongX ? south : east;
-        Direction row = alongX ? east : south;
-        Rotation rotation = Arrays.stream(Rotation.values()).filter(r -> r.rotate(Direction.SOUTH) == front).findFirst().orElseThrow();
-        BlockPos first = middle.relative(front, Math.min(hall.getXSpan(), hall.getZSpan()) / 2 + FROM_HALL + 1 + STALL / 2)
-                .relative(row, FROM_AVENUE + STALL / 2);
+    public static List<Stall> planStalls(List<KingdomGroundPiece.Place> free, FolkTheme theme) {
         List<Stall> stalls = new ArrayList<>();
-        for (FolkTheme.Job job : jobs) {
-            ResourceLocation template = market.stalls().get(job.id());
-            if (template == null) {
+        FolkTheme.Market market = theme.market().orElse(null);
+        for (FolkTheme.Job job : theme.jobs()) {
+            if (market == null || !market.stalls().containsKey(job.id()) || stalls.size() == free.size()) {
                 continue;
             }
-            BlockPos at = first.relative(row, stalls.size() * (STALL + STALL_GAP));
-            BoundingBox box = new BoundingBox(at).inflatedBy(STALL / 2).moved(0, STALL / 2, 0);
-            if (streets.allOpen(box.inflatedBy(1))) {
-                stalls.add(new Stall(job.id(), template, box, rotation,
-                        new Stop(inStall(box, rotation, market.stand().pos()), inStall(box, rotation, market.door()), rotation.rotate(market.stand().facing())), false));
-            }
+            KingdomGroundPiece.Place place = free.get(stalls.size());
+            BoundingBox flat = place.box();
+            Hut stand = new Hut(new BoundingBox(flat.minX(), flat.minY(), flat.minZ(), flat.maxX(), flat.minY() + STALL_HEIGHT - 1, flat.maxZ()), place.rotation());
+            stalls.add(new Stall(job.id(), market.stalls().get(job.id()), stand.box(), stand.rotation(),
+                    new Stop(stand.toWorld(market.stand().pos()), stand.toWorld(market.door()), stand.rotation().rotate(market.stand().facing())), false));
         }
         return stalls;
-    }
-
-    private static BlockPos inStall(BoundingBox box, Rotation rotation, BlockPos pos) {
-        BoundingBox turned = BoundingBox.fromCorners(BlockPos.ZERO, new BlockPos(STALL - 1, 0, STALL - 1).rotate(rotation));
-        return pos.rotate(rotation).offset(box.minX() - turned.minX(), box.minY(), box.minZ() - turned.minZ());
     }
 
     private static Place place(KingdomBuildingPiece building, FolkTheme.Site site) {
         BlockPos door = building.toWorld(site.door());
         Map<String, List<Stop>> work = new LinkedHashMap<>();
         site.work().forEach((job, spots) -> work.put(job, stops(building, door, spots)));
-        return new Place(building.district(), door, stops(building, door, site.homes()), work, stops(building, door, site.visit()),
-                building.hasYardAltar() ? yardStop(building) : null);
-    }
-
-    public static Stop yardStop(KingdomBuildingPiece building) {
-        Direction front = building.getRotation().rotate(Direction.SOUTH);
-        return new Stop(building.altarPos().relative(front, 2), null, front.getOpposite());
+        return new Place(building.district(), door, stops(building, door, site.homes()), work, stops(building, door, site.visit()));
     }
 
     private static List<Stop> stops(KingdomBuildingPiece building, BlockPos door, List<FolkTheme.Spot> spots) {
@@ -220,9 +185,6 @@ public final class Town {
             Map<String, List<List<Stop>>> byQuarter = new LinkedHashMap<>();
             for (Place place : places) {
                 List<List<Stop>> quarter = byQuarter.computeIfAbsent(place.quarter(), q -> new ArrayList<>());
-                if (place.yardStop() != null) {
-                    quarter.add(List.of(place.yardStop()));
-                }
                 List<Stop> inside = place.work().getOrDefault(j, List.of());
                 quarter.add(inside.isEmpty() ? List.of(new Stop(streets.nearestOpen(place.door()), null)) : inside);
             }

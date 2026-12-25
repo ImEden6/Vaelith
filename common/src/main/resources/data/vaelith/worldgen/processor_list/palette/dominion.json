@@ -185,6 +185,15 @@
           ]
         },
         {
+          "from": "vaelith:placeholder_dome_glass",
+          "to": [
+            {
+              "block": "vaelith:amber_leaded_glass",
+              "weight": 1
+            }
+          ]
+        },
+        {
           "from": "vaelith:placeholder_statue",
           "to": [
             {

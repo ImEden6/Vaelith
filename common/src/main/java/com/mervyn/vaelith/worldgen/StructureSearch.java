@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen;
 
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.core.BlockPos;
@@ -56,7 +57,7 @@ public class StructureSearch {
         if (!level.getServer().getWorldData().worldGenOptions().generateStructures()) {
             return CompletableFuture.completedFuture(null);
         }
-        return CompletableFuture.supplyAsync(() -> candidates(level, tag, from).stream().filter(c -> !skippedChunks.contains(c.chunk().toLong())).iterator(), THREADS)
+        return CompletableFuture.supplyAsync(() -> candidates(level, tag, from, skippedChunks).iterator(), THREADS)
                 .thenCompose(candidates -> next(level, candidates));
     }
 
@@ -68,6 +69,10 @@ public class StructureSearch {
     }
 
     public static List<Candidate> candidates(ServerLevel level, TagKey<Structure> tag, BlockPos from) {
+        return candidates(level, tag, from, LongSets.EMPTY_SET);
+    }
+
+    public static List<Candidate> candidates(ServerLevel level, TagKey<Structure> tag, BlockPos from, LongSet skippedChunks) {
         ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
         Map<StructurePlacement, List<Holder<Structure>>> placements = new HashMap<>();
         for (Holder<Structure> holder : level.registryAccess().registryOrThrow(Registries.STRUCTURE).getTagOrEmpty(tag)) {
@@ -94,6 +99,7 @@ public class StructureSearch {
                 }
             }
         });
+        candidates.removeIf(c -> skippedChunks.contains(c.chunk().toLong()));
         candidates.sort(Comparator.comparingDouble(c -> c.distance(from)));
         return candidates;
     }
@@ -133,9 +139,13 @@ public class StructureSearch {
         for (Holder<Structure> holder : candidate.structures()) {
             StructureStart start = level.structureManager().getStartForStructure(SectionPos.bottomOf(chunk), holder.value(), chunk);
             if (start != null && start.isValid()) {
-                return candidate.placement().getLocatePos(candidate.chunk());
+                return wayIn(start, candidate.placement().getLocatePos(candidate.chunk()));
             }
         }
         return null;
+    }
+
+    public static BlockPos wayIn(StructureStart start, BlockPos located) {
+        return start.getPieces().getFirst() instanceof KingdomCavernPiece cavern ? cavern.portalPos() : located;
     }
 }

@@ -25,6 +25,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -35,12 +36,16 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProc
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public class KingdomStructure extends Structure {
@@ -49,6 +54,7 @@ public class KingdomStructure extends Structure {
     private static final int SURFACE_MARGIN = 12;
     private static final double SURVEY = 0.8;
     private static final int BIOME_HEIGHT = 8;
+    private static final int COVER_STEP = 16;
 
     public static final MapCodec<KingdomStructure> CODEC = RecordCodecBuilder.<KingdomStructure>mapCodec(i -> i.group(
             settingsCodec(i),
@@ -70,6 +76,7 @@ public class KingdomStructure extends Structure {
     private final List<Part> lamp;
     private final Optional<Holder<Biome>> biome;
     private final Optional<WearSet> wear;
+    private final Map<RandomState, Optional<ChunkPos>> chosen = Collections.synchronizedMap(new WeakHashMap<>());
 
     public KingdomStructure(
             StructureSettings settings,
@@ -117,38 +124,38 @@ public class KingdomStructure extends Structure {
         return city.districts();
     }
 
-    public record Plan(KingdomLayout layout, BlockPos center) {
+    public record Plan(KingdomLayout layout, BlockPos center, int holes) {
     }
 
     @Override
     protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        return plan(context)
-                .filter(plan -> firstThatFits(context))
-                .map(plan -> new GenerationStub(plan.center(), builder -> addPieces(builder, context, plan)));
+        return isChosen(context) ? plan(context).map(plan -> new GenerationStub(plan.center(), builder -> addPieces(builder, context, plan))) : Optional.empty();
     }
 
-    private boolean firstThatFits(GenerationContext context) {
+    private boolean isChosen(GenerationContext context) {
         for (StructureSet set : context.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)) {
-            if (!(set.placement() instanceof UniquePlacement placement)
-                    || set.structures().stream().noneMatch(e -> e.structure().value() == this)) {
-                continue;
-            }
-            List<ChunkPos> candidates = placement.chunks(context.seed());
-            if (!candidates.contains(context.chunkPos())) {
-                return true;
-            }
-            for (ChunkPos earlier : candidates) {
-                if (earlier.equals(context.chunkPos())) {
-                    return true;
-                }
-                GenerationContext there = new GenerationContext(context.registryAccess(), context.chunkGenerator(), context.biomeSource(),
-                        context.randomState(), context.structureTemplateManager(), context.seed(), earlier, context.heightAccessor(), context.validBiome());
-                if (plan(there).isPresent()) {
-                    return false;
-                }
+            if (set.placement() instanceof UniquePlacement placement && set.structures().stream().anyMatch(entry -> entry.structure().value() == this)) {
+                List<ChunkPos> candidates = placement.chunks(context.seed());
+                return !candidates.contains(context.chunkPos())
+                        || chosen.computeIfAbsent(context.randomState(), world -> choose(context, candidates).map(plan -> new ChunkPos(plan.center()))).filter(context.chunkPos()::equals).isPresent();
             }
         }
         return true;
+    }
+
+    Optional<Plan> choose(GenerationContext context, List<ChunkPos> candidates) {
+        Optional<Plan> best = Optional.empty();
+        for (ChunkPos candidate : candidates) {
+            Optional<Plan> plan = plan(new GenerationContext(context.registryAccess(), context.chunkGenerator(), context.biomeSource(),
+                    context.randomState(), context.structureTemplateManager(), context.seed(), candidate, context.heightAccessor(), context.validBiome()));
+            if (plan.isPresent() && (best.isEmpty() || plan.get().holes() < best.get().holes())) {
+                best = plan;
+            }
+            if (best.isPresent() && best.get().holes() == 0) {
+                break;
+            }
+        }
+        return best;
     }
 
     public Optional<Plan> plan(GenerationContext context) {
@@ -165,21 +172,36 @@ public class KingdomStructure extends Structure {
             return Optional.empty();
         }
         return KingdomPlanner.plan(city, templates(context.structureTemplateManager()), random.nextLong()).flatMap(layout -> {
+            int[] cover = cover(context, layout.cavern(), cx, cz);
+            int deepest = lowest - layout.ground().lowest();
             int floorY = Math.min(wanted, highest - layout.cavern().top());
-            if (floorY + layout.ground().lowest() < lowest) {
+            if (floorY < deepest) {
                 return Optional.empty();
             }
-            Constants.LOG.debug("kingdom planned at {} in {}us, {} buildings", chunk, (System.nanoTime() - started) / 1000, layout.buildingCount());
-            return Optional.of(new Plan(layout, new BlockPos(cx, floorY, cz)));
+            int covered = Math.max(deepest, Math.min(floorY, Arrays.stream(cover).min().orElseThrow()));
+            int holes = (int) Arrays.stream(cover).filter(y -> y < covered).count();
+            Constants.LOG.debug("kingdom planned at {} in {}us, {} buildings, {} holes over it", chunk, (System.nanoTime() - started) / 1000, layout.buildingCount(), holes);
+            return Optional.of(new Plan(layout, new BlockPos(cx, covered, cz), holes));
         });
+    }
+
+    private static int[] cover(GenerationContext context, KingdomCavern cavern, int cx, int cz) {
+        int reach = cavern.extent() / COVER_STEP;
+        return IntStream.rangeClosed(-reach, reach).map(x -> x * COVER_STEP).boxed()
+                .flatMapToInt(dx -> IntStream.rangeClosed(-reach, reach).map(z -> z * COVER_STEP).filter(dz -> cavern.inside(dx, dz))
+                        .map(dz -> occupied(context, cx + dx, cz + dz) - cavern.roof(dx, dz)))
+                .toArray();
+    }
+
+    private static int occupied(GenerationContext context, int x, int z) {
+        return context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState());
     }
 
     private static int surface(GenerationContext context, int cx, int cz, int reach) {
         int surface = Integer.MAX_VALUE;
         for (int ix = -1; ix <= 1; ix++) {
             for (int iz = -1; iz <= 1; iz++) {
-                surface = Math.min(surface, context.chunkGenerator().getFirstOccupiedHeight(
-                        cx + ix * reach, cz + iz * reach, Heightmap.Types.OCEAN_FLOOR_WG, context.heightAccessor(), context.randomState()));
+                surface = Math.min(surface, occupied(context, cx + ix * reach, cz + iz * reach));
             }
         }
         return surface;

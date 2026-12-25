@@ -3,6 +3,7 @@ package com.mervyn.vaelith.folk;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -23,11 +24,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
-public record FolkTheme(int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites, Optional<Upkeep> works) {
+public record FolkTheme(ResourceLocation biome, ResourceLocation altar, ResourceLocation waveParticle, int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites, Optional<Upkeep> works) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
+            ResourceLocation.CODEC.fieldOf("biome").forGetter(FolkTheme::biome),
+            ResourceLocation.CODEC.fieldOf("altar").forGetter(FolkTheme::altar),
+            ResourceLocation.CODEC.fieldOf("wave_particle").forGetter(FolkTheme::waveParticle),
             Codec.intRange(0, 64).fieldOf("households").forGetter(FolkTheme::households),
             Codec.intRange(1, 1000).fieldOf("away_days").forGetter(FolkTheme::awayDays),
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("house_names").forGetter(FolkTheme::houseNames),
@@ -92,9 +97,8 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         ).apply(i, Spot::new));
     }
 
-    public record Market(ResourceLocation near, BlockPos door, Spot stand, Map<String, ResourceLocation> stalls) {
+    public record Market(BlockPos door, Spot stand, Map<String, ResourceLocation> stalls) {
         public static final Codec<Market> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ResourceLocation.CODEC.fieldOf("near").forGetter(Market::near),
                 BlockPos.CODEC.fieldOf("door").forGetter(Market::door),
                 Spot.CODEC.fieldOf("stand").forGetter(Market::stand),
                 Codec.unboundedMap(Codec.STRING, ResourceLocation.CODEC).fieldOf("stalls").forGetter(Market::stalls)
@@ -147,13 +151,14 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         ).apply(i, Lodge::new));
     }
 
-    public record Upkeep(List<List<String>> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Optional<Lodge> hut) {
+    public record Upkeep(List<List<String>> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Map<ResourceLocation, Map<Side, List<Fixture>>> flanks, Optional<Lodge> hut) {
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
                 Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.NON_NEGATIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
                 Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
                 Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders),
+                Codec.unboundedMap(ResourceLocation.CODEC, Codec.unboundedMap(Side.CODEC, Fixture.CODEC.listOf())).optionalFieldOf("flanks", Map.of()).forGetter(Upkeep::flanks),
                 Lodge.CODEC.optionalFieldOf("hut").forGetter(Upkeep::hut)
         ).apply(i, Upkeep::new));
 
@@ -183,6 +188,16 @@ public record FolkTheme(int households, int awayDays, List<String> houseNames, L
         @Nullable
         public FolkTheme get(String theme) {
             return themes.get(theme);
+        }
+
+        @Nullable
+        public String themeOf(@Nullable ResourceLocation biome) {
+            return themes.entrySet().stream().filter(entry -> entry.getValue().biome().equals(biome)).map(Map.Entry::getKey).findFirst().orElse(null);
+        }
+
+        public List<Fixture> flank(ResourceLocation home, Side side) {
+            return themes.values().stream().flatMap(theme -> theme.works().stream()).map(works -> works.flanks().getOrDefault(home, Map.of()).get(side))
+                    .filter(Objects::nonNull).findFirst().orElse(List.of());
         }
     }
 }

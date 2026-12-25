@@ -41,13 +41,15 @@ public record CitySettings(
         }
     }
 
-    public record DistrictEntry(String name, boolean required, Optional<BuildingEntry> hero, List<BuildingEntry> anchors, List<BuildingEntry> homes) {
+    public record DistrictEntry(String name, boolean required, Optional<BuildingEntry> hero, List<BuildingEntry> anchors, List<BuildingEntry> homes,
+                                KingdomGround.Kind yard) {
         public static final Codec<DistrictEntry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("name").forGetter(DistrictEntry::name),
                 Codec.BOOL.optionalFieldOf("required", false).forGetter(DistrictEntry::required),
                 BuildingEntry.CODEC.optionalFieldOf("hero").forGetter(DistrictEntry::hero),
                 BuildingEntry.CODEC.listOf().optionalFieldOf("anchors", List.of()).forGetter(DistrictEntry::anchors),
-                BuildingEntry.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(DistrictEntry::homes)
+                BuildingEntry.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(DistrictEntry::homes),
+                KingdomGround.Kind.CODEC.optionalFieldOf("yard", KingdomGround.Kind.GARDEN).forGetter(DistrictEntry::yard)
         ).apply(i, DistrictEntry::new));
 
         public Stream<BuildingEntry> buildings() {

@@ -1,16 +1,18 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
-import com.mervyn.vaelith.block.BrazierBlock;
+import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -21,6 +23,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
@@ -30,9 +33,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +45,6 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     private final String palette;
     private final String district;
     private final Set<Side> flanks;
-    private boolean yardAltar;
 
     public KingdomBuildingPiece(
             StructureTemplateManager templates,
@@ -79,7 +81,6 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
         this.flanks = Set.copyOf(Side.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Flanks")).getOrThrow());
-        this.yardAltar = tag.getBoolean("YardAltar");
     }
 
     static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, String palette) {
@@ -139,25 +140,28 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
 
     @Override
     public List<BlockPos> deadLights() {
-        return List.of();
+        return flankBlocks().entrySet().stream().filter(entry -> entry.getValue().hasProperty(BlockStateProperties.LIT)).map(Map.Entry::getKey).toList();
+    }
+
+    private Map<BlockPos, BlockState> flankBlocks() {
+        Map<BlockPos, BlockState> blocks = new HashMap<>();
+        for (Side side : flanks) {
+            for (Fixture fixture : FolkTheme.Loader.INSTANCE.flank(ResourceLocation.parse(templateName), side)) {
+                BlockState state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block());
+                blocks.put(toWorld(fixture.pos()), state.trySetValue(BlockStateProperties.LIT, false));
+            }
+        }
+        return blocks;
     }
 
     public BlockPos toWorld(BlockPos inTemplate) {
         return StructureTemplate.calculateRelativePosition(new StructurePlaceSettings().setRotation(getRotation()), inTemplate).offset(templatePosition);
     }
 
+    @Nullable
     public BlockPos altarPos() {
-        StructurePlaceSettings turned = new StructurePlaceSettings().setRotation(getRotation());
-        var altars = templateAltars(turned);
-        if (!altars.isEmpty()) {
-            return altars.getFirst().pos();
-        }
-        BlockPos yard = new BlockPos(1, 0, template.getSize().getZ() - 2);
-        return StructureTemplate.calculateRelativePosition(turned, yard).offset(templatePosition);
-    }
-
-    private List<StructureTemplate.StructureBlockInfo> templateAltars(StructurePlaceSettings turned) {
-        return template.filterBlocks(templatePosition, turned, VaelithBlocks.OATH_ALTAR.get());
+        var altars = template.filterBlocks(templatePosition, new StructurePlaceSettings().setRotation(getRotation()), VaelithBlocks.OATH_ALTAR.get());
+        return altars.isEmpty() ? null : altars.getFirst().pos();
     }
 
     @Override
@@ -165,23 +169,13 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         StructurePlaceSettings turned = new StructurePlaceSettings().setRotation(getRotation());
         Map<BlockPos, Block> found = new HashMap<>();
         wanted.forEach(block -> template.filterBlocks(templatePosition, turned, block).forEach(info -> found.put(info.pos(), block)));
-        if (hasYardAltar() && wanted.contains(VaelithBlocks.PLACEHOLDER_TRIM.get())) {
-            BlockPos pad = altarPos().below();
-            found.put(pad, VaelithBlocks.PLACEHOLDER_TRIM.get());
-            Direction.Plane.HORIZONTAL.forEach(side -> found.put(pad.relative(side), VaelithBlocks.PLACEHOLDER_TRIM.get()));
-        }
+        flankBlocks().forEach((pos, state) -> {
+            found.remove(pos);
+            if (wanted.contains(state.getBlock())) {
+                found.put(pos, state.getBlock());
+            }
+        });
         return found;
-    }
-
-    public static void markQuarters(List<KingdomBuildingPiece> buildings) {
-        Set<String> seen = new HashSet<>();
-        for (KingdomBuildingPiece building : buildings) {
-            building.yardAltar = seen.add(building.district);
-        }
-    }
-
-    public boolean hasYardAltar() {
-        return yardAltar && templateAltars(new StructurePlaceSettings().setRotation(getRotation())).isEmpty();
     }
 
     @Override
@@ -195,35 +189,13 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
             BlockPos pivot
     ) {
         super.postProcess(level, structureManager, generator, random, box, chunkPos, pivot);
-        if (hasYardAltar()) {
-            paintYard(level, box);
-        }
-    }
-
-    private void paintYard(WorldGenLevel level, BoundingBox box) {
         KingdomPalette colours = KingdomPalette.resolve(level.registryAccess(), palette);
-        BlockPos altar = altarPos();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                Block pad = dx == 0 || dz == 0 ? VaelithBlocks.PLACEHOLDER_TRIM.get() : VaelithBlocks.PLACEHOLDER_FLOOR.get();
-                paint(level, colours, box, altar, new BlockPos(dx, -1, dz), pad.defaultBlockState());
+        flankBlocks().forEach((pos, state) -> {
+            if (box.isInside(pos)) {
+                colours.place(level, pos, state.rotate(getRotation()));
             }
-        }
-        BlockState post = VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState();
-        BlockState lantern = VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState();
-        BlockState brazier = VaelithBlocks.PLACEHOLDER_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false);
-        for (int dx = -1; dx <= 1; dx += 2) {
-            paint(level, colours, box, altar, new BlockPos(dx, 0, -1), post);
-            paint(level, colours, box, altar, new BlockPos(dx, 1, -1), lantern);
-            paint(level, colours, box, altar, new BlockPos(dx, 0, 0), brazier);
-        }
-    }
-
-    private void paint(WorldGenLevel level, KingdomPalette colours, BoundingBox box, BlockPos altar, BlockPos offset, BlockState state) {
-        BlockPos pos = altar.offset(offset.rotate(getRotation()));
-        if (box.isInside(pos)) {
-            colours.place(level, pos, state);
-        }
+        });
+        Brush.join(level, boundingBox, box);
     }
 
     @Override
@@ -233,7 +205,6 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         tag.putString("Palette", palette);
         tag.putString("District", district);
         tag.put("Flanks", Side.CODEC.listOf().encodeStart(NbtOps.INSTANCE, flanks.stream().sorted().toList()).getOrThrow());
-        tag.putBoolean("YardAltar", yardAltar);
     }
 
     @Override

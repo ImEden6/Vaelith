@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -117,13 +118,22 @@ class KingdomRevivalDataTest {
     }
 
     @Test
-    void roadLampsSurviveASaveAndOldSavesHaveNone() {
+    void deadLightsSurviveASave() {
         List<BlockPos> lamps = List.of(new BlockPos(-24, 13, 27), new BlockPos(4, -31, -27));
         QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), lamps);
         CompoundTag saved = palace.save();
-        assertEquals(lamps, QuarterState.load(saved).roadLamps());
-        saved.remove("RoadLamps");
-        assertTrue(QuarterState.load(saved).roadLamps().isEmpty());
+        assertEquals(lamps, QuarterState.load(saved).deadLights());
+        saved.remove("DeadLights");
+        assertTrue(QuarterState.load(saved).deadLights().isEmpty());
+    }
+
+    @Test
+    void aQuarterCoversEveryChunkItsLightsStandIn() {
+        QuarterState garrison = new QuarterState("garrison#0", "garrison", BlockPos.ZERO, List.of(new BoundingBox(10, 0, -3, 20, 5, 4)), List.of(new BlockPos(100, 3, -40), new BlockPos(12, 3, 2)));
+        Set<ChunkPos> wanted = Set.of(new ChunkPos(0, -1), new ChunkPos(1, -1), new ChunkPos(0, 0), new ChunkPos(1, 0), new ChunkPos(6, -3));
+        assertEquals(wanted, garrison.chunks());
+        assertTrue(garrison.chunks().stream().allMatch(garrison::intersectsChunk));
+        assertFalse(garrison.intersectsChunk(new ChunkPos(5, -3)));
     }
 
     @Test

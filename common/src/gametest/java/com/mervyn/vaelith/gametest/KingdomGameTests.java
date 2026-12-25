@@ -3,23 +3,22 @@ package com.mervyn.vaelith.gametest;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.client.KingdomMusic;
-import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.folk.FolkTheme;
+import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
-import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
-import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.SpreadPlacement;
-import com.google.gson.JsonParser;
-import com.mojang.serialization.JsonOps;
+import com.mervyn.vaelith.worldgen.UniquePlacement;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
+import com.mervyn.vaelith.worldgen.kingdom.RoadSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,100 +31,75 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.tags.TagKey;
-import net.minecraft.core.HolderSet;
-import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.block.CrossCollisionBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
+import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.test;
 
 public class KingdomGameTests {
 
-    private static final String NO_PALETTE = Constants.MOD_ID + ":gametest/no_palette";
+    private static final List<String> CITIES = List.of("dominion", "celestial");
+    private static final int FAR = 512;
+    private static final int CITY_APART = 64;
+    private static final long SEED = 8;
+    private static final int LAND = 160;
+    private static final double STEP = 0.6;
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
-        tests.add(test("road_style_comes_from_data", FLOOR, 20, KingdomGameTests::roadStyleFromData));
-        tests.add(test("inner_lamps_wait_for_the_palace", FLOOR, 20, KingdomGameTests::innerLampsWait));
-        tests.add(test("road_profile_from_data", FLOOR, 20, KingdomGameTests::roadProfileFromData));
         tests.add(test("kingdom_roads_keep_their_look", FLOOR, 20, KingdomGameTests::kingdomRoadData));
-        tests.add(test("junction_rule_paint", FLOOR, 20, KingdomGameTests::junctionRulePaint));
-        tests.add(test("junction_template_used", FLOOR, 20, KingdomGameTests::junctionTemplate));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
         tests.add(test("kingdom_biomes_are_tagged_and_bare", FLOOR, 20, KingdomGameTests::kingdomBiomes));
         tests.add(test("kingdom_music_is_bundled", FLOOR, 20, KingdomGameTests::kingdomMusic));
         tests.add(test("cavern_stamps_its_biome", FLOOR, 20, KingdomGameTests::cavernStampsBiome));
+        for (int i = 0; i < CITIES.size(); i++) {
+            String city = CITIES.get(i);
+            ChunkPos chunk = new ChunkPos(FAR + i * CITY_APART, FAR);
+            tests.add(test("whole_" + city + "_from_a_real_start", FLOOR, 200, helper -> wholeCity(helper, city, chunk)));
+        }
         return tests;
-    }
-
-    private static void roadStyleFromData(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        OldRoadSet style = roads("{\"plaza\": {\"grid\": {\"spacing\": 0}, \"statues\": false}, \"lamp_post_height\": 3}");
-        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
-        BlockPos lamp = helper.absolutePos(new BlockPos(3, 2, 3));
-        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 2 + style.lampPostHeight(), min.getZ() + 6);
-        KingdomRoadPiece piece = new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, box, min.getY() + 1,
-                new int[]{lamp.getX(), lamp.getZ()}, new int[0], NO_PALETTE, style, new int[0]);
-        CompoundTag saved = piece.createTag(StructurePieceSerializationContext.fromLevel(level));
-        KingdomRoadPiece loaded = new KingdomRoadPiece(saved);
-        helper.assertTrue(loaded.createTag(StructurePieceSerializationContext.fromLevel(level)).equals(saved), "roads didn't survive a save");
-        loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_PARAPET.get(), new BlockPos(3, 5, 3));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_LANTERN.get(), new BlockPos(3, 6, 3));
-        helper.assertBlockProperty(new BlockPos(3, 6, 3), LampBlock.LIT, true);
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 3));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(1, 1, 3));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 1));
-        helper.forEveryBlockInStructure(pos -> helper.assertBlockNotPresent(VaelithBlocks.PLACEHOLDER_STATUE.get(), pos));
-        helper.succeed();
-    }
-
-    private static void innerLampsWait(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
-        BlockPos foot = helper.absolutePos(new BlockPos(3, 2, 3));
-        BlockPos lantern = new BlockPos(3, 5, 3);
-        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 6, min.getY() + 4, min.getZ() + 6);
-        CompoundTag saved = new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, box, min.getY() + 1, new int[0],
-                new int[]{foot.getX(), foot.getZ()}, NO_PALETTE, roads("{\"plaza\": {\"statues\": false}}"), new int[0]).createTag(StructurePieceSerializationContext.fromLevel(level));
-        KingdomRoadPiece piece = new KingdomRoadPiece(saved);
-        helper.assertTrue(piece.obstacles().equals(List.of(foot)), "people walk into " + foot + ", in the way are " + piece.obstacles());
-        helper.assertTrue(piece.deadLanterns().equals(List.of(helper.absolutePos(lantern))), "dead lanterns are " + piece.deadLanterns());
-        saved.remove("InnerLamps");
-        helper.assertTrue(new KingdomRoadPiece(saved).obstacles().isEmpty(), "an old plaza got inner lamps");
-        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_PARAPET.get(), new BlockPos(3, 4, 3));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_LANTERN.get(), lantern);
-        helper.assertBlockProperty(lantern, LampBlock.LIT, false);
-
-        BlockPos far = foot.offset(64, 0, 0);
-        QuarterState palace = new QuarterState("landmark", "palace", far, List.of(new BoundingBox(far)), piece.deadLanterns());
-        helper.assertTrue(palace.intersectsChunk(new ChunkPos(foot)), "the palace leaves out the chunk of its lamp");
-        helper.assertFalse(palace.intersectsChunk(new ChunkPos(foot.offset(-64, 0, 0))), "the palace counts a chunk with nothing of it");
-        KingdomRevival.applyQuarterPass(level, level.getChunkAt(foot), palace, false);
-        helper.assertBlockProperty(lantern, LampBlock.LIT, true);
-        helper.setBlock(lantern, Blocks.AIR);
-        KingdomRevival.applyQuarterPass(level, level.getChunkAt(foot), palace, false);
-        helper.assertBlockPresent(Blocks.AIR, lantern);
-        helper.succeed();
     }
 
     private static void kingdomRoadData(GameTestHelper helper) {
@@ -140,105 +114,146 @@ public class KingdomGameTests {
         helper.succeed();
     }
 
-    private static OldRoadSet roads(String json) {
-        return OldRoadSet.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
+    private static StructureStart start(ServerLevel level, String city, ChunkPos chunk) {
+        FlatLevelGeneratorSettings layers = new FlatLevelGeneratorSettings(Optional.empty(), level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS), List.of());
+        layers.getLayersInfo().add(new FlatLayerInfo(LAND, Blocks.STONE));
+        layers.updateLayers();
+        FlatLevelSource land = new FlatLevelSource(layers);
+        return GameTestKit.kingdom(level, city).generate(level.registryAccess(), land, land.getBiomeSource(), level.getChunkSource().randomState(), level.getStructureManager(), SEED, chunk, 0, level, biome -> true);
     }
 
-    private static void roadProfileFromData(GameTestHelper helper) {
+    private static void wholeCity(GameTestHelper helper, String city, ChunkPos chunk) {
         ServerLevel level = helper.getLevel();
-        List<Block> profile = List.of(
-                VaelithBlocks.PLACEHOLDER_TRIM.get(), Blocks.POLISHED_BLACKSTONE, VaelithBlocks.PLACEHOLDER_FLOOR.get(),
-                VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), VaelithBlocks.PLACEHOLDER_FLOOR.get(), Blocks.POLISHED_BLACKSTONE,
-                VaelithBlocks.PLACEHOLDER_TRIM.get());
-        String ids = profile.stream().map(b -> "\"" + BuiltInRegistries.BLOCK.getKey(b) + "\"").collect(Collectors.joining(","));
-        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
-        BoundingBox box = new BoundingBox(min.getX(), min.getY(), min.getZ(), min.getX() + 7, min.getY() + 2, min.getZ() + 6);
-        KingdomRoadPiece piece = new KingdomRoadPiece(OldLayout.RoadKind.AVENUE, true, box, min.getY() + 1, new int[0], new int[0],
-                NO_PALETTE, roads("{\"avenue\": {\"profile\": [" + ids + "]}}"), new int[0]);
-        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
-        for (int x = 0; x <= 7; x++) {
-            for (int z = 0; z <= 6; z++) {
-                helper.assertBlockPresent(profile.get(z), new BlockPos(x, 1, z));
+        StructureStart start = start(level, city, chunk);
+        helper.assertTrue(start.isValid(), "no city was planned");
+        BoundingBox box = start.getBoundingBox();
+        List<ChunkPos> chunks = ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).collect(Collectors.toList());
+        chunks.forEach(at -> level.setChunkForced(at.x, at.z, true));
+
+        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+        CompoundTag saved = start.createTag(context, chunk);
+        StructureStart loaded = StructureStart.loadStaticStart(context, saved, SEED);
+        helper.assertTrue(loaded != null && loaded.createTag(context, chunk).equals(saved), "a piece changed in a save");
+
+        Map<Long, List<PalettedContainer<BlockState>>> first = built(level, start, chunks);
+        Collections.shuffle(chunks, new Random(SEED));
+        Map<Long, List<PalettedContainer<BlockState>>> second = built(level, loaded, chunks);
+        List<String> changed = new ArrayList<>();
+        first.forEach((at, sections) -> IntStream.range(0, sections.size()).forEach(i -> BlockPos.betweenClosedStream(0, 0, 0, 15, 15, 15).forEach(pos -> {
+            BlockState before = sections.get(i).get(pos.getX(), pos.getY(), pos.getZ());
+            BlockState after = second.get(at).get(i).get(pos.getX(), pos.getY(), pos.getZ());
+            if (before != after) {
+                BlockPos where = new ChunkPos(at).getBlockAt(pos.getX(), level.getMinBuildHeight() + i * 16 + pos.getY(), pos.getZ());
+                changed.add(where.toShortString() + " " + before + " / " + after);
+            }
+        })));
+        helper.assertTrue(changed.isEmpty(), changed.size() + " blocks depend on the order of the chunks or changed in a save: " + changed.stream().limit(6).toList());
+
+        Set<String> left = new HashSet<>();
+        second.values().forEach(sections -> sections.forEach(section -> section.getAll(state -> {
+            ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+            if (id.getNamespace().equals(Constants.MOD_ID) && id.getPath().startsWith("placeholder_")) {
+                left.add(id.getPath());
+            }
+        })));
+        helper.assertTrue(left.isEmpty(), "placeholders left: " + left);
+
+        level.getChunk(chunk.x, chunk.z).setStartForStructure(start.getStructure(), loaded);
+        KingdomRecord record = KingdomRevival.registerFromStructureStart(level, loaded);
+        helper.assertTrue(record != null, "the city isn't a kingdom");
+        KingdomCavernPiece cavern = (KingdomCavernPiece) loaded.getPieces().getFirst();
+        Set<String> quarters = loaded.getPieces().stream().filter(KingdomGroundPiece.class::isInstance).map(piece -> ((KingdomGroundPiece) piece).quarter()).collect(Collectors.toSet());
+        helper.assertTrue(record.allQuarters().stream().map(QuarterState::quarterId).collect(Collectors.toSet()).equals(quarters), "quarters with an altar are " + record.quarters().keySet() + " of " + quarters);
+
+        FolkTheme theme = FolkTheme.Loader.INSTANCE.get(city);
+        Town town = Town.of(loaded.getPieces(), theme, Map.of());
+        helper.assertTrue(town != null, "there's no town in the city");
+        helper.assertTrue(town.places().stream().filter(place -> place.homes().size() >= 2).count() >= theme.households(), "only " + town.places().size() + " places for " + theme.households() + " households");
+        helper.assertTrue(town.stalls().stream().map(Town.Stall::job).collect(Collectors.toSet()).containsAll(theme.market().map(market -> market.stalls().keySet()).orElse(Set.of())), "stalls are missing");
+
+        Map<BlockPos, Double> reached = walk(level, cavern.portalPos(), box);
+        List<String> cutOff = new ArrayList<>();
+        town.places().stream().map(Town.Place::door).filter(door -> !isNear(reached, door)).forEach(door -> cutOff.add("door " + door.toShortString()));
+        record.allQuarters().stream().filter(quarter -> !isNear(reached, quarter.anchorPos())).forEach(quarter -> cutOff.add("altar of " + quarter.quarterId() + " " + quarter.anchorPos().toShortString()));
+        helper.assertTrue(cutOff.isEmpty(), "walked " + reached.size() + " blocks from the portal at " + cavern.portalPos().toShortString() + " and never got to " + cutOff);
+
+        QuarterState palace = record.palace();
+        List<BlockPos> lights = palace.deadLights().stream().filter(light -> level.getBlockState(light).hasProperty(LampBlock.LIT)).toList();
+        helper.assertTrue(lights.size() > 10 && lights.stream().noneMatch(light -> level.getBlockState(light).getValue(LampBlock.LIT)), "the lights that should be out are burning");
+        palace.chunks().forEach(at -> KingdomRevival.applyQuarterPass(level, level.getChunk(at.x, at.z), palace, false));
+        List<String> dark = lights.stream().filter(light -> !level.getBlockState(light).getValue(LampBlock.LIT)).map(light -> light.toShortString() + " " + level.getBlockState(light)).toList();
+        helper.assertTrue(dark.isEmpty(), dark.size() + " lights stay out after the revival: " + dark.stream().limit(6).toList());
+        helper.assertTrue(palace.dryBasins().stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.WATER)), "the fountain is dry");
+
+        chunks.forEach(at -> level.setChunkForced(at.x, at.z, false));
+        helper.succeed();
+    }
+
+    private static Map<Long, List<PalettedContainer<BlockState>>> built(ServerLevel level, StructureStart start, List<ChunkPos> chunks) {
+        for (ChunkPos at : chunks) {
+            LevelChunk chunk = level.getChunk(at.x, at.z);
+            chunk.clearAllBlockEntities();
+            Arrays.setAll(chunk.getSections(), i -> new LevelChunkSection(
+                    new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, Blocks.STONE.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), chunk.getSection(i).getBiomes()));
+        }
+        for (ChunkPos at : chunks) {
+            BoundingBox box = new BoundingBox(at.getMinBlockX(), level.getMinBuildHeight(), at.getMinBlockZ(), at.getMaxBlockX(), level.getMaxBuildHeight() - 1, at.getMaxBlockZ());
+            start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(), RandomSource.create(at.toLong()), box, at);
+        }
+        BlockPos.betweenClosedStream(start.getBoundingBox()).forEach(pos -> {
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof WallBlock || state.getBlock() instanceof CrossCollisionBlock) {
+                level.setBlock(pos, Block.updateFromNeighbourShapes(state, level, pos), Block.UPDATE_CLIENTS);
+            }
+        });
+        return chunks.stream().collect(Collectors.toMap(ChunkPos::toLong, at -> Arrays.stream(level.getChunk(at.x, at.z).getSections()).map(section -> section.getStates().copy()).toList()));
+    }
+
+    private static Map<BlockPos, Double> walk(ServerLevel level, BlockPos from, BoundingBox box) {
+        Map<BlockPos, Double> reached = new HashMap<>();
+        Deque<BlockPos> open = new ArrayDeque<>();
+        Map<BlockPos, Double> known = new HashMap<>();
+        for (BlockPos near : BlockPos.betweenClosed(from.offset(-1, -1, -1), from.offset(1, 1, 1))) {
+            double height = footing(level, near);
+            if (!Double.isNaN(height)) {
+                reached.put(near.immutable(), height);
+                open.add(near.immutable());
             }
         }
-        helper.succeed();
-    }
-
-    private static void junctionRulePaint(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
-        int y = min.getY();
-        BoundingBox avenue = flat(min, 0, 0, 7, 4);
-        BoundingBox branch = flat(min, 2, 5, 4, 7);
-        BoundingBox street = flat(min, 0, 5, 7, 7);
-        int[] mouth = {min.getX() + 2, min.getZ() + 4, min.getX() + 4, min.getZ() + 4};
-        int[] over = {min.getX() + 2, min.getZ() + 5, min.getX() + 4, min.getZ() + 7};
-        var templates = level.getStructureManager();
-        List<StructurePiece> pieces = List.of(
-                new KingdomRoadPiece(OldLayout.RoadKind.AVENUE, true, avenue, y + 1, new int[0], new int[0], NO_PALETTE, OldRoadSet.DEFAULT, mouth),
-                new KingdomRoadPiece(OldLayout.RoadKind.STREET, false, branch, y + 1, new int[0], new int[0], NO_PALETTE, OldRoadSet.DEFAULT, over),
-                new KingdomRoadPiece(OldLayout.RoadKind.STREET, true, street, y + 1, new int[0], new int[0], NO_PALETTE, OldRoadSet.DEFAULT, over),
-                new KingdomJunctionPiece(templates, OldLayout.JunctionType.AVENUE_TEE, 0, flat(min, 2, 4, 4, 4), y + 1, NO_PALETTE, OldRoadSet.DEFAULT, avenue, branch),
-                new KingdomJunctionPiece(templates, OldLayout.JunctionType.STREET_TEE, 2, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, OldRoadSet.DEFAULT, street, branch));
-        for (StructurePiece piece : pieces) {
-            paintReloaded(helper, piece, flat(min, 0, 0, 7, 7), min);
-        }
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 4));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 4));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(3, 1, 2));
-        for (int x = 2; x <= 4; x++) {
-            helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, 4));
-        }
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(1, 1, 4));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(5, 1, 4));
-        for (int x = 2; x <= 4; x++) {
-            for (int z = 5; z <= 7; z++) {
-                helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(x, 1, z));
+        while (!open.isEmpty()) {
+            BlockPos here = open.poll();
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                for (int up = -1; up <= 1; up++) {
+                    BlockPos next = here.relative(side).above(up);
+                    double height = known.computeIfAbsent(next, pos -> footing(level, pos));
+                    if (box.isInside(next) && Math.abs(height - reached.get(here)) <= STEP && reached.putIfAbsent(next, height) == null) {
+                        open.add(next);
+                    }
+                }
             }
         }
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(0, 1, 5));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(6, 1, 7));
-
-        paintReloaded(helper, new KingdomJunctionPiece(templates, OldLayout.JunctionType.STREET_CROSS, 0, flat(min, 2, 5, 4, 7), y + 1, NO_PALETTE, OldRoadSet.DEFAULT, street, branch),
-                flat(min, 0, 0, 7, 7), min);
-        for (int[] corner : new int[][]{{2, 5}, {4, 5}, {2, 7}, {4, 7}}) {
-            helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(corner[0], 1, corner[1]));
-        }
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 5));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 6));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(2, 1, 6));
-
-        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 2, 7, 6, 7), y + 1,
-                NO_PALETTE, OldRoadSet.DEFAULT, flat(min, 0, 0, 7, 7), flat(min, 2, 8, 6, 9)), flat(min, 0, 0, 7, 7), min);
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(2, 1, 7));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_FLOOR.get(), new BlockPos(3, 1, 7));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), new BlockPos(4, 1, 7));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(6, 1, 7));
-        helper.succeed();
+        return reached;
     }
 
-    private static void junctionTemplate(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        BlockPos min = helper.absolutePos(new BlockPos(0, 1, 0));
-        OldRoadSet style = roads("{\"junctions\": {\"plaza_mouth\": \"" + Constants.MOD_ID + ":gametest/junction_fixture\"}}");
-        int[][] gold = {{0, 0}, {2, 0}, {4, 2}, {0, 4}};
-        int[][] iron = {{4, 0}, {2, 4}, {0, 2}, {0, 0}};
-        for (int turns = 0; turns < 4; turns++) {
-            BoundingBox box = turns % 2 == 0 ? flat(min, 0, 0, 4, 2) : flat(min, 0, 0, 2, 4);
-            paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.PLAZA_MOUTH, turns, box,
-                    min.getY() + 1, NO_PALETTE, style, flat(min, 0, 0, 7, 7), flat(min, 0, 6, 4, 7)), flat(min, 0, 0, 7, 7), min);
-            helper.assertBlockPresent(Blocks.GOLD_BLOCK, new BlockPos(gold[turns][0], 1, gold[turns][1]));
-            helper.assertBlockPresent(Blocks.IRON_BLOCK, new BlockPos(iron[turns][0], 1, iron[turns][1]));
+    private static double footing(ServerLevel level, BlockPos pos) {
+        double top = top(level, pos);
+        if (top >= 1 || top(level, pos.above()) > 0 || top > 0.2 && top(level, pos.above(2)) > 0) {
+            return Double.NaN;
         }
-        paintReloaded(helper, new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.PLAZA_MOUTH, 0, flat(min, 0, 0, 4, 3),
-                min.getY() + 1, NO_PALETTE, style, flat(min, 0, 0, 7, 7), flat(min, 0, 6, 4, 7)), flat(min, 0, 0, 7, 7), min);
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(0, 1, 0));
-        helper.assertBlockPresent(VaelithBlocks.PLACEHOLDER_TRIM.get(), new BlockPos(4, 1, 0));
-        helper.succeed();
+        double below = level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).max(Direction.Axis.Y);
+        return top > 0 ? pos.getY() + top : below == 1 ? pos.getY() : Double.NaN;
     }
 
-    private static BoundingBox flat(BlockPos min, int x0, int z0, int x1, int z1) {
-        return new BoundingBox(min.getX() + x0, min.getY(), min.getZ() + z0, min.getX() + x1, min.getY() + 2, min.getZ() + z1);
+    private static double top(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand()) {
+            return 0;
+        }
+        return state.getBlock() instanceof StairBlock && state.getValue(StairBlock.HALF) == Half.BOTTOM ? 0.5 : Math.max(0, state.getCollisionShape(level, pos).max(Direction.Axis.Y));
+    }
+
+    private static boolean isNear(Map<BlockPos, Double> reached, BlockPos pos) {
+        return BlockPos.betweenClosedStream(pos.offset(-1, -1, -1), pos.offset(1, 1, 1)).anyMatch(reached::containsKey);
     }
 
     private static void paintReloaded(GameTestHelper helper, StructurePiece piece, BoundingBox area, BlockPos min) {

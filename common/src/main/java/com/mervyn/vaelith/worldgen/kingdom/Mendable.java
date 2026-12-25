@@ -14,4 +14,8 @@ public interface Mendable {
     Map<BlockPos, Block> placeholders(Set<Block> wanted);
 
     List<BlockPos> deadLights();
+
+    default List<BlockPos> dryBasins() {
+        return List.of();
+    }
 }

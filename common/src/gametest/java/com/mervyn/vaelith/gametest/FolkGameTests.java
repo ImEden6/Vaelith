@@ -71,6 +71,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.test;
@@ -81,12 +82,13 @@ public class FolkGameTests {
             "kingdom/dwelling_row", "kingdom/dwelling_tower",
             "kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w",
             "kingdom/archive", "kingdom/scriptorium", "kingdom/palace",
-            "kingdom/sanctuary", "kingdom/mausoleum", "outpost/tier1_subterranean_outpost", "shrine/tier1_shrine"
+            "kingdom/sanctuary", "kingdom/mausoleum", "outpost/tier1_subterranean_outpost", "shrine/tier1_shrine",
+            "kingdom/altar_court_dominion"
     );
     private static final List<String> PALE_SITES = List.of(
             "kingdom/landmark_citadel", "kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory",
             "kingdom/home_rotunda", "kingdom/home_rotunda_w",
-            "crypt/tier1_burial_chamber", "vault/tier1_sealed_vault"
+            "crypt/tier1_burial_chamber", "vault/tier1_sealed_vault", "kingdom/altar_court_celestial"
     );
 
     @GameTestGenerator
@@ -573,6 +575,13 @@ public class FolkGameTests {
             trips.add(new Trip(List.of(world(helper, outside), world(helper, site.door()), bed)));
             trips.add(new Trip(List.of(bed, work)));
             trips.add(new Trip(List.of(work, bed)));
+        }
+        if (trips.isEmpty()) {
+            Stream.concat(Stream.of(site.door()), site.allSpots().stream().map(FolkTheme.Spot::pos)).forEach(pos -> {
+                List<BlockPos> in = List.of(world(helper, outside), world(helper, pos));
+                trips.add(new Trip(in));
+                trips.add(new Trip(in.reversed()));
+            });
         }
         walkAll(helper, outside, trips);
     }

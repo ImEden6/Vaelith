@@ -16,9 +16,10 @@ import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.folk.Rota;
+import com.mervyn.vaelith.folk.Streets;
 import com.mervyn.vaelith.folk.Streets.Stop;
-import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.folk.Town.Stall;
+import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
@@ -28,12 +29,22 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomJunctionPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldLayout;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomRoadPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece.Contents;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Fire;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.HutPlot;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Market;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWallPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
-import com.mervyn.vaelith.worldgen.kingdom.OldRoadSet;
+import com.mervyn.vaelith.worldgen.kingdom.Mendable;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
@@ -42,8 +53,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.NbtUtils;
@@ -52,6 +63,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -65,7 +77,6 @@ import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
@@ -76,19 +87,26 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.listener;
@@ -99,6 +117,8 @@ public class FolkLifeGameTests {
     private static final int NOON = 6000;
     private static final int NIGHT = 20000;
     private static final int[] TRADERS = {0, 2, 3};
+    private static final int PORTAL_LEVEL = 3;
+    private static final String COURT = "kingdom/altar_court_";
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -111,6 +131,7 @@ public class FolkLifeGameTests {
         add(tests, "folk_talk_then_carry_on", 1500, FolkLifeGameTests::talk);
         add(tests, "stalls_go_up", 2400, FolkLifeGameTests::stallsGoUp);
         add(tests, "blocked_stall_is_skipped", 2400, FolkLifeGameTests::blockedStall);
+        add(tests, "a_full_barrel_keeps_a_dead_stall", 2400, FolkLifeGameTests::fullBarrel);
         add(tests, "trades_count_and_restock", 2400, FolkLifeGameTests::tradeAtTheStall);
         add(tests, "traders_trade_in_the_street", 3000, FolkLifeGameTests::tradeInTheStreet);
         add(tests, "scholars_move_in", 2400, true, FolkLifeGameTests::scholarsMoveIn);
@@ -128,7 +149,7 @@ public class FolkLifeGameTests {
         add(tests, "extra_works_come_after_the_quarter", 400, true, FolkLifeGameTests::extraWorks);
         add(tests, "works_skip_unloaded_buildings", 2400, true, FolkLifeGameTests::unloadedBuildings);
         addWithCrew(tests, "the_hut_goes_up_once", 2400, FolkLifeGameTests::hutGoesUp);
-        addWithCrew(tests, "the_hut_goes_on_the_next_lot", 2400, FolkLifeGameTests::blockedLot);
+        addWithCrew(tests, "the_hut_waits_for_the_player", 2400, FolkLifeGameTests::hutWaitsForThePlayer);
         addWithCrew(tests, "no_room_for_a_hut", 2400, FolkLifeGameTests::noRoom);
         addWithCrew(tests, "the_hut_waits_for_its_lot", 2400, FolkLifeGameTests::hutWaits);
         addWithCrew(tests, "builders_go_to_the_hut", 16000, FolkLifeGameTests::goToTheHut);
@@ -144,7 +165,12 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "the_piles_leave_what_a_player_put_there", 2400, FolkLifeGameTests::pilesSpareThePlayer);
         addWithCrew(tests, "a_late_hut_has_fewer_piles", 2400, FolkLifeGameTests::lateHut);
         addWithCrew(tests, "the_piles_wait_for_their_chunk", 2400, FolkLifeGameTests::pilesWait);
-        addWithYards(tests, "lampkeeper_relights_the_yard", 8000, FolkLifeGameTests::relightTheYard);
+        add(tests, "lampkeeper_relights_a_quarter", 12000, "dominion", "residential#0", true, FolkLifeGameTests::relightTheQuarter);
+        add(tests, "walls_and_streets_get_mended", 200, FolkLifeGameTests::mendWallAndStreet);
+        for (String city : GameTestKit.PALETTES) {
+            int index = tests.size();
+            tests.add(GameTestKit.test("folk_walk_from_the_market_home_and_to_the_portal_" + city, FLOOR, 6000, helper -> walkTheCity(helper, city, index)));
+        }
         add(tests, "the_streets_are_tidied_up", 2400, FolkLifeGameTests::tidyStreets);
         addWithCrew(tests, "the_hut_clears_the_rubble", 2400, FolkLifeGameTests::hutOnRubble);
         addWithCrew(tests, "the_hut_leaves_rubble_with_a_chest", 2400, FolkLifeGameTests::hutByAChest);
@@ -160,8 +186,12 @@ public class FolkLifeGameTests {
     }
 
     private static void add(List<TestFunction> tests, String name, int ticks, String city, boolean scholars, BiConsumer<GameTestHelper, Village> body) {
+        add(tests, name, ticks, city, scholars ? "scholars#1" : null, false, body);
+    }
+
+    private static void add(List<TestFunction> tests, String name, int ticks, String city, @Nullable String archive, boolean crew, BiConsumer<GameTestHelper, Village> body) {
         int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, scholars, false, false))));
+        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, archive, crew))));
     }
 
     private static void addWithCrew(List<TestFunction> tests, String name, int ticks, BiConsumer<GameTestHelper, Village> body) {
@@ -169,17 +199,11 @@ public class FolkLifeGameTests {
     }
 
     private static void addWithCrew(List<TestFunction> tests, String name, int ticks, String city, BiConsumer<GameTestHelper, Village> body) {
-        int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, city, false, true, false))));
-    }
-
-    private static void addWithYards(List<TestFunction> tests, String name, int ticks, BiConsumer<GameTestHelper, Village> body) {
-        int index = tests.size();
-        tests.add(new TestFunction("vaelith_" + name, "vaelith." + name, FLOOR, ticks, 0, true, helper -> body.accept(helper, new Village(helper, index, "dominion", false, true, true))));
+        add(tests, name, ticks, city, null, true, body);
     }
 
     private static void settleOnce(GameTestHelper helper, Village village) {
-        BlockPos spawner = village.palace.getCenter().atY(village.corner.getY() + 1);
+        BlockPos spawner = village.palace.getCenter().atY(village.corner.getY() + 2);
         village.level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
         helper.assertTrue(village.record.folk() == null, "folk before anyone restored it");
         FolkLife life = village.restore();
@@ -327,25 +351,110 @@ public class FolkLifeGameTests {
         });
     }
 
-    private static void relightTheYard(GameTestHelper helper, Village village) {
+    private static void relightTheQuarter(GameTestHelper helper, Village village) {
         village.level.setDayTime(NOON * 2 + 1200);
-        KingdomBuildingPiece house = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece building && building.hasYardAltar())
-                .map(KingdomBuildingPiece.class::cast).findFirst().orElseThrow();
-        List<BlockPos> braziers = List.of(house.altarPos().west(), house.altarPos().east());
-        village.restore();
+        KingdomBuildingPiece archive = village.piece("kingdom/archive");
+        FolkLife life = village.restore();
+        List<Stop> round = life.town().rounds("lampkeeper").stream().filter(stops -> stops.contains(village.courtStops().getFirst())).findFirst().orElse(List.of());
+        helper.assertTrue(round.containsAll(village.courtStops()), "the round misses the altar court, " + round);
+        List<BlockPos> braziers = BlockPos.betweenClosedStream(archive.getBoundingBox()).filter(pos -> village.level.getBlockState(pos).getBlock() instanceof BrazierBlock).map(BlockPos::immutable).toList();
+        helper.assertTrue(braziers.size() == 6, braziers.size() + " braziers in the archive");
         for (BlockPos pos : braziers) {
-            BlockState brazier = village.level.getBlockState(pos);
-            helper.assertTrue(brazier.getBlock() instanceof BrazierBlock && brazier.getValue(BrazierBlock.LIT), "the revival left " + brazier + " at " + pos);
-            village.level.setBlockAndUpdate(pos, brazier.setValue(BrazierBlock.LIT, false));
+            helper.assertTrue(village.level.getBlockState(pos).getValue(BrazierBlock.LIT), "the revival left the brazier out at " + pos);
+            village.level.setBlockAndUpdate(pos, village.level.getBlockState(pos).setValue(BrazierBlock.LIT, false));
         }
-        village.bringPlayer();
-        Stop stop = Town.yardStop(house);
+        village.bringPlayer().setPos(village.corner.getX() - 6.5, village.corner.getY() + 1, village.corner.getZ() + 50.5);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(village.bodies().stream().anyMatch(body -> !body.isWalking() && body.blockPosition().closerThan(stop.spot(), 1.5) && body.getDirection() == stop.facing()),
-                        "nobody stopped in front of the altar, folk are at " + village.bodies().stream().map(body -> body.position().subtract(Vec3.atBottomCenterOf(stop.spot()))).toList()))
-                .thenWaitUntil(() -> braziers.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).getValue(BrazierBlock.LIT), "still out at " + pos.subtract(house.altarPos()))))
+                .thenWaitUntil(() -> helper.assertTrue(village.bodies().stream().anyMatch(body -> !body.isWalking() && village.courtStops().stream()
+                                .anyMatch(stop -> body.blockPosition().closerThan(stop.spot(), 1.5) && body.getDirection() == stop.facing())),
+                        "nobody stopped in front of the altar, folk are at " + village.bodies().stream().map(body -> body.blockPosition().subtract(village.corner)).toList()))
+                .thenWaitUntil(() -> braziers.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).getValue(BrazierBlock.LIT), "still out at " + pos.subtract(village.corner))))
                 .thenExecute(village::sendPlayerAway)
                 .thenSucceed();
+    }
+
+    private static void mendWallAndStreet(GameTestHelper helper, Village village) {
+        Works works = village.restore().works();
+        Set<Block> bricks = Set.of(VaelithBlocks.PLACEHOLDER_WALL.get());
+        List<BlockPos> wall = village.wall.placeholders(bricks).keySet().stream().sorted().toList();
+        List<BlockPos> street = village.street.placeholders(bricks).keySet().stream().sorted().toList();
+        helper.assertTrue(wall.size() > 50 && street.size() == 9, wall.size() + " bricks in the wall, " + street.size() + " along the street");
+        Stream.concat(wall.stream(), street.stream()).forEach(pos -> village.level.setBlock(pos, VaelithBlocks.CRACKED_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2));
+        BlockPos hole = wall.getFirst();
+        BlockPos chest = wall.getLast();
+        BlockPos own = village.wall.getBoundingBox().getCenter().atY(village.wall.getBoundingBox().maxY() + 1);
+        village.level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2);
+        village.level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        village.level.setBlock(own, VaelithBlocks.MOSSY_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2);
+        helper.assertTrue(works.handInFree(2) == 2 && works.open().id().equals("landmark"), "two loads aren't the houses");
+        for (int i = 0; i < 1000; i++) {
+            works.mend(village.level);
+        }
+        helper.assertTrue(village.record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "the houses aren't done");
+        street.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).is(VaelithBlocks.ANCIENT_STONE_BRICKS.get()), "the street still has " + village.level.getBlockState(pos)));
+        helper.assertTrue(wall.stream().filter(pos -> village.level.getBlockState(pos).is(Mending.WEATHERED)).count() == wall.size() - 2, "mended the wall before the palace was paid for");
+        village.finishEverything();
+        wall.subList(1, wall.size() - 1).forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).is(VaelithBlocks.ANCIENT_STONE_BRICKS.get()), "the wall still has " + village.level.getBlockState(pos)));
+        helper.assertTrue(village.level.getBlockState(hole).isAir() && village.level.getBlockState(chest).is(Blocks.CHEST), "built over a hole or a chest");
+        helper.assertTrue(village.level.getBlockState(own).is(Mending.WEATHERED), "cleaned a brick that isn't the city's");
+        helper.succeed();
+    }
+
+    private static void walkTheCity(GameTestHelper helper, String city, int index) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO).atY(0).offset(2048 + index * 1024, 0, 0);
+        String palette = Constants.MOD_ID + ":palette/" + city;
+        String template = city.equals("dominion") ? "kingdom/home_gabled" : "kingdom/home_domed";
+        Rect lot = new Rect(-14, 15, -2, city.equals("dominion") ? 23 : 25);
+        KingdomGround.Draft cells = new KingdomGround.Draft(new Rect(-16, -2, 16, 42))
+                .paint(new Rect(-10, 0, 10, 14), Kind.PLAZA, 0, KingdomGround.LANDMARK)
+                .paint(new Rect(-1, 15, 1, 28), Kind.STREET, 0, KingdomGround.LANDMARK)
+                .paint(new Rect(2, 15, 2, 28), Kind.HIGH_WALL, 0, KingdomGround.LANDMARK)
+                .paint(lot, Kind.BUILDING, 0, KingdomGround.LANDMARK)
+                .paint(new Rect(-9, 32, 9, 41), Kind.WALL, PORTAL_LEVEL, KingdomGround.LANDMARK)
+                .paint(new Rect(-4, 32, 4, 41), Kind.PORTAL, PORTAL_LEVEL, KingdomGround.LANDMARK);
+        for (int up = 0; up < PORTAL_LEVEL; up++) {
+            cells.paint(new Rect(-1, 29 + up, 1, 29 + up), Kind.STEPS, up, KingdomGround.LANDMARK);
+        }
+        KingdomGround ground = cells.build();
+        KingdomBuildingPiece home = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template),
+                KingdomBuildingPiece.anchor(level.getStructureManager(), id(template), Rotation.COUNTERCLOCKWISE_90, origin.getX() + lot.minX(), origin.getY(), origin.getZ() + lot.minZ()),
+                Rotation.COUNTERCLOCKWISE_90, palette, "landmark", EnumSet.allOf(Side.class));
+        KingdomFixturePiece portal = new KingdomFixturePiece(level.getStructureManager(), level.registryAccess(), id("kingdom/portal"),
+                KingdomBuildingPiece.anchor(level.getStructureManager(), id("kingdom/portal"), Rotation.CLOCKWISE_180, origin.getX() - 9, origin.getY() + PORTAL_LEVEL, origin.getZ() + 32),
+                Rotation.CLOCKWISE_180, palette, "landmark", false);
+        List<ChunkPos> chunks = ChunkPos.rangeClosed(new ChunkPos(origin.offset(-20, 0, -4)), new ChunkPos(origin.offset(20, 0, 48))).toList();
+        chunks.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, true));
+        List.of(GameTestKit.ground(level, city, origin, ground, KingdomGround.LANDMARK, "landmark", GameTestKit.lamps()), home, portal).forEach(piece -> GameTestKit.draw(level, piece));
+
+        FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get(city).sites().get(id(template));
+        Streets streets = new Streets(ground, origin);
+        Stop market = new Stop(origin.offset(0, 0, 4), null);
+        Stop bed = new Stop(home.toWorld(site.homes().getFirst().pos()), home.toWorld(site.door()));
+        Stop arch = new Stop(origin.offset(0, PORTAL_LEVEL, 38), null);
+        Deque<Trip> trips = new ArrayDeque<>();
+        for (Stop[] way : new Stop[][]{{market, bed}, {bed, arch}, {arch, market}}) {
+            Trip trip = streets.trip(way[0], way[1]);
+            helper.assertTrue(trip != null, "no way from " + way[0].spot().subtract(origin) + " to " + way[1].spot().subtract(origin));
+            trips.add(trip);
+        }
+        KingdomFolk folk = VaelithEntities.KINGDOM_FOLK.get().create(level);
+        folk.moveTo(market.spot().getBottomCenter());
+        level.addFreshEntity(folk);
+        BlockPos[] goal = {market.spot()};
+        helper.succeedWhen(() -> {
+            helper.assertFalse(folk.isWalking(), "at " + folk.position().subtract(origin.getBottomCenter()) + " heading for " + goal[0].subtract(origin));
+            if (!folk.stuckAt().isEmpty() || folk.distanceToSqr(goal[0].getBottomCenter()) >= 4) {
+                helper.fail("stopped at " + folk.position().subtract(origin.getBottomCenter()) + " heading for " + goal[0].subtract(origin) + ", stuck at " + folk.stuckAt());
+            }
+            if (!trips.isEmpty()) {
+                goal[0] = trips.peek().points().getLast();
+                folk.walk(trips.poll());
+            }
+            helper.assertTrue(trips.isEmpty() && !folk.isWalking(), trips.size() + " trips to go");
+            folk.discard();
+            chunks.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, false));
+        });
     }
 
     private static void safe(GameTestHelper helper, Village village) {
@@ -402,11 +511,17 @@ public class FolkLifeGameTests {
         List<Stall> stalls = life.town().stalls();
         helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("provisioner", "chandler", "stonecutter")), "stalls are " + stalls);
         BoundingBox broken = stalls.getFirst().box();
+        stalls.forEach(stall -> helper.assertTrue(village.remains(stall.box()) > 4 && village.blocksIn(stall.box()) == village.remains(stall.box()), "no remains of the " + stall.job() + "'s old stall"));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls up"))
                 .thenExecute(() -> {
                     helper.assertTrue(village.record.stalls().values().stream().allMatch(Optional::isEmpty), "somebody needs a stand-in spot");
                     for (Stall stall : stalls) {
+                        Map<BlockPos, BlockState> up = village.states(stall.box());
+                        up.keySet().forEach(pos -> village.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16));
+                        KingdomBuildingPiece.put(village.level, stall.template(), stall.box(), stall.rotation(), village.palette);
+                        FolkLife.stock(village.level, stall.box(), FolkLife.produce());
+                        helper.assertTrue(up.equals(village.states(stall.box())), "something of the old stall is left at the " + stall.job() + "'s");
                         helper.assertTrue(village.blocksIn(stall.box()) > 10, stall.job() + " only got " + village.blocksIn(stall.box()) + " blocks");
                         for (BlockPos pos : List.of(stall.stand().spot(), stall.stand().door())) {
                             helper.assertTrue(village.level.getBlockState(pos).isAir() && village.level.getBlockState(pos.above()).isAir(), "no room for the trader at " + stall.job());
@@ -441,10 +556,11 @@ public class FolkLifeGameTests {
         Stall blocked = village.restore().town().stalls().get(1);
         BlockPos table = blocked.stand().spot();
         village.level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+        long remains = village.remains(blocked.box());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls seen to"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.blocksIn(blocked.box()) == 1 && village.level.getBlockState(table).is(Blocks.CRAFTING_TABLE), "built over a block");
+                    helper.assertTrue(village.blocksIn(blocked.box()) == remains + 1 && village.remains(blocked.box()) == remains && village.level.getBlockState(table).is(Blocks.CRAFTING_TABLE), "built over a block");
                     helper.assertTrue(village.record.stalls().get("chandler").isPresent(), "nowhere to stand instead");
                     village.bringPlayer();
                 })
@@ -457,6 +573,21 @@ public class FolkLifeGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(village.opensTrades(village.life().body(2)), "no trades at the stand-in spot");
                     village.sendPlayerAway();
+                })
+                .thenSucceed();
+    }
+
+    private static void fullBarrel(GameTestHelper helper, Village village) {
+        village.level.setDayTime(NOON);
+        Stall stall = village.restore().town().stalls().get(1);
+        BlockPos barrel = village.square.stallRemains().keySet().stream().filter(pos -> stall.box().isInside(pos) && village.level.getBlockState(pos).is(Blocks.BARREL)).findFirst().orElseThrow();
+        ((Container) village.level.getBlockEntity(barrel)).setItem(0, new ItemStack(Items.DIAMOND));
+        long remains = village.remains(stall.box());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls seen to"))
+                .thenExecute(() -> {
+                    helper.assertTrue(village.record.stalls().get(stall.job()).isPresent() && village.remains(stall.box()) == remains, "the old stall was cleared");
+                    helper.assertTrue(((Container) village.level.getBlockEntity(barrel)).getItem(0).is(Items.DIAMOND), "the barrel lost what was in it");
                 })
                 .thenSucceed();
     }
@@ -992,36 +1123,34 @@ public class FolkLifeGameTests {
     }
 
     private static void hutGoesUp(GameTestHelper helper, Village village) {
-        Hut first = village.lots().getFirst();
-        BlockPos bench = first.toWorld(new BlockPos(3, 0, 2));
+        Hut plot = village.plot();
+        BlockPos bench = plot.toWorld(new BlockPos(3, 0, 2));
         KingdomRevivalData data = KingdomRevivalData.get(village.level);
+        helper.assertTrue(village.ruin() > 10 && village.blocksIn(plot.box()) == village.ruin(), village.blocksIn(plot.box()) + " blocks on the plot, " + village.ruin() + " of them the old footings");
         village.restore();
         long crew = village.record.folk().stream().filter(resident -> resident.job().equals("householder")).count();
         helper.assertTrue(crew == 3, crew + " householders");
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.record.hut().equals(Optional.of(first)), "the hut is at " + village.record.hut() + " and not at " + first);
-                    helper.assertTrue(village.blocksIn(first.box()) == 126, "the hut has " + village.blocksIn(first.box()) + " blocks");
-                    long lanterns = BlockPos.betweenClosedStream(first.box()).filter(pos -> village.level.getBlockState(pos).is(VaelithBlocks.ANCIENT_METAL_LANTERN.get())).count();
+                    helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut() + " and not at " + plot);
+                    helper.assertTrue(village.blocksIn(plot.box()) == 126, "the hut has " + village.blocksIn(plot.box()) + " blocks");
+                    long lanterns = BlockPos.betweenClosedStream(plot.box()).filter(pos -> village.level.getBlockState(pos).is(VaelithBlocks.ANCIENT_METAL_LANTERN.get())).count();
                     helper.assertTrue(lanterns == 2, lanterns + " lanterns");
-                    helper.assertTrue(village.lots().stream().skip(1).allMatch(lot -> village.blocksIn(lot.box()) == 0), "something on another lot");
                     village.level.removeBlock(bench, false);
                     data.closeLife(village.record);
                     data.life(village.level, village.record);
                 })
-                .thenExecuteAfter(40, () -> helper.assertTrue(village.blocksIn(first.box()) == 125 && village.record.hut().equals(Optional.of(first)), "the hut now has " + village.blocksIn(first.box()) + " blocks"))
+                .thenExecuteAfter(40, () -> helper.assertTrue(village.blocksIn(plot.box()) == 125 && village.record.hut().equals(Optional.of(plot)), "the hut now has " + village.blocksIn(plot.box()) + " blocks"))
                 .thenSucceed();
     }
 
-    private static void blockedLot(GameTestHelper helper, Village village) {
-        List<Hut> lots = village.lots();
-        BlockPos table = lots.getFirst().toWorld(new BlockPos(9, 4, 0));
-        BlockPos middle = lots.getFirst().box().getCenter();
-        village.level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+    private static void hutWaitsForThePlayer(GameTestHelper helper, Village village) {
+        Hut plot = village.plot();
+        BlockPos middle = plot.box().getCenter();
         village.bringPlayer().setPos(middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(village.level.isPositionEntityTicking(middle) && !village.level.getEntitiesOfClass(ServerPlayer.class, AABB.of(lots.getFirst().box())).isEmpty(), "nobody on the lot"))
+                .thenWaitUntil(() -> helper.assertTrue(village.level.isPositionEntityTicking(middle) && !village.level.getEntitiesOfClass(ServerPlayer.class, AABB.of(plot.box())).isEmpty(), "nobody on the plot"))
                 .thenExecute(village::restore)
                 .thenExecuteAfter(40, () -> {
                     helper.assertTrue(village.record.hut() == null, "didn't wait for the player, " + village.record.hut());
@@ -1029,48 +1158,49 @@ public class FolkLifeGameTests {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.record.hut().equals(Optional.of(lots.get(1))), "the hut is at " + village.record.hut());
-                    helper.assertTrue(village.blocksIn(lots.get(1).box()) == 126, "the hut has " + village.blocksIn(lots.get(1).box()) + " blocks");
-                    helper.assertTrue(village.level.getBlockState(table).is(Blocks.CRAFTING_TABLE) && village.blocksIn(lots.getFirst().box()) == 1, "touched the first lot");
+                    helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut());
+                    helper.assertTrue(village.blocksIn(plot.box()) == 126, "the hut has " + village.blocksIn(plot.box()) + " blocks");
                 })
                 .thenSucceed();
     }
 
     private static void hutOnRubble(GameTestHelper helper, Village village) {
-        Hut first = village.lots().getFirst();
-        KingdomWearPiece rubble = village.rubble(new BlockPos(first.box().minX() + 1, first.box().minY(), first.box().minZ() + 1));
-        helper.assertTrue(village.blocksIn(first.box()) == rubble().dead().size(), "no rubble on the lot");
+        Hut plot = village.plot();
+        KingdomWearPiece rubble = village.rubbleOnThePlot();
+        helper.assertTrue(village.blocksIn(plot.box()) == village.ruin() + rubble().dead().size(), "no rubble on the plot");
         village.restore();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecuteAfter(40, () -> {
-                    helper.assertTrue(village.record.hut().equals(Optional.of(first)), "the hut is at " + village.record.hut());
-                    helper.assertTrue(village.blocksIn(first.box()) == 126, "the hut has " + village.blocksIn(first.box()) + " blocks");
-                    helper.assertTrue(village.record.wear().get(rubble.at()) == KingdomWearPiece.GONE, "the rubble comes back, " + village.record.wear());
+                    helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut());
+                    helper.assertTrue(village.blocksIn(plot.box()) == 126, "the hut has " + village.blocksIn(plot.box()) + " blocks");
+                    helper.assertTrue(Objects.equals(village.record.wear().get(rubble.at()), KingdomWearPiece.GONE), "the rubble comes back, " + village.record.wear());
                 })
                 .thenSucceed();
     }
 
     private static void hutByAChest(GameTestHelper helper, Village village) {
-        List<Hut> lots = village.lots();
-        BoundingBox lot = lots.getFirst().box();
-        KingdomWearPiece rubble = village.rubble(new BlockPos(lot.minX() + 1, lot.minY(), lot.minZ() + 1));
-        BlockPos chest = new BlockPos(lot.maxX(), lot.minY(), lot.maxZ());
+        BoundingBox plot = village.plot().box();
+        KingdomWearPiece rubble = village.rubbleOnThePlot();
+        long ruin = village.ruin();
+        BlockPos chest = new BlockPos(plot.maxX() - 1, plot.minY(), plot.maxZ() - 1);
         village.level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
         village.restore();
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null && village.record.wear().containsKey(rubble.at()), "no hut yet, or the rubble is untouched"))
+                .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null && village.record.wear().containsKey(rubble.at()), "still looking, or the rubble is untouched"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.record.hut().equals(Optional.of(lots.get(1))), "the hut is at " + village.record.hut());
-                    helper.assertTrue(village.level.getBlockState(chest).is(Blocks.CHEST), "the chest is gone");
+                    helper.assertTrue(village.record.hut().isEmpty(), "a hut at " + village.record.hut());
+                    helper.assertTrue(village.level.getBlockState(chest).is(Blocks.CHEST) && village.ruin() == ruin, "the chest or the old footings are gone");
                     helper.assertTrue(village.record.wear().get(rubble.at()) == KingdomWearPiece.REVIVED && village.stands(rubble, rubble().revived()), "the hut took the rubble away");
                 })
                 .thenSucceed();
     }
 
     private static void noRoom(GameTestHelper helper, Village village) {
-        List<Hut> lots = village.lots();
-        lots.forEach(lot -> village.level.setBlockAndUpdate(lot.box().getCenter(), Blocks.CRAFTING_TABLE.defaultBlockState()));
+        BoundingBox plot = village.plot().box();
+        BlockPos middle = plot.getCenter();
+        long ruin = village.ruin();
+        village.level.setBlockAndUpdate(middle, Blocks.CRAFTING_TABLE.defaultBlockState());
         KingdomRevivalData data = KingdomRevivalData.get(village.level);
         village.level.setDayTime(NOON);
         FolkLife life = village.restore();
@@ -1084,11 +1214,12 @@ public class FolkLifeGameTests {
                 })
                 .thenExecuteAfter(1, () -> {
                     helper.assertTrue(village.record.hut().isEmpty(), "a hut at " + village.record.hut());
-                    lots.forEach(lot -> village.level.removeBlock(lot.box().getCenter(), false));
+                    helper.assertTrue(village.level.getBlockState(middle).is(Blocks.CRAFTING_TABLE), "the table is gone");
+                    village.level.removeBlock(middle, false);
                     data.closeLife(village.record);
                     data.life(village.level, village.record);
                 })
-                .thenExecuteAfter(40, () -> helper.assertTrue(village.record.hut().isEmpty() && lots.stream().allMatch(lot -> village.blocksIn(lot.box()) == 0), "looked again"))
+                .thenExecuteAfter(40, () -> helper.assertTrue(village.record.hut().isEmpty() && village.blocksIn(plot) == ruin && village.ruin() == ruin, "looked again"))
                 .thenSucceed();
     }
 
@@ -1101,7 +1232,7 @@ public class FolkLifeGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(record.hut() != null && record.commission("residential#0", "celestial/residential").mended().size() == 1, "no hut yet or still mending"))
                 .thenExecute(() -> {
-                    helper.assertTrue(record.hut().equals(Optional.of(village.lots().getFirst())), "the hut is at " + record.hut());
+                    helper.assertTrue(record.hut().equals(Optional.of(village.plot())), "the hut is at " + record.hut());
                     life.works().lodge().stacks().forEach(stack -> helper.assertTrue(village.left(stack) == stack.size(), "not the watchers' hut, a pile is missing, " + stack));
                     village.level.setDayTime(village.shiftStarts() - 100);
                 })
@@ -1277,20 +1408,20 @@ public class FolkLifeGameTests {
     }
 
     private static void hutWaits(GameTestHelper helper, Village village) {
-        Hut first = village.lots().getFirst();
-        BlockPos middle = first.box().getCenter();
+        Hut plot = village.plot();
+        BlockPos middle = plot.box().getCenter();
         List.of("provisioner", "chandler", "stonecutter").forEach(job -> village.record.stalls().put(job, Optional.empty()));
-        village.force(1, 8, false);
+        village.force(0, 8, false);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertFalse(village.level.hasChunkAt(middle), "the lot is still loaded"))
+                .thenWaitUntil(() -> helper.assertFalse(village.level.hasChunkAt(middle), "the plot is still loaded"))
                 .thenExecute(village::restore)
                 .thenExecuteAfter(60, () -> {
-                    helper.assertTrue(village.record.hut() == null, "didn't wait for the lot, " + village.record.hut());
-                    helper.assertFalse(village.level.hasChunkAt(middle), "loaded the lot");
-                    village.force(1, 8, true);
+                    helper.assertTrue(village.record.hut() == null, "didn't wait for the plot, " + village.record.hut());
+                    helper.assertFalse(village.level.hasChunkAt(middle), "loaded the plot");
+                    village.force(0, 8, true);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
-                .thenExecute(() -> helper.assertTrue(village.record.hut().equals(Optional.of(first)), "the hut is at " + village.record.hut()))
+                .thenExecute(() -> helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut()))
                 .thenSucceed();
     }
 
@@ -1370,10 +1501,10 @@ public class FolkLifeGameTests {
 
     private static void pilesWait(GameTestHelper helper, Village village) {
         FolkLife life = village.restore();
-        BlockPos middle = village.lots().getFirst().box().getCenter();
+        BlockPos middle = village.plot().box().getCenter();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
-                .thenExecute(() -> village.force(1, 8, false))
+                .thenExecute(() -> village.force(0, 8, false))
                 .thenWaitUntil(() -> helper.assertFalse(village.level.hasChunkAt(middle), "the hut is still loaded"))
                 .thenExecute(() -> {
                     life.works().handInFree(4);
@@ -1382,7 +1513,7 @@ public class FolkLifeGameTests {
                 .thenExecuteAfter(60, () -> {
                     helper.assertTrue(village.record.taken() == 0, "counted piles nobody could take");
                     helper.assertFalse(village.level.hasChunkAt(middle), "loaded the hut");
-                    village.force(1, 8, true);
+                    village.force(0, 8, true);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(village.record.taken() == 2, village.record.taken() + " piles gone"))
                 .thenExecute(() -> helper.assertTrue(life.works().lodge().stacks().stream().map(village::left).toList().equals(List.of(0L, 0L, 5L, 3L)), "the wrong piles went"))
@@ -1430,65 +1561,91 @@ public class FolkLifeGameTests {
         private final GameTestHelper helper;
         private final ServerLevel level;
         private final BlockPos corner;
-        private final int up;
         private final String palette;
         private final BoundingBox palace;
         private final KingdomRecord record;
         private final List<StructurePiece> pieces;
+        private final KingdomGroundPiece square;
+        private final KingdomGroundPiece street;
+        private final KingdomWallPiece wall;
         private ServerPlayer player;
 
-        private Village(GameTestHelper helper, int index, String city, boolean scholars, boolean crew, boolean yards) {
+        private Village(GameTestHelper helper, int index, String city, @Nullable String archive, boolean crew) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.palette = Constants.MOD_ID + ":palette/" + city;
             this.corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(2048 + index * 1024, 0, 0);
-            this.up = crew ? 1 : 0;
-            ChunkPos start = new ChunkPos(corner);
-            force(-2, scholars || crew ? 8 : 5, true);
-            if (crew || city.equals("celestial")) {
-                BlockPos.betweenClosed(corner.offset(-28, up - 1, -2), corner.offset(62, up - 1, 92)).forEach(pos -> level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2));
-            }
-            BoundingBox square = new BoundingBox(corner.getX() - 14, corner.getY(), corner.getZ() + 16, corner.getX() + 48, corner.getY() + 5, corner.getZ() + 78);
-            BoundingBox cross = new BoundingBox(corner.getX() - 24, corner.getY(), corner.getZ() + 40, corner.getX() - 22, corner.getY() + 3, corner.getZ() + 42);
+            force(-2, archive != null || crew ? 8 : 5, true);
+            BlockPos.betweenClosed(corner.offset(-30, 0, -2), corner.offset(62, 0, 92)).forEach(pos -> level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2));
+
+            BlockPos origin = corner.offset(17, 1, 47);
             KingdomBuildingPiece landmark = building(city.equals("dominion") ? "kingdom/palace" : "kingdom/landmark_citadel", 0, 25, Rotation.CLOCKWISE_180, "landmark");
             this.palace = landmark.getBoundingBox();
-            List<StructurePiece> pieces = new ArrayList<>(List.of(
-                    GameTestKit.cavern(level, city, corner.offset(17, 0, 47), 100, 90),
-                    new KingdomRoadPiece(OldLayout.RoadKind.PLAZA, true, square, corner.getY() + 1, new int[0], new int[0], palette, OldRoadSet.DEFAULT, new int[0]),
-                    new KingdomJunctionPiece(level.getStructureManager(), OldLayout.JunctionType.STREET_CROSS, 0, cross, corner.getY() + 1, palette, OldRoadSet.DEFAULT, cross, cross),
-                    landmark,
+            List<KingdomBuildingPiece> homes = new ArrayList<>(List.of(
                     building("kingdom/dwelling_row", 2, 1, Rotation.NONE, "residential#0"),
                     building("kingdom/dwelling_tower", 20, 2, Rotation.NONE, "residential#0")));
-            if (scholars) {
-                pieces.add(building("kingdom/archive", -8, 80, Rotation.CLOCKWISE_180, "scholars#1"));
-                pieces.add(building("kingdom/scriptorium", 26, 80, Rotation.CLOCKWISE_180, "scholars#1"));
-            }
             if (crew) {
-                pieces.add(building("kingdom/dwelling_row", -13, 1, Rotation.NONE, "residential#0"));
-                pieces.add(building("kingdom/dwelling_row", 35, 1, Rotation.NONE, "residential#0"));
+                homes.add(building("kingdom/dwelling_row", -13, 1, Rotation.NONE, "residential#0"));
+                homes.add(building("kingdom/dwelling_row", 35, 1, Rotation.NONE, "residential#0"));
             }
-            if (yards) {
-                KingdomBuildingPiece.markQuarters(pieces.stream().filter(KingdomBuildingPiece.class::isInstance).map(KingdomBuildingPiece.class::cast).toList());
+            KingdomBuildingPiece court = building(COURT + city, -25, 3, Rotation.NONE, "residential#0");
+            List<KingdomLayout.Stall> stalls = IntStream.of(20, 27, 34).mapToObj(z -> new KingdomLayout.Stall(rect(-13, z, -9, z + 4), 3)).toList();
+            HutPlot plot = new HutPlot(0, rect(37, 26, 47, 33), 0, 0);
+            Wall wall = new Wall(rect(-28, 44, -26, 60), 0, 6, 1, List.of(), List.of(new Fire(new Point(-42, 5), 2, 3, false)));
+
+            Rect area = new Rect(-90, -80, 90, 80);
+            KingdomGround.Draft cells = new KingdomGround.Draft(area)
+                    .paint(area, Kind.BARE, 0, KingdomGround.LANDMARK)
+                    .paint(rect(-14, 16, 48, 78), Kind.PLAZA, 0, KingdomGround.LANDMARK)
+                    .paint(rect(-25, 16, -15, 18), Kind.STREET, 0, KingdomGround.LANDMARK)
+                    .paint(rect(palace), Kind.BUILDING, 0, KingdomGround.LANDMARK)
+                    .paint(plot.rect(), Kind.PLOT, 0, KingdomGround.LANDMARK)
+                    .paint(wall.rect(), Kind.WALL, 0, KingdomGround.LANDMARK)
+                    .paint(rect(-24, 40, -22, 42), Kind.STREET, 0, 0)
+                    .paint(rect(-24, 40, -24, 42), Kind.HIGH_WALL, 0, 0)
+                    .paint(rect(court.getBoundingBox()), Kind.ALTAR, 0, 0);
+            homes.forEach(home -> cells.paint(rect(home.getBoundingBox()), Kind.BUILDING, 0, 0));
+            stalls.forEach(stall -> BlockPos.betweenClosed(stall.rect().minX(), 0, stall.rect().minZ(), stall.rect().maxX(), 0, stall.rect().maxZ()).forEach(pos -> cells.block(pos.getX(), pos.getZ())));
+            KingdomGround ground = cells.build();
+            this.square = GameTestKit.ground(level, city, origin, ground, KingdomGround.LANDMARK, "landmark", new Contents(List.of(), List.of(), List.of(), Optional.empty(),
+                    Optional.of(new Market(rect(-14, 16, 48, 78), 0, stalls)), Optional.of(plot)));
+            this.street = GameTestKit.ground(level, city, origin, ground, 0, "residential#0", GameTestKit.lamps());
+            this.wall = new KingdomWallPiece(origin, wall, palette);
+
+            this.pieces = new ArrayList<>(List.of(GameTestKit.cavern(level, city, origin, ground, 100, 90), square, street, this.wall, landmark, court));
+            pieces.addAll(homes);
+            if (archive != null) {
+                pieces.add(building("kingdom/archive", -8, 80, Rotation.CLOCKWISE_180, archive));
+                pieces.add(building("kingdom/scriptorium", 26, 80, Rotation.CLOCKWISE_180, archive));
             }
-            for (StructurePiece piece : pieces.subList(1, pieces.size())) {
-                piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
-            }
-            BlockPos.betweenClosedStream(cross).filter(pos -> pos.getY() == cross.minY() && pos.getX() != cross.getCenter().getX() && pos.getZ() != cross.getCenter().getZ())
-                    .forEach(pos -> level.setBlock(pos, VaelithBlocks.TARNISHED_ANCIENT_METAL_BRICKS.get().defaultBlockState(), 2));
+            pieces.subList(1, pieces.size()).forEach(piece -> GameTestKit.draw(level, piece));
+            street.placeholders(Set.of(VaelithBlocks.PLACEHOLDER_WALL.get())).keySet()
+                    .forEach(pos -> level.setBlock(pos, VaelithBlocks.CRACKED_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2));
+            this.record = KingdomRevival.registerFromStructureStart(level, start(city));
+            helper.assertTrue(record != null, "the village isn't a kingdom");
+        }
+
+        private Rect rect(int minX, int minZ, int maxX, int maxZ) {
+            return new Rect(minX - 17, minZ - 47, maxX - 17, maxZ - 47);
+        }
+
+        private Rect rect(BoundingBox box) {
+            return rect(box.minX() - corner.getX(), box.minZ() - corner.getZ(), box.maxX() - corner.getX(), box.maxZ() - corner.getZ());
+        }
+
+        private StructureStart start(String city) {
             var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(city + "_kingdom")));
-            StructureStart kingdom = new StructureStart(structure, start, 0, new PiecesContainer(pieces));
-            level.getChunk(start.x, start.z).setStartForStructure(structure, kingdom);
-            this.record = KingdomRevival.registerFromStructureStart(level, kingdom);
-            this.pieces = pieces;
+            ChunkPos chunk = new ChunkPos(corner);
+            StructureStart kingdom = new StructureStart(structure, chunk, 0, new PiecesContainer(pieces));
+            level.getChunk(chunk.x, chunk.z).setStartForStructure(structure, kingdom);
+            return kingdom;
         }
 
         private KingdomWearPiece rubble(BlockPos at) {
             KingdomWearPiece piece = new KingdomWearPiece(at, Rotation.NONE, "residential#0", FolkLifeGameTests.rubble());
-            ChunkPos start = new ChunkPos(corner);
-            piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), piece.getBoundingBox(), start, corner);
+            GameTestKit.draw(level, piece);
             pieces.add(piece);
-            var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, id(record.theme() + "_kingdom")));
-            level.getChunk(start.x, start.z).setStartForStructure(structure, new StructureStart(structure, start, 0, new PiecesContainer(pieces)));
+            start(record.theme());
             return piece;
         }
 
@@ -1510,8 +1667,37 @@ public class FolkLifeGameTests {
             }
         }
 
-        private List<Hut> lots() {
-            return FolkLife.lots(pieces, Town.of(pieces, theme(), Map.of()), theme().works().orElseThrow());
+        private KingdomWearPiece rubbleOnThePlot() {
+            BoundingBox plot = plot().box();
+            return rubble(new BlockPos(plot.minX() + 3, plot.minY(), plot.minZ() + 2));
+        }
+
+        private Hut plot() {
+            return Hut.on(square.hutPlot().orElseThrow(), theme().works().orElseThrow().hut().orElseThrow().size());
+        }
+
+        private long remains(BoundingBox stall) {
+            return square.stallRemains().entrySet().stream().filter(left -> stall.isInside(left.getKey()) && level.getBlockState(left.getKey()).is(left.getValue().getBlock())).count();
+        }
+
+        private Map<BlockPos, BlockState> states(BoundingBox box) {
+            return BlockPos.betweenClosedStream(box).filter(pos -> !level.getBlockState(pos).isAir()).collect(Collectors.toMap(BlockPos::immutable, level::getBlockState));
+        }
+
+        private long ruin() {
+            BoundingBox plot = plot().box();
+            return square.footings().entrySet().stream().filter(stone -> plot.isInside(stone.getKey()) && level.getBlockState(stone.getKey()).is(stone.getValue().getBlock())).count();
+        }
+
+        private List<Stop> courtStops() {
+            KingdomBuildingPiece court = piece(COURT + record.theme());
+            return theme().sites().get(ResourceLocation.parse(court.templateName())).work().get("lampkeeper").stream()
+                    .map(spot -> new Stop(court.toWorld(spot.pos()), null, court.getRotation().rotate(spot.facing()))).toList();
+        }
+
+        private KingdomBuildingPiece piece(String template) {
+            return pieces.stream().filter(KingdomBuildingPiece.class::isInstance).map(KingdomBuildingPiece.class::cast)
+                    .filter(building -> building.templateName().equals(id(template).toString())).findFirst().orElseThrow();
         }
 
         private FolkTheme theme() {
@@ -1523,7 +1709,7 @@ public class FolkLifeGameTests {
         }
 
         private KingdomBuildingPiece building(String template, int x, int z, Rotation rotation, String district) {
-            BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), id(template), rotation, corner.getX() + x, corner.getY() + up, corner.getZ() + z);
+            BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), id(template), rotation, corner.getX() + x, corner.getY() + 1, corner.getZ() + z);
             return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(template), pos, rotation, palette, district);
         }
 
@@ -1560,8 +1746,7 @@ public class FolkLifeGameTests {
             List<BlockPos> worn = new ArrayList<>();
             pieces.forEach(piece -> {
                 Set<Block> walls = Set.of(VaelithBlocks.PLACEHOLDER_WALL.get(), VaelithBlocks.PLACEHOLDER_WALL_ALT.get(), VaelithBlocks.PLACEHOLDER_TRIM.get(), VaelithBlocks.PLACEHOLDER_ROOF.get());
-                Set<BlockPos> spots = piece instanceof KingdomBuildingPiece building ? building.placeholders(walls).keySet() : piece instanceof KingdomRoadPiece road ? road.placeholders(walls).keySet()
-                        : piece instanceof KingdomJunctionPiece junction ? junction.placeholders(walls).keySet() : Set.of();
+                Set<BlockPos> spots = piece instanceof Mendable part ? part.placeholders(walls).keySet() : Set.of();
                 spots.stream().filter(pos -> level.getBlockState(pos).is(Mending.WEATHERED)).sorted().forEach(worn::add);
             });
             return worn;

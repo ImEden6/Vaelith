@@ -1,9 +1,14 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Columns;
+import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Tiers;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Trait;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Portal;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -19,28 +24,40 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public class KingdomCavernPiece extends StructurePiece implements Mendable {
 
-    private static final int SPILL = 16;
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState();
-    private static final int RIM_MARGIN = 10;
+    private static final BlockState AIR = Blocks.CAVE_AIR.defaultBlockState();
+    private static final BlockState STAR_RAY = Blocks.CALCITE.defaultBlockState();
+    private static final int CLOSED = Integer.MIN_VALUE;
+    private static final int CROWN_REACH = 3;
+    private static final int CROWN_INNER = 7;
+    private static final int CROWN_OUTER = 10;
 
     private final BlockPos origin;
     private final KingdomCavern cavern;
@@ -50,6 +67,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     private final String palette;
     @Nullable
     private final ResourceLocation biome;
+    private final int flat;
+    private final int landmarkBack;
 
     public KingdomCavernPiece(BlockPos origin, KingdomCavern cavern, KingdomGround ground, Portal portal, List<Point> crowns, String palette, @Nullable ResourceLocation biome) {
         super(VaelithStructures.KINGDOM_CAVERN.get(), 0, box(origin, cavern, ground));
@@ -60,6 +79,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         this.crowns = crowns;
         this.palette = palette;
         this.biome = biome;
+        this.flat = flat(ground);
+        this.landmarkBack = landmarkBack(ground, cavern.turns());
     }
 
     public KingdomCavernPiece(CompoundTag tag) {
@@ -71,6 +92,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         this.crowns = Point.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Crowns")).getOrThrow();
         this.palette = tag.getString("Palette");
         this.biome = tag.contains("Biome") ? ResourceLocation.parse(tag.getString("Biome")) : null;
+        this.flat = flat(ground);
+        this.landmarkBack = landmarkBack(ground, cavern.turns());
     }
 
     private static BoundingBox box(BlockPos origin, KingdomCavern cavern, KingdomGround ground) {
@@ -79,6 +102,21 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
                 origin.getX() - e, origin.getY() + ground.lowest() - KingdomCavern.FOUNDATION, origin.getZ() - e,
                 origin.getX() + e, origin.getY() + cavern.top(), origin.getZ() + e
         );
+    }
+
+    private static int flat(KingdomGround ground) {
+        return cells(ground).filter(at -> ground.kind(at.x(), at.z()) == Kind.BARE).mapToInt(at -> ground.level(at.x(), at.z())).min().orElse(0);
+    }
+
+    private static int landmarkBack(KingdomGround ground, int turns) {
+        return cells(ground).filter(at -> ground.kind(at.x(), at.z()) == Kind.BUILDING && ground.quarter(at.x(), at.z()) == KingdomGround.LANDMARK)
+                .mapToInt(at -> at.turned(-turns).z()).min().orElse(0);
+    }
+
+    private static Stream<Point> cells(KingdomGround ground) {
+        Rect area = ground.area();
+        return IntStream.rangeClosed(area.minX(), area.maxX()).boxed()
+                .flatMap(x -> IntStream.rangeClosed(area.minZ(), area.maxZ()).mapToObj(z -> new Point(x, z)));
     }
 
     public KingdomCavern cavern() {
@@ -125,12 +163,12 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
 
     @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
-        return Map.of();
+        return Brush.placeholders(origin, wanted, this::hang);
     }
 
     @Override
     public List<BlockPos> deadLights() {
-        return List.of();
+        return Brush.deadLights(origin, this::hang);
     }
 
     @Override
@@ -156,130 +194,268 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
             ChunkPos chunkPos,
             BlockPos pivot
     ) {
+        int minX = Math.max(box.minX(), boundingBox.minX()) - centerX();
+        int maxX = Math.min(box.maxX(), boundingBox.maxX()) - centerX();
+        int minZ = Math.max(box.minZ(), boundingBox.minZ()) - centerZ();
+        int maxZ = Math.min(box.maxZ(), boundingBox.maxZ()) - centerZ();
+        Hall hall = new Hall(new Rect(minX, minZ, maxX, maxZ));
+        Rock rock = new Rock();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int x0 = Math.max(box.minX(), boundingBox.minX());
-        int x1 = Math.min(box.maxX(), boundingBox.maxX());
-        int z0 = Math.max(box.minZ(), boundingBox.minZ());
-        int z1 = Math.min(box.maxZ(), boundingBox.maxZ());
-        for (int x = x0; x <= x1; x++) {
-            for (int z = z0; z <= z1; z++) {
-                int dx = x - centerX();
-                int dz = z - centerZ();
-                if (cavern.inside(dx, dz)) {
-                    carveColumn(level, pos, x, z, dx, dz);
-                } else if (cavern.outsideDistance(dx, dz) <= KingdomCavern.SHELL) {
-                    int top = shellTop(dx, dz);
-                    for (int y = boundingBox.minY(); y <= top; y++) {
-                        plug(level, pos.set(x, y, z));
-                    }
+        for (int dx = minX; dx <= maxX; dx++) {
+            for (int dz = minZ; dz <= maxZ; dz++) {
+                pos.set(centerX() + dx, 0, centerZ() + dz);
+                if (hall.inside(dx, dz)) {
+                    carve(level, pos, hall, rock, dx, dz);
+                } else {
+                    seal(level, pos, hall, rock, dx, dz);
                 }
             }
         }
-        sweepSpill(level, pos, chunkPos);
+        hang(Brush.onto(level, origin, box, palette));
+        sweepSpill(level, chunkPos);
         if (biome != null) {
-            stampBiome(level, chunkPos);
+            ChunkPos.rangeClosed(chunkPos, 1).map(at -> level.getChunk(at.x, at.z))
+                    .filter(chunk -> chunk.getPos().equals(chunkPos) || chunk.getPersistedStatus().isBefore(ChunkStatus.FEATURES))
+                    .forEach(chunk -> stampBiome(level, chunk));
         }
     }
 
-    private int shellTop(int dx, int dz) {
-        int top = cavern.rimHeight() + RIM_MARGIN;
-        for (int x = dx - KingdomCavern.SHELL; x <= dx + KingdomCavern.SHELL; x++) {
-            for (int z = dz - KingdomCavern.SHELL; z <= dz + KingdomCavern.SHELL; z++) {
-                if (cavern.inside(x, z)) {
-                    top = Math.max(top, cavern.ceiling(x, z));
+    private final class Hall {
+
+        private final Rect area;
+        private final int[] ceilings;
+
+        private Hall(Rect drawn) {
+            this.area = drawn.inflate(KingdomCavern.SHELL);
+            this.ceilings = new int[area.sizeX() * area.sizeZ()];
+            for (int dx = area.minX(); dx <= area.maxX(); dx++) {
+                for (int dz = area.minZ(); dz <= area.maxZ(); dz++) {
+                    ceilings[cell(dx, dz)] = cavern.inside(dx, dz) ? cavern.ceiling(dx, dz) : CLOSED;
                 }
             }
         }
-        return floorY() + top;
-    }
 
-    private int bottom(int dx, int dz) {
-        int lowest = ground.level(dx, dz);
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            lowest = Math.min(lowest, ground.level(dx + side.getStepX(), dz + side.getStepZ()));
+        private int cell(int dx, int dz) {
+            return (dx - area.minX()) * area.sizeZ() + dz - area.minZ();
         }
-        return floorY() + lowest - KingdomCavern.FOUNDATION;
+
+        private int ceiling(int dx, int dz) {
+            return ceilings[cell(dx, dz)];
+        }
+
+        private boolean inside(int dx, int dz) {
+            return ceiling(dx, dz) != CLOSED;
+        }
+
+        private int highestExposed(int dx, int dz) {
+            int beside = Math.max(Math.max(ceiling(dx - 1, dz), ceiling(dx + 1, dz)), Math.max(ceiling(dx, dz - 1), ceiling(dx, dz + 1)));
+            return Math.max(ceiling(dx, dz), beside);
+        }
+
+        private int highestNear(int dx, int dz) {
+            int highest = CLOSED;
+            for (int x = dx - KingdomCavern.SHELL; x <= dx + KingdomCavern.SHELL; x++) {
+                for (int z = dz - KingdomCavern.SHELL; z <= dz + KingdomCavern.SHELL; z++) {
+                    highest = Math.max(highest, ceiling(x, z));
+                }
+            }
+            return highest;
+        }
+
+        private int lowestBeside(int dx, int dz) {
+            int lowest = Integer.MAX_VALUE;
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                if (inside(dx + side.getStepX(), dz + side.getStepZ())) {
+                    lowest = Math.min(lowest, KingdomGroundPiece.floor(ground, dx + side.getStepX(), dz + side.getStepZ()));
+                }
+            }
+            return lowest;
+        }
     }
 
-    private void stampBiome(WorldGenLevel level, ChunkPos chunkPos) {
+    private final class Rock {
+
+        private final int bottom = boundingBox.minY() - floorY();
+        private final BlockState[] layers = IntStream.rangeClosed(bottom, boundingBox.maxY() - floorY()).mapToObj(y -> Brush.block(cavern.shape().vault().block(y))).toArray(BlockState[]::new);
+        private final int vaultFrom = cavern.shape().vault().layers().stream().mapToInt(CavernSet.Layer::from).max().orElse(bottom);
+
+        private BlockState wall(int y) {
+            return layers[y - bottom];
+        }
+
+        private BlockState vault(int y) {
+            return wall(Math.max(y, vaultFrom));
+        }
+    }
+
+    private void carve(WorldGenLevel level, BlockPos.MutableBlockPos pos, Hall hall, Rock rock, int dx, int dz) {
+        int floor = KingdomGroundPiece.floor(ground, dx, dz);
+        int ceiling = hall.ceiling(dx, dz);
+        int lowest = Math.min(floor, hall.lowestBeside(dx, dz));
+        for (int y = lowest - KingdomCavern.FOUNDATION; y < floor; y++) {
+            plug(level, pos.setY(floorY() + y));
+        }
+        if (ground.kind(dx, dz) == Kind.BARE) {
+            cover(level, pos, lowest, floor, dx, dz);
+        }
+        for (int y = floor; y < ceiling; y++) {
+            if (!level.getBlockState(pos.setY(floorY() + y)).is(Blocks.CAVE_AIR)) {
+                level.setBlock(pos, AIR, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
+        int seen = hall.highestExposed(dx, dz);
+        for (int y = ceiling; y <= seen; y++) {
+            level.setBlock(pos.setY(floorY() + y), rock.vault(y), Block.UPDATE_CLIENTS);
+        }
+        for (int y = seen + 1; y <= seen + KingdomCavern.SHELL; y++) {
+            plug(level, pos.setY(floorY() + y));
+        }
+        if (ceiling > floor && cavern.glows(dx, dz, landmarkBack)) {
+            BlockState glow = Brush.block(cavern.shape().glow().block());
+            level.setBlock(pos.setY(floorY() + ceiling - 1), glow.trySetValue(BlockStateProperties.UP, true), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private void seal(WorldGenLevel level, BlockPos.MutableBlockPos pos, Hall hall, Rock rock, int dx, int dz) {
+        int top = hall.highestNear(dx, dz);
+        if (top == CLOSED) {
+            return;
+        }
+        int from = hall.lowestBeside(dx, dz);
+        int to = hall.highestExposed(dx, dz);
+        for (int y = boundingBox.minY() - floorY(); y <= top; y++) {
+            pos.setY(floorY() + y);
+            if (y >= from && y <= to) {
+                level.setBlock(pos, rock.wall(y), Block.UPDATE_CLIENTS);
+            } else {
+                plug(level, pos);
+            }
+        }
+    }
+
+    private void cover(WorldGenLevel level, BlockPos.MutableBlockPos pos, int lowest, int floor, int dx, int dz) {
+        ResourceLocation body = switch (cavern.shape().rim()) {
+            case Columns columns -> columns.body();
+            case Tiers tiers -> tiers.body();
+        };
+        for (int y = lowest; y < floor - 1; y++) {
+            level.setBlock(pos.setY(floorY() + y), Brush.block(body), Block.UPDATE_CLIENTS);
+        }
+        level.setBlock(pos.setY(floorY() + floor - 1), Brush.block(rimTop(floor, dx, dz)), Block.UPDATE_CLIENTS);
+    }
+
+    private ResourceLocation rimTop(int floor, int dx, int dz) {
+        CavernSet.Ground bare = cavern.shape().ground();
+        return switch (cavern.shape().rim()) {
+            case Columns columns -> floor > flat ? columns.top() : around(dx, dz).anyMatch(at -> ground.kind(at.x(), at.z()).is(Trait.PAVED)) ? bare.border() : bare.block();
+            case Tiers tiers -> floor == flat && around(dx, dz).anyMatch(at -> cavern.inside(at.x(), at.z()) && ground.level(at.x(), at.z()) < floor) ? tiers.lip() : tiers.body();
+        };
+    }
+
+    private static Stream<Point> around(int dx, int dz) {
+        return IntStream.rangeClosed(-1, 1).boxed().flatMap(x -> IntStream.rangeClosed(-1, 1).mapToObj(z -> new Point(dx + x, dz + z)));
+    }
+
+    private void hang(Brush brush) {
+        cavern.shape().stars().map(CavernSet.Stars::block).map(Brush::block).ifPresent(lamp -> cavern.stars().forEach(star -> {
+            Point at = star.at();
+            int y = cavern.ceiling(at.x(), at.z()) - 1;
+            brush.put(at.x(), y, at.z(), lamp.trySetValue(BlockStateProperties.LIT, star.lit()));
+            for (int side = 0; star.cross() && side < 4; side++) {
+                Point ray = at.step(side, 1);
+                if (cavern.ceiling(ray.x(), ray.z()) > y) {
+                    brush.put(ray.x(), y, ray.z(), STAR_RAY);
+                }
+            }
+        }));
+        cavern.shape().crowns().ifPresent(set -> crowns.forEach(at -> crown(brush, at, set.height())));
+    }
+
+    private void crown(Brush brush, Point at, int y) {
+        for (int up = y; up < cavern.ceiling(at.x(), at.z()); up++) {
+            brush.put(at.x(), up, at.z(), Blocks.CHAIN.defaultBlockState());
+        }
+        BlockState ring = VaelithBlocks.PLACEHOLDER_TRIM_SLAB.get().defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.TOP);
+        BlockState lantern = VaelithBlocks.PLACEHOLDER_LANTERN.get().defaultBlockState().setValue(BlockStateProperties.LIT, false).setValue(BlockStateProperties.HANGING, true);
+        for (int dx = -CROWN_REACH; dx <= CROWN_REACH; dx++) {
+            for (int dz = -CROWN_REACH; dz <= CROWN_REACH; dz++) {
+                int far = dx * dx + dz * dz;
+                boolean rim = far >= CROWN_INNER && far <= CROWN_OUTER;
+                if (rim || far > 0 && (dx == 0 || dz == 0)) {
+                    brush.put(at.x() + dx, y, at.z() + dz, ring);
+                }
+                if (rim && (dx + dz & 1) == 1) {
+                    brush.put(at.x() + dx, y - 1, at.z() + dz, lantern);
+                }
+            }
+        }
+    }
+
+    private void stampBiome(WorldGenLevel level, ChunkAccess chunk) {
         Holder<Biome> stamped = level.registryAccess().registryOrThrow(Registries.BIOME)
                 .getHolderOrThrow(ResourceKey.create(Registries.BIOME, biome));
-        ChunkAccess chunk = level.getChunk(chunkPos.x, chunkPos.z);
+        int bottom = ground.lowest() - KingdomCavern.BIOME_EDGE;
+        Map<Point, Integer> tops = new HashMap<>();
         chunk.fillBiomesFromNoise((x, y, z, sampler) -> {
-            int dx = QuartPos.toBlock(x) + 2 - centerX();
-            int dz = QuartPos.toBlock(z) + 2 - centerZ();
+            int top = tops.computeIfAbsent(new Point(x, z), at -> cavern.biomeTop(QuartPos.toBlock(x) + 2 - centerX(), QuartPos.toBlock(z) + 2 - centerZ()));
             int h = QuartPos.toBlock(y) + 2 - floorY();
-            return cavern.hasBiome(dx, h, dz, ground.lowest()) ? stamped : chunk.getNoiseBiome(x, y, z);
-        }, level.getLevel().getChunkSource().randomState().sampler());
+            return h <= top && h >= bottom ? stamped : chunk.getNoiseBiome(x, y, z);
+        }, Climate.empty());
     }
 
-    private void sweepSpill(WorldGenLevel level, BlockPos.MutableBlockPos pos, ChunkPos chunk) {
-        int x0 = Math.max(chunk.getMinBlockX() - SPILL, boundingBox.minX());
-        int x1 = Math.min(chunk.getMaxBlockX() + SPILL, boundingBox.maxX());
-        int z0 = Math.max(chunk.getMinBlockZ() - SPILL, boundingBox.minZ());
-        int z1 = Math.min(chunk.getMaxBlockZ() + SPILL, boundingBox.maxZ());
-        for (int x = x0; x <= x1; x++) {
-            for (int z = z0; z <= z1; z++) {
-                if (chunk.x == SectionPos.blockToSectionCoord(x) && chunk.z == SectionPos.blockToSectionCoord(z)) {
-                    continue;
-                }
-                int dx = x - centerX();
-                int dz = z - centerZ();
-                if (ground.kind(dx, dz).is(Trait.WET)) {
-                    continue;
-                }
-                if (cavern.inside(dx, dz)) {
-                    int floor = floorY() + ground.level(dx, dz);
-                    int top = floorY() + cavern.ceiling(dx, dz);
-                    int roof = floorY() + cavern.roof(dx, dz);
-                    for (int y = bottom(dx, dz); y <= roof; y++) {
-                        BlockState state = level.getBlockState(pos.set(x, y, z));
-                        boolean open = y >= floor && y < top;
-                        if (state.getBlock() instanceof LiquidBlock) {
-                            level.setBlock(pos, open ? Blocks.CAVE_AIR.defaultBlockState() : rock(y), 2);
-                        } else if (open && (state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK))) {
-                            level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
-                        } else if (sculk(state)) {
-                            level.setBlock(pos, open ? Blocks.CAVE_AIR.defaultBlockState() : rock(y), 2);
-                        }
-                    }
-                } else if (cavern.outsideDistance(dx, dz) <= KingdomCavern.SHELL) {
-                    int top = shellTop(dx, dz);
-                    for (int y = boundingBox.minY(); y <= top; y++) {
-                        if (level.getBlockState(pos.set(x, y, z)).getBlock() instanceof LiquidBlock) {
-                            level.setBlock(pos, rock(y), 2);
-                        }
-                    }
+    private void sweepSpill(WorldGenLevel level, ChunkPos drawn) {
+        for (ChunkPos beside : ChunkPos.rangeClosed(drawn, 1).toList()) {
+            if (!beside.equals(drawn) && boundingBox.intersects(beside.getMinBlockX(), beside.getMinBlockZ(), beside.getMaxBlockX(), beside.getMaxBlockZ())) {
+                sweep(level, level.getChunk(beside.x, beside.z));
+            }
+        }
+    }
+
+    private void sweep(WorldGenLevel level, ChunkAccess chunk) {
+        ChunkPos where = chunk.getPos();
+        Hall hall = null;
+        for (int i = 0; i < chunk.getSectionsCount(); i++) {
+            int bottom = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i));
+            LevelChunkSection section = chunk.getSection(i);
+            if (bottom > boundingBox.maxY() || bottom + SectionPos.SECTION_MAX_INDEX < boundingBox.minY() || !section.maybeHas(KingdomCavernPiece::spilled)) {
+                continue;
+            }
+            if (hall == null) {
+                hall = new Hall(new Rect(where.getMinBlockX() - centerX(), where.getMinBlockZ() - centerZ(), where.getMaxBlockX() - centerX(), where.getMaxBlockZ() - centerZ()));
+            }
+            for (BlockPos at : BlockPos.betweenClosed(where.getMinBlockX(), bottom, where.getMinBlockZ(), where.getMaxBlockX(), bottom + SectionPos.SECTION_MAX_INDEX, where.getMaxBlockZ())) {
+                BlockState state = section.getBlockState(at.getX() & SectionPos.SECTION_MASK, at.getY() & SectionPos.SECTION_MASK, at.getZ() & SectionPos.SECTION_MASK);
+                if (spilled(state)) {
+                    sweep(level, hall, at, state);
                 }
             }
         }
     }
 
-    private void carveColumn(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int dx, int dz) {
-        int floor = floorY() + ground.level(dx, dz);
-        int top = floorY() + cavern.ceiling(dx, dz);
-        for (int y = bottom(dx, dz); y < floor; y++) {
-            BlockState state = level.getBlockState(pos.set(x, y, z));
-            if (y == floor - 1 || !state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock || sculk(state)) {
-                level.setBlock(pos, rock(y), 2);
-            }
+    private void sweep(WorldGenLevel level, Hall hall, BlockPos pos, BlockState state) {
+        int dx = pos.getX() - centerX();
+        int dz = pos.getZ() - centerZ();
+        int y = pos.getY() - floorY();
+        if (!boundingBox.isInside(pos) || KingdomGroundPiece.wet(ground, dx, dz)) {
+            return;
         }
-        for (int y = floor; y < top; y++) {
-            if (!level.getBlockState(pos.set(x, y, z)).is(Blocks.CAVE_AIR)) {
-                level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), 2);
-            }
-        }
-        int roof = floorY() + cavern.roof(dx, dz);
-        for (int y = top; y <= roof; y++) {
-            plug(level, pos.set(x, y, z));
+        boolean inside = hall.inside(dx, dz);
+        if (inside && y >= KingdomGroundPiece.floor(ground, dx, dz) && y < hall.ceiling(dx, dz)) {
+            level.setBlock(pos, AIR, Block.UPDATE_CLIENTS);
+        } else if (y <= (inside ? hall.highestExposed(dx, dz) + KingdomCavern.SHELL : hall.highestNear(dx, dz))) {
+            level.setBlock(pos, rock(pos.getY()), Block.UPDATE_CLIENTS);
         }
     }
 
     private void plug(WorldGenLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (!state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock || sculk(state)) {
-            level.setBlock(pos, rock(pos.getY()), 2);
+            level.setBlock(pos, rock(pos.getY()), Block.UPDATE_CLIENTS);
         }
+    }
+
+    private static boolean spilled(BlockState state) {
+        return state.getBlock() instanceof LiquidBlock || state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK) || sculk(state);
     }
 
     private static boolean sculk(BlockState state) {
