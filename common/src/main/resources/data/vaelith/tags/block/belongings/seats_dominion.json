@@ -1,0 +1,11 @@
+{
+  "values": [
+    { "id": "create:brown_seat", "required": false },
+    { "id": "create:black_seat", "required": false },
+    { "id": "quark:brown_stool", "required": false },
+    { "id": "quark:black_stool", "required": false },
+    { "id": "mcwfurnitures:spruce_chair", "required": false },
+    { "id": "mcwfurnitures:spruce_striped_chair", "required": false },
+    { "id": "mcwfurnitures:spruce_stool_chair", "required": false }
+  ]
+}

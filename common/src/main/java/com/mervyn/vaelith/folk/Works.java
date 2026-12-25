@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.folk;
 
+import com.mervyn.vaelith.folk.Belongings.Choice;
+import com.mervyn.vaelith.folk.FolkTheme.Belonging;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTheme.Lodge;
 import com.mervyn.vaelith.folk.FolkTheme.Site;
@@ -422,17 +424,26 @@ public final class Works {
         }
     }
 
-    void furnish(ServerLevel level, FolkTheme theme, BlockPos bed) {
+    public void furnish(ServerLevel level, FolkTheme theme, BlockPos bed) {
         for (KingdomBuildingPiece building : pieces.values()) {
             if (building.getBoundingBox().isInside(bed)) {
                 Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
                 for (int i = 0; i < site.furniture().size(); i++) {
                     if (building.toWorld(site.homes().get(i).pos()).equals(bed)) {
                         new Mending(building, upkeep).hang(level, List.of(site.furniture().get(i)));
+                        if (i == 0) {
+                            List<Choice> choices = Belongings.choose(site.belongings(), Belongings::tagged, Belongings.seeded(building.getBoundingBox()), 1, theme.belongingsPerHome());
+                            Belongings.put(level, choices, building::toWorld, building.getRotation());
+                        }
                     }
                 }
             }
         }
+    }
+
+    public void furnish(ServerLevel level, Hut hut) {
+        List<Belonging> spots = upkeep.hut().orElseThrow().belongings();
+        Belongings.put(level, Belongings.choose(spots, Belongings::tagged, Belongings.seeded(hut.box()), spots.size(), spots.size()), hut::toWorld, hut.rotation());
     }
 
     private static boolean isLoaded(ServerLevel level, BoundingBox box) {

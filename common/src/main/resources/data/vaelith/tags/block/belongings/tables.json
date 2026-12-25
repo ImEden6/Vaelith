@@ -1,0 +1,6 @@
+{
+  "values": [
+    { "id": "mcwfurnitures:spruce_table", "required": false },
+    { "id": "mcwfurnitures:spruce_end_table", "required": false }
+  ]
+}

@@ -60,6 +60,7 @@
     }
   },
   "bedroll": "vaelith:bedroll",
+  "belongings_per_home": 3,
   "sites": {
     "vaelith:kingdom/altar_court_dominion": {
       "door": [5, 0, 12],
@@ -124,6 +125,14 @@
           { "pos": [2, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
           { "pos": [3, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
         ]
+      ],
+      "belongings": [
+        { "pos": [6, 1, 6], "from": "vaelith:belongings/seats_dominion", "facing": "north" },
+        { "pos": [6, 1, 5], "from": "vaelith:belongings/tables", "replaces": "minecraft:spruce_stairs" },
+        { "pos": [6, 2, 5], "from": "vaelith:belongings/pots_dominion", "replaces": "minecraft:flower_pot" },
+        { "pos": [1, 2, 8], "from": "vaelith:belongings/candles_dominion", "replaces": "minecraft:candle" },
+        { "pos": [4, 7, 4], "from": "vaelith:belongings/keepsakes_dominion" },
+        { "pos": [7, 6, 4], "from": "vaelith:belongings/stowage" }
       ]
     },
     "vaelith:kingdom/home_eaves": {
@@ -142,6 +151,14 @@
           { "pos": [10, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
           { "pos": [9, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
         ]
+      ],
+      "belongings": [
+        { "pos": [4, 1, 6], "from": "vaelith:belongings/seats_dominion", "facing": "east" },
+        { "pos": [5, 1, 6], "from": "vaelith:belongings/tables", "replaces": "minecraft:spruce_stairs" },
+        { "pos": [5, 2, 6], "from": "vaelith:belongings/pots_dominion", "replaces": "minecraft:flower_pot" },
+        { "pos": [1, 2, 8], "from": "vaelith:belongings/candles_dominion", "replaces": "minecraft:candle" },
+        { "pos": [4, 7, 4], "from": "vaelith:belongings/keepsakes_dominion" },
+        { "pos": [1, 6, 9], "from": "vaelith:belongings/stowage" }
       ]
     },
     "vaelith:kingdom/home_tall": {
@@ -160,6 +177,14 @@
           { "pos": [2, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
           { "pos": [3, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
         ]
+      ],
+      "belongings": [
+        { "pos": [6, 1, 5], "from": "vaelith:belongings/seats_dominion", "facing": "west" },
+        { "pos": [5, 1, 5], "from": "vaelith:belongings/tables", "replaces": "minecraft:spruce_stairs" },
+        { "pos": [5, 2, 5], "from": "vaelith:belongings/pots_dominion", "replaces": "minecraft:flower_pot" },
+        { "pos": [7, 2, 8], "from": "vaelith:belongings/candles_dominion", "replaces": "minecraft:candle" },
+        { "pos": [4, 7, 4], "from": "vaelith:belongings/keepsakes_dominion" },
+        { "pos": [7, 6, 9], "from": "vaelith:belongings/stowage" }
       ]
     },
     "vaelith:kingdom/home_turret": {
@@ -178,6 +203,14 @@
           { "pos": [9, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
           { "pos": [8, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
         ]
+      ],
+      "belongings": [
+        { "pos": [6, 1, 4], "from": "vaelith:belongings/seats_dominion", "facing": "west" },
+        { "pos": [5, 1, 4], "from": "vaelith:belongings/tables", "replaces": "minecraft:spruce_stairs" },
+        { "pos": [5, 2, 4], "from": "vaelith:belongings/pots_dominion", "replaces": "minecraft:flower_pot" },
+        { "pos": [1, 2, 8], "from": "vaelith:belongings/candles_dominion", "replaces": "minecraft:candle" },
+        { "pos": [6, 7, 2], "from": "vaelith:belongings/keepsakes_dominion" },
+        { "pos": [9, 6, 2], "from": "vaelith:belongings/stowage" }
       ]
     },
     "vaelith:kingdom/home_turret_w": {
@@ -196,6 +229,14 @@
           { "pos": [3, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
           { "pos": [4, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
         ]
+      ],
+      "belongings": [
+        { "pos": [6, 1, 4], "from": "vaelith:belongings/seats_dominion", "facing": "east" },
+        { "pos": [7, 1, 4], "from": "vaelith:belongings/tables", "replaces": "minecraft:spruce_stairs" },
+        { "pos": [7, 2, 4], "from": "vaelith:belongings/pots_dominion", "replaces": "minecraft:flower_pot" },
+        { "pos": [11, 2, 8], "from": "vaelith:belongings/candles_dominion", "replaces": "minecraft:candle" },
+        { "pos": [6, 7, 2], "from": "vaelith:belongings/keepsakes_dominion" },
+        { "pos": [3, 6, 2], "from": "vaelith:belongings/stowage" }
       ]
     },
     "vaelith:kingdom/archive": {
@@ -872,6 +913,10 @@
           { "pos": [10, 0, 4], "block": { "Name": "minecraft:waxed_exposed_cut_copper" } },
           { "pos": [10, 0, 5], "block": { "Name": "minecraft:waxed_exposed_cut_copper" } }
         ]
+      ],
+      "belongings": [
+        { "pos": [3, 1, 2], "from": "vaelith:belongings/notes", "facing": "south", "state": { "face": "wall" } },
+        { "pos": [6, 1, 3], "from": "vaelith:belongings/candles_dominion", "state": { "lit": "true" } }
       ]
     },
     "adds": {

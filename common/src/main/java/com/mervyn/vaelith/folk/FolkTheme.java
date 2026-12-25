@@ -10,13 +10,16 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -27,7 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-public record FolkTheme(ResourceLocation biome, ResourceLocation altar, ResourceLocation waveParticle, int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, Optional<Market> market, Map<ResourceLocation, Site> sites, Optional<Upkeep> works) {
+public record FolkTheme(ResourceLocation biome, ResourceLocation altar, ResourceLocation waveParticle, int households, int awayDays, List<String> houseNames, List<String> givenNames, List<Job> jobs, List<Guest> guests, ResourceLocation bedroll, int belongingsPerHome, Optional<Market> market, Map<ResourceLocation, Site> sites, Optional<Upkeep> works) {
 
     public static final Codec<FolkTheme> CODEC = RecordCodecBuilder.create(i -> i.group(
             ResourceLocation.CODEC.fieldOf("biome").forGetter(FolkTheme::biome),
@@ -40,6 +43,7 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
             ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(FolkTheme::jobs),
             Guest.CODEC.listOf().optionalFieldOf("guests", List.of()).forGetter(FolkTheme::guests),
             ResourceLocation.CODEC.fieldOf("bedroll").forGetter(FolkTheme::bedroll),
+            Codec.intRange(0, 6).optionalFieldOf("belongings_per_home", 3).forGetter(FolkTheme::belongingsPerHome),
             Market.CODEC.optionalFieldOf("market").forGetter(FolkTheme::market),
             Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites),
             Upkeep.CODEC.optionalFieldOf("works").forGetter(FolkTheme::works)
@@ -114,14 +118,15 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
         ).apply(i, Bench::new));
     }
 
-    public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit, Map<String, Bench> benches, List<List<Fixture>> furniture) {
+    public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit, Map<String, Bench> benches, List<List<Fixture>> furniture, List<Belonging> belongings) {
         public static final Codec<Site> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("door").forGetter(Site::door),
                 Spot.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(Site::homes),
                 Codec.unboundedMap(Codec.STRING, Spot.CODEC.listOf()).optionalFieldOf("work", Map.of()).forGetter(Site::work),
                 Spot.CODEC.listOf().optionalFieldOf("visit", List.of()).forGetter(Site::visit),
                 Codec.unboundedMap(Codec.STRING, Bench.CODEC).optionalFieldOf("benches", Map.of()).forGetter(Site::benches),
-                Fixture.CODEC.listOf().listOf().optionalFieldOf("furniture", List.of()).forGetter(Site::furniture)
+                Fixture.CODEC.listOf().listOf().optionalFieldOf("furniture", List.of()).forGetter(Site::furniture),
+                Belonging.CODEC.listOf().optionalFieldOf("belongings", List.of()).forGetter(Site::belongings)
         ).apply(i, Site::new));
 
         public List<Spot> allSpots() {
@@ -141,13 +146,24 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
         public static final Codec<Map<ResourceLocation, List<List<Fixture>>>> ADDS = Codec.unboundedMap(ResourceLocation.CODEC, CODEC.listOf().listOf());
     }
 
-    public record Lodge(ResourceLocation template, Vec3i size, BlockPos door, List<Spot> spots, List<List<Fixture>> stacks) {
+    public record Belonging(BlockPos pos, TagKey<Block> from, Optional<ResourceLocation> replaces, Optional<Direction> facing, Map<String, String> state) {
+        public static final Codec<Belonging> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("pos").forGetter(Belonging::pos),
+                TagKey.codec(Registries.BLOCK).fieldOf("from").forGetter(Belonging::from),
+                ResourceLocation.CODEC.optionalFieldOf("replaces").forGetter(Belonging::replaces),
+                Direction.CODEC.optionalFieldOf("facing").forGetter(Belonging::facing),
+                Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("state", Map.of()).forGetter(Belonging::state)
+        ).apply(i, Belonging::new));
+    }
+
+    public record Lodge(ResourceLocation template, Vec3i size, BlockPos door, List<Spot> spots, List<List<Fixture>> stacks, List<Belonging> belongings) {
         public static final Codec<Lodge> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("template").forGetter(Lodge::template),
                 Vec3i.CODEC.fieldOf("size").forGetter(Lodge::size),
                 BlockPos.CODEC.fieldOf("door").forGetter(Lodge::door),
                 ExtraCodecs.nonEmptyList(Spot.CODEC.listOf()).fieldOf("spots").forGetter(Lodge::spots),
-                Fixture.CODEC.listOf().listOf().optionalFieldOf("stacks", List.of()).forGetter(Lodge::stacks)
+                Fixture.CODEC.listOf().listOf().optionalFieldOf("stacks", List.of()).forGetter(Lodge::stacks),
+                Belonging.CODEC.listOf().optionalFieldOf("belongings", List.of()).forGetter(Lodge::belongings)
         ).apply(i, Lodge::new));
     }
 

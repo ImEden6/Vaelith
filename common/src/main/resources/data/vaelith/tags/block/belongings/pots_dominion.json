@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "quark:potted_wheat", "required": false },
+    { "id": "quark:potted_large_fern", "required": false },
+    { "id": "supplementaries:potted_flax", "required": false }
+  ]
+}

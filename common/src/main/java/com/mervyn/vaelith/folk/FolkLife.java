@@ -347,6 +347,7 @@ public final class FolkLife {
                     record.wear().put(spot.at(), KingdomWearPiece.GONE);
                 });
                 KingdomBuildingPiece.put(level, works.lodge().template(), box, plot.rotation(), palette);
+                works.furnish(level, plot);
                 record.setHut(Optional.of(plot));
                 rota.forget();
                 KingdomRevivalData.get(level).setDirty();

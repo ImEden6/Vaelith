@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "supplementaries:candle_holder", "required": false },
+    { "id": "mcwlights:golden_candle_holder", "required": false },
+    { "id": "mcwlights:golden_low_candle_holder", "required": false }
+  ]
+}

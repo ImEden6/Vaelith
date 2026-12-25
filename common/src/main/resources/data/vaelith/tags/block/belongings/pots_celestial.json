@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "quark:potted_lilac", "required": false },
+    { "id": "quark:potted_peony", "required": false },
+    { "id": "supplementaries:potted_flax", "required": false }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "create:bound_cardboard_block", "required": false },
+    { "id": "create:andesite_casing", "required": false },
+    { "id": "supplementaries:flax_block", "required": false }
+  ]
+}

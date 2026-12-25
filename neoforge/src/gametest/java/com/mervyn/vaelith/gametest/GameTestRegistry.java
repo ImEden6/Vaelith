@@ -21,6 +21,7 @@ final class GameTestRegistry {
         e.register(FolkGameTests.class);
         e.register(FolkLifeGameTests.class);
         e.register(WorksGameTests.class);
+        e.register(BelongingsGameTests.class);
         e.register(BeastwrightGameTests.class);
     }
 }

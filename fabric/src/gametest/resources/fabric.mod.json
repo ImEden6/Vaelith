@@ -15,6 +15,7 @@
             "com.mervyn.vaelith.gametest.FolkGameTests",
             "com.mervyn.vaelith.gametest.FolkLifeGameTests",
             "com.mervyn.vaelith.gametest.WorksGameTests",
+            "com.mervyn.vaelith.gametest.BelongingsGameTests",
             "com.mervyn.vaelith.gametest.BeastwrightGameTests"
         ]
     }
