@@ -55,6 +55,8 @@ public class BronzeSentinel extends Monster {
 
     private int slamCooldown;
     private int swingTicks;
+    private boolean heavySwing;
+    private int windupTicks;
 
     public BronzeSentinel(EntityType<? extends BronzeSentinel> type, Level level) {
         super(type, level);
@@ -107,6 +109,14 @@ public class BronzeSentinel extends Monster {
         return swingTicks;
     }
 
+    public boolean heavySwing() {
+        return heavySwing;
+    }
+
+    public int windupTicks() {
+        return windupTicks;
+    }
+
     public boolean canSlam() {
         return slamCooldown <= 0 && getHealth() <= getMaxHealth() / 2;
     }
@@ -123,6 +133,7 @@ public class BronzeSentinel extends Monster {
             swingTicks--;
         }
         if (level().isClientSide) {
+            windupTicks = slamTicks() > 0 ? Math.max(windupTicks + 1, SLAM_WINDUP - slamTicks()) : 0;
             return;
         }
         if (slamCooldown > 0) {
@@ -189,7 +200,10 @@ public class BronzeSentinel extends Monster {
     @Override
     public void handleEntityEvent(byte id) {
         if (id == EntityEvent.START_ATTACKING) {
-            swingTicks = SWING_TICKS;
+            if (slamTicks() > 0 || swingTicks == 0) {
+                heavySwing = slamTicks() > 0;
+                swingTicks = SWING_TICKS;
+            }
         } else {
             super.handleEntityEvent(id);
         }
@@ -233,6 +247,11 @@ public class BronzeSentinel extends Monster {
     @Override
     public float getVoicePitch() {
         return 0.6f;
+    }
+
+    @Override
+    public int getMaxHeadYRot() {
+        return 50;
     }
 
     class SlamGoal extends Goal {
