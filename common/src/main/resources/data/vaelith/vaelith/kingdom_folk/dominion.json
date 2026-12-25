@@ -100,6 +100,96 @@
         ]
       ]
     },
+    "vaelith:kingdom/home_gabled": {
+      "door": [5, 1, 11],
+      "homes": [{ "pos": [1, 1, 9], "facing": "east" }, { "pos": [2, 1, 5], "facing": "east" }],
+      "furniture": [
+        [
+          { "pos": [1, 1, 8], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [1, 2, 8], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [3, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ],
+        [
+          { "pos": [1, 1, 4], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [1, 2, 4], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [3, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ]
+    },
+    "vaelith:kingdom/home_eaves": {
+      "door": [9, 1, 11],
+      "homes": [{ "pos": [1, 1, 9], "facing": "east" }, { "pos": [11, 1, 9], "facing": "west" }],
+      "furniture": [
+        [
+          { "pos": [1, 1, 8], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [1, 2, 8], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [3, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ],
+        [
+          { "pos": [11, 1, 8], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [11, 2, 8], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [10, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [9, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ]
+    },
+    "vaelith:kingdom/home_tall": {
+      "door": [5, 1, 11],
+      "homes": [{ "pos": [7, 1, 9], "facing": "west" }, { "pos": [2, 1, 5], "facing": "east" }],
+      "furniture": [
+        [
+          { "pos": [7, 1, 8], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [7, 2, 8], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [6, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ],
+        [
+          { "pos": [1, 1, 4], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [1, 2, 4], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [3, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ]
+    },
+    "vaelith:kingdom/home_turret": {
+      "door": [4, 1, 11],
+      "homes": [{ "pos": [1, 1, 9], "facing": "east" }, { "pos": [9, 1, 5], "facing": "west" }],
+      "furniture": [
+        [
+          { "pos": [1, 1, 8], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [1, 2, 8], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [2, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [3, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ],
+        [
+          { "pos": [9, 1, 4], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [9, 2, 4], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [9, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [8, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ]
+    },
+    "vaelith:kingdom/home_turret_w": {
+      "door": [8, 1, 11],
+      "homes": [{ "pos": [11, 1, 9], "facing": "west" }, { "pos": [3, 1, 5], "facing": "east" }],
+      "furniture": [
+        [
+          { "pos": [11, 1, 8], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [11, 2, 8], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [10, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [9, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ],
+        [
+          { "pos": [3, 1, 4], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
+          { "pos": [3, 2, 4], "block": { "Name": "minecraft:candle", "Properties": { "candles": "2", "lit": "true", "waterlogged": "false" } } },
+          { "pos": [3, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [4, 1, 6], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ]
+    },
     "vaelith:kingdom/archive": {
       "door": [12, 1, 32],
       "homes": [{ "pos": [10, 1, 5], "facing": "south" }],
@@ -207,10 +297,15 @@
     "builders": {
       "vaelith:kingdom/dwelling_row": [{ "pos": [3, 0, 11], "facing": "north" }, { "pos": [10, 0, 11], "facing": "north" }, { "pos": [12, 0, 11], "facing": "north" }],
       "vaelith:kingdom/dwelling_tower": [{ "pos": [2, 0, 10], "facing": "north" }, { "pos": [8, 0, 10], "facing": "north" }, { "pos": [10, 0, 10], "facing": "north" }],
+      "vaelith:kingdom/home_gabled": [{ "pos": [0, 0, 12], "facing": "north" }, { "pos": [2, 0, 12], "facing": "north" }, { "pos": [8, 0, 12], "facing": "north" }],
+      "vaelith:kingdom/home_eaves": [{ "pos": [4, 0, 12], "facing": "north" }, { "pos": [6, 0, 12], "facing": "north" }, { "pos": [12, 0, 12], "facing": "north" }],
+      "vaelith:kingdom/home_tall": [{ "pos": [0, 0, 12], "facing": "north" }, { "pos": [2, 0, 12], "facing": "north" }, { "pos": [8, 0, 12], "facing": "north" }],
+      "vaelith:kingdom/home_turret": [{ "pos": [7, 0, 12], "facing": "north" }, { "pos": [9, 0, 12], "facing": "north" }, { "pos": [11, 0, 12], "facing": "north" }],
+      "vaelith:kingdom/home_turret_w": [{ "pos": [5, 0, 12], "facing": "north" }, { "pos": [3, 0, 12], "facing": "north" }, { "pos": [12, 0, 12], "facing": "north" }],
       "vaelith:kingdom/archive": [{ "pos": [7, 0, 30], "facing": "north" }, { "pos": [17, 0, 30], "facing": "north" }, { "pos": [20, 0, 30], "facing": "north" }],
       "vaelith:kingdom/scriptorium": [{ "pos": [4, 0, 16], "facing": "north" }, { "pos": [10, 0, 16], "facing": "north" }, { "pos": [12, 0, 16], "facing": "north" }],
       "vaelith:kingdom/palace": [{ "pos": [10, 0, 39], "facing": "north" }, { "pos": [24, 0, 39], "facing": "north" }, { "pos": [30, 0, 43], "facing": "north" }],
-      "vaelith:kingdom/sanctuary": [{ "pos": [8, 0, 30], "facing": "north" }, { "pos": [17, 0, 30], "facing": "north" }, { "pos": [19, 0, 30], "facing": "north" }],
+      "vaelith:kingdom/sanctuary": [{ "pos": [8, 0, 30], "facing": "north" }, { "pos": [17, 0, 30], "facing": "north" }, { "pos": [23, 0, 21], "facing": "north" }],
       "vaelith:kingdom/mausoleum": [{ "pos": [3, 1, 12], "facing": "north" }, { "pos": [9, 1, 12], "facing": "north" }, { "pos": [11, 0, 13], "facing": "north" }],
       "vaelith:outpost/tier1_subterranean_outpost": [{ "pos": [5, 0, 12], "facing": "north" }, { "pos": [8, 0, 11], "facing": "north" }, { "pos": [19, 0, 15], "facing": "north" }],
       "vaelith:shrine/tier1_shrine": [{ "pos": [6, 0, 16], "facing": "north" }, { "pos": [14, 0, 16], "facing": "north" }, { "pos": [16, 0, 15], "facing": "north" }]
@@ -608,6 +703,129 @@
         [
           { "pos": [7, 4, 2], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
           { "pos": [7, 3, 2], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ]
+      ],
+      "vaelith:kingdom/home_gabled": [
+        [{ "pos": [5, 4, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
+        [{ "pos": [1, 16, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [7, 16, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [
+          { "pos": [2, 15, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [2, 14, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [6, 15, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [6, 14, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [4, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [4, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 7], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ],
+      "vaelith:kingdom/home_eaves": [
+        [{ "pos": [9, 4, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
+        [{ "pos": [0, 13, 12], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [12, 13, 12], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [
+          { "pos": [1, 9, 13], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [1, 8, 13], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [1, 7, 13], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [11, 9, 13], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 8, 13], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 7, 13], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [5, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [6, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [7, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [6, 1, 8], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [7, 1, 8], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ],
+      "vaelith:kingdom/home_tall": [
+        [{ "pos": [5, 4, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
+        [
+          { "pos": [0, 11, 12], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [0, 12, 12], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [8, 11, 12], "block": { "Name": "vaelith:ancient_metal_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [8, 12, 12], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }
+        ],
+        [
+          { "pos": [1, 9, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [1, 8, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [1, 7, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [7, 9, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [7, 8, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [7, 7, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [4, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [4, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 7], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ],
+      "vaelith:kingdom/home_turret": [
+        [{ "pos": [4, 4, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
+        [{ "pos": [1, 16, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [7, 16, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [
+          { "pos": [1, 9, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [1, 8, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [7, 9, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [7, 8, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [12, 9, 1], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "east", "tail": "false" } } },
+          { "pos": [12, 8, 1], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "east", "tail": "true" } } }
+        ],
+        [
+          { "pos": [12, 9, 7], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "east", "tail": "false" } } },
+          { "pos": [12, 8, 7], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "east", "tail": "true" } } }
+        ],
+        [
+          { "pos": [5, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [6, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [5, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [6, 1, 7], "block": { "Name": "minecraft:brown_carpet" } }
+        ]
+      ],
+      "vaelith:kingdom/home_turret_w": [
+        [{ "pos": [8, 4, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "true" } } }],
+        [{ "pos": [11, 16, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [{ "pos": [5, 16, 11], "block": { "Name": "vaelith:ancient_metal_lantern", "Properties": { "hanging": "false" } } }],
+        [
+          { "pos": [11, 9, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [11, 8, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [5, 9, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "false" } } },
+          { "pos": [5, 8, 12], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "south", "tail": "true" } } }
+        ],
+        [
+          { "pos": [0, 9, 1], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "west", "tail": "false" } } },
+          { "pos": [0, 8, 1], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "west", "tail": "true" } } }
+        ],
+        [
+          { "pos": [0, 9, 7], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "west", "tail": "false" } } },
+          { "pos": [0, 8, 7], "block": { "Name": "vaelith:dominion_banner", "Properties": { "facing": "west", "tail": "true" } } }
+        ],
+        [
+          { "pos": [7, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [6, 1, 6], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [7, 1, 7], "block": { "Name": "minecraft:brown_carpet" } },
+          { "pos": [6, 1, 7], "block": { "Name": "minecraft:brown_carpet" } }
         ]
       ],
       "vaelith:kingdom/scriptorium": [

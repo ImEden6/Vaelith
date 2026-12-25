@@ -45,8 +45,8 @@ class KingdomPlannerTest {
     static final Template TOWER = new Template(6, 3, 11, 24, 14);
     static final Template SANCTUARY = new Template(7, 1, 27, 36, 34);
     static final Template MAUSOLEUM = new Template(8, 3, 13, 14, 16);
-    static final Template ARCHIVE = new Template(9, 1, 25, 32, 33);
-    static final Template SCRIPTORIUM = new Template(10, 3, 15, 18, 19);
+    static final Template ARCHIVE = new Template(9, 1, 25, 35, 33);
+    static final Template SCRIPTORIUM = new Template(10, 3, 15, 20, 19);
     static final List<DistrictSpec> DISTRICTS = List.of(
             new DistrictSpec("necropolis", 2, List.of(MAUSOLEUM, BURIAL, new Template(2, 1, 21, 23, 21)), SANCTUARY, true),
             new DistrictSpec("scholars", 2, List.of(SCRIPTORIUM, ROW, TOWER), ARCHIVE, true),

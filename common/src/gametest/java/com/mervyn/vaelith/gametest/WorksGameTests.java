@@ -43,8 +43,11 @@ public class WorksGameTests {
 
     private static final List<Site> SITES = Stream.concat(
             Stream.of("kingdom/palace", "kingdom/archive", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/mausoleum",
+                    "kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w",
                     "crypt/tier1_burial_chamber", "shrine/tier1_shrine", "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("dominion", building)),
-            Stream.of("kingdom/landmark_citadel", "kingdom/dwelling_row", "kingdom/dwelling_tower", "crypt/tier1_burial_chamber", "shrine/tier1_shrine",
+            Stream.of("kingdom/landmark_citadel", "kingdom/dwelling_row", "kingdom/dwelling_tower",
+                    "kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory", "kingdom/home_rotunda", "kingdom/home_rotunda_w",
+                    "crypt/tier1_burial_chamber", "shrine/tier1_shrine",
                     "outpost/tier1_subterranean_outpost", "vault/tier1_sealed_vault").map(building -> new Site("celestial", building))).toList();
     private static final int SHARES = 4;
 

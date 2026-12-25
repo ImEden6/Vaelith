@@ -320,7 +320,7 @@ class WorksTest {
 
     @Test
     void frontWindowsAreGlass() throws IOException {
-        frontWindowIsGlass("archive", 16, 16);
+        frontWindowIsGlass("archive", 44, 44);
         frontWindowIsGlass("sanctuary", 10, 7);
     }
 

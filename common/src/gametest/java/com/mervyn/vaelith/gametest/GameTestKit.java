@@ -34,7 +34,10 @@ final class GameTestKit {
             "catacomb/junction_t", "catacomb/room_ossuary", "catacomb/room_reliquary", "catacomb/room_treasury",
             "catacomb/term_alcove", "catacomb/term_collapsed", "crypt/tier1_burial_chamber", "kingdom/archive",
             "kingdom/bench_gardener", "kingdom/bench_glassblower", "kingdom/bench_mason",
-            "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/landmark_citadel", "kingdom/mausoleum",
+            "kingdom/dwelling_row", "kingdom/dwelling_tower",
+            "kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w",
+            "kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory", "kingdom/home_rotunda", "kingdom/home_rotunda_w",
+            "kingdom/landmark_citadel", "kingdom/mausoleum",
             "kingdom/palace", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/stall_chandler", "kingdom/stall_provisioner",
             "kingdom/stall_stonecutter", "outpost/tier1_subterranean_outpost",
             "shrine/tier1_shrine", "vault/tier1_sealed_vault"

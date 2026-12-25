@@ -78,10 +78,16 @@ import static com.mervyn.vaelith.gametest.GameTestKit.test;
 public class FolkGameTests {
 
     private static final List<String> SITES = List.of(
-            "kingdom/dwelling_row", "kingdom/dwelling_tower", "kingdom/archive", "kingdom/scriptorium", "kingdom/palace",
+            "kingdom/dwelling_row", "kingdom/dwelling_tower",
+            "kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w",
+            "kingdom/archive", "kingdom/scriptorium", "kingdom/palace",
             "kingdom/sanctuary", "kingdom/mausoleum", "outpost/tier1_subterranean_outpost", "shrine/tier1_shrine"
     );
-    private static final List<String> PALE_SITES = List.of("kingdom/landmark_citadel", "crypt/tier1_burial_chamber", "vault/tier1_sealed_vault");
+    private static final List<String> PALE_SITES = List.of(
+            "kingdom/landmark_citadel", "kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory",
+            "kingdom/home_rotunda", "kingdom/home_rotunda_w",
+            "crypt/tier1_burial_chamber", "vault/tier1_sealed_vault"
+    );
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
