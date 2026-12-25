@@ -41,6 +41,15 @@
     }
   ],
   "guests": [{ "name": "Joss", "house": "Brask", "job": "debtor" }, { "name": "Merrit", "house": "Brask", "job": "debtor" }],
+  "market": {
+    "door": [2, 0, 0],
+    "stand": { "pos": [2, 0, 1], "facing": "south" },
+    "stalls": {
+      "glassblower": "vaelith:kingdom/stall_glassblower",
+      "mason": "vaelith:kingdom/stall_mason",
+      "gardener": "vaelith:kingdom/stall_gardener"
+    }
+  },
   "bedroll": "vaelith:pale_bedroll",
   "belongings_per_home": 3,
   "sites": {
@@ -223,11 +232,6 @@
         "astronomer": [{ "pos": [17, 1, 13], "facing": "north" }, { "pos": [17, 1, 8], "facing": "north" }]
       },
       "visit": [{ "pos": [13, 1, 19], "facing": "north" }, { "pos": [21, 1, 15], "facing": "west" }],
-      "benches": {
-        "glassblower": { "template": "vaelith:kingdom/bench_glassblower", "from": [9, 1, 18], "to": [11, 4, 21], "stand": { "pos": [10, 1, 20], "facing": "east" } },
-        "mason": { "template": "vaelith:kingdom/bench_mason", "from": [23, 1, 18], "to": [25, 4, 21], "stand": { "pos": [24, 1, 19], "facing": "west" } },
-        "gardener": { "template": "vaelith:kingdom/bench_gardener", "from": [9, 1, 13], "to": [11, 4, 16], "stand": { "pos": [10, 1, 14], "facing": "east" } }
-      },
       "furniture": [
         [
           { "pos": [10, 1, 9], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } },
@@ -259,7 +263,11 @@
       "vaelith:placeholder_wall": "vaelith:pale_stone_bricks",
       "vaelith:placeholder_wall_alt": "vaelith:ancient_stone_bricks",
       "vaelith:placeholder_trim": "vaelith:dark_marble_bricks",
-      "vaelith:placeholder_roof": "vaelith:dark_marble_bricks"
+      "vaelith:placeholder_roof": "vaelith:dark_marble_bricks",
+      "minecraft:dead_bush": "minecraft:fern",
+      "minecraft:coarse_dirt": "minecraft:moss_block",
+      "minecraft:rooted_dirt": "minecraft:grass_block",
+      "minecraft:glow_lichen": "minecraft:air"
     },
     "loads": {
       "vaelith:kingdom/home_domed": 0,
@@ -503,6 +511,26 @@
         [
           { "pos": [22, 4, 12], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "east", "half": "top", "shape": "straight", "waterlogged": "false" } } },
           { "pos": [22, 5, 12], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "false", "waterlogged": "false" } } }
+        ],
+        [
+          { "pos": [4, 16, 32], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [4, 15, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [4, 14, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [4, 13, 32], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } },
+          { "pos": [8, 16, 32], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [8, 15, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [8, 14, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [8, 13, 32], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
+        ],
+        [
+          { "pos": [26, 16, 32], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [26, 15, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [26, 14, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [26, 13, 32], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } },
+          { "pos": [30, 16, 32], "block": { "Name": "vaelith:dark_marble_brick_stairs", "Properties": { "facing": "north", "half": "top", "shape": "straight", "waterlogged": "false" } } },
+          { "pos": [30, 15, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [30, 14, 32], "block": { "Name": "minecraft:chain", "Properties": { "axis": "y", "waterlogged": "false" } } },
+          { "pos": [30, 13, 32], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }
         ]
       ],
       "vaelith:kingdom/dwelling_row": [
@@ -605,7 +633,12 @@
           { "pos": [4, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [5, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [6, 1, 7], "block": { "Name": "minecraft:blue_carpet" } }
-        ]
+        ],
+        [
+          { "pos": [1, 0, 12], "block": { "Name": "minecraft:composter", "Properties": { "level": "8" } } },
+          { "pos": [1, 1, 12], "block": { "Name": "minecraft:potted_cornflower" } }
+        ],
+        [{ "pos": [9, 0, 12], "block": { "Name": "minecraft:decorated_pot", "Properties": { "cracked": "false", "facing": "south", "waterlogged": "false" } } }]
       ],
       "vaelith:kingdom/home_loggia": [
         [{ "pos": [5, 4, 11], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }],
@@ -625,6 +658,19 @@
           { "pos": [3, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [4, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [5, 1, 7], "block": { "Name": "minecraft:blue_carpet" } }
+        ],
+        [
+          { "pos": [4, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "left", "open": "false", "powered": "false" } } },
+          { "pos": [4, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "left", "open": "false", "powered": "false" } } }
+        ],
+        [
+          { "pos": [6, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "right", "open": "false", "powered": "false" } } },
+          { "pos": [6, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "right", "open": "false", "powered": "false" } } }
+        ],
+        [{ "pos": [3, 0, 12], "block": { "Name": "minecraft:decorated_pot", "Properties": { "cracked": "false", "facing": "south", "waterlogged": "false" } } }],
+        [
+          { "pos": [7, 0, 12], "block": { "Name": "minecraft:composter", "Properties": { "level": "8" } } },
+          { "pos": [7, 1, 12], "block": { "Name": "minecraft:potted_azure_bluet" } }
         ]
       ],
       "vaelith:kingdom/home_observatory": [
@@ -644,7 +690,17 @@
           { "pos": [5, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [4, 1, 8], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [5, 1, 8], "block": { "Name": "minecraft:blue_carpet" } }
-        ]
+        ],
+        [
+          { "pos": [4, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "left", "open": "false", "powered": "false" } } },
+          { "pos": [4, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "left", "open": "false", "powered": "false" } } }
+        ],
+        [
+          { "pos": [6, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "right", "open": "false", "powered": "false" } } },
+          { "pos": [6, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "right", "open": "false", "powered": "false" } } }
+        ],
+        [{ "pos": [7, 0, 12], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } }],
+        [{ "pos": [3, 0, 12], "block": { "Name": "minecraft:decorated_pot", "Properties": { "cracked": "false", "facing": "south", "waterlogged": "false" } } }]
       ],
       "vaelith:kingdom/home_rotunda": [
         [{ "pos": [4, 4, 11], "block": { "Name": "vaelith:pale_stone_lantern", "Properties": { "hanging": "true" } } }],
@@ -671,6 +727,19 @@
           { "pos": [6, 1, 6], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [5, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [6, 1, 7], "block": { "Name": "minecraft:blue_carpet" } }
+        ],
+        [
+          { "pos": [3, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "left", "open": "false", "powered": "false" } } },
+          { "pos": [3, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "left", "open": "false", "powered": "false" } } }
+        ],
+        [
+          { "pos": [5, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "right", "open": "false", "powered": "false" } } },
+          { "pos": [5, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "right", "open": "false", "powered": "false" } } }
+        ],
+        [{ "pos": [2, 0, 12], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } }],
+        [
+          { "pos": [6, 0, 12], "block": { "Name": "minecraft:composter", "Properties": { "level": "8" } } },
+          { "pos": [6, 1, 12], "block": { "Name": "minecraft:potted_cornflower" } }
         ]
       ],
       "vaelith:kingdom/home_rotunda_w": [
@@ -698,6 +767,19 @@
           { "pos": [6, 1, 6], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [7, 1, 7], "block": { "Name": "minecraft:blue_carpet" } },
           { "pos": [6, 1, 7], "block": { "Name": "minecraft:blue_carpet" } }
+        ],
+        [
+          { "pos": [7, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "left", "open": "false", "powered": "false" } } },
+          { "pos": [7, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "left", "open": "false", "powered": "false" } } }
+        ],
+        [
+          { "pos": [9, 1, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "lower", "hinge": "right", "open": "false", "powered": "false" } } },
+          { "pos": [9, 2, 11], "block": { "Name": "minecraft:spruce_door", "Properties": { "facing": "south", "half": "upper", "hinge": "right", "open": "false", "powered": "false" } } }
+        ],
+        [{ "pos": [10, 0, 12], "block": { "Name": "minecraft:barrel", "Properties": { "facing": "up", "open": "false" } } }],
+        [
+          { "pos": [6, 0, 12], "block": { "Name": "minecraft:composter", "Properties": { "level": "8" } } },
+          { "pos": [6, 1, 12], "block": { "Name": "minecraft:potted_cornflower" } }
         ]
       ],
       "vaelith:crypt/tier1_burial_chamber": [

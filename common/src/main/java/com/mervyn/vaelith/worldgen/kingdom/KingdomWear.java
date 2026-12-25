@@ -26,6 +26,8 @@ public record KingdomWear(List<Site> sites) {
     static final int BED_DEEP = 4;
     static final int SMALL_BED = 3;
     static final int LITTER_LONG = 4;
+    static final int LITTER_DEEP = 2;
+    static final int CLEAR_OF_LITTER = 3;
     static final int FALLEN_LONG = 5;
     static final int FALLEN_DEEP = 2;
     private static final int ROADSIDES_APART = 14;
@@ -47,6 +49,13 @@ public record KingdomWear(List<Site> sites) {
     private static final Set<KingdomGround.Kind> KERBED = EnumSet.of(KingdomGround.Kind.STREET, KingdomGround.Kind.QUAY, KingdomGround.Kind.PATH, KingdomGround.Kind.AVENUE);
     private static final Set<KingdomGround.Kind> YARD_WALLS = EnumSet.of(KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL, KingdomGround.Kind.LOW_WALL,
             KingdomGround.Kind.PARAPET, KingdomGround.Kind.GARDEN);
+    private static final Set<KingdomGround.Kind> HEAP_BACKS = EnumSet.of(KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL, KingdomGround.Kind.LOW_WALL,
+            KingdomGround.Kind.INFILL, KingdomGround.Kind.PARAPET);
+    private static final Set<KingdomGround.Kind> CROWDED = EnumSet.of(KingdomGround.Kind.BUILDING, KingdomGround.Kind.INFILL, KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL,
+            KingdomGround.Kind.ROCK, KingdomGround.Kind.BARE);
+
+    public record Choices(Map<Kind, Integer> counts, List<Set<Point>> trees) {
+    }
 
     private record Open(Kind kind, Rect rect, int turns) {
 
@@ -60,6 +69,10 @@ public record KingdomWear(List<Site> sites) {
     }
 
     public static KingdomWear plan(KingdomLayout layout, Map<Kind, Integer> choices) {
+        return plan(layout, new Choices(choices, List.of()));
+    }
+
+    public static KingdomWear plan(KingdomLayout layout, Choices choices) {
         return new Planner(layout, choices).plan();
     }
 
@@ -68,14 +81,16 @@ public record KingdomWear(List<Site> sites) {
         private final KingdomLayout layout;
         private final KingdomGround ground;
         private final Map<Kind, Integer> choices;
+        private final List<Set<Point>> trees;
         private final List<Rect> fronts;
         private final List<Rect> taken = new ArrayList<>();
         private final List<Site> sites = new ArrayList<>();
 
-        private Planner(KingdomLayout layout, Map<Kind, Integer> choices) {
+        private Planner(KingdomLayout layout, Choices choices) {
             this.layout = layout;
             this.ground = layout.ground();
-            this.choices = choices;
+            this.choices = choices.counts;
+            this.trees = choices.trees;
             this.fronts = Stream.of(Stream.of(layout.landmark().rect(), layout.hutPlot().rect()), layout.lots().stream().map(Lot::rect), layout.fixtures().stream().map(KingdomLayout.Fixture::rect))
                     .flatMap(rects -> rects).toList();
         }
@@ -83,14 +98,27 @@ public record KingdomWear(List<Site> sites) {
         private KingdomWear plan() {
             scatter(Kind.ROADSIDE, WIDE, DEEP, ROADSIDES_APART, ROADSIDE_SALT, this::isBesideAStreet);
             scatter(Kind.FALLEN_LAMP, FALLEN_LONG, FALLEN_DEEP, FALLEN_APART, FALLEN_SALT, this::isAlongAWall);
-            scatter(Kind.LITTER, LITTER_LONG, DEEP, LITTER_APART, LITTER_SALT, this::isUnderALamp);
+            scatter(Kind.LITTER, LITTER_LONG, LITTER_DEEP, LITTER_APART, LITTER_SALT, this::isAHeap);
             scatter(Kind.BED, WIDE, BED_DEEP, BEDS_APART, BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             scatter(Kind.SMALL_BED, SMALL_BED, SMALL_BED, BEDS_APART, SMALL_BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             if (choices.get(Kind.TREE) > 0) {
-                layout.trees().forEach(tree -> add(new Open(Kind.TREE, new Rect(tree.x(), tree.z(), tree.x(), tree.z()), (int) (hash(TREE_SALT, tree) * 4)),
-                        (int) (hash(TREE_SALT + 1, tree) * choices.get(Kind.TREE))));
+                layout.trees().forEach(this::plant);
             }
             return new KingdomWear(List.copyOf(sites));
+        }
+
+        private void plant(Point tree) {
+            int first = (int) (hash(TREE_SALT, tree) * 4);
+            int pick = (int) (hash(TREE_SALT + 1, tree) * choices.get(Kind.TREE));
+            int shapes = trees.size();
+            int best = shapes == 0 ? 0 : IntStream.range(0, 4 * shapes).boxed()
+                    .min(Comparator.comparingLong(way -> crowding(tree, trees.get((pick + way / 4) % shapes), first + way))).orElseThrow();
+            add(new Open(Kind.TREE, new Rect(tree.x(), tree.z(), tree.x(), tree.z()), first + best & 3), (pick + best / 4) % choices.get(Kind.TREE));
+        }
+
+        private long crowding(Point tree, Set<Point> shape, int turns) {
+            return shape.stream().map(off -> off.turned(turns)).map(off -> new Point(tree.x() + off.x(), tree.z() + off.z())).filter(at -> !at.equals(tree))
+                    .filter(at -> CROWDED.contains(ground.kind(at.x(), at.z())) || ground.blocked(at.x(), at.z()) || ground.level(at.x(), at.z()) > ground.level(tree.x(), tree.z())).count();
         }
 
         private void scatter(Kind kind, int wide, int deep, int apart, long salt, Fits fits) {
@@ -138,14 +166,19 @@ public record KingdomWear(List<Site> sites) {
         }
 
         private boolean isAlongAWall(Rect rect, int turns) {
-            return isFree(rect, STREET) && isOffTheFronts(rect)
+            return isFree(rect, STREET)
                     && ends(rect, turns + 2).allMatch(at -> YARD_WALLS.contains(ground.kind(at.x(), at.z())))
+                    && isOffTheFronts(rect)
                     && ends(rect, turns).allMatch(at -> ground.walkable(at.x(), at.z()))
                     && layout.lamps().stream().map(Lamp::at).noneMatch(lamp -> rect.inflate(LAMP_REACH).contains(lamp.x(), lamp.z()));
         }
 
-        private boolean isUnderALamp(Rect rect, int turns) {
-            return isFree(rect.inflate(1), STREET) && isOffTheFronts(rect)
+        private boolean isAHeap(Rect rect, int turns) {
+            return isFree(rect, STREET)
+                    && ends(rect, turns + 2).allMatch(at -> HEAP_BACKS.contains(ground.kind(at.x(), at.z())))
+                    && isOffTheFronts(rect)
+                    && ends(rect, turns).allMatch(at -> IntStream.range(0, CLEAR_OF_LITTER).mapToObj(far -> at.step(turns, far))
+                            .allMatch(front -> ground.walkable(front.x(), front.z()) && ground.level(front.x(), front.z()) == ground.level(rect.minX(), rect.minZ())))
                     && layout.lamps().stream().filter(Lamp::lit).map(Lamp::at).anyMatch(lamp -> rect.inflate(LAMP_REACH).contains(lamp.x(), lamp.z()));
         }
 

@@ -18,6 +18,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class PaletteSwapProcessor extends StructureProcessor {
 
@@ -54,6 +56,11 @@ public class PaletteSwapProcessor extends StructureProcessor {
                 this.lookup.put(rule.from(), new WeightedPool(rule.to(), total));
             }
         }
+    }
+
+    public Set<Block> results(Block placeholder) {
+        WeightedPool pool = lookup.get(placeholder);
+        return pool == null ? Set.of(placeholder) : pool.entries().stream().map(Entry::block).collect(Collectors.toSet());
     }
 
     @Override

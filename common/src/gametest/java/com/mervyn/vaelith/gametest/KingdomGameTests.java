@@ -7,6 +7,7 @@ import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.Town;
 import com.mervyn.vaelith.registry.VaelithParticles;
 import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.SpreadPlacement;
@@ -159,6 +160,7 @@ public class KingdomGameTests {
         helper.assertTrue(left.isEmpty(), "placeholders left: " + left);
 
         level.getChunk(chunk.x, chunk.z).setStartForStructure(start.getStructure(), loaded);
+        KingdomRevivalData.get(level).all().removeIf(old -> old.kingdomId().equals(KingdomRevivalData.kingdomId(city, chunk)));
         KingdomRecord record = KingdomRevival.registerFromStructureStart(level, loaded);
         helper.assertTrue(record != null, "the city isn't a kingdom");
         KingdomCavernPiece cavern = (KingdomCavernPiece) loaded.getPieces().getFirst();

@@ -51,8 +51,8 @@ final class GameTestKit {
             "kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w",
             "kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory", "kingdom/home_rotunda", "kingdom/home_rotunda_w",
             "kingdom/landmark_citadel", "kingdom/mausoleum",
-            "kingdom/palace", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/stall_chandler", "kingdom/stall_provisioner",
-            "kingdom/stall_stonecutter", "outpost/tier1_subterranean_outpost",
+            "kingdom/palace", "kingdom/sanctuary", "kingdom/scriptorium", "kingdom/stall_chandler", "kingdom/stall_gardener", "kingdom/stall_glassblower",
+            "kingdom/stall_mason", "kingdom/stall_provisioner", "kingdom/stall_stonecutter", "outpost/tier1_subterranean_outpost",
             "shrine/tier1_shrine", "vault/tier1_sealed_vault"
     );
 

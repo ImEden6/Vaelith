@@ -1,18 +1,24 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.worldgen.PaletteSwapProcessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 record KingdomPalette(List<StructureProcessor> processors) {
 
@@ -29,14 +35,32 @@ record KingdomPalette(List<StructureProcessor> processors) {
                 .orElse(List.of()));
     }
 
-    void place(WorldGenLevel level, BlockPos pos, BlockState placeholder) {
+    Set<Block> results(Block placeholder) {
+        Set<Block> results = Set.of(placeholder);
+        for (StructureProcessor p : processors) {
+            if (p instanceof PaletteSwapProcessor swap) {
+                results = results.stream().flatMap(block -> swap.results(block).stream()).collect(Collectors.toSet());
+            }
+        }
+        return results;
+    }
+
+    @Nullable
+    BlockState paint(LevelReader level, BlockPos pos, BlockState placeholder) {
         StructureTemplate.StructureBlockInfo info = new StructureTemplate.StructureBlockInfo(pos, placeholder, null);
         for (StructureProcessor p : processors) {
             info = p.processBlock(level, pos, pos, info, info, SETTINGS);
             if (info == null) {
-                return;
+                return null;
             }
         }
-        level.setBlock(pos, info.state(), 2);
+        return info.state();
+    }
+
+    void place(WorldGenLevel level, BlockPos pos, BlockState placeholder) {
+        BlockState state = paint(level, pos, placeholder);
+        if (state != null) {
+            level.setBlock(pos, state, 2);
+        }
     }
 }

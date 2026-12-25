@@ -3,13 +3,17 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
-public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> court, ResourceLocation stair, ResourceLocation parapet, ResourceLocation beam) {
+public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> court, ResourceLocation stair, ResourceLocation parapet, ResourceLocation beam,
+                      Optional<ResourceLocation> railing, Optional<ResourceLocation> nicheLight, Optional<Growth> growth, Optional<Quay> quay, List<List<Stone>> headstones) {
 
     private static final int WIDEST = 15;
 
@@ -49,6 +53,30 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
         static final Codec<List<Slab>> MIX = ExtraCodecs.nonEmptyList(CODEC.listOf());
     }
 
+    public record Growth(ResourceLocation block, int fromLight, int apart, int size) {
+        public static final Codec<Growth> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("block").forGetter(Growth::block),
+                Codec.intRange(1, 32).fieldOf("from_light").forGetter(Growth::fromLight),
+                Codec.intRange(2, 32).fieldOf("apart").forGetter(Growth::apart),
+                Codec.intRange(1, 5).fieldOf("size").forGetter(Growth::size)
+        ).apply(i, Growth::new));
+    }
+
+    public record Quay(ResourceLocation kerb, ResourceLocation post, CompoundTag light) {
+        public static final Codec<Quay> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("kerb").forGetter(Quay::kerb),
+                ResourceLocation.CODEC.fieldOf("post").forGetter(Quay::post),
+                CompoundTag.CODEC.fieldOf("light").forGetter(Quay::light)
+        ).apply(i, Quay::new));
+    }
+
+    public record Stone(BlockPos pos, CompoundTag block) {
+        public static final Codec<Stone> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("pos").forGetter(Stone::pos),
+                CompoundTag.CODEC.fieldOf("block").forGetter(Stone::block)
+        ).apply(i, Stone::new));
+    }
+
     public static final Codec<RoadSet> CODEC = RecordCodecBuilder.create(i -> i.group(
             Avenue.CODEC.fieldOf("avenue").forGetter(RoadSet::avenue),
             Plaza.CODEC.fieldOf("plaza").forGetter(RoadSet::plaza),
@@ -56,7 +84,12 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
             Slab.MIX.fieldOf("court").forGetter(RoadSet::court),
             ResourceLocation.CODEC.fieldOf("stair").forGetter(RoadSet::stair),
             ResourceLocation.CODEC.fieldOf("parapet").forGetter(RoadSet::parapet),
-            ResourceLocation.CODEC.fieldOf("beam").forGetter(RoadSet::beam)
+            ResourceLocation.CODEC.fieldOf("beam").forGetter(RoadSet::beam),
+            ResourceLocation.CODEC.optionalFieldOf("railing").forGetter(RoadSet::railing),
+            ResourceLocation.CODEC.optionalFieldOf("niche_light").forGetter(RoadSet::nicheLight),
+            Growth.CODEC.optionalFieldOf("growth").forGetter(RoadSet::growth),
+            Quay.CODEC.optionalFieldOf("quay").forGetter(RoadSet::quay),
+            Stone.CODEC.listOf().listOf().optionalFieldOf("headstones", List.of()).forGetter(RoadSet::headstones)
     ).apply(i, RoadSet::new));
 
     public static ResourceLocation pick(List<Slab> mix, double roll) {
@@ -70,8 +103,14 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
         return mix.getLast().block;
     }
 
+    private static ResourceLocation named(CompoundTag block) {
+        return ResourceLocation.parse(block.getString("Name"));
+    }
+
     public Stream<ResourceLocation> blocks() {
-        return Stream.of(avenue.profile.stream(), street.stream().map(Slab::block), court.stream().map(Slab::block), Stream.of(plaza.floor, plaza.line, stair, parapet, beam))
+        return Stream.of(avenue.profile.stream(), street.stream().map(Slab::block), court.stream().map(Slab::block), Stream.of(plaza.floor, plaza.line, stair, parapet, beam),
+                        railing.stream(), nicheLight.stream(), growth.stream().map(Growth::block), quay.stream().flatMap(edge -> Stream.of(edge.kerb, edge.post, named(edge.light))),
+                        headstones.stream().flatMap(List::stream).map(stone -> named(stone.block)))
                 .flatMap(ids -> ids);
     }
 }

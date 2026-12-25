@@ -30,7 +30,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -69,6 +68,9 @@ abstract class CityBuilder {
     private static final int STREET_LAMPS_APART = 12;
     private static final int LAMPS_APART = 8;
     private static final int LAMP_TO_ARCH = 9;
+    private static final int DEAD_LAMPS_APART = 25;
+    private static final int LEFT_OF_A_WAY = 3;
+    private static final int LEFT_OF_A_PATH = 2;
     private static final int CROSSING_ARMS = 3;
     private static final int ARM_FROM = 5;
     private static final int ARM_TO = 12;
@@ -642,6 +644,10 @@ abstract class CityBuilder {
         keptClear.add(Rect.between(new Point(edge.minX(), edge.minZ()).step(side, 1), new Point(edge.maxX(), edge.maxZ()).step(side, template.sizeZ())));
     }
 
+    boolean isKeptClear(Rect rect) {
+        return keptClear.stream().anyMatch(rect::intersects);
+    }
+
     boolean isFree(Rect rect) {
         for (int x = rect.minX(); x <= rect.maxX(); x++) {
             for (int z = rect.minZ(); z <= rect.maxZ(); z++) {
@@ -674,8 +680,14 @@ abstract class CityBuilder {
     }
 
     void lamp(int x, int z, int side, boolean lit) {
+        if (keptClear.stream().noneMatch(strip -> strip.contains(x, z))) {
+            raise(x, z, side, lit);
+        }
+    }
+
+    void raise(int x, int z, int side, boolean lit) {
         Point at = new Point(x, z);
-        if (keptClear.stream().noneMatch(strip -> strip.contains(x, z)) && (ground.walkable(x, z) || kind(x, z) == Kind.GARDEN && !ground.blocked(x, z)) && doors.stream().allMatch(door -> reach(door, at) >= 2)) {
+        if ((ground.walkable(x, z) || kind(x, z) == Kind.GARDEN && !ground.blocked(x, z)) && doors.stream().allMatch(door -> reach(door, at) >= 2)) {
             lamps.add(new Lamp(at, side & 3, lit));
             draft.block(x, z);
         }
@@ -684,28 +696,46 @@ abstract class CityBuilder {
     void streetLamps(Set<Kind> kinds) {
         List<Lamp> spots = new ArrayList<>();
         everywhere((x, z) -> {
-            Point at = new Point(x, z);
-            if (!kinds.contains(kind(x, z)) || ground.blocked(x, z) || !hasRoom(at)) {
+            if (!kinds.contains(kind(x, z)) || ground.blocked(x, z)) {
                 return;
             }
-            OptionalInt back = IntStream.range(0, 4).filter(side -> {
-                Point next = at.step(side, 1);
-                return LAMP_BACKS.contains(kind(next.x(), next.z()));
-            }).findFirst();
-            if (back.isPresent() && spots.stream().noneMatch(other -> walk(other.at(), at) < STREET_LAMPS_APART)
+            Optional<Lamp> post = post(new Point(x, z));
+            if (post.isEmpty()) {
+                return;
+            }
+            Point at = post.get().at();
+            if (spots.stream().noneMatch(other -> walk(other.at(), at) < STREET_LAMPS_APART)
                     && lamps.stream().noneMatch(lamp -> walk(lamp.at(), at) < LAMPS_APART) && doors.stream().noneMatch(door -> reach(door, at) < 3)
                     && arches.stream().noneMatch(arch -> walk(new Point(arch.rect().minX(), arch.rect().minZ()), at) < LAMP_TO_ARCH)) {
-                spots.add(new Lamp(at, back.getAsInt() + 2, true));
+                spots.add(post.get());
             }
         });
-        for (int i = 0; i < spots.size(); i++) {
-            Point at = spots.get(i).at();
-            lamp(at.x(), at.z(), spots.get(i).turns(), i % 3 != 1 || isCrossing(at));
-        }
+        spots.forEach(spot -> lamp(spot.at().x(), spot.at().z(), spot.turns(), isCrossing(spot.at())
+                || lamps.stream().anyMatch(lamp -> !lamp.lit() && walk(lamp.at(), spot.at()) <= DEAD_LAMPS_APART)));
     }
 
-    private boolean hasRoom(Point at) {
-        return IntStream.range(0, 4).anyMatch(side -> IntStream.rangeClosed(1, 3).mapToObj(far -> at.step(side, far)).allMatch(next -> kind(next.x(), next.z()).is(Trait.WALKABLE)));
+    private Optional<Lamp> post(Point at) {
+        if (kind(at.x(), at.z()) == Kind.PATH) {
+            Optional<Lamp> onTheKerb = IntStream.range(0, 4).mapToObj(side -> new Lamp(at.step(side, 1), side + 2, true))
+                    .filter(lamp -> kind(lamp.at().x(), lamp.at().z()) == Kind.GARDEN && !ground.blocked(lamp.at().x(), lamp.at().z())).findFirst();
+            if (onTheKerb.isPresent()) {
+                return onTheKerb;
+            }
+        }
+        return IntStream.range(0, 4).filter(side -> LAMP_BACKS.contains(kind(at.step(side, 1).x(), at.step(side, 1).z()))).mapToObj(side -> new Lamp(at, side + 2, true)).findFirst()
+                .filter(lamp -> leavesRoom(at));
+    }
+
+    private boolean leavesRoom(Point at) {
+        return isFree(new Rect(at.x(), at.z(), at.x(), at.z()).inflate(LEFT_OF_A_PATH)) && IntStream.of(SOUTH, WEST).allMatch(side -> {
+            int one = open(at, side);
+            int other = open(at, side + 2);
+            return Math.max(one, other) >= Math.clamp(one + other, LEFT_OF_A_PATH, LEFT_OF_A_WAY);
+        });
+    }
+
+    private int open(Point at, int side) {
+        return (int) IntStream.rangeClosed(1, LEFT_OF_A_WAY).mapToObj(far -> at.step(side, far)).takeWhile(next -> ground.walkable(next.x(), next.z())).count();
     }
 
     private boolean isCrossing(Point at) {

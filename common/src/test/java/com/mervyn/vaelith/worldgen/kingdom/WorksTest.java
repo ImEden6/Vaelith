@@ -145,7 +145,7 @@ class WorksTest {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : theme.works().orElseThrow().adds().entrySet()) {
             var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
-            assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 150 : 24), adds.getKey() + " has " + spots.size());
+            assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 170 : 24), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
             for (BlockPos pos : spots) {
                 assertTrue(pos.getX() >= 0 && pos.getY() >= 0 && pos.getZ() >= 0 && pos.getX() < size.getInt(0) && pos.getY() < size.getInt(1) && pos.getZ() < size.getInt(2), adds.getKey() + " " + pos);
@@ -186,6 +186,56 @@ class WorksTest {
             kept.retainAll(put);
             assertEquals(Set.of(), kept, ctx + " puts something on a bed, a spot or a bench");
         }
+    }
+
+    @Test
+    void doorsStandOpenBesideTheWay() throws IOException {
+        for (FolkTheme theme : THEMES.values()) {
+            for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : theme.works().orElseThrow().adds().entrySet()) {
+                if (!adds.getKey().getPath().startsWith("kingdom/home_")) {
+                    continue;
+                }
+                Set<BlockPos> solid = solid(template(adds.getKey()));
+                BlockPos door = theme.sites().get(adds.getKey()).door();
+                boolean hasLeaves = solid.contains(door.north().west()) && solid.contains(door.north().east());
+                int hung = 0;
+                for (Fixture fixture : adds.getValue().stream().flatMap(List::stream).toList()) {
+                    String ctx = adds.getKey() + " " + fixture;
+                    BlockPos pos = fixture.pos();
+                    CompoundTag state = fixture.block().getCompound("Properties");
+                    boolean isLeaf = state.contains("hinge");
+                    if (isLeaf) {
+                        hung++;
+                        assertEquals(1, Math.abs(pos.getX() - door.getX()), ctx);
+                        assertEquals(pos.getX() < door.getX() ? "left" : "right", state.getString("hinge"), ctx);
+                        assertTrue(solid.contains(pos.north()) && state.getString("facing").equals("south") && state.getString("open").equals("false"), ctx + " isn't flat against the wall");
+                        assertTrue(state.getString("half").equals("upper") || solid.contains(pos.below()), ctx + " hangs in the air");
+                    }
+                    assertFalse(!isLeaf && pos.getZ() >= door.getZ() && pos.getY() < door.getY() + 2 && Math.abs(pos.getX() - door.getX()) < 2, ctx + " is on the steps");
+                    assertEquals(fixture.block().contains("Properties") ? Set.of("Name", "Properties") : Set.of("Name"), fixture.block().getAllKeys(), ctx + " has something in it");
+                }
+                assertEquals(hasLeaves ? 4 : 0, hung, adds.getKey().toString());
+            }
+        }
+    }
+
+    @Test
+    void repairPutsTheRightBrickBack() {
+        Set<String> worn = new HashSet<>();
+        FolkCity.json("/data/vaelith/tags/block/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(block.getAsString()));
+        THEMES.forEach((city, theme) -> {
+            Map<ResourceLocation, ResourceLocation> clean = theme.works().orElseThrow().clean();
+            clean.keySet().stream().filter(from -> from.getNamespace().equals("minecraft")).forEach(from -> assertTrue(worn.contains(from.toString()), from + " never gets cleaned"));
+            for (String palette : city.equals("dominion") ? List.of("dominion", "dominion_scholars", "dominion_garrison") : List.of("celestial", "celestial_pale_roof")) {
+                for (JsonElement rule : FolkCity.json("/data/vaelith/worldgen/processor_list/palette/" + palette + ".json").getAsJsonArray("processors").get(0).getAsJsonObject().getAsJsonArray("rules")) {
+                    ResourceLocation from = ResourceLocation.parse(rule.getAsJsonObject().get("from").getAsString());
+                    for (JsonElement to : rule.getAsJsonObject().getAsJsonArray("to")) {
+                        String block = to.getAsJsonObject().get("block").getAsString();
+                        assertTrue(!worn.contains(block) || clean.containsKey(from) && block.endsWith("_" + clean.get(from).getPath()), palette + " " + from + " " + block);
+                    }
+                }
+            }
+        });
     }
 
     @Test

@@ -113,7 +113,7 @@ record FolkCity(String name, long seed, FolkTheme theme, KingdomLayout layout) {
         return KingdomWear.plan(layout, PROPS).sites().stream().map(site -> {
             Point size = switch (site.kind()) {
                 case FALLEN_LAMP -> new Point(KingdomWear.FALLEN_LONG, KingdomWear.FALLEN_DEEP);
-                case LITTER -> new Point(KingdomWear.LITTER_LONG, KingdomWear.DEEP);
+                case LITTER -> new Point(KingdomWear.LITTER_LONG, KingdomWear.LITTER_DEEP);
                 default -> new Point(KingdomWear.WIDE, KingdomWear.DEEP);
             };
             Point far = new Point(size.x() - 1, size.z() - 1).turned(site.turns());

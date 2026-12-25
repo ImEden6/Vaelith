@@ -50,7 +50,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.PALETTES;
@@ -70,6 +69,7 @@ public class KingdomWearGameTests {
             tests.add(test(city + "_props_stand", FLOOR, 20, helper -> propsStand(helper, city)));
             tests.add(test(city + "_props_change_with_the_city", FLOOR, 20, helper -> propsChange(helper, city)));
         }
+        tests.add(test("trees_grow_back_in_every_turn", FLOOR, 20, KingdomWearGameTests::treesGrowBack));
         tests.add(test("street_lamps_stand_as_drawn", FLOOR, 20, KingdomWearGameTests::streetLampsStand));
         tests.add(test("street_lamps_light_with_their_quarter", FLOOR, 20, KingdomWearGameTests::lampsLightWithTheirQuarter));
         tests.add(test("props_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::propsSpareThePlayer));
@@ -112,8 +112,11 @@ public class KingdomWearGameTests {
         fits(helper, lamp.revived(), new BoundingBox(0, 0, 0, 0, lantern, 0));
         helper.assertTrue(lamp.revived().stream().anyMatch(part -> part.pos().getY() == lantern && part.block().getValue(LampBlock.LIT)), "the lamp put back up has no light at " + lantern);
         helper.assertTrue(lamp.rebuilt().equals(lamp.revived()), "rebuilding changes the lamp");
-        wear.litter().forEach(parts -> fits(helper, parts, new BoundingBox(0, 0, 0, 3, 1, 2)));
-        Stream.concat(lamp.dead().stream(), wear.litter().stream().flatMap(List::stream)).filter(part -> part.pos().getZ() == 1)
+        wear.litter().forEach(parts -> {
+            fits(helper, parts, new BoundingBox(0, 0, 0, 3, 1, 1));
+            helper.assertTrue(parts.stream().filter(part -> part.pos().getY() > 0).allMatch(part -> part.pos().getZ() == 0), "a heap is high at the front");
+        });
+        lamp.dead().stream().filter(part -> part.pos().getZ() == 1)
                 .forEach(part -> helper.assertTrue(part.block().getBlock() instanceof CarpetBlock, "the middle lane has " + part));
         props(helper.getLevel(), city).stream().flatMap(prop -> prop.dead().stream()).forEach(part -> helper.assertTrue(part.block().getLightEmission() == 0, "light in the dead city, " + part));
         BlockState worn = wear.paving().defaultBlockState();
@@ -172,6 +175,26 @@ public class KingdomWearGameTests {
                     helper.assertTrue(blocks(helper, prop.paving().map(Paving::mended)).equals(paved), "left some paving");
                 }
             });
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void treesGrowBack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(4, 2, 4));
+        for (String city : PALETTES) {
+            for (Prop tree : kingdom(level, city).wear().orElseThrow().trees()) {
+                for (Rotation rotation : Rotation.values()) {
+                    clear(helper);
+                    KingdomWearPiece piece = new KingdomWearPiece(at, rotation, "garrison#0", tree);
+                    paint(level, piece, piece.getBoundingBox(), at);
+                    helper.assertTrue(piece.standing(level, KingdomWearPiece.DEAD).size() == tree.dead().size(), city + " has half a dead tree, " + rotation);
+                    helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REBUILT) == KingdomWearPiece.REBUILT, city + " tree didn't grow back, " + rotation);
+                    helper.assertTrue(piece.standing(level, KingdomWearPiece.REBUILT).size() == tree.rebuilt().size(), city + " has half a tree, " + rotation);
+                    piece.clear(level, KingdomWearPiece.REBUILT);
+                }
+            }
         }
         clear(helper);
         helper.succeed();

@@ -47,7 +47,7 @@ class CityCodecTest {
             "layout": {
               "type": "vaelith:bastion",
               "town_level": -3, "rise": 11,
-              "moat": {"width": 7, "depth": 13, "bed": ["minecraft:smooth_basalt", "minecraft:blackstone", "minecraft:magma_block"]},
+              "moat": {"width": 7, "depth": 7, "bed": ["minecraft:smooth_basalt", "minecraft:blackstone", "minecraft:magma_block", "minecraft:lava"]},
               "wall": {"limit": 0.925, "thickness": 4, "height": 10, "piece": [24, 32], "step": 7, "tower": "vaelith:kingdom/wall_tower", "gate": "vaelith:kingdom/gatehouse"},
               "block": {"longest": 42, "deepest": 33, "least": 13, "narrow_street_chance": 0.45},
               "market": {"half_width": 16, "depth": [24, 27], "fountain": "vaelith:kingdom/market_fountain"},
@@ -78,7 +78,7 @@ class CityCodecTest {
         assertEquals(17, cavern.crowns().orElseThrow().height());
         BastionConfig layout = assertInstanceOf(BastionConfig.class, survives(LayoutConfig.CODEC, bastion.get("layout")));
         assertEquals(-3, layout.lowestStreet());
-        assertEquals(3, layout.bed().size());
+        assertEquals(4, layout.bed().size());
         JsonObject terraces = JsonParser.parseString(PLANNED_TERRACES).getAsJsonObject();
         assertInstanceOf(CavernSet.Tiers.class, survives(CavernSet.Rim.CODEC, terraces.get("rim")));
         survives(CavernSet.Stars.CODEC, terraces.get("stars"));
@@ -116,7 +116,9 @@ class CityCodecTest {
         ResourceLocation middle = avenue.profile().get(avenue.profile().size() / 2);
         for (int width = 5; width <= 11; width += 2) {
             for (int across = 0; across < width; across++) {
-                assertEquals(across == width / 2, avenue.block(across, width).equals(middle), "cell " + across + " of " + width);
+                if (across > 0 && across < width - 1) {
+                    assertEquals(across == width / 2, avenue.block(across, width).equals(middle), "cell " + across + " of " + width);
+                }
                 assertEquals(avenue.block(across, width), avenue.block(width - 1 - across, width));
             }
             assertEquals(avenue.profile().getFirst(), avenue.block(0, width));

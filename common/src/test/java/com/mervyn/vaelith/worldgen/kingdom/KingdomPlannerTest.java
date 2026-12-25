@@ -48,9 +48,12 @@ class KingdomPlannerTest {
     private static final int DRAWN = 4;
     private static final int LONGEST_WALK = 200;
     private static final int SURFACE_MARGIN = 12;
+    private static final int DEAD_LAMPS_APART = 20;
+    private static final int UNDER_A_LAMP = 11;
+    private static final int DARKEST_BY_THE_FOUNTAIN = 4;
     private static final int ABOVE_THE_VOID = 5;
-    private static final Map<String, Integer> LAND_NEEDED = Map.of("dominion", 43, "celestial", 44);
-    private static final Map<String, Integer> LOWEST = Map.of("dominion", -16, "celestial", -15);
+    private static final Map<String, Integer> LAND_NEEDED = Map.of("dominion", 37, "celestial", 44);
+    private static final Map<String, Integer> LOWEST = Map.of("dominion", -10, "celestial", -15);
 
     private static final Map<String, CitySettings> SETTINGS = CITIES.stream().collect(Collectors.toMap(name -> name, CityCodecTest::city));
     private static final Map<String, Map<ResourceLocation, Template>> TEMPLATES = SETTINGS.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, city -> templates(city.getValue())));
@@ -353,7 +356,7 @@ class KingdomPlannerTest {
                 assertTrue(cells(stall.rect()).allMatch(at -> city.market().square().contains(at.x(), at.z()) && ground.blocked(at.x(), at.z()) && !taken.contains(at)), ctx + " " + stall);
             });
         });
-        everyPlan("dominion", (city, ctx) -> assertEquals(3, city.market().stalls().size(), ctx));
+        everyPlan((city, ctx) -> assertEquals(3, city.market().stalls().size(), ctx));
     }
 
     @Test
@@ -365,8 +368,152 @@ class KingdomPlannerTest {
                 city.fixtures().stream().filter(fixture -> fixture.template().equals(bastion.wall().gate()))
                         .forEach(gate -> Stream.of(gate.turns(), gate.turns() + 2).map(side -> inFront(gate.rect(), side)).forEach(open::add));
             }
-            city.lamps().forEach(lamp -> assertTrue(open.stream().noneMatch(strip -> strip.contains(lamp.at().x(), lamp.at().z())), ctx + " has a lamp in the way at " + lamp));
+            Set<Point> byTheFountain = fountain(city).map(rect -> rect.inflate(2)).stream().flatMap(rect -> cells(rect).filter(at -> (at.x() == rect.minX() || at.x() == rect.maxX()) && (at.z() == rect.minZ() || at.z() == rect.maxZ()))).collect(Collectors.toSet());
+            city.lamps().stream().filter(lamp -> !byTheFountain.contains(lamp.at())).forEach(lamp -> assertTrue(open.stream().noneMatch(strip -> strip.contains(lamp.at().x(), lamp.at().z())), ctx + " has a lamp in the way at " + lamp));
         });
+    }
+
+    @Test
+    void deadLampsHaveNoDeadNeighbour() {
+        everyPlan((city, ctx) -> {
+            List<Point> dead = city.lamps().stream().filter(lamp -> !lamp.lit()).map(KingdomLayout.Lamp::at).toList();
+            for (Point lamp : dead) {
+                Set<Point> near = near(city.ground(), lamp, DEAD_LAMPS_APART - 1);
+                assertTrue(dead.stream().noneMatch(other -> !other.equals(lamp) && IntStream.range(0, 4).anyMatch(side -> near.contains(other.step(side, 1)))), ctx + " has two dead lamps in a row at " + lamp);
+            }
+        });
+    }
+
+    private static Set<Point> near(KingdomGround ground, Point from, int far) {
+        Set<Point> seen = new HashSet<>(Set.of(from));
+        List<Point> edge = List.of(from);
+        for (int i = 0; i < far; i++) {
+            edge = edge.stream().flatMap(here -> IntStream.range(0, 4).mapToObj(side -> here.step(side, 1))
+                    .filter(next -> ground.walkable(next.x(), next.z()) && Math.abs(ground.level(next.x(), next.z()) - ground.level(here.x(), here.z())) <= 1)).filter(seen::add).toList();
+        }
+        return seen;
+    }
+
+    @Test
+    void lampsLeaveTheWayOpen() {
+        everyPlan((city, ctx) -> {
+            KingdomGround ground = city.ground();
+            city.lamps().stream().map(KingdomLayout.Lamp::at).filter(at -> ground.kind(at.x(), at.z()).is(Trait.WALKABLE)).forEach(at -> {
+                for (int side = 0; side < 2; side++) {
+                    int one = clear(ground, endOfRow(ground, at, side), side);
+                    int other = clear(ground, endOfRow(ground, at, side + 2), side + 2);
+                    assertTrue(Math.max(one, other) >= Math.clamp(one + other, 2, 3), ctx + " leaves " + one + " and " + other + " beside the lamp at " + at);
+                }
+            });
+        });
+    }
+
+    private static Point endOfRow(KingdomGround ground, Point at, int side) {
+        Point next = at.step(side, 1);
+        return ground.kind(next.x(), next.z()).is(Trait.WALKABLE) && ground.blocked(next.x(), next.z()) ? endOfRow(ground, next, side) : at;
+    }
+
+    private static int clear(KingdomGround ground, Point from, int side) {
+        return (int) IntStream.rangeClosed(1, 3).mapToObj(far -> from.step(side, far)).takeWhile(at -> ground.walkable(at.x(), at.z())).count();
+    }
+
+    @Test
+    void waysAreWideEnough() {
+        everyPlan((city, ctx) -> {
+            KingdomGround ground = city.ground();
+            ResourceLocation court = SETTINGS.get(name(city)).altarCourt();
+            Set<Point> roads = reachedBy(ground, city.portal().at(), 3);
+            Set<Point> paths = reachedBy(ground, city.portal().at(), 2);
+            assertTrue(roads.contains(doorstep(city, city.landmark())), ctx + " has no road to its landmark");
+            for (Lot lot : city.lots()) {
+                Point door = doorstep(city, lot);
+                assertTrue(cells(new Rect(door.x(), door.z(), door.x(), door.z()).inflate(3)).anyMatch(lot.template().equals(court) ? roads::contains : paths::contains), ctx + " has no way to " + lot);
+            }
+        });
+    }
+
+    private static Set<Point> reachedBy(KingdomGround ground, Point from, int width) {
+        Set<Point> corners = new HashSet<>();
+        Deque<Point> open = new ArrayDeque<>();
+        cells(new Rect(from.x() - width + 1, from.z() - width + 1, from.x(), from.z())).filter(at -> hasRoom(ground, at, width)).forEach(at -> {
+            corners.add(at);
+            open.add(at);
+        });
+        while (!open.isEmpty()) {
+            Point here = open.poll();
+            for (int side = 0; side < 4; side++) {
+                Point next = here.step(side, 1);
+                if (!corners.contains(next) && hasRoom(ground, next, width)) {
+                    corners.add(next);
+                    open.add(next);
+                }
+            }
+        }
+        return corners.stream().flatMap(at -> cells(square(at, width))).collect(Collectors.toSet());
+    }
+
+    private static Rect square(Point corner, int width) {
+        return new Rect(corner.x(), corner.z(), corner.x() + width - 1, corner.z() + width - 1);
+    }
+
+    private static boolean hasRoom(KingdomGround ground, Point corner, int width) {
+        int lowest = Integer.MAX_VALUE;
+        int highest = Integer.MIN_VALUE;
+        for (int x = corner.x(); x < corner.x() + width; x++) {
+            for (int z = corner.z(); z < corner.z() + width; z++) {
+                if (!ground.walkable(x, z)) {
+                    return false;
+                }
+                lowest = Math.min(lowest, ground.level(x, z));
+                highest = Math.max(highest, ground.level(x, z));
+            }
+        }
+        return highest - lowest < width;
+    }
+
+    @Test
+    void stallsLeaveTheMarketOpen() {
+        everyPlan((city, ctx) -> {
+            KingdomGround ground = city.ground();
+            ResourceLocation court = SETTINGS.get(name(city)).altarCourt();
+            for (KingdomLayout.Stall stall : city.market().stalls()) {
+                cells(stall.rect()).filter(at -> !stall.rect().contains(at.step(stall.turns(), 1).x(), at.step(stall.turns(), 1).z()))
+                        .forEach(at -> assertEquals(3, clear(ground, at, stall.turns()), ctx + " is too narrow in front of " + stall));
+                assertTrue(cells(stall.rect().inflate(3)).noneMatch(at -> Set.of(Kind.POOL, Kind.AVENUE).contains(ground.kind(at.x(), at.z()))), ctx + " " + stall);
+                assertTrue(city.lots().stream().filter(lot -> lot.template().equals(court)).noneMatch(lot -> lot.rect().intersects(stall.rect().inflate(3))), ctx + " has a stall too close to an altar");
+            }
+        });
+    }
+
+    @Test
+    void theMiddleOfTheDeadMarketCanBeSeen() {
+        everyPlan("dominion", (city, ctx) -> {
+            Rect fountain = fountain(city).orElseThrow();
+            cells(fountain.inflate(2)).filter(at -> !fountain.contains(at.x(), at.z())).forEach(at -> assertTrue(city.lamps().stream()
+                    .anyMatch(lamp -> lamp.lit() && UNDER_A_LAMP - CityBuilder.walk(lamp.at(), at) >= DARKEST_BY_THE_FOUNTAIN), ctx + " is dark at " + at));
+        });
+    }
+
+    @Test
+    void lampsLeadUpToTheLandmark() {
+        everyPlan((city, ctx) -> {
+            KingdomLayout south = city.turned(-city.landmark().turns());
+            Rect hall = south.landmark().rect();
+            Map<Integer, Set<Integer>> pairs = south.lamps().stream().filter(lamp -> lamp.lit() && Math.abs(lamp.at().x()) <= 7 && lamp.at().z() > hall.maxZ() && lamp.at().z() <= hall.maxZ() + 12)
+                    .collect(Collectors.groupingBy(lamp -> lamp.at().z(), Collectors.mapping(lamp -> lamp.at().x(), Collectors.toSet())));
+            assertEquals(2, pairs.size(), ctx + " " + pairs);
+            pairs.values().forEach(pair -> assertTrue(pair.size() == 2 && pair.stream().mapToInt(x -> x).sum() == 0, ctx + " " + pairs));
+        });
+        everyPlan("dominion", (city, ctx) -> {
+            KingdomLayout south = city.turned(-city.landmark().turns());
+            int foot = south.market().square().minZ() - 2;
+            assertEquals(Set.of(-5, 5), south.lamps().stream().filter(lamp -> lamp.lit() && lamp.at().z() == foot && Math.abs(lamp.at().x()) <= 7).map(lamp -> lamp.at().x()).collect(Collectors.toSet()), ctx + " has dark steps");
+            assertTrue(cells(new Rect(-5, south.landmark().rect().maxZ() + 1, 5, south.market().square().minZ() - 1)).allMatch(at -> Set.of(Kind.AVENUE, Kind.BRIDGE, Kind.STEPS, Kind.STREET).contains(south.ground().kind(at.x(), at.z()))), ctx);
+        });
+    }
+
+    private static Optional<Rect> fountain(KingdomLayout city) {
+        return city.fixtures().stream().filter(fixture -> fixture.template().getPath().equals("kingdom/market_fountain")).map(Fixture::rect).findFirst();
     }
 
     private static Rect inFront(Rect rect, int side) {

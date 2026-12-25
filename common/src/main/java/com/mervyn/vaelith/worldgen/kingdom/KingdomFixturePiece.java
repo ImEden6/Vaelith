@@ -77,6 +77,11 @@ public class KingdomFixturePiece extends TemplateStructurePiece implements Menda
     }
 
     @Override
+    public String palette() {
+        return palette;
+    }
+
+    @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
         Map<BlockPos, Block> found = new HashMap<>();
         wanted.forEach(block -> inTemplate(block).forEach(at -> found.put(toWorld(at), block)));

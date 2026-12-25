@@ -29,6 +29,9 @@ class KingdomWearTest {
     private static final Map<Kind, Integer> CHOICES = Map.of(Kind.ROADSIDE, 3, Kind.FALLEN_LAMP, 1, Kind.LITTER, 2, Kind.BED, 3, Kind.SMALL_BED, 2, Kind.TREE, 3);
     private static final Map<Kind, Integer> WITHOUT_GARDENS = Map.of(Kind.ROADSIDE, 3, Kind.FALLEN_LAMP, 1, Kind.LITTER, 2, Kind.BED, 0, Kind.SMALL_BED, 0, Kind.TREE, 0);
 
+    private static final Set<KingdomGround.Kind> HEAP_BACKS = Set.of(KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL, KingdomGround.Kind.LOW_WALL,
+            KingdomGround.Kind.INFILL, KingdomGround.Kind.PARAPET);
+
     private static final Map<KingdomLayout, KingdomWear> WEAR = KingdomPlannerTest.CITIES.stream().map(KingdomPlannerTest::plans).flatMap(Collection::stream)
             .collect(Collectors.toMap(city -> city, city -> KingdomWear.plan(city, CHOICES)));
 
@@ -41,7 +44,8 @@ class KingdomWearTest {
             case TREE -> 1;
         };
         int deep = switch (site.kind()) {
-            case ROADSIDE, LITTER -> KingdomWear.DEEP;
+            case ROADSIDE -> KingdomWear.DEEP;
+            case LITTER -> KingdomWear.LITTER_DEEP;
             case BED -> KingdomWear.BED_DEEP;
             case FALLEN_LAMP -> KingdomWear.FALLEN_DEEP;
             case SMALL_BED -> KingdomWear.SMALL_BED;
@@ -112,11 +116,16 @@ class KingdomWearTest {
     }
 
     @Test
-    void litterLiesUnderALampAndFallenLampsLeaveAGap() {
+    void litterLiesAgainstAWallNearALampAndFallenLampsLeaveAGap() {
         KingdomPlannerTest.everyPlan((city, ctx) -> WEAR.get(city).sites().forEach(site -> {
             Rect near = rect(site).inflate(6);
             if (site.kind() == Kind.LITTER) {
                 assertTrue(city.lamps().stream().filter(Lamp::lit).anyMatch(lamp -> near.contains(lamp.at().x(), lamp.at().z())), ctx + " " + site);
+                Rect heap = rect(site);
+                cells(heap).map(at -> at.step(site.turns() + 2, 1)).filter(at -> !heap.contains(at.x(), at.z()))
+                        .forEach(at -> assertTrue(HEAP_BACKS.contains(city.ground().kind(at.x(), at.z())), ctx + " " + site + " has " + city.ground().kind(at.x(), at.z()) + " behind it"));
+                cells(heap).flatMap(at -> IntStream.rangeClosed(1, 3).mapToObj(far -> at.step(site.turns(), far))).filter(at -> !heap.contains(at.x(), at.z()))
+                        .forEach(at -> assertTrue(city.ground().walkable(at.x(), at.z()), ctx + " " + site + " blocks the street"));
             }
             if (site.kind() == Kind.FALLEN_LAMP) {
                 assertTrue(city.lamps().stream().noneMatch(lamp -> near.contains(lamp.at().x(), lamp.at().z())), ctx + " " + site);

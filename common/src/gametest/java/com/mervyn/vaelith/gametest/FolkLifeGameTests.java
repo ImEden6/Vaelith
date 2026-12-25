@@ -83,6 +83,7 @@ import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -137,9 +138,9 @@ public class FolkLifeGameTests {
         add(tests, "scholars_move_in", 2400, true, FolkLifeGameTests::scholarsMoveIn);
         add(tests, "archivist_sells_the_chart", 2400, true, FolkLifeGameTests::sellTheChart);
         add(tests, "pale_folk_keep_their_own_hours", 4000, "celestial", false, FolkLifeGameTests::paleHours);
-        add(tests, "benches_go_up_in_the_citadel", 4000, "celestial", false, FolkLifeGameTests::benchesGoUp);
+        add(tests, "pale_stalls_go_up", 4000, "celestial", false, FolkLifeGameTests::paleStallsGoUp);
         add(tests, "folk_go_back_to_bed", 8000, FolkLifeGameTests::backToBed);
-        add(tests, "traders_leave_their_benches", 8000, "celestial", false, FolkLifeGameTests::leaveTheBenches);
+        add(tests, "pale_traders_leave_their_stalls", 8000, "celestial", false, FolkLifeGameTests::leaveTheStalls);
         add(tests, "guests_are_not_replaced", 2400, "celestial", false, FolkLifeGameTests::guestsStayGone);
         add(tests, "loads_are_handed_in", 3000, true, FolkLifeGameTests::handInLoads);
         add(tests, "loads_go_in_day_and_night", 6000, "celestial", false, FolkLifeGameTests::loadsDayAndNight);
@@ -167,6 +168,7 @@ public class FolkLifeGameTests {
         addWithCrew(tests, "the_piles_wait_for_their_chunk", 2400, FolkLifeGameTests::pilesWait);
         add(tests, "lampkeeper_relights_a_quarter", 12000, "dominion", "residential#0", true, FolkLifeGameTests::relightTheQuarter);
         add(tests, "walls_and_streets_get_mended", 200, FolkLifeGameTests::mendWallAndStreet);
+        add(tests, "gardens_get_weeded", 200, FolkLifeGameTests::weedTheGarden);
         for (String city : GameTestKit.PALETTES) {
             int index = tests.size();
             tests.add(GameTestKit.test("folk_walk_from_the_market_home_and_to_the_portal_" + city, FLOOR, 6000, helper -> walkTheCity(helper, city, index)));
@@ -397,6 +399,40 @@ public class FolkLifeGameTests {
         wall.subList(1, wall.size() - 1).forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).is(VaelithBlocks.ANCIENT_STONE_BRICKS.get()), "the wall still has " + village.level.getBlockState(pos)));
         helper.assertTrue(village.level.getBlockState(hole).isAir() && village.level.getBlockState(chest).is(Blocks.CHEST), "built over a hole or a chest");
         helper.assertTrue(village.level.getBlockState(own).is(Mending.WEATHERED), "cleaned a brick that isn't the city's");
+        helper.succeed();
+    }
+
+    private static void weedTheGarden(GameTestHelper helper, Village village) {
+        BlockPos origin = village.corner.offset(50, 1, 20);
+        Rect bed = new Rect(0, 0, 9, 22);
+        List<Point> patches = List.of(new Point(11, 4), new Point(11, 12));
+        KingdomGround ground = new KingdomGround.Draft(new Rect(-1, -1, 13, 23))
+                .paint(bed, Kind.GARDEN, 0, 0)
+                .paint(new Rect(10, 0, 12, 22), Kind.STREET, 0, 0)
+                .build();
+        KingdomGroundPiece garden = GameTestKit.ground(village.level, "dominion", origin, ground, 0, "residential#0", new Contents(List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), patches));
+        GameTestKit.draw(village.level, garden);
+        village.pieces.add(garden);
+        village.start("dominion");
+        Set<BlockPos> bushes = garden.placeholders(Set.of(Blocks.DEAD_BUSH)).keySet();
+        Set<BlockPos> soil = garden.placeholders(Set.of(Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT)).keySet();
+        Set<BlockPos> lichen = garden.placeholders(Set.of(Blocks.GLOW_LICHEN)).keySet();
+        helper.assertTrue(!bushes.isEmpty() && soil.size() == 230 && lichen.size() == 2, bushes.size() + " bushes, " + soil.size() + " soil, " + lichen.size() + " lichen");
+        Stream.of(bushes, soil, lichen).flatMap(Set::stream).forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).is(Mending.WEATHERED), village.level.getBlockState(pos) + " isn't there to be cleaned"));
+
+        BlockPos inTheBed = soil.stream().map(BlockPos::above).filter(pos -> village.level.getBlockState(pos).isAir()).sorted().findFirst().orElseThrow();
+        Map<BlockPos, BlockState> own = Map.of(
+                inTheBed, Blocks.DEAD_BUSH.defaultBlockState(),
+                origin.offset(-3, -1, 2), Blocks.COARSE_DIRT.defaultBlockState(),
+                origin.offset(-3, -1, 4), Blocks.ROOTED_DIRT.defaultBlockState(),
+                origin.offset(11, 0, 8), Blocks.GLOW_LICHEN.defaultBlockState().setValue(BlockStateProperties.DOWN, true));
+        own.forEach((pos, state) -> village.level.setBlock(pos, state, 2));
+        village.restore();
+        village.finishEverything();
+        bushes.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).is(Blocks.FERN), "still " + village.level.getBlockState(pos)));
+        soil.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).is(Blocks.MOSS_BLOCK) || village.level.getBlockState(pos).is(Blocks.GRASS_BLOCK), "still " + village.level.getBlockState(pos)));
+        lichen.forEach(pos -> helper.assertTrue(village.level.getBlockState(pos).isAir(), "still " + village.level.getBlockState(pos)));
+        own.forEach((pos, state) -> helper.assertTrue(village.level.getBlockState(pos).is(state.getBlock()), "somebody's own " + state + " is now " + village.level.getBlockState(pos)));
         helper.succeed();
     }
 
@@ -764,21 +800,23 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
-    private static void benchesGoUp(GameTestHelper helper, Village village) {
+    private static void paleStallsGoUp(GameTestHelper helper, Village village) {
         village.level.setDayTime(NOON);
-        Stall blocked = village.restore().town().stalls().stream().filter(stall -> stall.job().equals("gardener")).findFirst().orElseThrow();
-        List<Stall> stalls = village.life().town().stalls();
-        helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("glassblower", "mason", "gardener")), "benches are " + stalls);
-        village.level.setBlockAndUpdate(blocked.stand().spot(), Blocks.CRAFTING_TABLE.defaultBlockState());
+        List<Stall> stalls = village.restore().town().stalls();
+        helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("glassblower", "mason", "gardener")), "stalls are " + stalls);
+        Stall blocked = stalls.getLast();
+        BlockPos table = blocked.stand().spot();
+        village.level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
+        long remains = village.remains(blocked.box());
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " benches seen to"))
+                .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls seen to"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.blocksIn(blocked.box()) == 1, "built over a block");
+                    helper.assertTrue(village.blocksIn(blocked.box()) == remains + 1 && village.level.getBlockState(table).is(Blocks.CRAFTING_TABLE), "built over a block");
                     BlockPos instead = village.record.stalls().get("gardener").orElseThrow();
-                    helper.assertTrue(blocked.box().isInside(instead) && !instead.equals(blocked.stand().spot()), "the gardener stands at " + instead);
+                    helper.assertTrue(!instead.equals(table), "the gardener stands at " + instead);
                     for (Stall stall : stalls.subList(0, 2)) {
-                        helper.assertTrue(village.record.stalls().get(stall.job()).isEmpty() && village.blocksIn(stall.box()) > 8, "no bench for the " + stall.job());
-                        helper.assertTrue(village.palace.isInside(stall.stand().spot()) && stall.box().isInside(stall.stand().spot()), "a bench outside the citadel");
+                        helper.assertTrue(village.record.stalls().get(stall.job()).isEmpty() && village.blocksIn(stall.box()) > 10, "no stall for the " + stall.job());
+                        helper.assertTrue(!village.palace.intersects(stall.box()) && stall.box().isInside(stall.stand().spot()), "the " + stall.job() + " isn't on the market");
                         BlockPos ahead = stall.stand().spot().relative(stall.stand().facing(), 3);
                         helper.assertTrue(village.level.getBlockState(ahead).isAir() && village.level.getBlockState(ahead.above()).isAir(), "no room for customers");
                     }
@@ -804,7 +842,7 @@ public class FolkLifeGameTests {
                 .thenSucceed();
     }
 
-    private static void leaveTheBenches(GameTestHelper helper, Village village) {
+    private static void leaveTheStalls(GameTestHelper helper, Village village) {
         village.level.setDayTime(NIGHT);
         village.restore();
         village.bringPlayer();
@@ -1619,8 +1657,8 @@ public class FolkLifeGameTests {
                 pieces.add(building("kingdom/scriptorium", 26, 80, Rotation.CLOCKWISE_180, archive));
             }
             pieces.subList(1, pieces.size()).forEach(piece -> GameTestKit.draw(level, piece));
-            street.placeholders(Set.of(VaelithBlocks.PLACEHOLDER_WALL.get())).keySet()
-                    .forEach(pos -> level.setBlock(pos, VaelithBlocks.CRACKED_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2));
+            BlockState cracked = street.paintedAs(level.registryAccess(), VaelithBlocks.PLACEHOLDER_WALL.get()).stream().map(Block::defaultBlockState).filter(state -> state.is(Mending.WEATHERED)).findFirst().orElseThrow();
+            street.placeholders(Set.of(VaelithBlocks.PLACEHOLDER_WALL.get())).keySet().forEach(pos -> level.setBlock(pos, cracked, 2));
             this.record = KingdomRevival.registerFromStructureStart(level, start(city));
             helper.assertTrue(record != null, "the village isn't a kingdom");
         }

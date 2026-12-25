@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
                       List<Prop> beds, List<Prop> smallBeds, List<Prop> trees) {
@@ -67,8 +69,10 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         };
     }
 
-    Map<KingdomWear.Kind, Integer> choices() {
-        return Map.of(KingdomWear.Kind.ROADSIDE, roadsides.size(), KingdomWear.Kind.FALLEN_LAMP, 1, KingdomWear.Kind.LITTER, litter.size(),
-                KingdomWear.Kind.BED, beds.size(), KingdomWear.Kind.SMALL_BED, smallBeds.size(), KingdomWear.Kind.TREE, trees.size());
+    KingdomWear.Choices choices() {
+        return new KingdomWear.Choices(Map.of(KingdomWear.Kind.ROADSIDE, roadsides.size(), KingdomWear.Kind.FALLEN_LAMP, 1, KingdomWear.Kind.LITTER, litter.size(),
+                KingdomWear.Kind.BED, beds.size(), KingdomWear.Kind.SMALL_BED, smallBeds.size(), KingdomWear.Kind.TREE, trees.size()),
+                trees.stream().map(tree -> Stream.of(tree.dead, tree.revived, tree.rebuilt).flatMap(List::stream)
+                        .map(part -> new KingdomLayout.Point(part.pos().getX(), part.pos().getZ())).collect(Collectors.toSet())).toList());
     }
 }

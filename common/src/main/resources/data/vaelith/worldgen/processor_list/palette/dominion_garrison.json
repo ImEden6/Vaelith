@@ -1,0 +1,258 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:palette_swap",
+      "rules": [
+        {
+          "from": "vaelith:placeholder_wall",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone",
+              "weight": 70
+            },
+            {
+              "block": "vaelith:ancient_stone_bricks",
+              "weight": 15
+            },
+            {
+              "block": "vaelith:cracked_ancient_stone_bricks",
+              "weight": 15
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_wall_alt",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_bricks",
+              "weight": 70
+            },
+            {
+              "block": "vaelith:cracked_dark_marble_bricks",
+              "weight": 17
+            },
+            {
+              "block": "vaelith:mossy_dark_marble_bricks",
+              "weight": 13
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_floor",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_tiles",
+              "weight": 76
+            },
+            {
+              "block": "vaelith:ancient_stone_tiles",
+              "weight": 24
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_trim",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_bricks",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_trim_stairs",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_stairs",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_trim_slab",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_slab",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_roof",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_bricks",
+              "weight": 84
+            },
+            {
+              "block": "vaelith:cracked_dark_marble_bricks",
+              "weight": 16
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_roof_stairs",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_stairs",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_roof_slab",
+          "to": [
+            {
+              "block": "vaelith:dark_marble_brick_slab",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_pillar",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_pillar",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_stairs",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_brick_stairs",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_slab",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_brick_slab",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_parapet",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_brick_wall",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_light",
+          "to": [
+            {
+              "block": "vaelith:ancient_metal_lamp",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_lantern",
+          "to": [
+            {
+              "block": "vaelith:ancient_metal_lantern",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_glass",
+          "to": [
+            {
+              "block": "vaelith:amber_leaded_glass",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_glass_pane",
+          "to": [
+            {
+              "block": "vaelith:amber_leaded_glass_pane",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_dome_glass",
+          "to": [
+            {
+              "block": "vaelith:amber_leaded_glass",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_statue",
+          "to": [
+            {
+              "block": "vaelith:ancient_stone_statue",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_relief",
+          "to": [
+            {
+              "block": "vaelith:dominion_relief",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_tablet",
+          "to": [
+            {
+              "block": "vaelith:inscribed_tablet",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_banner",
+          "to": [
+            {
+              "block": "vaelith:dominion_banner",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_brazier",
+          "to": [
+            {
+              "block": "vaelith:ancient_metal_brazier",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_vault_seal",
+          "to": [
+            {
+              "block": "vaelith:vault_seal",
+              "weight": 1
+            }
+          ]
+        },
+        {
+          "from": "vaelith:placeholder_seal_grate",
+          "to": [
+            {
+              "block": "vaelith:seal_grate",
+              "weight": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

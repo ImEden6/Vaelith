@@ -72,6 +72,8 @@ final class BastionPlanner extends CityBuilder {
     private static final int STATUES_FROM_AXIS = 8;
     private static final int LAMPS_FROM_AXIS = 12;
     private static final int AVENUE_LAMPS = 9;
+    private static final int FORECOURT_LAMPS_FROM_AXIS = AVENUE_HALF + 2;
+    private static final int LAMPS_FROM_FOUNTAIN = 2;
     private static final int SIDE_LAMPS = 10;
     private static final int TERRACE_LAMPS = 12;
     private static final int WALL_BAY = 8;
@@ -168,7 +170,7 @@ final class BastionPlanner extends CityBuilder {
         gates.add(gateAt(0, south - thickness / 2, SOUTH));
         gates.add(gateAt(gateWest + thickness / 2, westZ, WEST));
         gates.add(gateAt(gateEast - thickness / 2, eastZ, EAST));
-        Mask lane = walled.shrunk(thickness + LANE).and((x, z) -> Stream.concat(towers.stream(), gates.stream().map(gate -> gate.inflate(LANE))).noneMatch(stone -> stone.contains(x, z)));
+        Mask lane = walled.shrunk(thickness + LANE).and((x, z) -> Stream.concat(towers.stream(), gates.stream()).map(stone -> stone.inflate(LANE)).noneMatch(stone -> stone.contains(x, z)));
 
         List<Rect> parts = parts(lane.bounds(), chasm, ring, westZ, eastZ);
         turnUntilHeroesFit(parts, lane);
@@ -181,6 +183,7 @@ final class BastionPlanner extends CityBuilder {
 
         paint(chasm, Kind.CHASM, town - config.moat().depth());
         paint(terrace, Kind.PLAZA, 0);
+        paint(new Rect(-AVENUE_HALF, hall.maxZ() + 1, AVENUE_HALF, terrace.maxZ()), Kind.AVENUE, 0);
         placeLandmark(hall, 0);
         List<Bridge> bridges = List.of(new Bridge(SOUTH, 0, AVENUE_HALF), new Bridge(WEST, westZ, SIDE_BRIDGE_HALF), new Bridge(EAST, eastZ, SIDE_BRIDGE_HALF));
         bridges.forEach(this::layBridge);
@@ -676,12 +679,12 @@ final class BastionPlanner extends CityBuilder {
     }
 
     private void furnish() {
-        template(config.market().fountain()).ifPresent(size -> {
-            Rect rect = standing(size, 0, Math.floorDiv(square.minZ() + square.maxZ(), 2) + 1, SOUTH);
+        Optional<Rect> fountain = template(config.market().fountain()).map(size -> standing(size, 0, Math.floorDiv(square.minZ() + square.maxZ(), 2) + 1, SOUTH));
+        fountain.ifPresent(rect -> {
             occupy(rect);
             fixtures.add(new Fixture(KingdomGround.LANDMARK, config.market().fountain(), rect, SOUTH, town, false));
         });
-        int side = -jog;
+        int side = IntStream.of(-jog, jog).filter(way -> !isKeptClear(rect(way * STALL_FROM_AXIS, square.minZ(), way * square.maxX(), square.maxZ()))).findFirst().orElse(-jog);
         int step = Math.min(STALL_STEP, (square.sizeZ() - 2 - STALL) / (STALLS - 1));
         List<Stall> stalls = IntStream.range(0, STALLS).map(i -> square.minZ() + 2 + i * step)
                 .mapToObj(z -> new Stall(rect(side * STALL_FROM_AXIS, z, side * (STALL_FROM_AXIS + STALL - 1), z + STALL - 1), side > 0 ? WEST : EAST)).toList();
@@ -694,6 +697,15 @@ final class BastionPlanner extends CityBuilder {
         for (int i = 0; i < STALLS; i++) {
             lamp(-side * LAMPS_FROM_AXIS, square.minZ() + 3 + i * AVENUE_LAMPS, side > 0 ? EAST : WEST, true);
         }
+        stalls.forEach(stall -> lamp(side * (STALL_FROM_AXIS + STALL), stall.rect().maxZ() + 1, side > 0 ? WEST : EAST, true));
+        fountain.map(rect -> rect.inflate(LAMPS_FROM_FOUNTAIN)).ifPresent(around -> {
+            for (int x : new int[]{around.minX(), around.maxX()}) {
+                raise(x, around.minZ(), x < 0 ? EAST : WEST, true);
+                raise(x, around.maxZ(), x < 0 ? EAST : WEST, true);
+            }
+        });
+        avenueLamps(hall.maxZ() + 2, terrace.maxZ(), FORECOURT_LAMPS_FROM_AXIS);
+        avenueLamps(square.minZ() - 2, square.minZ(), AVENUE_HALF);
         avenueLamps(square.maxZ() + 3, gates.getFirst().minZ() - 3, AVENUE_HALF);
         avenueLamps(gates.getFirst().maxZ() + 3, rock - config.rise() - 1, SIDE_AVENUE_HALF);
         for (Rect gate : gates.subList(1, gates.size())) {
@@ -705,8 +717,8 @@ final class BastionPlanner extends CityBuilder {
             }
         }
         for (int z = hall.minZ(); z < terrace.maxZ(); z += TERRACE_LAMPS) {
-            lamp(terrace.minX() + 2, z, EAST, true);
-            lamp(terrace.maxX() - 2, z, WEST, true);
+            lamp(terrace.minX() + 1, z, EAST, true);
+            lamp(terrace.maxX() - 1, z, WEST, true);
         }
         buildWalls();
         lightTheWayIn();

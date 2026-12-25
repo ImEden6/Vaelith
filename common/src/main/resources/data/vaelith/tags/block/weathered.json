@@ -6,6 +6,10 @@
     "vaelith:mossy_dark_marble_bricks",
     "vaelith:tarnished_ancient_metal_bricks",
     "vaelith:cracked_pale_stone_bricks",
-    "vaelith:mossy_pale_stone_bricks"
+    "vaelith:mossy_pale_stone_bricks",
+    "minecraft:dead_bush",
+    "minecraft:coarse_dirt",
+    "minecraft:rooted_dirt",
+    "minecraft:glow_lichen"
   ]
 }

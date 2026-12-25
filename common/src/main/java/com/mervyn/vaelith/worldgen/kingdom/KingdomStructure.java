@@ -5,6 +5,7 @@ import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings.DistrictEntry;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Fixture;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
@@ -63,7 +64,8 @@ public class KingdomStructure extends Structure {
             CitySettings.CODEC.forGetter(s -> s.city),
             ExtraCodecs.nonEmptyList(Part.CODEC.listOf()).fieldOf("lamp").forGetter(s -> s.lamp),
             Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome),
-            WearSet.CODEC.optionalFieldOf("wear").forGetter(s -> s.wear)
+            WearSet.CODEC.optionalFieldOf("wear").forGetter(s -> s.wear),
+            WoundSet.CODEC.optionalFieldOf("wounds", WoundSet.NONE).forGetter(s -> s.wounds)
     ).apply(i, KingdomStructure::new)).validate(s -> s.city.blocks()
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
@@ -76,6 +78,7 @@ public class KingdomStructure extends Structure {
     private final List<Part> lamp;
     private final Optional<Holder<Biome>> biome;
     private final Optional<WearSet> wear;
+    private final WoundSet wounds;
     private final Map<RandomState, Optional<ChunkPos>> chosen = Collections.synchronizedMap(new WeakHashMap<>());
 
     public KingdomStructure(
@@ -85,7 +88,8 @@ public class KingdomStructure extends Structure {
             CitySettings city,
             List<Part> lamp,
             Optional<Holder<Biome>> biome,
-            Optional<WearSet> wear
+            Optional<WearSet> wear,
+            WoundSet wounds
     ) {
         super(settings);
         this.palette = palette;
@@ -94,6 +98,7 @@ public class KingdomStructure extends Structure {
         this.lamp = lamp;
         this.biome = biome;
         this.wear = wear;
+        this.wounds = wounds;
     }
 
     public CitySettings city() {
@@ -114,6 +119,10 @@ public class KingdomStructure extends Structure {
 
     public KingdomWear wear(KingdomLayout layout) {
         return wear.map(set -> KingdomWear.plan(layout, set.choices())).orElseGet(() -> new KingdomWear(List.of()));
+    }
+
+    public WoundSet wounds() {
+        return wounds;
     }
 
     public ResourceLocation landmark() {
@@ -239,13 +248,16 @@ public class KingdomStructure extends Structure {
         builder.addPiece(new KingdomCavernPiece(c, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), paletteId, biomeId));
 
         KingdomGroundPiece.Style style = new KingdomGroundPiece.Style(city.roads(), city.cavern().ground(), city.layout().bed(), lamp);
+        KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, city.roads());
         for (int district = KingdomGround.LANDMARK; district < layout.districts().size(); district++) {
-            builder.addPiece(KingdomGroundPiece.of(c, layout, district, style, paletteId));
+            builder.addPiece(KingdomGroundPiece.of(c, layout, details, district, style, paletteId));
         }
         layout.walls().forEach(wall -> builder.addPiece(new KingdomWallPiece(c, wall, paletteId)));
+        Map<Lot, ResourceLocation> torn = wounds.choose(layout);
         Stream.concat(Stream.of(layout.landmark()), layout.lots().stream()).forEach(lot -> builder.addPiece(new KingdomBuildingPiece(
                 manager, context.registryAccess(), lot.template(), anchor(manager, lot.template(), c, lot.rect(), lot.turns(), lot.level()), rotation(lot.turns()),
-                lot.palette().map(ResourceLocation::toString).orElse(paletteId), layout.quarter(lot.district()), lot.flanks())));
+                lot.palette().map(ResourceLocation::toString).orElse(paletteId), layout.quarter(lot.district()), lot.flanks(),
+                Optional.ofNullable(torn.get(lot)).map(ResourceLocation::toString).orElse(""))));
         for (Fixture fixture : layout.fixtures()) {
             builder.addPiece(new KingdomFixturePiece(manager, context.registryAccess(), fixture.template(),
                     anchor(manager, fixture.template(), c, fixture.rect(), fixture.turns(), fixture.level()), rotation(fixture.turns()),

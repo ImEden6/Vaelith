@@ -2,6 +2,8 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -24,16 +26,32 @@ interface Brush {
 
     void put(int x, int y, int z, BlockState state);
 
-    static Brush onto(WorldGenLevel level, BlockPos origin, BoundingBox box, String palette) {
-        KingdomPalette colours = KingdomPalette.resolve(level.registryAccess(), palette);
-        return (x, y, z, state) -> {
+    default void putLoose(int x, int y, int z, BlockState state) {
+        put(x, y, z, state);
+    }
+
+    record Onto(WorldGenLevel level, BlockPos origin, BoundingBox box, KingdomPalette colours) implements Brush {
+
+        @Override
+        public void put(int x, int y, int z, BlockState state) {
+            putLoose(x, y, z, state);
             BlockPos pos = origin.offset(x, y, z);
-            if (!box.isInside(pos)) {
-                return;
+            if (box.isInside(pos)) {
+                join(level, pos);
             }
-            colours.place(level, pos, state);
-            join(level, pos);
-        };
+        }
+
+        @Override
+        public void putLoose(int x, int y, int z, BlockState state) {
+            BlockPos pos = origin.offset(x, y, z);
+            if (box.isInside(pos)) {
+                colours.place(level, pos, state);
+            }
+        }
+    }
+
+    static Brush onto(WorldGenLevel level, BlockPos origin, BoundingBox box, String palette) {
+        return new Onto(level, origin, box, KingdomPalette.resolve(level.registryAccess(), palette));
     }
 
     static void join(WorldGenLevel level, BlockPos pos) {
@@ -74,6 +92,10 @@ interface Brush {
         Map<BlockPos, BlockState> drawn = new HashMap<>();
         drawing.accept((x, y, z, state) -> drawn.put(origin.offset(x, y, z), state));
         return drawn;
+    }
+
+    static BlockState block(CompoundTag state) {
+        return NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state);
     }
 
     static BlockState block(ResourceLocation id) {

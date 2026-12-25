@@ -213,8 +213,9 @@ class FolkTest {
 
     @Test
     void threeStallsFitOnTheMarket() {
-        FolkCity.dominion().parallelStream().forEach(city -> {
+        FolkCity.planned().parallelStream().forEach(city -> {
             Town town = city.town();
+            List<Resident> folk = settle(city, town);
             BoundingBox square = town.square();
             assertEquals(3, town.stalls().size(), city.toString());
             for (Stall stall : town.stalls()) {
@@ -230,6 +231,7 @@ class FolkTest {
                 assertTrue(town.plaza().stream().noneMatch(stop -> box.isInside(stop.spot())), ctx + " somebody spends the evening in it");
                 assertTrue(town.stalls().stream().noneMatch(other -> other != stall && other.box().inflatedBy(1).intersects(box)), ctx + " leans on another");
                 assertEquals(List.of(stall.stand()), town.work(stall.job()), ctx);
+                assertTrue(folk.stream().filter(who -> who.job().equals(stall.job())).allMatch(who -> town.streets().trip(who.home(), stall.stand()) != null), ctx + " can't be walked to");
             }
         });
     }

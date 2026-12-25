@@ -53,9 +53,14 @@ import java.util.stream.Stream;
 public class KingdomGroundPiece extends StructurePiece implements Mendable {
 
     private static final int HEADROOM = 8;
+    private static final int SAFE_FROM_LAVA = 3;
+    private static final int MARGIN = SAFE_FROM_LAVA;
     private static final Set<Kind> ROADWAY = EnumSet.of(Kind.AVENUE, Kind.BRIDGE, Kind.GATE, Kind.STEPS);
     private static final Set<Kind> KERBED = EnumSet.of(Kind.STREET, Kind.QUAY, Kind.PATH, Kind.AVENUE);
     private static final Set<Kind> SPANNED = EnumSet.of(Kind.CHASM, Kind.WATER);
+    private static final Set<Kind> CROSSINGS = EnumSet.of(Kind.BRIDGE, Kind.STEPS, Kind.PATH);
+    private static final Set<Kind> BANKS = EnumSet.complementOf(EnumSet.of(Kind.CHASM));
+    private static final Set<Kind> MOUTHS = EnumSet.of(Kind.BRIDGE, Kind.STEPS);
     private static final int ROADWAY_SCAN = 16;
     private static final int GRID = 8;
     private static final int PILLAR_EVERY = 6;
@@ -69,6 +74,15 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private static final int LINTEL_HEIGHT = 3;
     private static final int WIDEST_DOOR = 3;
     private static final int BED_CELL = 5;
+    private static final int MAGMA = 2;
+    private static final int LAVA = 3;
+    private static final double MOLTEN = -0.15;
+    private static final double GLOWING = -0.35;
+    private static final int KERB_EVERY = 9;
+    private static final int PICKLES_OUT = 3;
+    private static final int NICHE_TALL = 4;
+    private static final int ROW_OF_GRAVES = 8;
+    private static final int HEADSTONE_REACH = 2;
     private static final double EMBERS = 0.38;
     private static final double ROOTED = 0.25;
     private static final double DEAD_BUSHES = 0.05;
@@ -98,17 +112,30 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         ).apply(i, Style::new));
     }
 
-    public record Contents(List<Lamp> lamps, List<Statue> statues, List<Fire> brackets, Optional<Integer> waterLevel, Optional<Market> market, Optional<HutPlot> hutPlot) {
+    public record Details(List<Niche> niches, List<Point> growth) {
+        public static Details plan(KingdomLayout layout, RoadSet roads) {
+            return new Details(Niche.plan(layout), roads.growth().map(growth -> StreetGrowth.plan(layout, growth)).orElse(List.of()));
+        }
+    }
+
+    public record Contents(List<Lamp> lamps, List<Statue> statues, List<Fire> brackets, Optional<Integer> waterLevel, Optional<Market> market, Optional<HutPlot> hutPlot,
+                           List<Niche> niches, List<Point> growth) {
         public static final Codec<Contents> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Lamp.CODEC.listOf().fieldOf("lamps").forGetter(Contents::lamps),
                 Statue.CODEC.listOf().fieldOf("statues").forGetter(Contents::statues),
                 Fire.CODEC.listOf().fieldOf("brackets").forGetter(Contents::brackets),
                 Codec.INT.optionalFieldOf("water_level").forGetter(Contents::waterLevel),
                 Market.CODEC.optionalFieldOf("market").forGetter(Contents::market),
-                HutPlot.CODEC.optionalFieldOf("hut_plot").forGetter(Contents::hutPlot)
+                HutPlot.CODEC.optionalFieldOf("hut_plot").forGetter(Contents::hutPlot),
+                Niche.CODEC.listOf().optionalFieldOf("niches", List.of()).forGetter(Contents::niches),
+                Point.CODEC.listOf().optionalFieldOf("growth", List.of()).forGetter(Contents::growth)
         ).apply(i, Contents::new));
 
-        public static Contents of(KingdomLayout layout, int district) {
+        public Contents(List<Lamp> lamps, List<Statue> statues, List<Fire> brackets, Optional<Integer> waterLevel, Optional<Market> market, Optional<HutPlot> hutPlot) {
+            this(lamps, statues, brackets, waterLevel, market, hutPlot, List.of(), List.of());
+        }
+
+        public static Contents of(KingdomLayout layout, Details details, int district) {
             KingdomGround ground = layout.ground();
             boolean landmark = district == KingdomGround.LANDMARK;
             return new Contents(
@@ -117,7 +144,9 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
                     landmark ? layout.brackets() : List.of(),
                     layout.waterLevel(),
                     landmark ? Optional.of(layout.market()) : Optional.empty(),
-                    landmark ? Optional.of(layout.hutPlot()) : Optional.empty()
+                    landmark ? Optional.of(layout.hutPlot()) : Optional.empty(),
+                    details.niches.stream().filter(niche -> ground.quarter(niche.at().x(), niche.at().z()) == district).toList(),
+                    details.growth.stream().filter(at -> ground.quarter(at.x(), at.z()) == district).toList()
             );
         }
     }
@@ -155,9 +184,9 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         this.palette = tag.getString("Palette");
     }
 
-    public static KingdomGroundPiece of(BlockPos origin, KingdomLayout layout, int district, Style style, String palette) {
-        Rect bounds = layout.ground().bounds(district).inflate(1);
-        return new KingdomGroundPiece(origin, district, layout.quarter(district), layout.ground().crop(bounds), Contents.of(layout, district), style, palette);
+    public static KingdomGroundPiece of(BlockPos origin, KingdomLayout layout, Details details, int district, Style style, String palette) {
+        Rect bounds = layout.ground().bounds(district).inflate(MARGIN);
+        return new KingdomGroundPiece(origin, district, layout.quarter(district), layout.ground().crop(bounds), Contents.of(layout, details, district), style, palette);
     }
 
     private static BoundingBox box(BlockPos origin, KingdomGround ground, Contents contents) {
@@ -184,6 +213,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         return contents;
     }
 
+    @Override
     public String palette() {
         return palette;
     }
@@ -262,6 +292,11 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
                 }
             }
         }
+        headstones(area, brush);
+        Rect near = area.inflate(Niche.BAY);
+        contents.niches.stream().filter(niche -> near.contains(niche.at().x(), niche.at().z())).forEach(niche -> niche(brush, niche));
+        style.roads.growth().map(growth -> Brush.block(growth.block()).setValue(BlockStateProperties.DOWN, true))
+                .ifPresent(patch -> contents.growth.stream().filter(at -> area.contains(at.x(), at.z())).forEach(at -> brush.put(at.x(), ground.level(at.x(), at.z()), at.z(), patch)));
         footings(brush);
         stallRemains(brush);
         contents.statues.forEach(statue -> statue(brush, statue));
@@ -273,10 +308,14 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         switch (kind) {
             case ROCK, BARE -> {
             }
-            case CHASM -> brush.put(x, y - 1, z, bed(x, z));
+            case CHASM -> {
+                brush.put(x, y - 2, z, Brush.block(style.bed.getFirst()));
+                brush.put(x, y - 1, z, ember(x, z));
+            }
             case WATER -> {
                 brush.put(x, y - 1, z, bed(x, z));
                 flood(brush, x, z, y, surface());
+                style.roads.quay().filter(quay -> isUnderAPost(x, z)).ifPresent(quay -> brush.put(x, y, z, Brush.block(quay.light())));
             }
             case POOL -> pool(brush, x, z, y);
             case BRIDGE -> bridge(brush, x, z, y);
@@ -291,7 +330,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private void furnish(Brush brush, int x, int z, Kind kind, int y) {
         switch (kind) {
             case STEPS -> ground.stairFacing(x, z).ifPresent(side -> brush.put(x, y, z, stair(Brush.block(style.roads.stair()), side)));
-            case PARAPET -> rail(brush, x, z, y, (x + z) % POST_EVERY == 0);
+            case PARAPET -> rail(brush, x, z, y, (x + z) % POST_EVERY == 0, isOpen(x, z) ? style.roads.railing() : Optional.empty());
+            case QUAY -> style.roads.quay().ifPresent(quay -> kerb(brush, x, z, y, quay));
             case INFILL -> screen(brush, x, z, y, INFILL_HEIGHT, 2);
             case HIGH_WALL -> screen(brush, x, z, y, HIGH_WALL_HEIGHT, 1);
             case LOW_WALL -> screen(brush, x, z, y, 1, 0);
@@ -356,6 +396,27 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         return Brush.block(style.bed.get(Math.min(pick, style.bed.size() - 1)));
     }
 
+    private BlockState ember(int x, int z) {
+        if (style.bed.size() <= LAVA) {
+            return bed(x, z);
+        }
+        double noise = KingdomCavern.noise(BED_SALT, origin.getX() + x, origin.getZ() + z, BED_CELL);
+        int pick = noise <= GLOWING || isNear(x, z, SAFE_FROM_LAVA, CROSSINGS) ? noise > 0 ? 1 : 0
+                : noise > MOLTEN && !isNear(x, z, 1, BANKS) ? LAVA : MAGMA;
+        return Brush.block(style.bed.get(pick));
+    }
+
+    private boolean isNear(int x, int z, int far, Set<Kind> kinds) {
+        for (int dx = -far; dx <= far; dx++) {
+            for (int dz = -far; dz <= far; dz++) {
+                if (kinds.contains(ground.kind(x + dx, z + dz))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private int surface() {
         return contents.waterLevel.orElseThrow();
     }
@@ -399,17 +460,50 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
             flood(brush, x, z, bottom, Math.min(surface(), y - 2));
         }
         if (touches(x, z, SPANNED)) {
-            rail(brush, x, z, y, along % PIER_EVERY == 0);
+            rail(brush, x, z, y, along % PIER_EVERY == 0, Optional.empty());
         }
     }
 
-    private void rail(Brush brush, int x, int z, int y, boolean post) {
+    private boolean isOpen(int x, int z) {
+        return Math.floorDiv(x + z, POST_EVERY) % 2 != 0 && touches(x, z, Set.of(Kind.CHASM));
+    }
+
+    private void rail(Brush brush, int x, int z, int y, boolean post, Optional<ResourceLocation> railing) {
+        if (isUnderALamp(x, z)) {
+            return;
+        }
         if (post) {
             brush.put(x, y, z, Brush.block(style.roads.beam()));
             brush.put(x, y + 1, z, VaelithBlocks.PLACEHOLDER_TRIM_SLAB.get().defaultBlockState());
         } else {
-            brush.put(x, y, z, Brush.block(style.roads.parapet()));
+            brush.put(x, y, z, Brush.block(railing.orElse(style.roads.parapet())));
         }
+    }
+
+    private boolean isUnderALamp(int x, int z) {
+        return contents.lamps.stream().map(Lamp::at).anyMatch(new Point(x, z)::equals);
+    }
+
+    private void kerb(Brush brush, int x, int z, int y, RoadSet.Quay quay) {
+        int along = Math.floorMod(x + z, KERB_EVERY);
+        if (!isUnderALamp(x, z) && isKerb(x, z) && along != 1 && along != KERB_EVERY - 1) {
+            brush.put(x, y, z, Brush.block(along == 0 ? quay.post() : quay.kerb()));
+        }
+    }
+
+    private boolean isKerb(int x, int z) {
+        return ground.kind(x, z) == Kind.QUAY && !ground.blocked(x, z) && touches(x, z, Set.of(Kind.WATER)) && !touches(x, z, MOUTHS);
+    }
+
+    private boolean isUnderAPost(int x, int z) {
+        for (int dx = -PICKLES_OUT; dx <= PICKLES_OUT; dx++) {
+            for (int dz = Math.abs(dx) - PICKLES_OUT; dz <= PICKLES_OUT - Math.abs(dx); dz++) {
+                if ((dx + dz & 1) != 0 && Math.floorMod(x + dx + z + dz, KERB_EVERY) == 0 && isKerb(x + dx, z + dz)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void retain(Brush brush, int x, int z, int y, boolean plain) {
@@ -431,6 +525,32 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         brush.put(x, y + height, z, VaelithBlocks.PLACEHOLDER_TRIM_SLAB.get().defaultBlockState());
     }
 
+    private void niche(Brush brush, Niche niche) {
+        int top = ground.level(niche.at().x(), niche.at().z()) - 3;
+        int sill = Math.max(niche.foot() + 1, top - NICHE_TALL);
+        BlockState wall = VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState();
+        for (int far = 0; far <= Niche.BAY; far++) {
+            Point at = niche.along(far);
+            Point back = at.step(niche.side(), -1);
+            boolean open = far >= Niche.OPEN_FROM && far <= Niche.OPEN_TO;
+            for (int y = sill; y <= top; y++) {
+                if (open) {
+                    brush.put(back.x(), y, back.z(), wall);
+                }
+                brush.put(at.x(), y, at.z(), far % Niche.BAY == 0 ? VaelithBlocks.PLACEHOLDER_PILLAR.get().defaultBlockState() : !open ? wall : y < top ? Blocks.CAVE_AIR.defaultBlockState() : arch(niche, far));
+            }
+        }
+        Point middle = niche.along(Niche.BAY / 2);
+        style.roads.nicheLight().filter(light -> niche.light() && sill < top)
+                .ifPresent(light -> brush.put(middle.x(), sill, middle.z(), Brush.block(light).trySetValue(BlockStateProperties.LIT, false)));
+    }
+
+    private static BlockState arch(Niche niche, int far) {
+        return far == Niche.OPEN_FROM || far == Niche.OPEN_TO
+                ? stair(VaelithBlocks.PLACEHOLDER_STAIRS.get().defaultBlockState().setValue(BlockStateProperties.HALF, Half.TOP), niche.side() + (far == Niche.OPEN_FROM ? 3 : 1))
+                : VaelithBlocks.PLACEHOLDER_SLAB.get().defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE, SlabType.TOP);
+    }
+
     private boolean isDoorway(int x, int z) {
         return IntStream.of(0, 1).anyMatch(side -> meetsHighWall(x, z, side) && meetsHighWall(x, z, side + 2));
     }
@@ -442,18 +562,43 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     }
 
     private void grave(Brush brush, int x, int z, int y) {
-        for (int head = 1; head <= 2; head++) {
-            if (isHeadOfGrave(x, z, head)) {
-                double pick = roll(HEADSTONE_SALT, x, z);
-                brush.put(x, y, z, VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
-                brush.put(x, y + 1, z, pick < 0.4 ? stair(VaelithBlocks.PLACEHOLDER_STAIRS.get().defaultBlockState(), head)
-                        : pick < 0.7 ? VaelithBlocks.PLACEHOLDER_PARAPET.get().defaultBlockState() : VaelithBlocks.PLACEHOLDER_SLAB.get().defaultBlockState());
-                return;
-            }
-        }
         if (roll(CANDLE_SALT, x, z) < GRAVE_CANDLES) {
             brush.put(x, y, z, Blocks.CANDLE.defaultBlockState().setValue(BlockStateProperties.CANDLES, 3));
         }
+    }
+
+    private void headstones(Rect area, Brush brush) {
+        Rect near = area.inflate(HEADSTONE_REACH);
+        Rect all = ground.area();
+        for (int x = Math.max(near.minX(), all.minX()); x <= Math.min(near.maxX(), all.maxX()); x++) {
+            for (int z = Math.max(near.minZ(), all.minZ()); z <= Math.min(near.maxZ(), all.maxZ()); z++) {
+                for (int head = 1; head <= 2 && ground.kind(x, z) == Kind.GRAVE && owns(x, z); head++) {
+                    if (isHeadOfGrave(x, z, head)) {
+                        headstone(brush, x, z, ground.level(x, z), head);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private void headstone(Brush brush, int x, int z, int y, int head) {
+        Rotation rotation = KingdomStructure.rotation(head + 2);
+        List<List<RoadSet.Stone>> stones = style.roads.headstones();
+        if (stones.isEmpty()) {
+            brush.put(x, y, z, VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
+            return;
+        }
+        for (RoadSet.Stone part : stones.get(stone(new Point(x, z), head, stones.size()))) {
+            BlockPos off = part.pos().rotate(rotation);
+            brush.putLoose(x + off.getX(), y + off.getY(), z + off.getZ(), Brush.block(part.block()).rotate(rotation));
+        }
+    }
+
+    private int stone(Point at, int head, int stones) {
+        int own = (int) (roll(HEADSTONE_SALT, at.x(), at.z()) * stones);
+        return IntStream.rangeClosed(1, ROW_OF_GRAVES).mapToObj(far -> at.step(head + 1, far)).filter(near -> isHeadOfGrave(near.x(), near.z(), head)).findFirst()
+                .filter(before -> stone(before, head, stones) == own).map(before -> (own + 1) % stones).orElse(own);
     }
 
     private boolean isHeadOfGrave(int x, int z, int head) {
@@ -566,7 +711,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         int foot = ground.level(lamp.at().x(), lamp.at().z());
         for (Part part : style.lamp) {
             BlockPos off = part.pos().rotate(rotation);
-            brush.put(lamp.at().x() + off.getX(), foot + off.getY(), lamp.at().z() + off.getZ(), part.block().rotate(rotation).trySetValue(BlockStateProperties.LIT, lamp.lit()));
+            brush.putLoose(lamp.at().x() + off.getX(), foot + off.getY(), lamp.at().z() + off.getZ(), part.block().rotate(rotation).trySetValue(BlockStateProperties.LIT, lamp.lit()));
         }
     }
 
@@ -618,7 +763,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     }
 
     private boolean touches(int x, int z, Set<Kind> kinds) {
-        return sides(x, z).anyMatch(at -> kinds.contains(ground.kind(at.x(), at.z())));
+        return kinds.contains(ground.kind(x, z + 1)) || kinds.contains(ground.kind(x - 1, z)) || kinds.contains(ground.kind(x, z - 1)) || kinds.contains(ground.kind(x + 1, z));
     }
 
     private static Stream<Point> sides(int x, int z) {

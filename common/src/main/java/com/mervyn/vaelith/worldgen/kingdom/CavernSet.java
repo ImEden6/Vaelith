@@ -21,6 +21,7 @@ public record CavernSet(
         InclusiveRange<Integer> rimHeight,
         Vault vault,
         Rim rim,
+        Optional<Relief> relief,
         Ground ground,
         Glow glow,
         Optional<Stars> stars,
@@ -113,12 +114,13 @@ public record CavernSet(
         }
     }
 
-    public record Tiers(double start, List<Integer> tiers, ResourceLocation body, ResourceLocation lip) implements Rim {
+    public record Tiers(double start, List<Integer> tiers, ResourceLocation body, ResourceLocation lip, double lipShare) implements Rim {
         public static final MapCodec<Tiers> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.doubleRange(0.5, 0.999).fieldOf("start").forGetter(Tiers::start),
                 ExtraCodecs.nonEmptyList(Codec.intRange(1, 24).listOf()).fieldOf("tiers").forGetter(Tiers::tiers),
                 ResourceLocation.CODEC.fieldOf("body").forGetter(Tiers::body),
-                ResourceLocation.CODEC.fieldOf("lip").forGetter(Tiers::lip)
+                ResourceLocation.CODEC.fieldOf("lip").forGetter(Tiers::lip),
+                SHARE.optionalFieldOf("lip_share", 1.0).forGetter(Tiers::lipShare)
         ).apply(i, Tiers::new));
 
         @Override
@@ -130,6 +132,34 @@ public record CavernSet(
         public Stream<ResourceLocation> blocks() {
             return Stream.of(body, lip);
         }
+    }
+
+    public record Relief(int apart, int from, int to, InclusiveRange<Integer> tall, InclusiveRange<Integer> wide, ResourceLocation core, int cores, List<ResourceLocation> rim, Optional<Buttress> buttress) {
+        public static final Codec<Relief> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(8, 40).fieldOf("apart").forGetter(Relief::apart),
+                Codec.intRange(-20, 60).fieldOf("from").forGetter(Relief::from),
+                Codec.intRange(-20, 60).fieldOf("to").forGetter(Relief::to),
+                InclusiveRange.codec(Codec.INT, 2, 20).fieldOf("tall").forGetter(Relief::tall),
+                InclusiveRange.codec(Codec.INT, 1, 6).optionalFieldOf("wide", new InclusiveRange<>(2, 3)).forGetter(Relief::wide),
+                ResourceLocation.CODEC.fieldOf("core").forGetter(Relief::core),
+                Codec.intRange(1, 12).fieldOf("cores").forGetter(Relief::cores),
+                ExtraCodecs.nonEmptyList(ResourceLocation.CODEC.listOf()).fieldOf("rim").forGetter(Relief::rim),
+                Buttress.CODEC.optionalFieldOf("buttress").forGetter(Relief::buttress)
+        ).apply(i, Relief::new));
+
+        Stream<ResourceLocation> blocks() {
+            return Stream.of(Stream.of(core), rim.stream(), buttress.stream().flatMap(rock -> Stream.of(rock.body, rock.top))).flatMap(ids -> ids);
+        }
+    }
+
+    public record Buttress(int apart, InclusiveRange<Integer> wide, InclusiveRange<Integer> height, ResourceLocation body, ResourceLocation top) {
+        public static final Codec<Buttress> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(8, 40).fieldOf("apart").forGetter(Buttress::apart),
+                InclusiveRange.codec(Codec.INT, 2, 16).fieldOf("wide").forGetter(Buttress::wide),
+                InclusiveRange.codec(Codec.INT, 1, 48).fieldOf("height").forGetter(Buttress::height),
+                ResourceLocation.CODEC.fieldOf("body").forGetter(Buttress::body),
+                ResourceLocation.CODEC.fieldOf("top").forGetter(Buttress::top)
+        ).apply(i, Buttress::new));
     }
 
     public record Ground(ResourceLocation block, ResourceLocation border) {
@@ -149,12 +179,15 @@ public record CavernSet(
         ).apply(i, Glow::new));
     }
 
-    public record Stars(int cell, double chance, double dead, double cross, ResourceLocation block) {
+    public record Stars(int cell, double chance, double field, int band, double dead, double cross, double pair, ResourceLocation block) {
         public static final Codec<Stars> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(4, 64).fieldOf("cell").forGetter(Stars::cell),
                 SHARE.fieldOf("chance").forGetter(Stars::chance),
+                Codec.doubleRange(-1, 1).optionalFieldOf("field", -1.0).forGetter(Stars::field),
+                Codec.intRange(0, 64).optionalFieldOf("band", 0).forGetter(Stars::band),
                 SHARE.fieldOf("dead").forGetter(Stars::dead),
                 SHARE.fieldOf("cross").forGetter(Stars::cross),
+                SHARE.optionalFieldOf("pair", 0.0).forGetter(Stars::pair),
                 ResourceLocation.CODEC.fieldOf("block").forGetter(Stars::block)
         ).apply(i, Stars::new));
     }
@@ -173,6 +206,7 @@ public record CavernSet(
             InclusiveRange.codec(Codec.INT, 4, 24).optionalFieldOf("rim_height", RIM_HEIGHT).forGetter(CavernSet::rimHeight),
             Vault.CODEC.fieldOf("vault").forGetter(CavernSet::vault),
             Rim.CODEC.fieldOf("rim").forGetter(CavernSet::rim),
+            Relief.CODEC.optionalFieldOf("relief").forGetter(CavernSet::relief),
             Ground.CODEC.fieldOf("ground").forGetter(CavernSet::ground),
             Glow.CODEC.fieldOf("glow").forGetter(CavernSet::glow),
             Stars.CODEC.optionalFieldOf("stars").forGetter(CavernSet::stars),
@@ -180,7 +214,7 @@ public record CavernSet(
     ).apply(i, CavernSet::new));
 
     public Stream<ResourceLocation> blocks() {
-        return Stream.of(vault.layers.stream().map(Layer::block), rim.blocks(), Stream.of(ground.block, ground.border, glow.block), stars.stream().map(Stars::block))
+        return Stream.of(vault.layers.stream().map(Layer::block), rim.blocks(), Stream.of(ground.block, ground.border, glow.block), stars.stream().map(Stars::block), relief.stream().flatMap(Relief::blocks))
                 .flatMap(ids -> ids);
     }
 }

@@ -48,7 +48,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -59,6 +58,7 @@ import static com.mervyn.vaelith.gametest.GameTestKit.test;
 public class DominionGameTests {
 
     private static final List<String> BOOKS = List.of("lamp_oath", "last_entry", "ledger");
+    private static final double BEHIND_A_WINDOW = 3.5;
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
@@ -126,15 +126,18 @@ public class DominionGameTests {
 
     private static void windowsHaveLamps(GameTestHelper helper) {
         place(helper, PALACE, "dominion");
-        Map<BlockPos, Direction> panes = Map.of(
-                new BlockPos(17, 19, 38), Direction.NORTH,
-                new BlockPos(17, 14, 1), Direction.SOUTH,
-                new BlockPos(29, 22, 42), Direction.NORTH,
-                new BlockPos(28, 8, 11), Direction.WEST);
-        panes.forEach((pane, in) -> {
-            helper.assertBlockPresent(VaelithBlocks.AMBER_LEADED_GLASS_PANE.get(), pane);
-            helper.assertBlockPresent(VaelithBlocks.ANCIENT_METAL_LAMP.get(), pane.relative(in));
+        List<BlockPos> panes = new ArrayList<>();
+        List<BlockPos> lights = new ArrayList<>();
+        helper.forEveryBlockInStructure(pos -> {
+            BlockState state = helper.getBlockState(pos);
+            if (state.is(VaelithBlocks.AMBER_LEADED_GLASS_PANE.get())) {
+                panes.add(pos.immutable());
+            } else if (state.getLightEmission() > 0) {
+                lights.add(pos.immutable());
+            }
         });
+        helper.assertTrue(panes.size() > 100, "only " + panes.size() + " panes");
+        panes.forEach(pane -> helper.assertTrue(lights.stream().anyMatch(light -> light.closerThan(pane, BEHIND_A_WINDOW)), "no light by the window at " + pane.toShortString()));
         helper.succeed();
     }
 

@@ -5,6 +5,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Fixture;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Market;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
@@ -45,6 +46,7 @@ final class TerracesPlanner extends CityBuilder {
     private static final int TERRACE_FRONT = 5;
     private static final int TERRACE_TO_FORUM = 12;
     private static final int CITADEL_STAIR_HALF = 11;
+    private static final int STAIR_LAMPS_FROM_AXIS = 6;
     private static final int GARDEN_BEHIND = 6;
     private static final int CUT_CORNERS = 104;
     private static final double TOWN_LIMIT = 0.9;
@@ -75,6 +77,9 @@ final class TerracesPlanner extends CityBuilder {
     private static final double ROUND_POOL = 7.4;
     private static final int POOL_HALF = 4;
     private static final int LAMPS = 8;
+    private static final int STALLS = 3;
+    private static final int STALL = 5;
+    private static final int STALL_STEP = 8;
     private static final int FORUM_TREES = 12;
     private static final int WALK_LAMPS = 11;
     private static final int CITADEL_LAMPS = 13;
@@ -443,17 +448,25 @@ final class TerracesPlanner extends CityBuilder {
 
     private void furnish() {
         int middle = Math.floorDiv(forum.minZ() + forum.maxZ(), 2);
-        market = new Market(new Rect(1 - COLUMN_ROW, forum.minZ(), COLUMN_ROW - 1, forum.maxZ()), town, List.of());
         layPool(middle);
+        for (int side : SIDES) {
+            buildArcade(side);
+        }
+        int first = pick(SIDES);
+        int marketSide = IntStream.of(first, -first).filter(side -> !isKeptClear(rect(side * (COLUMN_ROW - STALL), forum.minZ(), side * FORUM_HALF, forum.maxZ()))).findFirst().orElse(first);
+        List<Stall> stalls = stalls(marketSide);
+        stalls.forEach(stall -> occupy(stall.rect()));
+        market = new Market(new Rect(1 - COLUMN_ROW, forum.minZ(), COLUMN_ROW - 1, forum.maxZ()), town, stalls);
         for (int side : SIDES) {
             for (int z = forum.minZ() + 4; z < forum.maxZ() - 2; z += LAMPS) {
                 lamp(side * LAMPS, z, side > 0 ? WEST : EAST, true);
             }
-            for (int z = forum.minZ() + LAMPS; z < forum.maxZ() - 9; z += FORUM_TREES) {
+            for (int z = forum.minZ() + LAMPS; side != marketSide && z < forum.maxZ() - 9; z += FORUM_TREES) {
                 tree(side * FORUM_TREES, z);
             }
-            buildArcade(side);
-            statue(side * (COLUMN_ROW - 3), forum.minZ() - 3);
+            statue(side * (COLUMN_ROW - 3), forum.minZ() + 2);
+            lamp(side * STAIR_LAMPS_FROM_AXIS, top.maxZ(), side > 0 ? WEST : EAST, true);
+            lamp(side * STAIR_LAMPS_FROM_AXIS, top.maxZ() - town + 1, side > 0 ? WEST : EAST, true);
             statue(side * (AVENUE_HALF + 3), foot - 2);
             IntStream.concat(IntStream.iterate(foot + LAMPS, z -> z < southEdge + 2, z -> z + LAMPS), IntStream.iterate(southEdge + 6, z -> z < rock - PORTAL_LANDING - 1, z -> z + LAMPS))
                     .forEach(z -> lamp(side * AVENUE_HALF, z, side > 0 ? WEST : EAST, true));
@@ -472,6 +485,15 @@ final class TerracesPlanner extends CityBuilder {
         plantLawns();
         streetLamps(EnumSet.of(Kind.STREET, Kind.QUAY, Kind.PATH));
         railCauseway();
+    }
+
+    private List<Stall> stalls(int side) {
+        int length = (STALLS - 1) * STALL_STEP + STALL;
+        return IntStream.rangeClosed(forum.minZ(), forum.maxZ() - length + 1)
+                .mapToObj(from -> IntStream.range(0, STALLS).map(i -> from + i * STALL_STEP)
+                        .mapToObj(z -> new Stall(rect(side * (COLUMN_ROW - STALL), z, side * (COLUMN_ROW - 1), z + STALL - 1), side > 0 ? WEST : EAST)).toList())
+                .filter(row -> row.stream().allMatch(stall -> IntStream.of(stall.rect().minZ(), stall.rect().maxZ()).allMatch(z -> ground.blocked(side * COLUMN_ROW, z))))
+                .min(Comparator.comparingInt(row -> Math.abs(row.getFirst().rect().minZ() - forum.minZ() - forum.maxZ() + row.getLast().rect().maxZ()))).orElse(List.of());
     }
 
     private void layPool(int middle) {

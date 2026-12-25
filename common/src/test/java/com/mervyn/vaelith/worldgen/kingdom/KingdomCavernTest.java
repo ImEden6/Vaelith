@@ -1,22 +1,39 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Relief;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern.Star;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern.StarShape;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -162,6 +179,139 @@ class KingdomCavernTest {
         piece.deadLights().forEach(at -> assertFalse(world.block(at).getValue(BlockStateProperties.LIT), "lit at " + at));
         for (Point crown : layout.crowns()) {
             assertTrue(world.at(crown.x(), layout.cavern().ceiling(crown.x(), crown.z()) - 1, crown.z()).is(Blocks.CHAIN));
+        }
+    }
+
+    @Test
+    void reliefMovesNoStreetLotOrLake() {
+        for (String city : List.of("dominion", "celestial")) {
+            CitySettings with = CityCodecTest.city(city);
+            CitySettings without = settings(with, bare(with.cavern()));
+            Map<ResourceLocation, Template> templates = with.templates().distinct().collect(Collectors.toMap(Function.identity(), id -> Template.of(CityWorld.template(id))));
+            for (long seed = 0; seed < 60; seed++) {
+                Optional<KingdomLayout> now = KingdomPlanner.plan(with, templates, seed);
+                Optional<KingdomLayout> before = KingdomPlanner.plan(without, templates, seed);
+                String where = city + " " + seed;
+                assertEquals(before.isPresent(), now.isPresent(), where);
+                if (now.isEmpty()) {
+                    continue;
+                }
+                KingdomLayout a = before.get();
+                KingdomLayout b = now.get();
+                assertEquals(a.districts(), b.districts(), where);
+                assertEquals(a.ground().lowest(), b.ground().lowest(), where);
+                assertEquals(a.cavern().top(), b.cavern().top(), where);
+                everywhere(b.cavern(), (x, z) -> {
+                    Kind kind = a.ground().kind(x, z);
+                    assertEquals(kind, b.ground().kind(x, z), () -> where + " at " + x + " " + z);
+                    if (kind != Kind.BARE) {
+                        assertEquals(a.ground().level(x, z), b.ground().level(x, z), () -> where + " " + kind + " at " + x + " " + z);
+                    }
+                });
+            }
+        }
+    }
+
+    @Test
+    void veinsOnlyReplaceRockThatWasThereInAllFourTurns() {
+        for (String city : List.of("dominion", "celestial")) {
+            CavernSet shape = CityCodecTest.city(city).cavern();
+            Relief relief = shape.relief().orElseThrow();
+            Set<Block> rock = Stream.concat(bare(shape).blocks(), relief.buttress().stream().flatMap(crag -> Stream.of(crag.body(), crag.top()))).map(BuiltInRegistries.BLOCK::get).collect(Collectors.toSet());
+            Set<Block> vein = Stream.concat(Stream.of(relief.core()), relief.rim().stream()).map(BuiltInRegistries.BLOCK::get).collect(Collectors.toSet());
+            Block core = BuiltInRegistries.BLOCK.get(relief.core());
+            KingdomLayout layout = CityWorld.planned(city, 8).orElseThrow();
+            CityWorld before = cavernOnly(layout, bare(layout.cavern()), 0, city);
+            CityWorld now = cavernOnly(layout, layout.cavern(), 0, city);
+            int cores = 0;
+            int e = layout.cavern().extent();
+            int bottom = layout.ground().lowest();
+            int top = layout.cavern().top();
+            List<CityWorld> turned = IntStream.range(1, 4).mapToObj(by -> cavernOnly(layout, layout.cavern(), by, city)).toList();
+            for (int x = -e; x <= e; x++) {
+                for (int z = -e; z <= e; z++) {
+                    boolean inside = layout.cavern().inside(x, z);
+                    int floor = inside ? KingdomGroundPiece.floor(layout.ground(), x, z) : 0;
+                    for (int y = bottom; y < top; y++) {
+                        BlockState here = now.at(x, y, z);
+                        for (int by = 1; by < 4; by++) {
+                            Point at = new Point(x, z).turned(by);
+                            BlockState there = turned.get(by - 1).at(at.x(), y, at.z());
+                            if (there != here && !(there.isAir() && here.isAir())) {
+                                fail(city + " looks different turned " + by + " at " + x + " " + y + " " + z);
+                            }
+                        }
+                        BlockState was = before.at(x, y, z);
+                        if (here.is(core)) {
+                            cores++;
+                            assertTrue(y <= relief.to(), city + " glows too high at " + x + " " + y + " " + z);
+                        }
+                        if (here != was) {
+                            String where = city + " at " + x + " " + y + " " + z;
+                            assertTrue(rock.contains(was.getBlock()) && (vein.contains(here.getBlock()) || rock.contains(here.getBlock())), was + " became " + here + ", " + where);
+                            boolean crag = layout.cavern().buttressTop(x, z).map(BuiltInRegistries.BLOCK::get).filter(here::is).isPresent();
+                            assertFalse(vein.contains(here.getBlock()) && inside && y == floor - 1 && !crag, "a vein in the floor, " + where);
+                        }
+                    }
+                }
+            }
+            assertTrue(cores > 20, city + " has only " + cores + " glowing blocks");
+        }
+    }
+
+    private static CityWorld cavernOnly(KingdomLayout layout, KingdomCavern cavern, int by, String city) {
+        KingdomLayout.Portal portal = layout.portal();
+        KingdomCavernPiece piece = new KingdomCavernPiece(CityWorld.CENTRE, cavern.turned(by), layout.ground().turned(by), portal, List.of(), city, null);
+        return new CityWorld(at -> Blocks.GLASS.defaultBlockState()).draw(List.of(piece), CityWorld.chunks(List.of(piece)));
+    }
+
+    private static CavernSet bare(CavernSet shape) {
+        return new CavernSet(shape.radius(), shape.squash(), shape.corners(), shape.dome(), shape.rimHeight(), shape.vault(), shape.rim(), Optional.empty(), shape.ground(), shape.glow(), shape.stars(), shape.crowns());
+    }
+
+    private static KingdomCavern bare(KingdomCavern cavern) {
+        return new KingdomCavern(bare(cavern.shape()), cavern.radiusX(), cavern.radiusZ(), cavern.rimHeight(), cavern.seed(), cavern.turns(), cavern.lowestCeiling(), cavern.hollows());
+    }
+
+    private static CitySettings settings(CitySettings city, CavernSet cavern) {
+        return new CitySettings(cavern, city.layout(), city.roads(), city.landmark(), city.districts(), city.homes(), city.cornerHomes(), city.altarCourt(), city.hutPlot());
+    }
+
+    @Test
+    void aFewLoneStarsAreLeftInADeadSky() {
+        for (long seed = 0; seed < 40; seed++) {
+            KingdomCavern cavern = KingdomCavern.draw(CityCodecTest.city("celestial").cavern(), 0, RandomSource.create(seed));
+            List<Star> stars = cavern.stars();
+            List<Star> lit = stars.stream().filter(Star::lit).toList();
+            assertTrue(lit.size() >= 6 && lit.size() <= 8, "seed " + seed + " has " + lit.size() + " of " + stars.size() + " lit");
+            assertTrue(lit.stream().allMatch(star -> star.shape() == StarShape.LONE), "seed " + seed);
+            assertTrue(stars.stream().map(Star::shape).collect(Collectors.toSet()).containsAll(Set.of(StarShape.values())), "seed " + seed + " has only one kind of star");
+        }
+    }
+
+    @Test
+    void theFireInTheChasmIsNotSwept() {
+        KingdomLayout layout = CityWorld.planned("dominion", 8).orElseThrow();
+        KingdomGround ground = layout.ground();
+        List<StructurePiece> cavern = CityWorld.pieces(layout, "dominion").subList(0, 1);
+        List<ChunkPos> chunks = CityWorld.chunks(cavern);
+        CityWorld world = new CityWorld(at -> Blocks.STONE.defaultBlockState()).draw(cavern, chunks);
+        List<BlockPos> beds = new ArrayList<>();
+        everywhere(layout.cavern(), (x, z) -> {
+            if (ground.kind(x, z) == Kind.CHASM) {
+                beds.add(CityWorld.CENTRE.offset(x, ground.level(x, z) - 1, z));
+            }
+        });
+        assertFalse(beds.isEmpty());
+        beds.forEach(bed -> world.level.setBlock(bed, Blocks.LAVA.defaultBlockState(), 2));
+        beds.forEach(bed -> world.level.setBlock(bed.above(3), Blocks.LAVA.defaultBlockState(), 2));
+        ChunkPos here = new ChunkPos(beds.getFirst());
+        world.draw(cavern, List.of(new ChunkPos(here.x + 1, here.z)));
+        for (BlockPos bed : beds) {
+            if (new ChunkPos(bed).equals(here)) {
+                assertTrue(world.block(bed).is(Blocks.LAVA), "the bed was swept at " + bed);
+                assertTrue(world.block(bed.above(3)).isAir(), "stray lava stayed at " + bed);
+            }
         }
     }
 

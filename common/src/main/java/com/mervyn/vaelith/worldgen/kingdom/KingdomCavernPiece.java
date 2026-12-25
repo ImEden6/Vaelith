@@ -4,6 +4,8 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Columns;
 import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Tiers;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern.StarShape;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern.Vein;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Trait;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
@@ -69,6 +71,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     private final ResourceLocation biome;
     private final int flat;
     private final int landmarkBack;
+    private final List<Vein> veins;
+    private final Map<BlockPos, BlockState> stars;
 
     public KingdomCavernPiece(BlockPos origin, KingdomCavern cavern, KingdomGround ground, Portal portal, List<Point> crowns, String palette, @Nullable ResourceLocation biome) {
         super(VaelithStructures.KINGDOM_CAVERN.get(), 0, box(origin, cavern, ground));
@@ -81,6 +85,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         this.biome = biome;
         this.flat = flat(ground);
         this.landmarkBack = landmarkBack(ground, cavern.turns());
+        this.veins = cavern.veins();
+        this.stars = Brush.record(BlockPos.ZERO, this::stars);
     }
 
     public KingdomCavernPiece(CompoundTag tag) {
@@ -94,6 +100,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         this.biome = tag.contains("Biome") ? ResourceLocation.parse(tag.getString("Biome")) : null;
         this.flat = flat(ground);
         this.landmarkBack = landmarkBack(ground, cavern.turns());
+        this.veins = cavern.veins();
+        this.stars = Brush.record(BlockPos.ZERO, this::stars);
     }
 
     private static BoundingBox box(BlockPos origin, KingdomCavern cavern, KingdomGround ground) {
@@ -162,6 +170,11 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     }
 
     @Override
+    public String palette() {
+        return palette;
+    }
+
+    @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
         return Brush.placeholders(origin, wanted, this::hang);
     }
@@ -199,7 +212,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         int minZ = Math.max(box.minZ(), boundingBox.minZ()) - centerZ();
         int maxZ = Math.min(box.maxZ(), boundingBox.maxZ()) - centerZ();
         Hall hall = new Hall(new Rect(minX, minZ, maxX, maxZ));
-        Rock rock = new Rock();
+        Rock rock = new Rock(hall.area);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int dx = minX; dx <= maxX; dx++) {
             for (int dz = minZ; dz <= maxZ; dz++) {
@@ -278,13 +291,37 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         private final int bottom = boundingBox.minY() - floorY();
         private final BlockState[] layers = IntStream.rangeClosed(bottom, boundingBox.maxY() - floorY()).mapToObj(y -> Brush.block(cavern.shape().vault().block(y))).toArray(BlockState[]::new);
         private final int vaultFrom = cavern.shape().vault().layers().stream().mapToInt(CavernSet.Layer::from).max().orElse(bottom);
+        private final List<Vein> near;
+
+        private Rock(Rect area) {
+            Rect drawn = area.turned(-cavern.turns());
+            this.near = veins.stream().filter(vein -> vein.reaches(drawn)).toList();
+        }
 
         private BlockState wall(int y) {
             return layers[y - bottom];
         }
 
+        private Face face(int dx, int dz) {
+            Point at = new Point(dx, dz).turned(-cavern.turns());
+            return new Face(at, near.isEmpty() ? near : near.stream().filter(vein -> vein.isNear(at)).toList());
+        }
+
         private BlockState vault(int y) {
             return wall(Math.max(y, vaultFrom));
+        }
+    }
+
+    private record Face(Point at, List<Vein> veins) {
+
+        private BlockState block(int y, BlockState plain) {
+            for (Vein vein : veins) {
+                ResourceLocation block = vein.block(at, y);
+                if (block != null) {
+                    return Brush.block(block);
+                }
+            }
+            return plain;
         }
     }
 
@@ -295,8 +332,9 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         for (int y = lowest - KingdomCavern.FOUNDATION; y < floor; y++) {
             plug(level, pos.setY(floorY() + y));
         }
+        Face face = rock.face(dx, dz);
         if (ground.kind(dx, dz) == Kind.BARE) {
-            cover(level, pos, lowest, floor, dx, dz);
+            cover(level, pos, face, lowest, floor, dx, dz);
         }
         for (int y = floor; y < ceiling; y++) {
             if (!level.getBlockState(pos.setY(floorY() + y)).is(Blocks.CAVE_AIR)) {
@@ -305,7 +343,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         }
         int seen = hall.highestExposed(dx, dz);
         for (int y = ceiling; y <= seen; y++) {
-            level.setBlock(pos.setY(floorY() + y), rock.vault(y), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.setY(floorY() + y), face.block(y, rock.vault(y)), Block.UPDATE_CLIENTS);
         }
         for (int y = seen + 1; y <= seen + KingdomCavern.SHELL; y++) {
             plug(level, pos.setY(floorY() + y));
@@ -323,23 +361,24 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         }
         int from = hall.lowestBeside(dx, dz);
         int to = hall.highestExposed(dx, dz);
+        Face face = rock.face(dx, dz);
         for (int y = boundingBox.minY() - floorY(); y <= top; y++) {
             pos.setY(floorY() + y);
             if (y >= from && y <= to) {
-                level.setBlock(pos, rock.wall(y), Block.UPDATE_CLIENTS);
+                level.setBlock(pos, face.block(y, rock.wall(y)), Block.UPDATE_CLIENTS);
             } else {
                 plug(level, pos);
             }
         }
     }
 
-    private void cover(WorldGenLevel level, BlockPos.MutableBlockPos pos, int lowest, int floor, int dx, int dz) {
-        ResourceLocation body = switch (cavern.shape().rim()) {
+    private void cover(WorldGenLevel level, BlockPos.MutableBlockPos pos, Face face, int lowest, int floor, int dx, int dz) {
+        BlockState body = Brush.block(switch (cavern.shape().rim()) {
             case Columns columns -> columns.body();
             case Tiers tiers -> tiers.body();
-        };
+        });
         for (int y = lowest; y < floor - 1; y++) {
-            level.setBlock(pos.setY(floorY() + y), Brush.block(body), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.setY(floorY() + y), face.block(y, body), Block.UPDATE_CLIENTS);
         }
         level.setBlock(pos.setY(floorY() + floor - 1), Brush.block(rimTop(floor, dx, dz)), Block.UPDATE_CLIENTS);
     }
@@ -348,7 +387,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         CavernSet.Ground bare = cavern.shape().ground();
         return switch (cavern.shape().rim()) {
             case Columns columns -> floor > flat ? columns.top() : around(dx, dz).anyMatch(at -> ground.kind(at.x(), at.z()).is(Trait.PAVED)) ? bare.border() : bare.block();
-            case Tiers tiers -> floor == flat && around(dx, dz).anyMatch(at -> cavern.inside(at.x(), at.z()) && ground.level(at.x(), at.z()) < floor) ? tiers.lip() : tiers.body();
+            case Tiers tiers -> floor == flat && around(dx, dz).anyMatch(at -> cavern.inside(at.x(), at.z()) && ground.level(at.x(), at.z()) < floor) && cavern.hasLip(dx, dz, tiers.lipShare()) ? tiers.lip()
+                    : cavern.buttressTop(dx, dz).orElse(tiers.body());
         };
     }
 
@@ -357,18 +397,19 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     }
 
     private void hang(Brush brush) {
+        stars.forEach((at, state) -> brush.put(at.getX(), at.getY(), at.getZ(), state));
+        cavern.shape().crowns().ifPresent(set -> crowns.forEach(at -> crown(brush, at, set.height())));
+    }
+
+    private void stars(Brush brush) {
         cavern.shape().stars().map(CavernSet.Stars::block).map(Brush::block).ifPresent(lamp -> cavern.stars().forEach(star -> {
             Point at = star.at();
             int y = cavern.ceiling(at.x(), at.z()) - 1;
             brush.put(at.x(), y, at.z(), lamp.trySetValue(BlockStateProperties.LIT, star.lit()));
-            for (int side = 0; star.cross() && side < 4; side++) {
-                Point ray = at.step(side, 1);
-                if (cavern.ceiling(ray.x(), ray.z()) > y) {
-                    brush.put(ray.x(), y, ray.z(), STAR_RAY);
-                }
-            }
+            BlockState ray = star.shape() == StarShape.CROSS ? STAR_RAY : lamp.trySetValue(BlockStateProperties.LIT, star.lit());
+            star.shape().rays().mapToObj(side -> at.step(side + cavern.turns(), 1)).filter(beside -> cavern.ceiling(beside.x(), beside.z()) > y)
+                    .forEach(beside -> brush.put(beside.x(), y, beside.z(), ray));
         }));
-        cavern.shape().crowns().ifPresent(set -> crowns.forEach(at -> crown(brush, at, set.height())));
     }
 
     private void crown(Brush brush, Point at, int y) {
@@ -436,7 +477,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         int dx = pos.getX() - centerX();
         int dz = pos.getZ() - centerZ();
         int y = pos.getY() - floorY();
-        if (!boundingBox.isInside(pos) || KingdomGroundPiece.wet(ground, dx, dz)) {
+        if (!boundingBox.isInside(pos) || KingdomGroundPiece.wet(ground, dx, dz) || ground.kind(dx, dz) == Kind.CHASM && y == KingdomGroundPiece.floor(ground, dx, dz) - 1) {
             return;
         }
         boolean inside = hall.inside(dx, dz);

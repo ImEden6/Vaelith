@@ -69,6 +69,11 @@ public class KingdomWallPiece extends StructurePiece implements Mendable {
     }
 
     @Override
+    public String palette() {
+        return palette;
+    }
+
+    @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
         return Brush.placeholders(origin, wanted, this::draw);
     }

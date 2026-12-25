@@ -15,6 +15,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.Mendable;
@@ -204,7 +205,7 @@ public final class KingdomRevival {
         int maxZ = chunkPos.getMaxBlockZ();
 
         for (KingdomRecord record : data.all()) {
-            BoundingBox cb = record.cavernBounds();
+            BoundingBox cb = biomeBounds(record);
             if (cb.maxX() < minX || cb.minX() > maxX || cb.maxZ() < minZ || cb.minZ() > maxZ) {
                 continue;
             }
@@ -216,6 +217,10 @@ public final class KingdomRevival {
             }
             refresh(level, chunk, record);
         }
+    }
+
+    private static BoundingBox biomeBounds(KingdomRecord record) {
+        return record.cavernBounds().inflatedBy(KingdomCavern.BIOME_EDGE - KingdomCavern.SHELL);
     }
 
     private static void refresh(ServerLevel level, LevelChunk chunk, KingdomRecord record) {
@@ -236,7 +241,7 @@ public final class KingdomRevival {
     }
 
     public static void refreshLoaded(ServerLevel level, KingdomRecord record) {
-        BoundingBox cb = record.cavernBounds();
+        BoundingBox cb = biomeBounds(record);
         for (int cx = cb.minX() >> 4; cx <= cb.maxX() >> 4; cx++) {
             for (int cz = cb.minZ() >> 4; cz <= cb.maxZ() >> 4; cz++) {
                 LevelChunk loaded = level.getChunkSource().getChunkNow(cx, cz);

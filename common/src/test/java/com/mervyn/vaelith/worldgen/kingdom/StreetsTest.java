@@ -11,6 +11,7 @@ import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Portal;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import net.minecraft.core.BlockPos;
@@ -98,6 +99,13 @@ class StreetsTest {
         }
         Hut hut = city.hut();
         targets.put("the hut", hut.toWorld(city.theme().works().orElseThrow().hut().orElseThrow().door()));
+        for (KingdomLayout.Stall stall : city.layout().market().stalls()) {
+            Point middle = new Point((stall.rect().minX() + stall.rect().maxX()) / 2, (stall.rect().minZ() + stall.rect().maxZ()) / 2);
+            for (int side : new int[]{stall.turns(), stall.turns() + 2}) {
+                Point at = middle.step(side, stall.rect().sizeX() / 2 + 1);
+                targets.put("side " + side + " of " + stall, new BlockPos(at.x(), city.layout().market().level(), at.z()));
+            }
+        }
         for (List<Stop> round : town.rounds("lampkeeper")) {
             for (Stop stop : round) {
                 targets.put("a stop " + stop, stop.door() == null ? stop.spot() : stop.door());

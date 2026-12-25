@@ -4,6 +4,7 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import it.unimi.dsi.fastutil.shorts.ShortList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,29 +14,37 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.material.Fluids;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KingdomGroundPieceTest {
 
     private static final Set<String> TRIM = Set.of("ancient_metal_bricks", "tarnished_ancient_metal_bricks");
+    private static final Set<Kind> WAYS = Set.of(Kind.BRIDGE, Kind.STEPS, Kind.PATH);
+    private static final Set<Kind> SOLID = Set.of(Kind.BUILDING, Kind.INFILL, Kind.ROCK);
 
     @Test
     void theChunksCanBeDrawnInAnyOrder() {
@@ -106,7 +115,7 @@ class KingdomGroundPieceTest {
                 for (int y = lowest; y < highest; y++) {
                     BlockState here = world.at(x, y, z);
                     if (ground.kind(x, z) == Kind.WATER && y >= ground.level(x, z) && y < layout.waterLevel().orElseThrow()) {
-                        assertTrue(here.is(Blocks.WATER), "dry at " + x + " " + y + " " + z);
+                        assertTrue(here.getFluidState().is(Fluids.WATER), "dry at " + x + " " + y + " " + z);
                     }
                     if (here.getFluidState().isEmpty()) {
                         continue;
@@ -114,7 +123,7 @@ class KingdomGroundPieceTest {
                     assertTrue(here.getFluidState().isSource(), "flowing at " + x + " " + y + " " + z);
                     for (Direction side : Direction.values()) {
                         BlockState beside = world.at(x + side.getStepX(), y + side.getStepY(), z + side.getStepZ());
-                        assertTrue(side == Direction.UP || beside.is(Blocks.WATER) || beside.isSolidRender(world.level, BlockPos.ZERO), "open " + side + " at " + x + " " + y + " " + z);
+                        assertTrue(side == Direction.UP || beside.getFluidState().is(here.getFluidState().getType()) || beside.isSolidRender(world.level, BlockPos.ZERO), "open " + side + " at " + x + " " + y + " " + z);
                     }
                 }
             });
@@ -196,5 +205,215 @@ class KingdomGroundPieceTest {
         }
         assertEquals(remains.keySet(), held, "floating");
         assertTrue(((KingdomGroundPiece) pieces.get(2)).stallRemains().isEmpty());
+    }
+
+    @Test
+    void lavaKeepsAwayFromEveryWayAndFromAnythingThatBurns() {
+        for (long seed = 0; seed < 4; seed++) {
+            KingdomLayout layout = CityWorld.planned("dominion", seed).orElseThrow().turned((int) seed);
+            KingdomGround ground = layout.ground();
+            CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+            int[] lava = {0};
+            KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+                int bed = ground.level(x, z) - 1;
+                boolean molten = world.at(x, bed, z).is(Blocks.LAVA);
+                if (!molten && !(ground.kind(x, z) == Kind.CHASM && world.at(x, bed, z).is(Blocks.MAGMA_BLOCK))) {
+                    return;
+                }
+                String where = "at " + x + " " + z;
+                assertEquals(Kind.CHASM, ground.kind(x, z), where);
+                assertTrue(near(x, z, 3).noneMatch(at -> WAYS.contains(ground.kind(at.x(), at.z()))), where + " beside a way");
+                if (molten) {
+                    lava[0]++;
+                    assertTrue(near(x, z, 1).allMatch(at -> ground.kind(at.x(), at.z()) == Kind.CHASM), where + " beside the wall");
+                    near(x, z, 4).forEach(at -> IntStream.rangeClosed(bed - 4, bed + 4)
+                            .forEach(y -> assertFalse(world.at(at.x(), y, at.z()).ignitedByLava(), world.at(at.x(), y, at.z()) + " burns " + where)));
+                }
+            });
+            assertTrue(lava[0] > 100, "only " + lava[0] + " lava with seed " + seed);
+        }
+    }
+
+    private static Stream<Point> near(int x, int z, int far) {
+        return IntStream.rangeClosed(-far, far).boxed().flatMap(dx -> IntStream.rangeClosed(-far, far).mapToObj(dz -> new Point(x + dx, z + dz)));
+    }
+
+    @Test
+    void railingsOpenOverTheChasmOnly() {
+        KingdomLayout layout = CityWorld.planned("dominion", 1).orElseThrow();
+        KingdomGround ground = layout.ground();
+        CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+        int[] rails = {0, 0};
+        KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+            if (ground.kind(x, z) != Kind.PARAPET) {
+                return;
+            }
+            boolean open = world.at(x, ground.level(x, z), z).is(Blocks.IRON_BARS);
+            boolean chasm = IntStream.range(0, 4).mapToObj(side -> new Point(x, z).step(side, 1)).anyMatch(at -> ground.kind(at.x(), at.z()) == Kind.CHASM);
+            assertTrue(chasm || !open, "at " + x + " " + z);
+            rails[chasm && open ? 1 : 0]++;
+        });
+        assertTrue(rails[1] > 40 && rails[0] > rails[1], rails[1] + " open of " + (rails[0] + rails[1]));
+    }
+
+    @Test
+    void nichesAreClosedAndNothingHangsOverThem() {
+        List.of("dominion", "celestial").forEach(this::nichesAreClosedAndNothingHangsOverThem);
+    }
+
+    private void nichesAreClosedAndNothingHangsOverThem(String city) {
+        for (int turns = 0; turns < 4; turns++) {
+            KingdomLayout layout = CityWorld.planned(city, 1).orElseThrow().turned(turns);
+            KingdomGround ground = layout.ground();
+            CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
+            List<Niche> niches = Niche.plan(layout);
+            assertTrue(niches.size() > 6, city + " has " + niches.size());
+            assertTrue(niches.stream().anyMatch(Niche::light), city);
+            for (Niche niche : niches) {
+                int top = ground.level(niche.at().x(), niche.at().z());
+                for (int far = Niche.OPEN_FROM; far <= Niche.OPEN_TO; far++) {
+                    Point at = niche.along(far);
+                    Point front = at.step(niche.side(), 1);
+                    Point back = at.step(niche.side(), -1);
+                    assertTrue(layout.brackets().stream().noneMatch(fire -> fire.at().equals(front)), niche + " is under a fire");
+                    for (int y = niche.foot(); y < top; y++) {
+                        assertTrue(world.at(back.x(), y, back.z()).isSolidRender(world.level, BlockPos.ZERO), niche + " is open behind at " + y);
+                    }
+                    for (int y : new int[]{niche.foot(), top - 2, top - 1}) {
+                        assertTrue(world.at(at.x(), y, at.z()).isSolidRender(world.level, BlockPos.ZERO), niche + " is open at " + y);
+                    }
+                    assertFalse(world.at(at.x(), top - 4, at.z()).isSolidRender(world.level, BlockPos.ZERO), niche + " is filled");
+                }
+                for (Point jamb : List.of(niche.along(1), niche.along(Niche.BAY - 1), niche.at(), niche.along(Niche.BAY))) {
+                    assertTrue(world.at(jamb.x(), top - 3, jamb.z()).isSolidRender(world.level, BlockPos.ZERO), niche + " has no jamb");
+                }
+            }
+        }
+    }
+
+    @Test
+    void lampPostsJoinNothing() {
+        for (String city : List.of("dominion", "celestial")) {
+            KingdomLayout layout = CityWorld.planned(city, 1).orElseThrow();
+            CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
+            for (Lamp lamp : layout.lamps()) {
+                for (int up = 0; up < 4; up++) {
+                    BlockPos at = CityWorld.CENTRE.offset(lamp.at().x(), layout.ground().level(lamp.at().x(), lamp.at().z()) + up, lamp.at().z());
+                    ShortList joined = world.level.getChunk(at).getPostProcessing()[world.level.getSectionIndex(at.getY())];
+                    assertTrue(joined == null || !joined.contains(ProtoChunk.packOffsetCoordinates(at)), city + " joins " + world.block(at) + " of " + lamp);
+                }
+            }
+        }
+    }
+
+    @Test
+    void headstonesInARowDiffer() {
+        KingdomLayout layout = CityWorld.planned("dominion", 1).orElseThrow();
+        KingdomGround ground = layout.ground();
+        CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+        List<Point> heads = new ArrayList<>();
+        KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+            if (ground.kind(x, z) == Kind.GRAVE && !grave(world, ground, new Point(x, z), 1).get(1).isAir()) {
+                heads.add(new Point(x, z));
+            }
+        });
+        assertTrue(heads.size() > 8, heads.size() + " headstones");
+        for (Point head : heads) {
+            for (int side = 0; side < 2; side++) {
+                Point next = head.step(side, 4);
+                if (heads.contains(next)) {
+                    assertNotEquals(grave(world, ground, head, 2), grave(world, ground, next, 2), "at " + head + " and " + next);
+                }
+            }
+        }
+    }
+
+    private static List<BlockState> grave(CityWorld world, KingdomGround ground, Point at, int deep) {
+        return IntStream.range(0, deep).boxed().flatMap(far -> IntStream.rangeClosed(-1, 1).mapToObj(up -> world.at(at.x(), ground.level(at.x(), at.z()) + up, at.z() + far))).toList();
+    }
+
+    @Test
+    void theQuayHasAKerbAndItsPicklesAreUnderWater() {
+        for (int turns = 0; turns < 4; turns++) {
+            KingdomLayout layout = CityWorld.planned("celestial", 1).orElseThrow().turned(turns);
+            KingdomGround ground = layout.ground();
+            CityWorld world = CityWorld.drawn(layout, "celestial", Blocks.STONE);
+            int[] pickles = {0};
+            KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+                BlockState here = world.at(x, ground.level(x, z), z);
+                String where = "at " + x + " " + z;
+                if (here.is(Blocks.SEA_PICKLE)) {
+                    pickles[0]++;
+                    assertEquals(Kind.WATER, ground.kind(x, z), where);
+                    assertTrue(here.getValue(BlockStateProperties.WATERLOGGED) && here.getLightEmission() > 9, where);
+                    assertTrue(world.at(x, ground.level(x, z) - 1, z).isSolidRender(world.level, BlockPos.ZERO), where);
+                } else if (ground.kind(x, z) == Kind.QUAY && !here.isAir() && !ground.blocked(x, z)) {
+                    assertTrue(IntStream.range(0, 4).mapToObj(side -> new Point(x, z).step(side, 1)).anyMatch(at -> ground.kind(at.x(), at.z()) == Kind.WATER), here + " " + where);
+                }
+            });
+            assertTrue(pickles[0] > 20, pickles[0] + " pickles");
+        }
+    }
+
+    @Test
+    void deadStreetsAreNeverBlack() {
+        List.of("dominion", "celestial").forEach(this::deadStreetsAreNeverBlack);
+    }
+
+    private void deadStreetsAreNeverBlack(String city) {
+        for (long seed = 0; seed < 2; seed++) {
+            KingdomLayout layout = CityWorld.planned(city, seed).orElseThrow();
+            KingdomGround ground = layout.ground();
+            CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
+            Map<BlockPos, Integer> light = new HashMap<>();
+            Deque<BlockPos> next = new ArrayDeque<>();
+            List<BlockPos> floor = new ArrayList<>();
+            KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+                for (int y = ground.level(x, z); y < ground.level(x, z) + 8; y++) {
+                    int glow = world.at(x, y, z).getLightEmission();
+                    if (glow > 0) {
+                        light.put(new BlockPos(x, y, z), glow);
+                        next.add(new BlockPos(x, y, z));
+                    }
+                }
+                if (ground.kind(x, z) == Kind.STREET && !ground.blocked(x, z)) {
+                    floor.add(new BlockPos(x, ground.level(x, z), z));
+                }
+            });
+            while (!next.isEmpty()) {
+                BlockPos from = next.poll();
+                int left = light.get(from) - 1;
+                for (Direction side : Direction.values()) {
+                    BlockPos at = from.relative(side);
+                    if (left > light.getOrDefault(at, 0) && !SOLID.contains(ground.kind(at.getX(), at.getZ())) && !world.at(at.getX(), at.getY(), at.getZ()).isSolidRender(world.level, BlockPos.ZERO)) {
+                        light.put(at, left);
+                        next.add(at);
+                    }
+                }
+            }
+            long dark = floor.stream().filter(at -> light.getOrDefault(at, 0) < 3).count();
+            assertTrue(dark < 0.15 * floor.size(), city + " seed " + seed + " has " + dark + " dark cells of " + floor.size());
+        }
+    }
+
+    @Test
+    void everyPatchOfLichenLiesOnTheStreetAndIsSweptLater() {
+        for (String city : List.of("dominion", "celestial")) {
+            KingdomLayout layout = CityWorld.planned(city, 1).orElseThrow();
+            KingdomGround ground = layout.ground();
+            CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
+            Set<BlockPos> swept = CityWorld.pieces(layout, city).stream().filter(KingdomGroundPiece.class::isInstance)
+                    .flatMap(piece -> ((Mendable) piece).placeholders(Set.of(Blocks.GLOW_LICHEN)).keySet().stream()).collect(Collectors.toSet());
+            Set<BlockPos> seen = new HashSet<>();
+            KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+                if (ground.kind(x, z) == Kind.STREET && world.at(x, ground.level(x, z), z).is(Blocks.GLOW_LICHEN)) {
+                    seen.add(CityWorld.CENTRE.offset(x, ground.level(x, z), z));
+                    assertTrue(world.at(x, ground.level(x, z) - 1, z).isSolidRender(world.level, BlockPos.ZERO));
+                    assertTrue(world.at(x, ground.level(x, z), z).getValue(BlockStateProperties.DOWN), city + " has lichen hanging in the air at " + x + " " + z);
+                }
+            });
+            assertEquals(seen, swept, city);
+            assertTrue(seen.size() > 50, city + " has " + seen.size());
+        }
     }
 }

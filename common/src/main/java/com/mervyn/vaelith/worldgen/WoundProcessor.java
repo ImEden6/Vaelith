@@ -1,0 +1,63 @@
+package com.mervyn.vaelith.worldgen;
+
+import com.mervyn.vaelith.registry.VaelithProcessors;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class WoundProcessor extends StructureProcessor {
+
+    public static final MapCodec<WoundProcessor> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            BlockPos.CODEC.listOf().fieldOf("cut").forGetter(p -> p.cut),
+            Part.CODEC.listOf().fieldOf("parts").forGetter(p -> p.parts)
+    ).apply(i, WoundProcessor::new));
+
+    private final List<BlockPos> cut;
+    private final List<Part> parts;
+    private final Map<BlockPos, BlockState> left = new HashMap<>();
+
+    public WoundProcessor(List<BlockPos> cut, List<Part> parts) {
+        this.cut = cut;
+        this.parts = parts;
+        cut.forEach(pos -> left.put(pos, Blocks.AIR.defaultBlockState()));
+        parts.forEach(part -> left.put(part.pos(), part.block()));
+    }
+
+    public List<Part> parts() {
+        return parts;
+    }
+
+    public Map<BlockPos, BlockState> left() {
+        return left;
+    }
+
+    @Override
+    public StructureTemplate.StructureBlockInfo processBlock(
+            LevelReader level,
+            BlockPos offset,
+            BlockPos pos,
+            StructureTemplate.StructureBlockInfo original,
+            StructureTemplate.StructureBlockInfo current,
+            StructurePlaceSettings settings
+    ) {
+        BlockState state = left.get(original.pos());
+        return state == null ? current : new StructureTemplate.StructureBlockInfo(current.pos(), state, null);
+    }
+
+    @Override
+    protected StructureProcessorType<?> getType() {
+        return VaelithProcessors.WOUND.get();
+    }
+}

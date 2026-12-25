@@ -145,8 +145,9 @@ final class CityWorld {
         List<StructurePiece> pieces = new ArrayList<>();
         pieces.add(new KingdomCavernPiece(CENTRE, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), palette, null));
         KingdomGroundPiece.Style style = new KingdomGroundPiece.Style(settings.roads(), settings.cavern().ground(), settings.layout().bed(), lamp);
+        KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, settings.roads());
         for (int district = KingdomGround.LANDMARK; district < layout.districts().size(); district++) {
-            pieces.add(KingdomGroundPiece.of(CENTRE, layout, district, style, palette));
+            pieces.add(KingdomGroundPiece.of(CENTRE, layout, details, district, style, palette));
         }
         layout.walls().forEach(wall -> pieces.add(new KingdomWallPiece(CENTRE, wall, palette)));
         return pieces;

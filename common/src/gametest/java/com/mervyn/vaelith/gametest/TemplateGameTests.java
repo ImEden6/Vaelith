@@ -9,6 +9,7 @@ import com.mervyn.vaelith.registry.VaelithCreativeTabs;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,17 +30,21 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.PALETTES;
@@ -50,8 +55,10 @@ import static com.mervyn.vaelith.gametest.GameTestKit.test;
 public class TemplateGameTests {
 
     private static final String ROOM_TO_TURN = Constants.MOD_ID + ":outpost/tier1_subterranean_outpost";
+    private static final String ROOM_FOR_A_HOME = Constants.MOD_ID + ":kingdom/palace";
     private static final BlockPos ARCHIVE_ALTAR = new BlockPos(12, 2, 15);
-    private static final List<String> STALLS = List.of("provisioner", "chandler", "stonecutter");
+    private static final Map<String, List<String>> STALLS = Map.of("dominion", List.of("provisioner", "chandler", "stonecutter"),
+            "celestial", List.of("glassblower", "mason", "gardener"));
     private static final List<Altar> ALTARS = List.of(
             new Altar("kingdom/sanctuary", new BlockPos(13, 2, 16), false),
             new Altar("kingdom/archive", ARCHIVE_ALTAR, false),
@@ -113,17 +120,24 @@ public class TemplateGameTests {
                 tests.add(test("fixture_survives_a_save_" + turned, room, 20, helper -> fixtureSurvivesASave(helper, placed, rotation)));
             }
         }
+        for (String city : PALETTES) {
+            for (Rotation rotation : Rotation.values()) {
+                String name = city + "_" + rotation.getSerializedName();
+                tests.add(test("torn_homes_in_any_chunk_order_" + name, ROOM_FOR_A_HOME, 200, helper -> eachTorn(helper, city, rotation, piece -> tornInAnyChunkOrder(helper, piece))));
+                tests.add(test("torn_homes_survive_a_save_" + name, ROOM_FOR_A_HOME, 200, helper -> eachTorn(helper, city, rotation, piece -> tornSurvivesASave(helper, piece))));
+            }
+        }
         for (Altar altar : ALTARS) {
             for (String palette : PALETTES) {
                 tests.add(test("oath_altar_" + palette + "_" + altar.template().replace('/', '_'), Constants.MOD_ID + ":" + altar.template(), 20,
                         helper -> altarInPlace(helper, altar, palette)));
             }
         }
-        for (String stall : STALLS) {
+        STALLS.forEach((city, stalls) -> stalls.forEach(stall -> {
             for (Rotation rotation : Rotation.values()) {
-                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 2000, helper -> stallHoldsTogether(helper, stall, rotation)));
+                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 2000, helper -> stallHoldsTogether(helper, stall, city, rotation)));
             }
-        }
+        }));
         tests.add(test("citadel_chests_clear_the_dais", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelChestsClearTheDais));
         tests.add(test("citadel_windows_have_lamps", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelWindowsHaveLamps));
         tests.add(test("archive_sentinel_leaves_altar", Constants.MOD_ID + ":kingdom/archive", 200, TemplateGameTests::archiveSentinelLeavesAltar));
@@ -142,7 +156,7 @@ public class TemplateGameTests {
         BlockPos.betweenClosedStream(box).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
     }
 
-    private static void draw(ServerLevel level, KingdomFixturePiece piece, BoundingBox box) {
+    private static void draw(ServerLevel level, StructurePiece piece, BoundingBox box) {
         BlockPos min = new BlockPos(box.minX(), box.minY(), box.minZ());
         piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), box, new ChunkPos(min), min);
     }
@@ -197,6 +211,58 @@ public class TemplateGameTests {
         helper.succeed();
     }
 
+    private static void eachTorn(GameTestHelper helper, String city, Rotation rotation, Consumer<KingdomBuildingPiece> body) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(1, 1, 1));
+        GameTestKit.kingdom(level, city).wounds().templates().forEach((home, choice) -> Stream.of(choice.roof(), choice.panes()).flatMap(List::stream).forEach(wound -> {
+            BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), home, rotation, corner.getX(), corner.getY(), corner.getZ());
+            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), wound.toString());
+            body.accept(piece);
+            clear(level, piece.getBoundingBox());
+        }));
+        helper.succeed();
+    }
+
+    private static Map<BlockPos, BlockState> drawn(ServerLevel level, StructurePiece piece, List<BoundingBox> order) {
+        clear(level, piece.getBoundingBox());
+        order.forEach(box -> draw(level, piece, box));
+        return states(level, piece.getBoundingBox());
+    }
+
+    private static void tornInAnyChunkOrder(GameTestHelper helper, KingdomBuildingPiece piece) {
+        BoundingBox box = piece.getBoundingBox();
+        BlockPos middle = box.getCenter();
+        BoundingBox northWest = new BoundingBox(box.minX(), box.minY(), box.minZ(), middle.getX(), box.maxY(), middle.getZ());
+        BoundingBox northEast = new BoundingBox(middle.getX() + 1, box.minY(), box.minZ(), box.maxX(), box.maxY(), middle.getZ());
+        BoundingBox southWest = new BoundingBox(box.minX(), box.minY(), middle.getZ() + 1, middle.getX(), box.maxY(), box.maxZ());
+        BoundingBox southEast = new BoundingBox(middle.getX() + 1, box.minY(), middle.getZ() + 1, box.maxX(), box.maxY(), box.maxZ());
+        Map<BlockPos, BlockState> first = drawn(helper.getLevel(), piece, List.of(northWest, northEast, southWest, southEast));
+        for (List<BoundingBox> order : List.of(List.of(southEast, southWest, northEast, northWest), List.of(southWest, northEast, northWest, southEast))) {
+            Map<BlockPos, BlockState> other = drawn(helper.getLevel(), piece, order);
+            BlockPos.betweenClosedStream(box).forEach(pos -> helper.assertTrue(first.get(pos) == other.get(pos),
+                    piece.wound() + " " + piece.getRotation() + " has " + first.get(pos) + " or " + other.get(pos) + " at " + pos.subtract(piece.templatePosition())));
+        }
+        piece.gaps().forEach((pos, gap) -> helper.assertTrue(first.getOrDefault(pos, Blocks.AIR.defaultBlockState()).is(gap.left().getBlock()),
+                piece.wound() + " " + piece.getRotation() + " has " + first.get(pos) + ", wanted " + gap.left()));
+    }
+
+    private static void tornSurvivesASave(GameTestHelper helper, KingdomBuildingPiece piece) {
+        ServerLevel level = helper.getLevel();
+        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+        CompoundTag saved = piece.createTag(context);
+        KingdomBuildingPiece loaded = (KingdomBuildingPiece) piece.getType().load(context, saved);
+        List<BoundingBox> whole = List.of(piece.getBoundingBox());
+        helper.assertTrue(loaded.createTag(context).equals(saved) && loaded.gaps().equals(piece.gaps()), piece.wound() + " changed in a save");
+        helper.assertTrue(drawn(level, piece, whole).equals(drawn(level, loaded, whole)), piece.wound() + " looks different after a save");
+
+        CompoundTag old = saved.copy();
+        old.remove("Wound");
+        KingdomBuildingPiece unhurt = (KingdomBuildingPiece) piece.getType().load(context, old);
+        helper.assertTrue(unhurt.wound().isEmpty() && unhurt.gaps().isEmpty(), "an old save came back with " + unhurt.wound());
+        Map<BlockPos, BlockState> before = drawn(level, unhurt, whole);
+        piece.gaps().forEach((pos, gap) -> helper.assertTrue(!gap.left().isAir() || gap.placeholder().isAir() || before.containsKey(pos), "an old save is torn at " + pos.subtract(piece.templatePosition())));
+    }
+
     private static void fixtureLights(GameTestHelper helper, Placed placed, Rotation rotation) {
         ServerLevel level = helper.getLevel();
         for (boolean lit : new boolean[]{false, true}) {
@@ -212,24 +278,25 @@ public class TemplateGameTests {
         helper.succeed();
     }
 
-    private static void stallHoldsTogether(GameTestHelper helper, String stall, Rotation rotation) {
+    private static void stallHoldsTogether(GameTestHelper helper, String stall, String city, Rotation rotation) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/stall_" + stall);
         ServerLevel level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 2, 1));
         BoundingBox box = BoundingBox.fromCorners(corner, corner.offset(4, 4, 4));
-        KingdomBuildingPiece.put(level, id, box, rotation, Constants.MOD_ID + ":palette/dominion");
+        KingdomBuildingPiece.put(level, id, box, rotation, Constants.MOD_ID + ":palette/" + city);
         int written = level.getStructureManager().getOrCreate(id).save(new CompoundTag()).getList("blocks", Tag.TAG_COMPOUND).size();
         Map<BlockPos, BlockState> before = new HashMap<>();
         BlockPos.betweenClosedStream(box).filter(pos -> !level.getBlockState(pos).isAir() && !level.getBlockState(pos).is(Blocks.BARRIER)).forEach(pos -> before.put(pos.immutable(), level.getBlockState(pos)));
         helper.assertTrue(written > 40 && before.size() == written, before.size() + " blocks placed of " + written);
         BlockPos middle = corner.offset(2, 0, 2);
         BlockPos front = middle.relative(rotation.rotate(Direction.SOUTH), 4);
+        int bright = (city.equals("celestial") ? VaelithBlocks.PALE_STONE_LANTERN : VaelithBlocks.ANCIENT_METAL_LANTERN).get().defaultBlockState().getLightEmission() - middle.distManhattan(front) - 1;
         helper.startSequence().thenIdle(200).thenExecute(() -> {
             before.forEach((pos, state) -> helper.assertTrue(level.getBlockState(pos) == state, state + " turned into " + level.getBlockState(pos)));
             helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, AABB.of(box).inflate(2)).isEmpty(), "something fell off");
         }).thenWaitUntil(() -> {
             int light = level.getBrightness(LightLayer.BLOCK, front);
-            helper.assertTrue(light >= 10, "light in front is " + light);
+            helper.assertTrue(light >= bright, "light in front is " + light + " of " + bright);
         }).thenSucceed();
     }
 

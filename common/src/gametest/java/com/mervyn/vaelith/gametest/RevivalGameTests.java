@@ -21,6 +21,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
@@ -98,6 +99,7 @@ public class RevivalGameTests {
         tests.add(test("quarter_lore_tablet_substitutes_engine_name", FLOOR, 20, RevivalGameTests::quarterLoreTabletSubstitutesEngineName));
         tests.add(test("stale_chunk_catches_up_once", FLOOR, 20, RevivalGameTests::staleChunkCatchesUpOnce));
         tests.add(test("stale_chunk_swaps_biome_once", FLOOR, 20, RevivalGameTests::staleChunkSwapsBiomeOnce));
+        tests.add(test("chunk_past_the_cavern_swaps_its_biome", FLOOR, 20, RevivalGameTests::chunkPastTheCavernSwapsItsBiome));
         tests.add(test("restored_kingdom_offers_no_monsters", FLOOR, 20, RevivalGameTests::restoredKingdomOffersNoMonsters));
         tests.add(alone("tamed_guardian_never_targets_itself", RevivalGameTests::tamedGuardianNeverTargetsItself));
         tests.add(alone("tamed_guardian_targets_zombie", RevivalGameTests::tamedGuardianTargetsZombie));
@@ -638,6 +640,28 @@ public class RevivalGameTests {
         fillBiome(level, record.cavernBounds(), "dominion_kingdom");
         loadChunks(level, box);
         helper.assertTrue(level.getBiome(pos).is(dead), "chunk at the current revision should be left alone, was " + level.getBiome(pos));
+        helper.succeed();
+    }
+
+    private static void chunkPastTheCavernSwapsItsBiome(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(3, 1, 3));
+        ChunkPos beside = new ChunkPos(new ChunkPos(anchor).x + 1, new ChunkPos(anchor).z);
+        BlockPos edge = new BlockPos(beside.getMinBlockX(), anchor.getY(), beside.getMinBlockZ());
+        int left = KingdomCavern.BIOME_EDGE - KingdomCavern.SHELL - 1;
+        BoundingBox cavern = new BoundingBox(edge.getX() - left - 4, edge.getY(), edge.getZ(), edge.getX() - left, edge.getY() + 3, edge.getZ() + 3);
+        QuarterState palace = new QuarterState("landmark", "palace", anchor, List.of());
+        KingdomRecord record = new KingdomRecord("dominion:edge_test", "dominion", anchor, cavern, palace, Map.of());
+        KingdomRevivalData.get(level).put(record);
+        BoundingBox rock = BoundingBox.fromCorners(edge, edge.offset(3, 3, 3));
+        fillBiome(level, rock, "dominion_kingdom");
+        record.setRestored(true);
+        record.incrementRevision();
+        loadChunks(level, rock);
+        ResourceLocation restored = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom_restored");
+        var biome = level.getNoiseBiome(QuartPos.fromBlock(edge.getX()), QuartPos.fromBlock(edge.getY()), QuartPos.fromBlock(edge.getZ()));
+        FillBiomeCommand.fill(level, edge, edge.offset(3, 3, 3), level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS));
+        helper.assertTrue(biome.is(restored), "rock past the cavern should swap too, was " + biome);
         helper.succeed();
     }
 
