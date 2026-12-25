@@ -93,6 +93,7 @@ public class ArtefactGameTests {
         tests.add(test("sentinel_stats", FLOOR, 20, ArtefactGameTests::sentinelStats));
         tests.add(test("sentinel_always_drops_key", FLOOR, 20, ArtefactGameTests::sentinelDropsKey));
         tests.add(test("sentinel_slams_below_half", FLOOR, 200, ArtefactGameTests::sentinelSlams));
+        tests.add(test("sentinel_slam_ends_with_it", FLOOR, 60, ArtefactGameTests::sentinelSlamEndsWithIt));
         tests.add(test("sentinel_waits_when_placed_by_structure", FLOOR, 20, ArtefactGameTests::sentinelPersists));
         tests.add(test("lantern_lights_and_wards", FLOOR, 20, ArtefactGameTests::lanternLights));
         tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, ArtefactGameTests::lanternClearsDarkness));
@@ -152,6 +153,21 @@ public class ArtefactGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(!near.isAlive() || near.getHealth() < near.getMaxHealth(), "pig not hit yet"))
                 .thenExecute(() -> helper.assertTrue(far.getHealth() == far.getMaxHealth(), "pig outside the ring was hurt"))
                 .thenExecute(() -> helper.assertTrue(!sentinel.canSlam(), "slam ready again right away"))
+                .thenSucceed();
+    }
+
+    private static void sentinelSlamEndsWithIt(GameTestHelper helper) {
+        BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(1, 2, 1));
+        Pig near = helper.spawnWithNoFreeWill(EntityType.PIG, new BlockPos(4, 2, 1));
+        sentinel.setNoAi(true);
+        sentinel.startSlam();
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(sentinel.slamTicks() <= 10, "wind-up not far enough yet"))
+                .thenExecute(sentinel::kill)
+                .thenExecuteAfter(15, () -> {
+                    helper.assertTrue(!sentinel.isAlive() && !sentinel.isRemoved(), "the body should still be there");
+                    helper.assertTrue(near.getHealth() == near.getMaxHealth(), "a dead sentinel still slammed");
+                })
                 .thenSucceed();
     }
 

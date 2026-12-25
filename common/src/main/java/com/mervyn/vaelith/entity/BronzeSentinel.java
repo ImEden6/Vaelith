@@ -140,7 +140,7 @@ public class BronzeSentinel extends Monster {
             slamCooldown--;
         }
         int slam = slamTicks();
-        if (slam > 0) {
+        if (slam > 0 && isAlive()) {
             entityData.set(DATA_SLAM, slam - 1);
             if (slam % 4 == 0) {
                 telegraph((ServerLevel) level(), 1.0 - (slam - 1) / (double) SLAM_WINDUP);
