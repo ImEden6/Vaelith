@@ -34,7 +34,7 @@
         {"pos": [5, 9, 11], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}}
       ],
       "glows": [
-        {"pos": [1, 2, 10], "dead": 12}
+        {"pos": [1, 2, 10], "dead": 9}
       ]
     }
   ]

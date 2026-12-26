@@ -74,7 +74,7 @@
         {"pos": [6, 5, 10], "block": {"Name": "minecraft:polished_blackstone_bricks"}},
         {"pos": [0, 5, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
         {"pos": [1, 5, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
-        {"pos": [2, 5, 11], "block": {"Name": "minecraft:magma_block"}},
+        {"pos": [2, 5, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
         {"pos": [3, 5, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
         {"pos": [4, 5, 11], "block": {"Name": "minecraft:deepslate_bricks"}},
         {"pos": [5, 5, 11], "block": {"Name": "minecraft:cracked_polished_blackstone_bricks"}},
@@ -95,16 +95,16 @@
         {"pos": [4, 6, 10], "block": {"Name": "minecraft:cracked_deepslate_bricks"}},
         {"pos": [5, 6, 10], "block": {"Name": "minecraft:polished_blackstone_bricks"}},
         {"pos": [6, 6, 10], "block": {"Name": "minecraft:deepslate_tiles"}},
-        {"pos": [0, 6, 11], "block": {"Name": "minecraft:magma_block"}},
+        {"pos": [0, 6, 11], "block": {"Name": "minecraft:cracked_deepslate_bricks"}},
         {"pos": [1, 6, 11], "block": {"Name": "minecraft:light_gray_carpet"}},
         {"pos": [3, 6, 11], "block": {"Name": "minecraft:blackstone"}},
         {"pos": [4, 6, 11], "block": {"Name": "minecraft:blackstone"}},
         {"pos": [5, 6, 11], "block": {"Name": "minecraft:blackstone"}},
         {"pos": [6, 6, 11], "block": {"Name": "minecraft:deepslate_bricks"}},
         {"pos": [7, 6, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
-        {"pos": [3, 6, 12], "block": {"Name": "minecraft:polished_blackstone_brick_stairs", "Properties": {"facing": "north", "half": "top", "shape": "straight", "waterlogged": "false"}}},
+        {"pos": [3, 6, 12], "block": {"Name": "minecraft:magma_block"}},
         {"pos": [4, 6, 12], "block": {"Name": "minecraft:magma_block"}},
-        {"pos": [5, 6, 12], "block": {"Name": "minecraft:magma_block"}},
+        {"pos": [5, 6, 12], "block": {"Name": "minecraft:polished_blackstone_brick_stairs", "Properties": {"facing": "north", "half": "top", "shape": "straight", "waterlogged": "false"}}},
         {"pos": [0, 7, 6], "block": {"Name": "minecraft:deepslate_bricks"}},
         {"pos": [1, 7, 6], "block": {"Name": "minecraft:polished_blackstone_bricks"}},
         {"pos": [0, 7, 8], "block": {"Name": "minecraft:blackstone"}},
@@ -125,7 +125,7 @@
         {"pos": [6, 8, 10], "block": {"Name": "minecraft:deepslate_bricks"}},
         {"pos": [12, 8, 10], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [0, 8, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
-        {"pos": [6, 8, 11], "block": {"Name": "minecraft:magma_block"}},
+        {"pos": [6, 8, 11], "block": {"Name": "minecraft:polished_blackstone_bricks"}},
         {"pos": [7, 8, 11], "block": {"Name": "minecraft:deepslate_bricks"}},
         {"pos": [10, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [0, 9, 6], "block": {"Name": "minecraft:polished_blackstone_bricks"}},
@@ -138,7 +138,7 @@
         {"pos": [4, 9, 10], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
         {"pos": [6, 9, 10], "block": {"Name": "minecraft:cracked_deepslate_bricks"}},
         {"pos": [12, 9, 10], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
-        {"pos": [0, 9, 11], "block": {"Name": "minecraft:magma_block"}},
+        {"pos": [0, 9, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
         {"pos": [2, 9, 11], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
         {"pos": [6, 9, 11], "block": {"Name": "minecraft:polished_blackstone_bricks"}},
         {"pos": [7, 9, 11], "block": {"Name": "minecraft:deepslate_tiles"}},
@@ -232,8 +232,8 @@
         {"pos": [5, 15, 11], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
       ],
       "glows": [
-        {"pos": [4, 8, 9], "dead": 15},
-        {"pos": [2, 8, 10], "dead": 15}
+        {"pos": [4, 8, 9], "dead": 12},
+        {"pos": [2, 8, 10], "dead": 12}
       ]
     }
   ]

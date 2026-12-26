@@ -7,7 +7,11 @@
         {"pos": [8, 15, -1], "dead": 12, "revived": 14, "rebuilt": 14},
         {"pos": [2, 18, 6], "dead": 12, "revived": 14, "rebuilt": 14},
         {"pos": [7, 18, 6], "dead": 12, "revived": 14, "rebuilt": 14},
-        {"pos": [9, 23, 9], "dead": 12, "revived": 14, "rebuilt": 14}
+        {"pos": [9, 23, 9], "dead": 12, "revived": 14, "rebuilt": 14},
+        {"pos": [10, 24, 7], "dead": 14},
+        {"pos": [7, 24, 10], "dead": 14},
+        {"pos": [13, 24, 10], "dead": 14},
+        {"pos": [10, 24, 13], "dead": 14}
       ]
     }
   ]

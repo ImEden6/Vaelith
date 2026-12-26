@@ -95,9 +95,9 @@
         {"pos": [7, 16, 4], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
       ],
       "glows": [
-        {"pos": [1, 2, 10], "dead": 12},
-        {"pos": [2, 8, 10], "dead": 15},
-        {"pos": [2, 13, 10], "dead": 15}
+        {"pos": [1, 2, 10], "dead": 9},
+        {"pos": [2, 8, 10], "dead": 12},
+        {"pos": [2, 13, 10], "dead": 14}
       ]
     }
   ]

@@ -48,8 +48,8 @@
         {"pos": [3, 10, 9], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}}
       ],
       "glows": [
-        {"pos": [8, 2, 10], "dead": 12},
-        {"pos": [6, 9, 7], "dead": 15}
+        {"pos": [8, 2, 10], "dead": 9},
+        {"pos": [6, 9, 7], "dead": 12}
       ]
     }
   ]

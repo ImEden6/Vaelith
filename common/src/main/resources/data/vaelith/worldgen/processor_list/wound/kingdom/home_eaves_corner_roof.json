@@ -98,10 +98,10 @@
         {"pos": [8, 13, 3], "block": {"Name": "minecraft:dark_oak_stairs", "Properties": {"facing": "south", "half": "bottom", "shape": "straight", "waterlogged": "false"}}}
       ],
       "glows": [
-        {"pos": [1, 2, 10], "dead": 12},
-        {"pos": [2, 8, 10], "dead": 15},
-        {"pos": [7, 9, 6], "dead": 15},
-        {"pos": [2, 13, 10], "dead": 15}
+        {"pos": [1, 2, 10], "dead": 9},
+        {"pos": [2, 8, 10], "dead": 12},
+        {"pos": [7, 9, 6], "dead": 12},
+        {"pos": [2, 13, 10], "dead": 14}
       ]
     }
   ]

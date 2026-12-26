@@ -61,6 +61,7 @@ class WoundTest {
     private static final Set<String> UPSTAIRS_MAY_FALL = Set.of("dominion");
     private static final List<Set<Side>> OPEN = List.of(Set.of(), Set.of(Side.LEFT), Set.of(Side.RIGHT), Set.of(Side.LEFT, Side.RIGHT));
     private static final double MOST_WITHOUT_LIGHT = 0.3;
+    private static final double MOST_BURNT = 0.1;
     private static final int GROUND_FLOOR = 4;
 
     private record Home(String city, ResourceLocation template, Map<BlockPos, BlockState> blocks, Set<BlockPos> clear, List<List<OutfitProcessor>> outfits) {
@@ -150,6 +151,31 @@ class WoundTest {
                 assertFalse(lot.rect().contains(at.x(), at.z()), lot + " has its rubble indoors at " + at);
             }));
         }
+    }
+
+    @Test
+    void burntHomesAreRareAndApart() {
+        Dressing wounds = dressing("dominion", "wounds");
+        Set<ResourceLocation> burnt = new HashSet<>();
+        wounds.looks().values().stream().flatMap(List::stream).flatMap(look -> look.apply().stream()).forEach(id -> {
+            long embers = wound(id).parts().stream().filter(part -> part.block().is(Blocks.MAGMA_BLOCK)).count();
+            assertTrue(embers == 0 || embers >= 2 && embers <= 4, id + " has " + embers + " embers");
+            if (embers > 0) {
+                burnt.add(id);
+            }
+        });
+        int homes = 0;
+        int all = 0;
+        for (KingdomLayout layout : KingdomPlannerTest.plans("dominion").subList(0, SEEDS)) {
+            Map<Lot, Dressing.Look> chosen = wounds.choose(layout);
+            List<Lot> black = chosen.keySet().stream().filter(lot -> chosen.get(lot).apply().stream().anyMatch(burnt::contains)).toList();
+            homes += chosen.size();
+            all += black.size();
+            black.forEach(lot -> black.stream().filter(other -> other != lot).forEach(other ->
+                    assertFalse(other.rect().inflate(APART).intersects(lot.rect()), lot + " and " + other + " are both burnt")));
+        }
+        System.out.println("dominion: " + all + " of " + homes + " homes burnt");
+        assertTrue(all > 0 && all <= homes * MOST_BURNT, all + " of " + homes + " are burnt");
     }
 
     private static boolean isLit(BlockState state) {

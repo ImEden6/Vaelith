@@ -42,7 +42,7 @@
         {"pos": [8, 14, 7], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
       ],
       "glows": [
-        {"pos": [1, 2, 10], "dead": 12}
+        {"pos": [1, 2, 10], "dead": 9}
       ]
     }
   ]
