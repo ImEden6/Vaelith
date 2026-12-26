@@ -11,10 +11,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Portal;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.Constants;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -36,8 +33,6 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -82,16 +77,6 @@ final class GameTestKit {
 
     static KingdomStructure kingdom(ServerLevel level, String city) {
         return (KingdomStructure) level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, kingdomId(city)));
-    }
-
-    static KingdomStructure withWayUp(ServerLevel level, String city) {
-        KingdomStructure kingdom = kingdom(level, city);
-        var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
-        JsonObject json = KingdomStructure.CODEC.codec().encodeStart(ops, kingdom).getOrThrow().getAsJsonObject();
-        if (!json.has("way_up")) {
-            json.add("way_up", JsonParser.parseReader(new InputStreamReader(GameTestKit.class.getResourceAsStream("/way_up/" + city + "/way_up.json"), StandardCharsets.UTF_8)));
-        }
-        return KingdomStructure.CODEC.codec().parse(ops, json).getOrThrow();
     }
 
     static void lightUp(ServerLevel level, ChunkPos chunk) {

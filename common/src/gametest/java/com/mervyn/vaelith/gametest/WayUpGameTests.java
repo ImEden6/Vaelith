@@ -25,7 +25,6 @@ import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.level.ChunkPos;
@@ -244,7 +243,6 @@ public class WayUpGameTests {
     private static void leadsToThePortal(GameTestHelper helper, Site site) {
         ServerLevel level = site.level;
         KingdomGameTests.built(level, site.start, site.chunks);
-        site.ruin.template().placeInWorld(level, site.ruin.templatePosition(), site.ruin.templatePosition(), site.ruin.placeSettings(), RandomSource.create(0), IN_PLACE);
         BlockPos portal = site.cavern.portalPos();
         BlockPos entrance = site.ruin.entrance();
         BoundingBox box = site.start.getBoundingBox();
@@ -292,7 +290,7 @@ public class WayUpGameTests {
 
     private static void passageIsNeverDark(GameTestHelper helper, String city, ChunkPos chunk) {
         ServerLevel level = helper.getLevel();
-        WayUp way = GameTestKit.withWayUp(level, city).wayUp().orElseThrow();
+        WayUp way = GameTestKit.kingdom(level, city).wayUp().orElseThrow();
         BlockPos gate = chunk.getMiddleBlockPosition(level.getMinBuildHeight() + KingdomGameTests.LAND + 1 - FLIGHTS * way.spiral().rise());
         KingdomStairPiece stair = new KingdomStairPiece(new Climb(0, way.shift().farthest(), 0, true).stairs(gate, way, FLIGHTS), way, palette(city));
         List<ChunkPos> chunks = forced(level, stair.getBoundingBox());
@@ -397,7 +395,7 @@ public class WayUpGameTests {
 
     private static void turnsEveryWay(GameTestHelper helper, String city, ChunkPos chunk) {
         ServerLevel level = helper.getLevel();
-        WayUp way = GameTestKit.withWayUp(level, city).wayUp().orElseThrow();
+        WayUp way = GameTestKit.kingdom(level, city).wayUp().orElseThrow();
         StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
         List<Climb> climbs = Stream.of(true, false).flatMap(clockwise -> Stream.of(0, way.shift().from(), -way.shift().from() - 1).flatMap(shift -> IntStream.range(0, shift == 0 ? 2 : 3)
                 .mapToObj(past -> new Climb(past + (clockwise ? 0 : 2) + Integer.signum(shift) & 3, shift, past, clockwise)))).toList();

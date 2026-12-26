@@ -7,6 +7,7 @@ import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithCreativeTabs;
 import com.mervyn.vaelith.registry.VaelithEntities;
+import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
@@ -14,6 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
@@ -92,6 +94,11 @@ public class TemplateGameTests {
             new Placed("market_fountain", "dominion")
     );
 
+    private static final List<Placed> RUINS = List.of(
+            new Placed("fallen_gatehouse", "dominion"),
+            new Placed("cracked_observatory", "celestial")
+    );
+
     private record Placed(String template, String palette) {
 
         ResourceLocation id() {
@@ -124,6 +131,10 @@ public class TemplateGameTests {
                 tests.add(test("fixture_lights_" + turned, room, 20, helper -> fixtureLights(helper, placed, rotation)));
                 tests.add(test("fixture_survives_a_save_" + turned, room, 20, helper -> fixtureSurvivesASave(helper, placed, rotation)));
             }
+        }
+        for (Placed ruin : RUINS) {
+            tests.add(test("palette_" + ruin.template() + "_" + ruin.palette(), ruin.id().toString(), 20, helper -> noPlaceholdersLeft(helper, ruin.id().getPath(), ruin.palette())));
+            tests.add(test("lights_out_names_lamps_" + ruin.template(), ruin.id().toString(), 20, helper -> lightsOutNamesLamps(helper, ruin)));
         }
         for (String city : PALETTES) {
             for (Rotation rotation : Rotation.values()) {
@@ -317,7 +328,7 @@ public class TemplateGameTests {
         }).thenSucceed();
     }
 
-    private static void lightUp(ServerLevel level, BlockPos pos) {
+    static void lightUp(ServerLevel level, BlockPos pos) {
         ThreadedLevelLightEngine light = level.getChunkSource().getLightEngine();
         CompletableFuture<?> done = light.waitForPendingTasks(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
         while (!done.isDone()) {
@@ -336,6 +347,13 @@ public class TemplateGameTests {
             }
         });
         helper.assertTrue(left.isEmpty(), palette + " left " + left.size() + " placeholders in " + template + ": " + left.stream().limit(5).toList());
+        helper.succeed();
+    }
+
+    private static void lightsOutNamesLamps(GameTestHelper helper, Placed placed) {
+        List<BlockPos> burning = helper.getLevel().registryAccess().registryOrThrow(Registries.PROCESSOR_LIST).get(placed.id().withPrefix("lights_out/")).list().stream()
+                .filter(LightsOutProcessor.class::isInstance).flatMap(out -> ((LightsOutProcessor) out).staysLit().stream()).toList();
+        helper.assertTrue(!burning.isEmpty() && burning.stream().allMatch(pos -> helper.getBlockState(pos.above()).hasProperty(LampBlock.LIT)), "no lamps at " + burning);
         helper.succeed();
     }
 

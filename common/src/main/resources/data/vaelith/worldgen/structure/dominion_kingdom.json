@@ -8457,6 +8457,505 @@
       }
     ]
   },
+  "way_up": {
+    "ruin": {
+      "template": "vaelith:kingdom/fallen_gatehouse",
+      "shaft": [4, 4],
+      "landings": ["south_east"],
+      "entrance": [9, 1, 17],
+      "level": [8, 18, 11, 18],
+      "falls": "east"
+    },
+    "approach": {
+      "from": 8,
+      "to": 11,
+      "first": 18,
+      "height": -1,
+      "rows": 7,
+      "clear": 4,
+      "under_water": 2,
+      "step": "vaelith:placeholder_stairs",
+      "fill": "vaelith:placeholder_wall_alt",
+      "turf": "minecraft:grass_block"
+    },
+    "footings": {
+      "deepest": 8,
+      "stone": "vaelith:placeholder_wall_alt",
+      "earth": "minecraft:dirt",
+      "earth_under": ["vaelith:placeholder_floor", "minecraft:moss_block", "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt"],
+      "deepest_in_water": 28,
+      "in_water": [
+        { "top": 0, "cap": {"Name": "vaelith:placeholder_wall_alt"}, "at": [[6, -3], [-2, 12], [21, 14]] },
+        { "top": 0, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[-2, 13], [21, 13], [3, 20], [17, 20]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_wall_alt"}, "at": [[6, -2], [5, -1], [9, -1], [11, -1], [3, 0], [4, 0], [5, 0], [11, 0], [5, 1], [12, 1], [13, 1], [1, 5], [13, 5], [-1, 6], [-1, 7], [-1, 8], [13, 8], [0, 9], [1, 10], [-2, 11], [-1, 12], [1, 12], [18, 12], [18, 13], [20, 13], [1, 14], [18, 14], [20, 14], [0, 15], [21, 15], [0, 16], [18, 16], [3, 17], [4, 17], [5, 17], [15, 17], [6, 18], [7, 18], [13, 18], [14, 18], [16, 18], [4, 19], [17, 19], [4, 20]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}}, "at": [[13, 6]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "south", "half": "bottom"}}, "at": [[6, -1], [10, -1]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "north", "half": "bottom"}}, "at": [[0, 3]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom"}}, "at": [[1, 4], [1, 13]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[7, -3], [3, -1], [12, 18]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_wall_alt"}, "at": [[4, -2], [5, -2], [9, -2], [10, -2], [12, -2], [1, -1], [7, -1], [12, -1], [3, 1], [4, 1], [-1, 3], [-2, 6], [-2, 8], [1, 8], [-2, 9], [-1, 9], [1, 9], [0, 12], [19, 12], [0, 13], [19, 13], [0, 14], [19, 14], [1, 15], [19, 15], [1, 16], [1, 18], [5, 18], [15, 18], [17, 18], [18, 18], [3, 19], [6, 19], [12, 19], [13, 19], [14, 19], [15, 19], [16, 19]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}}, "at": [[11, 1], [13, 2], [13, 4], [13, 7], [18, 17]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "south", "half": "bottom"}}, "at": [[2, -1]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "north", "half": "bottom"}}, "at": [[2, 18]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom"}}, "at": [[9, 0], [1, 3], [1, 17], [16, 17]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[3, -2], [7, -2], [11, -2], [4, -1], [0, 4], [-2, 7], [7, 19]] },
+        { "top": -3, "cap": {"Name": "vaelith:placeholder_wall_alt"}, "at": [[4, -3], [9, -3], [10, -3], [12, -3], [13, -3], [-3, 7], [-3, 9], [-3, 10], [-2, 10], [-1, 10], [-1, 11], [-1, 19], [6, 20], [7, 20], [13, 20], [14, 20], [15, 20], [16, 20]] },
+        { "top": -3, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[12, 20]] }
+      ],
+      "piers": {
+        "at": [[18, 12], [18, 14], [18, 16]],
+        "top": -3,
+        "cap": { "Name": "vaelith:placeholder_stairs", "Properties": { "facing": "west", "half": "bottom" } }
+      }
+    },
+    "ground": { "slope": 6, "steepest": 12, "above_sea": 2, "deepest": 180, "margin": 5, "sample": 4, "uphill": 3 },
+    "fallen": [
+      {
+        "over": [14, 9, 18, 10], "highest": 1, "digs": true,
+        "parts": [
+          { "pos": [13, 0, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 2, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 3, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 4, 10], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [14, -1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [14, 0, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [14, 1, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [14, 2, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [14, 3, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [14, 4, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [14, 5, 10], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [15, -1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [15, 0, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 1, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 2, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 3, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 4, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 5, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, -1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 0, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 1, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 2, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 3, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 4, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 5, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, -1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 0, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 1, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 2, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 3, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 4, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, -1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 0, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 2, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 3, 10], "block": {"Name": "minecraft:air"} },
+          { "pos": [19, 0, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 10], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 0, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 2, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 3, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [13, 4, 9], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [14, -1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [14, 0, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [14, 1, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [14, 2, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [14, 3, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [14, 4, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [14, 5, 9], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [15, -1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [15, 0, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 1, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 2, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 3, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 4, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [15, 5, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, -1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 0, 9], "block": {"Name": "vaelith:placeholder_lantern", "Properties": {"hanging": "false", "lit": "false"}} },
+          { "pos": [16, 1, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 2, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 3, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 4, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 5, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, -1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 0, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 1, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 2, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 3, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 4, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 5, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, -1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 0, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 2, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 3, 9], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 4, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 5, 9], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [19, 0, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 3, 9], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 4, 9], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [14, 0, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [14, 1, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [14, 2, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [14, 3, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [14, 4, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [15, 0, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [15, 4, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [16, 0, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [16, 4, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [17, 0, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [18, 0, 11], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [18, 1, 11], "block": {"Name": "vaelith:placeholder_trim"} }
+        ]
+      },
+      {
+        "over": [15, 6, 19, 7], "highest": 1, "digs": true,
+        "parts": [
+          { "pos": [15, 0, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [15, 1, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [15, 2, 7], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [16, -1, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 0, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 1, 7], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 2, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, -1, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 0, 7], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 1, 7], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} },
+          { "pos": [17, 2, 7], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, -1, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 0, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 7], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 2, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 0, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 7], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 7], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [15, 0, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [15, 1, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [15, 2, 6], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [16, -1, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 0, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 1, 6], "block": {"Name": "minecraft:air"} },
+          { "pos": [16, 2, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [16, 3, 6], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [17, -1, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 0, 6], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 1, 6], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} },
+          { "pos": [17, 2, 6], "block": {"Name": "minecraft:air"} },
+          { "pos": [17, 3, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, -1, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 0, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 6], "block": {"Name": "minecraft:air"} },
+          { "pos": [18, 2, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 3, 6], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [19, 0, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 6], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 6], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [17, 1, 8], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} },
+          { "pos": [17, 1, 5], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} }
+        ]
+      },
+      {
+        "over": [17, 2, 19, 4], "highest": 1, "digs": true,
+        "parts": [
+          { "pos": [17, 0, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 1, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 2, 4], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [18, 0, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 2, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 0, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 4], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 4], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [17, 0, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 1, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 2, 3], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [18, 0, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 2, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 0, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 3], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 3], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} },
+          { "pos": [17, 0, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 1, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [17, 2, 2], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "east", "half": "bottom"}} },
+          { "pos": [18, 0, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 1, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [18, 2, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 0, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 2], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 2, 2], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} }
+        ]
+      },
+      {
+        "over": [19, 0, 19, 1], "highest": 1, "digs": true,
+        "parts": [
+          { "pos": [19, 1, 1], "block": {"Name": "vaelith:placeholder_roof"} },
+          { "pos": [19, 1, 0], "block": {"Name": "vaelith:placeholder_trim"} }
+        ]
+      },
+      {
+        "over": [1, 16, 1, 16],
+        "parts": [
+          { "pos": [1, 1, 16], "block": {"Name": "minecraft:dirt"} },
+          { "pos": [1, 2, 16], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 3, 16], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 15, 1, 15],
+        "parts": [
+          { "pos": [1, 1, 15], "block": {"Name": "minecraft:dirt"} },
+          { "pos": [1, 2, 15], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 3, 15], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 9, 1, 9],
+        "parts": [
+          { "pos": [1, 1, 9], "block": {"Name": "minecraft:dirt"} },
+          { "pos": [1, 2, 9], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 3, 9], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 8, 1, 8],
+        "parts": [
+          { "pos": [1, 1, 8], "block": {"Name": "minecraft:dirt"} },
+          { "pos": [1, 2, 8], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 3, 8], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [3, 1, 3, 1],
+        "parts": [
+          { "pos": [3, 1, 1], "block": {"Name": "minecraft:dirt"} },
+          { "pos": [3, 2, 1], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [3, 3, 1], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [4, 1, 4, 1],
+        "parts": [
+          { "pos": [4, 1, 1], "block": {"Name": "minecraft:dirt"} },
+          { "pos": [4, 2, 1], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [4, 3, 1], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 14, 1, 14],
+        "parts": [
+          { "pos": [1, 1, 14], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 2, 14], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [0, 16, 0, 16],
+        "parts": [
+          { "pos": [0, 1, 16], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [0, 2, 16], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [0, 15, 0, 15],
+        "parts": [
+          { "pos": [0, 1, 15], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [0, 2, 15], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 11, 1, 11],
+        "parts": [
+          { "pos": [1, 1, 11], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 2, 11], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 10, 1, 10],
+        "parts": [
+          { "pos": [1, 1, 10], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 2, 10], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [0, 9, 0, 9],
+        "parts": [
+          { "pos": [0, 1, 9], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [0, 2, 9], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [0, 8, 0, 8],
+        "parts": [
+          { "pos": [0, 1, 8], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [0, 2, 8], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 6, 1, 6],
+        "parts": [
+          { "pos": [1, 1, 6], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 2, 6], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [1, 5, 1, 5],
+        "parts": [
+          { "pos": [1, 1, 5], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [1, 2, 5], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [5, 1, 5, 1],
+        "parts": [
+          { "pos": [5, 1, 1], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [5, 2, 1], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [3, 0, 3, 0],
+        "parts": [
+          { "pos": [3, 1, 0], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [3, 2, 0], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [4, 0, 4, 0],
+        "parts": [
+          { "pos": [4, 1, 0], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [4, 2, 0], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [7, 1, 7, 1],
+        "parts": [
+          { "pos": [7, 1, 1], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [7, 2, 1], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [8, 1, 8, 1],
+        "parts": [
+          { "pos": [8, 1, 1], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [8, 2, 1], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [3, 17, 3, 17],
+        "parts": [
+          { "pos": [3, 1, 17], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [3, 2, 17], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [4, 17, 4, 17],
+        "parts": [
+          { "pos": [4, 1, 17], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [4, 2, 17], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [14, 17, 14, 17],
+        "parts": [
+          { "pos": [14, 1, 17], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [14, 2, 17], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [15, 17, 15, 17],
+        "parts": [
+          { "pos": [15, 1, 17], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [15, 2, 17], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [18, 12, 18, 12],
+        "parts": [
+          { "pos": [18, 1, 12], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [18, 2, 12], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [18, 13, 18, 13],
+        "parts": [
+          { "pos": [18, 1, 13], "block": {"Name": "minecraft:grass_block", "Properties": {"snowy": "false"}} },
+          { "pos": [18, 2, 13], "block": {"Name": "minecraft:short_grass"} }
+        ]
+      },
+      {
+        "over": [18, 14, 18, 14],
+        "parts": [
+          { "pos": [18, 1, 14], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [18, 2, 14], "block": {"Name": "vaelith:placeholder_wall_alt"} }
+        ]
+      },
+      { "over": [19, 12, 19, 12], "parts": [{ "pos": [19, 1, 12], "block": {"Name": "vaelith:placeholder_trim"} }] },
+      { "over": [18, 16, 18, 16], "parts": [{ "pos": [18, 1, 16], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [19, 15, 19, 15], "parts": [{ "pos": [19, 1, 15], "block": {"Name": "vaelith:placeholder_wall_alt"} }] },
+      { "over": [13, 8, 13, 8], "parts": [{ "pos": [13, 1, 8], "block": {"Name": "vaelith:placeholder_trim"} }] },
+      { "over": [13, 5, 13, 5], "parts": [{ "pos": [13, 1, 5], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [14, 3, 14, 3], "parts": [{ "pos": [14, 1, 3], "block": {"Name": "vaelith:placeholder_wall_alt"} }] },
+      { "over": [12, 1, 12, 1], "parts": [{ "pos": [12, 1, 1], "block": {"Name": "vaelith:placeholder_trim"} }] },
+      { "over": [13, 1, 13, 1], "parts": [{ "pos": [13, 1, 1], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [11, 0, 11, 0], "parts": [{ "pos": [11, 1, 0], "block": {"Name": "vaelith:placeholder_wall_alt"} }] },
+      { "over": [14, 1, 14, 1], "parts": [{ "pos": [14, 1, 1], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [15, 8, 15, 8], "parts": [{ "pos": [15, 1, 8], "block": {"Name": "vaelith:placeholder_roof"} }] },
+      { "over": [18, 8, 18, 8], "parts": [{ "pos": [18, 1, 8], "block": {"Name": "vaelith:placeholder_roof_slab", "Properties": {"type": "bottom"}} }] },
+      { "over": [19, 8, 19, 8], "parts": [{ "pos": [19, 1, 8], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom"}} }] },
+      { "over": [15, 5, 15, 5], "parts": [{ "pos": [15, 1, 5], "block": {"Name": "vaelith:placeholder_roof_slab", "Properties": {"type": "bottom"}} }] },
+      { "over": [16, 3, 16, 3], "parts": [{ "pos": [16, 1, 3], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "south", "half": "bottom"}} }] }
+    ],
+    "glows": [
+      { "pos": [4, 5, 17], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 11, 17], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 5, 14], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 11, 14], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 12, 11], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 5, 9], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 5, 5], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 6, 1], "revived": 15, "rebuilt": 15 },
+      { "pos": [8, 5, 1], "revived": 15, "rebuilt": 15 },
+      { "pos": [6, 18, 16], "revived": 15, "rebuilt": 15 },
+      { "pos": [15, 5, 17], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 4, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [3, 11, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [5, 11, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [3, 5, 5], "revived": 15, "rebuilt": 15 },
+      { "pos": [3, 5, 9], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 6, 3], "revived": 15, "rebuilt": 15 },
+      { "pos": [8, 4, 3], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 18, 16], "revived": 15, "rebuilt": 15 },
+      { "pos": [9, 5, 14], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 3, 16], "revived": 15, "rebuilt": 15 },
+      { "pos": [9, 10, 17], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 20, 17], "revived": 15, "rebuilt": 15 },
+      { "pos": [2, 18, 17], "revived": 15, "rebuilt": 15 },
+      { "pos": [6, 21, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 19, 14], "revived": 15, "rebuilt": 15 },
+      { "pos": [11, 8, 16], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 20, 11], "revived": 15, "rebuilt": 15 }
+    ],
+    "spiral": {
+      "core": 3,
+      "lane": 2,
+      "caged": true,
+      "blocks": {
+        "wall": "vaelith:placeholder_wall",
+        "band": "vaelith:placeholder_wall_alt",
+        "pier": "vaelith:placeholder_pillar",
+        "step": "vaelith:placeholder_stairs",
+        "landing": "vaelith:placeholder_floor",
+        "under": "vaelith:placeholder_slab",
+        "rail": "vaelith:placeholder_parapet"
+      }
+    },
+    "lamps": { "block": "vaelith:placeholder_lantern", "chain": "minecraft:chain", "apart": 2, "passage_apart": 5, "lit_every": 6, "way_lit_every": 3, "landing_glow": 3 },
+    "passage": { "width": 3, "height": 5 },
+    "shift": { "from": 12, "farthest": 72, "near": 32, "step": 4 }
+  },
   "landmark": "vaelith:kingdom/palace",
   "altar_court": "vaelith:kingdom/altar_court_dominion",
   "hut_plot": [11, 8],

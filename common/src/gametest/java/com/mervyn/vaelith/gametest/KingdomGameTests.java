@@ -52,13 +52,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 import java.util.ArrayDeque;
@@ -68,6 +68,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -123,8 +124,7 @@ public class KingdomGameTests {
         layers.getLayersInfo().add(new FlatLayerInfo(LAND, Blocks.STONE));
         layers.updateLayers();
         FlatLevelSource land = new FlatLevelSource(layers);
-        StructureStart start = GameTestKit.withWayUp(level, city).generate(level.registryAccess(), land, land.getBiomeSource(), level.getChunkSource().randomState(), level.getStructureManager(), SEED, chunk, 0, level, biome -> true);
-        return new StructureStart(GameTestKit.kingdom(level, city), chunk, 0, new PiecesContainer(start.getPieces()));
+        return GameTestKit.kingdom(level, city).generate(level.registryAccess(), land, land.getBiomeSource(), level.getChunkSource().randomState(), level.getStructureManager(), SEED, chunk, 0, level, biome -> true);
     }
 
     private static void wholeCity(GameTestHelper helper, String city, ChunkPos chunk) {
@@ -205,6 +205,7 @@ public class KingdomGameTests {
             chunk.clearAllBlockEntities();
             Arrays.setAll(chunk.getSections(), i -> new LevelChunkSection(
                     new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, i < LAND / SectionPos.SECTION_SIZE ? land : Blocks.AIR.defaultBlockState(), PalettedContainer.Strategy.SECTION_STATES), chunk.getSection(i).getBiomes()));
+            Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.MOTION_BLOCKING, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Heightmap.Types.OCEAN_FLOOR, Heightmap.Types.WORLD_SURFACE));
             IntStream.range(0, chunk.getSectionsCount()).forEach(i -> level.getLightEngine().updateSectionStatus(SectionPos.of(at, chunk.getSectionYFromSectionIndex(i)), chunk.getSection(i).hasOnlyAir()));
         }
         chunks.forEach(at -> decorate(level, start, at));

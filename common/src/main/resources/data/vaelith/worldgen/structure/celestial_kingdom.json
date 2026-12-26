@@ -3812,6 +3812,194 @@
       }
     ]
   },
+  "way_up": {
+    "ruin": {
+      "template": "vaelith:kingdom/cracked_observatory",
+      "shaft": [7, 7],
+      "landings": ["south_east"],
+      "entrance": [10, 1, 18],
+      "level": [0, 0, 20, 20],
+      "falls": "east"
+    },
+    "approach": {
+      "from": 8,
+      "to": 12,
+      "first": 20,
+      "height": 0,
+      "rows": 8,
+      "clear": 4,
+      "under_water": 2,
+      "step": "vaelith:placeholder_stairs",
+      "fill": "vaelith:placeholder_wall_alt",
+      "turf": "minecraft:grass_block"
+    },
+    "footings": {
+      "deepest": 8,
+      "stone": "vaelith:placeholder_wall",
+      "earth": "minecraft:dirt",
+      "earth_under": ["vaelith:placeholder_floor", "minecraft:moss_block", "minecraft:grass_block", "minecraft:dirt", "minecraft:coarse_dirt"],
+      "deepest_in_water": 28,
+      "in_water": [
+        { "top": 0, "cap": {"Name": "vaelith:placeholder_wall"}, "at": [[-2, 3], [22, 6], [-1, 17], [22, 17]] },
+        { "top": 0, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[23, 5], [0, 18], [22, 18], [3, 21]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_wall"}, "at": [[6, -1], [7, -1], [8, -1], [12, -1], [13, -1], [12, 0], [14, 2], [15, 2], [-1, 3], [3, 3], [4, 3], [3, 4], [3, 5], [18, 5], [22, 5], [-1, 6], [0, 6], [1, 6], [2, 6], [-1, 7], [-1, 8], [0, 8], [1, 8], [19, 8], [19, 9], [19, 10], [19, 11], [20, 14], [2, 15], [18, 15], [17, 16], [0, 17], [16, 17], [17, 17], [21, 17], [5, 18], [14, 19], [3, 20], [6, 21]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}}, "at": [[14, 0], [14, 1], [17, 15], [15, 17], [14, 18], [14, 20]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom"}}, "at": [[12, 1]] },
+        { "top": -1, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[14, -1], [-2, 4]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_wall"}, "at": [[6, -2], [7, -2], [8, -2], [12, -2], [13, -2], [14, -2], [15, 0], [15, 1], [16, 1], [2, 2], [4, 2], [5, 2], [16, 2], [17, 2], [2, 4], [-2, 5], [-1, 5], [20, 5], [-2, 6], [21, 6], [-2, 7], [-2, 8], [20, 9], [20, 10], [20, 11], [-1, 12], [-1, 14], [-2, 15], [-1, 15], [0, 15], [1, 15], [19, 15], [20, 15], [1, 16], [2, 16], [18, 16], [19, 16], [1, 17], [18, 17], [19, 17], [15, 18], [16, 18], [18, 18], [19, 18], [15, 19], [16, 19], [17, 19], [18, 19], [4, 20]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}}, "at": [[18, 6]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "south", "half": "bottom"}}, "at": [[19, 6], [0, 12]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "north", "half": "bottom"}}, "at": [[0, 14]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom"}}, "at": [[5, 3], [1, 11], [-1, 13], [6, 20]] },
+        { "top": -2, "cap": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}}, "at": [[15, -2], [5, 0], [3, 2], [18, 4], [19, 4], [19, 5], [21, 9], [-2, 11], [21, 11], [22, 11], [22, 15], [2, 17], [3, 18], [4, 18], [4, 19], [5, 19], [5, 20], [7, 21], [13, 21], [6, 22]] },
+        { "top": -3, "cap": {"Name": "vaelith:placeholder_wall"}, "at": [[7, -3], [8, -3], [13, -3], [16, 0], [17, 0], [17, 1], [-3, 4], [-1, 4], [23, 4], [-3, 5], [-3, 6], [-3, 7], [-3, 8], [-3, 15], [-1, 16], [0, 16], [20, 18], [19, 19], [20, 19], [18, 20], [19, 20], [7, 22], [13, 22], [7, 23]] }
+      ]
+    },
+    "ground": {
+      "slope": 6,
+      "steepest": 12,
+      "above_sea": 2,
+      "deepest": 180,
+      "margin": 5,
+      "sample": 4,
+      "cuts": [
+        { "over": [2, 2, 5, 5], "highest": 3 }
+      ]
+    },
+    "fallen": [
+      { "over": [20, 13, 20, 13], "parts": [{ "pos": [20, 1, 13], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} }] },
+      { "over": [20, 14, 20, 14], "parts": [{ "pos": [20, 1, 14], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} }] },
+      { "over": [20, 15, 20, 15], "parts": [{ "pos": [20, 1, 15], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "z"}} }] },
+      { "over": [19, 15, 19, 15], "parts": [{ "pos": [19, 1, 15], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      {
+        "over": [18, 15, 18, 15],
+        "parts": [
+          { "pos": [18, 1, 15], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [18, 2, 15], "block": {"Name": "vaelith:placeholder_wall"} }
+        ]
+      },
+      {
+        "over": [17, 16, 17, 16],
+        "parts": [
+          { "pos": [17, 1, 16], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [17, 2, 16], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}} }
+        ]
+      },
+      { "over": [18, 16, 18, 16], "parts": [{ "pos": [18, 1, 16], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [16, 17, 16, 17], "parts": [{ "pos": [16, 1, 17], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [17, 17, 17, 17], "parts": [{ "pos": [17, 1, 17], "block": {"Name": "vaelith:placeholder_trim"} }] },
+      { "over": [18, 17, 18, 17], "parts": [{ "pos": [18, 1, 17], "block": {"Name": "vaelith:placeholder_glass"} }] },
+      { "over": [19, 17, 19, 17], "parts": [{ "pos": [19, 1, 17], "block": {"Name": "vaelith:placeholder_glass"} }] },
+      { "over": [19, 16, 19, 16], "parts": [{ "pos": [19, 1, 16], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}} }] },
+      { "over": [16, 18, 16, 18], "parts": [{ "pos": [16, 1, 18], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [16, 19, 16, 19], "parts": [{ "pos": [16, 1, 19], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [17, 19, 17, 19], "parts": [{ "pos": [17, 1, 19], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [18, 19, 18, 19], "parts": [{ "pos": [18, 1, 19], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}} }] },
+      { "over": [15, 19, 15, 19], "parts": [{ "pos": [15, 1, 19], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom"}} }] },
+      { "over": [20, 18, 20, 18], "parts": [{ "pos": [20, 1, 18], "block": {"Name": "vaelith:placeholder_glass"} }] },
+      { "over": [20, 19, 20, 19], "parts": [{ "pos": [20, 1, 19], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}} }] },
+      { "over": [18, 20, 18, 20], "parts": [{ "pos": [18, 1, 20], "block": {"Name": "vaelith:placeholder_glass"} }] },
+      { "over": [19, 20, 19, 20], "parts": [{ "pos": [19, 1, 20], "block": {"Name": "vaelith:placeholder_trim_slab", "Properties": {"type": "bottom"}} }] },
+      { "over": [19, 18, 19, 18], "parts": [{ "pos": [19, 1, 18], "block": {"Name": "minecraft:moss_block"} }] },
+      {
+        "over": [19, 8, 19, 8],
+        "parts": [
+          { "pos": [19, 1, 8], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [19, 2, 8], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "y"}} },
+          { "pos": [19, 3, 8], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}} }
+        ]
+      },
+      {
+        "over": [19, 11, 19, 11],
+        "parts": [
+          { "pos": [19, 1, 11], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [19, 2, 11], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "y"}} },
+          { "pos": [19, 3, 11], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}} }
+        ]
+      },
+      {
+        "over": [18, 5, 18, 5],
+        "parts": [
+          { "pos": [18, 1, 5], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [18, 2, 5], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "y"}} },
+          { "pos": [18, 3, 5], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom"}} }
+        ]
+      },
+      {
+        "over": [15, 2, 15, 2],
+        "parts": [
+          { "pos": [15, 1, 2], "block": {"Name": "vaelith:placeholder_wall"} },
+          { "pos": [15, 2, 2], "block": {"Name": "vaelith:placeholder_pillar", "Properties": {"axis": "y"}} },
+          { "pos": [15, 3, 2], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "south", "half": "bottom"}} }
+        ]
+      },
+      { "over": [3, 4, 3, 4], "parts": [{ "pos": [3, 1, 4], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      { "over": [4, 3, 4, 3], "parts": [{ "pos": [4, 1, 3], "block": {"Name": "vaelith:placeholder_wall"} }] },
+      {
+        "over": [3, 3, 3, 3],
+        "parts": [
+          { "pos": [3, 1, 3], "block": {"Name": "vaelith:placeholder_trim"} },
+          { "pos": [3, 2, 3], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}} }
+        ]
+      },
+      { "over": [2, 4, 2, 4], "parts": [{ "pos": [2, 1, 4], "block": {"Name": "vaelith:placeholder_glass"} }] },
+      { "over": [4, 2, 4, 2], "parts": [{ "pos": [4, 1, 2], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}} }] },
+      { "over": [2, 2, 2, 2], "parts": [{ "pos": [2, 1, 2], "block": {"Name": "vaelith:placeholder_glass"} }] },
+      { "over": [3, 5, 3, 5], "parts": [{ "pos": [3, 1, 5], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom"}} }] }
+    ],
+    "glows": [
+      { "pos": [5, 11, 10], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 12, 5], "revived": 15, "rebuilt": 15 },
+      { "pos": [15, 11, 5], "revived": 15, "rebuilt": 15 },
+      { "pos": [5, 11, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [9, 16, 7], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 6, 16], "revived": 15, "rebuilt": 15 },
+      { "pos": [5, 5, 10], "revived": 15, "rebuilt": 15 },
+      { "pos": [15, 5, 8], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 5, 4], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 13, 10], "revived": 15, "rebuilt": 15 },
+      { "pos": [2, 15, 13], "revived": 15, "rebuilt": 15 },
+      { "pos": [1, 12, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [4, 13, 18], "revived": 15, "rebuilt": 15 },
+      { "pos": [9, 12, 20], "revived": 15, "rebuilt": 15 },
+      { "pos": [8, 16, 18], "revived": 15, "rebuilt": 15 },
+      { "pos": [3, 17, 10], "revived": 15, "rebuilt": 15 },
+      { "pos": [2, 14, 5], "revived": 15, "rebuilt": 15 },
+      { "pos": [5, 14, 2], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 14, 1], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 17, 3], "revived": 15, "rebuilt": 15 },
+      { "pos": [16, 13, 2], "revived": 15, "rebuilt": 15 },
+      { "pos": [18, 13, 4], "revived": 15, "rebuilt": 15 },
+      { "pos": [5, 17, 15], "revived": 15, "rebuilt": 15 },
+      { "pos": [7, 20, 13], "revived": 15, "rebuilt": 15 },
+      { "pos": [0, 5, 10], "revived": 15, "rebuilt": 15 },
+      { "pos": [20, 5, 10], "revived": 15, "rebuilt": 15 },
+      { "pos": [10, 5, 0], "revived": 15, "rebuilt": 15 },
+      { "pos": [20, 20, 12], "revived": 15, "rebuilt": 15 },
+      { "pos": [20, 20, 8], "revived": 15, "rebuilt": 15 },
+      { "pos": [18, 20, 14], "revived": 15, "rebuilt": 15 },
+      { "pos": [20, 18, 13], "revived": 15, "rebuilt": 15 },
+      { "pos": [19, 18, 7], "revived": 15, "rebuilt": 15 },
+      { "pos": [16, 16, 14], "revived": 15, "rebuilt": 15 }
+    ],
+    "spiral": {
+      "core": 3,
+      "lane": 2,
+      "caged": false,
+      "blocks": {
+        "wall": "vaelith:placeholder_wall",
+        "band": "vaelith:placeholder_wall_alt",
+        "pier": "vaelith:placeholder_pillar",
+        "step": "vaelith:placeholder_stairs",
+        "landing": "vaelith:placeholder_floor",
+        "under": "vaelith:placeholder_slab",
+        "rail": "vaelith:placeholder_parapet"
+      }
+    },
+    "lamps": { "block": "vaelith:placeholder_lantern", "chain": "minecraft:chain", "apart": 4, "passage_apart": 5, "lit_every": 4, "way_lit_every": 3, "landing_glow": 3 },
+    "passage": { "width": 3, "height": 5 },
+    "shift": { "from": 12, "farthest": 72, "near": 32, "step": 4 }
+  },
   "landmark": "vaelith:kingdom/landmark_citadel",
   "altar_court": "vaelith:kingdom/altar_court_celestial",
   "hut_plot": [11, 8],

@@ -14,6 +14,7 @@
             "com.mervyn.vaelith.gametest.LandingGameTests",
             "com.mervyn.vaelith.gametest.GroundGameTests",
             "com.mervyn.vaelith.gametest.WayUpGameTests",
+            "com.mervyn.vaelith.gametest.RuinGameTests",
             "com.mervyn.vaelith.gametest.RevivalGameTests",
             "com.mervyn.vaelith.gametest.AltarGameTests",
             "com.mervyn.vaelith.gametest.FolkGameTests",

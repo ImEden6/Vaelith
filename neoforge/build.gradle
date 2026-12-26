@@ -12,9 +12,6 @@ sourceSets {
     }
 }
 
-processGametestResources {
-}
-
 // copied into the client's mods folder, on the run classpath it would also load into the servers and crash them
 configurations {
     clientMods {

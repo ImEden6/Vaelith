@@ -33,6 +33,7 @@ public final class GameTestRegistry {
             BelongingsGameTests.class,
             GroundGameTests.class,
             WayUpGameTests.class,
+            RuinGameTests.class,
             BeastwrightGameTests.class
     );
 
