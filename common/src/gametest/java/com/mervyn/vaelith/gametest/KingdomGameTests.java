@@ -115,7 +115,7 @@ public class KingdomGameTests {
         helper.succeed();
     }
 
-    private static StructureStart start(ServerLevel level, String city, ChunkPos chunk) {
+    static StructureStart start(ServerLevel level, String city, ChunkPos chunk) {
         FlatLevelGeneratorSettings layers = new FlatLevelGeneratorSettings(Optional.empty(), level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS), List.of());
         layers.getLayersInfo().add(new FlatLayerInfo(LAND, Blocks.STONE));
         layers.updateLayers();

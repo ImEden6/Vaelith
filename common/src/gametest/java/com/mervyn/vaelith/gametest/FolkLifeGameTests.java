@@ -410,7 +410,7 @@ public class FolkLifeGameTests {
                 .paint(bed, Kind.GARDEN, 0, 0)
                 .paint(new Rect(10, 0, 12, 22), Kind.STREET, 0, 0)
                 .build();
-        KingdomGroundPiece garden = GameTestKit.ground(village.level, "dominion", origin, ground, 0, "residential#0", new Contents(List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), patches));
+        KingdomGroundPiece garden = GameTestKit.ground(village.level, "celestial", origin, ground, 0, "residential#0", new Contents(List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), patches));
         GameTestKit.draw(village.level, garden);
         village.pieces.add(garden);
         village.start("dominion");

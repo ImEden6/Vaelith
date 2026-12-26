@@ -70,8 +70,11 @@ class DressingTest {
     void theNewFieldsParse() {
         assertEquals(new Glow(new BlockPos(4, 3, 13), 0, 15, 15), survives(Glow.CODEC, "{\"pos\": [4, 3, 13], \"revived\": 15, \"rebuilt\": 15}"));
         assertTrue(Glow.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"pos\": [0, 0, 0], \"dead\": 16}")).isError());
-        GlowSet glow = survives(GlowSet.CODEC, "{\"upper_walls\": {\"height\": 11, \"out\": 2, \"apart\": 6}, \"lamp_pools\": {\"rebuilt\": 14}}");
-        assertEquals(new GlowSet(Optional.of(new GlowSet.UpperWalls(11, 2, 6)), Optional.of(new GlowSet.LampPools(0, 0, 14))), glow);
+        GlowSet glow = survives(GlowSet.CODEC, """
+                {"upper_walls": [{"height": 11, "out": 2, "apart": 6}, {"height": 7, "out": 1, "apart": 5}], "yards": [{"height": 12, "apart": 5}],
+                 "street_fill": {"steps": 5, "level": 8, "height": 3, "apart": 7}, "lamp_pools": {"rebuilt": 14}}""");
+        assertEquals(new GlowSet(List.of(new GlowSet.UpperWalls(11, 2, 6), new GlowSet.UpperWalls(7, 1, 5)), List.of(new GlowSet.Yard(12, 5)),
+                Optional.of(new GlowSet.StreetFill(5, 8, 3, 7)), Optional.of(new GlowSet.LampPools(0, 0, 14))), glow);
         assertEquals(new CitySettings.Lamps(13, 8, 8), survives(CitySettings.Lamps.CODEC, "{\"apart\": 13, \"least\": 8, \"avenue_reach\": 8}"));
         assertEquals(List.of(0.2, 0.6, 0.9), survives(RoadSet.Worn.CODEC, "{\"from\": \"minecraft:stone\", \"to\": \"minecraft:tuff\", \"shares\": [0.2, 0.6, 0.9]}").shares());
         survives(RoadSet.GardenWall.CODEC, """

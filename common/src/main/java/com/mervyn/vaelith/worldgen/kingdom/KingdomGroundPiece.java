@@ -42,6 +42,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private static final Set<Kind> SPANNED = EnumSet.of(Kind.CHASM, Kind.WATER);
     private static final Set<Kind> CROSSINGS = EnumSet.of(Kind.BRIDGE, Kind.STEPS, Kind.PATH);
     private static final Set<Kind> BANKS = EnumSet.complementOf(EnumSet.of(Kind.CHASM));
+    private static final Set<Kind> OFF_THE_PAVING = EnumSet.copyOf(Stream.of(Kind.values()).filter(kind -> !kind.is(Trait.WALKABLE)).toList());
+    private static final Set<Kind> HOLDS_A_RAIL = EnumSet.of(Kind.LOW_WALL, Kind.HIGH_WALL, Kind.INFILL, Kind.BUILDING, Kind.WALL);
     private static final Set<Kind> MOUTHS = EnumSet.of(Kind.BRIDGE, Kind.STEPS);
     private static final int ROADWAY_SCAN = 16;
     private static final int GRID = 8;
@@ -88,6 +91,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private static final double DEAD_BUSHES = 0.05;
     private static final double GRAVE_CANDLES = 0.06;
     private static final double FOOTINGS = 0.75;
+    private static final double FOOT_BROKEN = 0.5;
+    private static final int HEDGE_LONG = 3;
     private static final int STALL_POST = 3;
     private static final double POST_LEFT = 0.7;
     private static final double ROOF_LEFT = 0.3;
@@ -99,6 +104,10 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private static final long CANDLE_SALT = 22;
     private static final long FOOTING_SALT = 40;
     private static final long BED_SALT = 41;
+    private static final long WORN_SALT = 45;
+    private static final long RAIL_SALT = 46;
+    private static final long FOOT_SALT = 47;
+    private static final long HEDGE_SALT = 48;
     private static final long POST_SALT = 33;
     private static final long ROOF_SALT = 34;
     private static final BlockState WATER = Blocks.WATER.defaultBlockState();
@@ -259,6 +268,19 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     }
 
     @Override
+    public Map<BlockPos, Gap> gaps() {
+        Map<BlockPos, BlockState> dead = Brush.record(origin, brush -> gardenWalls(brush, false));
+        Map<BlockPos, Gap> gaps = new HashMap<>();
+        Brush.record(origin, brush -> gardenWalls(brush, true)).forEach((pos, whole) -> {
+            BlockState left = dead.getOrDefault(pos, Blocks.AIR.defaultBlockState());
+            if (left != whole) {
+                gaps.put(pos, new Gap(left, whole));
+            }
+        });
+        return gaps;
+    }
+
+    @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.putLong("Origin", origin.asLong());
         tag.putInt("District", district);
@@ -334,7 +356,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
             case QUAY -> style.roads.quay().ifPresent(quay -> kerb(brush, x, z, y, quay));
             case INFILL -> screen(brush, x, z, y, INFILL_HEIGHT, 2);
             case HIGH_WALL -> screen(brush, x, z, y, HIGH_WALL_HEIGHT, 1);
-            case LOW_WALL -> screen(brush, x, z, y, 1, 0);
+            case LOW_WALL -> style.roads.gardenWall().ifPresentOrElse(wall -> gardenWall(brush, x, z, y, wall, false), () -> screen(brush, x, z, y, 1, 0));
             case PATH -> {
                 if (isDoorway(x, z)) {
                     brush.put(x, y + LINTEL_HEIGHT, z, VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
@@ -355,6 +377,15 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     }
 
     private ResourceLocation paving(int x, int z, Kind kind) {
+        ResourceLocation laid = laid(x, z, kind);
+        return style.roads.worn().filter(worn -> worn.from().equals(laid) && kind.is(Trait.WALKABLE) && roll(WORN_SALT, x, z) < wear(x, z, worn.shares())).map(RoadSet.Worn::to).orElse(laid);
+    }
+
+    private double wear(int x, int z, List<Double> shares) {
+        return shares.get(IntStream.range(0, shares.size() - 1).filter(in -> isNear(x, z, in + 1, OFF_THE_PAVING)).findFirst().orElse(shares.size() - 1));
+    }
+
+    private ResourceLocation laid(int x, int z, Kind kind) {
         RoadSet roads = style.roads;
         return switch (kind) {
             case AVENUE, BRIDGE, GATE -> avenue(x, z);
@@ -523,6 +554,33 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
             brush.put(x, y + up, z, up < footing ? Brush.block(style.roads.beam()) : VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
         }
         brush.put(x, y + height, z, VaelithBlocks.PLACEHOLDER_TRIM_SLAB.get().defaultBlockState());
+    }
+
+    private void gardenWalls(Brush brush, boolean whole) {
+        Rect all = ground.area();
+        style.roads.gardenWall().ifPresent(wall -> CityBuilder.each(all, (x, z) -> {
+            if (owns(x, z) && ground.kind(x, z) == Kind.LOW_WALL) {
+                gardenWall(brush, x, z, ground.level(x, z), wall, whole);
+            }
+        }));
+    }
+
+    private void gardenWall(Brush brush, int x, int z, int y, RoadSet.GardenWall wall, boolean whole) {
+        boolean post = Math.floorMod(x + z, wall.every()) == 0 || !isHeld(x, z, 0) && !isHeld(x, z, 1);
+        boolean gone = !whole && !post && patch(RAIL_SALT, x, z) < wall.broken();
+        brush.put(x, y, z, gone && roll(FOOT_SALT, x, z) < FOOT_BROKEN ? stair(Brush.block(style.roads.stair()), x + z) : VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
+        if (!gone) {
+            brush.put(x, y + 1, z, post ? Brush.block(wall.post()) : wall.hedge().filter(hedge -> whole && hedge(x, z) < hedge.share()).map(hedge -> Brush.block(hedge.block())).orElseGet(() -> Brush.block(wall.rail())));
+        }
+    }
+
+    private boolean isHeld(int x, int z, int side) {
+        Point here = new Point(x, z);
+        return IntStream.of(-1, 1).mapToObj(way -> here.step(side, way)).allMatch(at -> HOLDS_A_RAIL.contains(ground.kind(at.x(), at.z())));
+    }
+
+    private double hedge(int x, int z) {
+        return KingdomCavern.hash01(HEDGE_SALT, Math.floorDiv(origin.getX() + x, HEDGE_LONG), Math.floorDiv(origin.getZ() + z, HEDGE_LONG));
     }
 
     private void niche(Brush brush, Niche niche) {

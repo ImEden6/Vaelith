@@ -93,6 +93,10 @@ public record KingdomLayout(
             return maxZ - minZ + 1;
         }
 
+        public Point middle() {
+            return new Point(Math.floorDiv(minX + maxX, 2), Math.floorDiv(minZ + maxZ, 2));
+        }
+
         public boolean intersects(Rect o) {
             return minX <= o.maxX && maxX >= o.minX && minZ <= o.maxZ && maxZ >= o.minZ;
         }

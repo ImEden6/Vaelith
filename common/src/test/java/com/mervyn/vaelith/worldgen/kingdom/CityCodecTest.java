@@ -112,7 +112,7 @@ class CityCodecTest {
 
     @Test
     void theAvenueKeepsItsMiddleAtEveryWidth() {
-        RoadSet.Avenue avenue = city("dominion").roads().avenue();
+        RoadSet.Avenue avenue = city("celestial").roads().avenue();
         ResourceLocation middle = avenue.profile().get(avenue.profile().size() / 2);
         for (int width = 5; width <= 11; width += 2) {
             for (int across = 0; across < width; across++) {

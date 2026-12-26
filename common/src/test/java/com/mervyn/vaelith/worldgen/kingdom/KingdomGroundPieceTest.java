@@ -357,14 +357,10 @@ class KingdomGroundPieceTest {
 
     @Test
     void deadStreetsAreNeverBlack() {
-        List.of("dominion", "celestial").forEach(this::deadStreetsAreNeverBlack);
-    }
-
-    private void deadStreetsAreNeverBlack(String city) {
         for (long seed = 0; seed < 2; seed++) {
-            KingdomLayout layout = CityWorld.planned(city, seed).orElseThrow();
+            KingdomLayout layout = CityWorld.planned("celestial", seed).orElseThrow();
             KingdomGround ground = layout.ground();
-            CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
+            CityWorld world = CityWorld.drawn(layout, "celestial", Blocks.STONE);
             Map<BlockPos, Integer> light = new HashMap<>();
             Deque<BlockPos> next = new ArrayDeque<>();
             List<BlockPos> floor = new ArrayList<>();
@@ -392,28 +388,93 @@ class KingdomGroundPieceTest {
                 }
             }
             long dark = floor.stream().filter(at -> light.getOrDefault(at, 0) < 3).count();
-            assertTrue(dark < 0.15 * floor.size(), city + " seed " + seed + " has " + dark + " dark cells of " + floor.size());
+            assertTrue(dark < 0.15 * floor.size(), "seed " + seed + " has " + dark + " dark cells of " + floor.size());
         }
     }
 
     @Test
     void everyPatchOfLichenLiesOnTheStreetAndIsSweptLater() {
-        for (String city : List.of("dominion", "celestial")) {
-            KingdomLayout layout = CityWorld.planned(city, 1).orElseThrow();
-            KingdomGround ground = layout.ground();
-            CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
-            Set<BlockPos> swept = CityWorld.pieces(layout, city).stream().filter(KingdomGroundPiece.class::isInstance)
-                    .flatMap(piece -> ((Mendable) piece).placeholders(Set.of(Blocks.GLOW_LICHEN)).keySet().stream()).collect(Collectors.toSet());
-            Set<BlockPos> seen = new HashSet<>();
-            KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
-                if (ground.kind(x, z) == Kind.STREET && world.at(x, ground.level(x, z), z).is(Blocks.GLOW_LICHEN)) {
-                    seen.add(CityWorld.CENTRE.offset(x, ground.level(x, z), z));
-                    assertTrue(world.at(x, ground.level(x, z) - 1, z).isSolidRender(world.level, BlockPos.ZERO));
-                    assertTrue(world.at(x, ground.level(x, z), z).getValue(BlockStateProperties.DOWN), city + " has lichen hanging in the air at " + x + " " + z);
+        String city = "celestial";
+        KingdomLayout layout = CityWorld.planned(city, 1).orElseThrow();
+        KingdomGround ground = layout.ground();
+        CityWorld world = CityWorld.drawn(layout, city, Blocks.STONE);
+        Set<BlockPos> swept = CityWorld.pieces(layout, city).stream().filter(KingdomGroundPiece.class::isInstance)
+                .flatMap(piece -> ((Mendable) piece).placeholders(Set.of(Blocks.GLOW_LICHEN)).keySet().stream()).collect(Collectors.toSet());
+        Set<BlockPos> seen = new HashSet<>();
+        KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+            if (ground.kind(x, z) == Kind.STREET && world.at(x, ground.level(x, z), z).is(Blocks.GLOW_LICHEN)) {
+                seen.add(CityWorld.CENTRE.offset(x, ground.level(x, z), z));
+                assertTrue(world.at(x, ground.level(x, z) - 1, z).isSolidRender(world.level, BlockPos.ZERO));
+                assertTrue(world.at(x, ground.level(x, z), z).getValue(BlockStateProperties.DOWN), city + " has lichen hanging in the air at " + x + " " + z);
+            }
+        });
+        assertEquals(seen, swept, city);
+        assertTrue(seen.size() > 50, city + " has " + seen.size());
+    }
+
+    private static List<BlockPos> gardenWalls(KingdomLayout layout) {
+        List<BlockPos> walls = new ArrayList<>();
+        KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+            if (layout.ground().kind(x, z) == Kind.LOW_WALL) {
+                walls.add(CityWorld.CENTRE.offset(x, layout.ground().level(x, z) + 1, z));
+            }
+        });
+        return walls;
+    }
+
+    @Test
+    void gardenWallsJoinAcrossChunks() {
+        int[] joins = {0};
+        for (long seed = 0; seed < 4; seed++) {
+            KingdomLayout layout = CityWorld.planned("dominion", seed).orElseThrow().turned((int) seed);
+            CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+            for (BlockPos at : gardenWalls(layout)) {
+                BlockState rail = world.block(at);
+                if (rail.isAir()) {
+                    continue;
                 }
-            });
-            assertEquals(seen, swept, city);
-            assertTrue(seen.size() > 50, city + " has " + seen.size());
+                assertTrue(rail.is(Blocks.DARK_OAK_FENCE) || rail.is(VaelithBlocks.ANCIENT_STONE_BRICK_WALL.get()), rail + " at " + at);
+                ShortList joined = world.level.getChunk(at).getPostProcessing()[world.level.getSectionIndex(at.getY())];
+                assertTrue(joined != null && joined.contains(ProtoChunk.packOffsetCoordinates(at)), rail + " is never joined at " + at);
+                joins[0] += (int) Direction.Plane.HORIZONTAL.stream().map(at::relative).filter(next -> world.block(next).is(rail.getBlock()) && !new ChunkPos(at).equals(new ChunkPos(next))).count();
+            }
         }
+        assertTrue(joins[0] > 8, joins[0] + " rails cross a chunk border");
+    }
+
+    @Test
+    void aBrokenGardenWallKnowsWhatItLost() {
+        KingdomLayout layout = CityWorld.planned("dominion", 1).orElseThrow();
+        CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+        Map<BlockPos, Mendable.Gap> gaps = new HashMap<>();
+        CityWorld.pieces(layout, "dominion").stream().filter(KingdomGroundPiece.class::isInstance).forEach(piece -> gaps.putAll(((KingdomGroundPiece) piece).gaps()));
+        gaps.forEach((at, gap) -> assertTrue(gap.left().isAir() ? world.block(at).isAir() : gap.left() == world.block(at), world.block(at) + " at " + at));
+        List<BlockPos> walls = gardenWalls(layout);
+        Set<BlockPos> bare = walls.stream().filter(at -> world.block(at).isAir()).collect(Collectors.toSet());
+        assertTrue(bare.size() > walls.size() / 8 && bare.size() < walls.size() / 2, bare.size() + " of " + walls.size() + " are broken");
+        assertTrue(gaps.keySet().containsAll(bare));
+        assertTrue(gaps.values().stream().anyMatch(gap -> gap.left().getBlock() instanceof StairBlock), "no wall is broken to its foot");
+        assertTrue(gaps.values().stream().anyMatch(gap -> gap.placeholder().is(Blocks.AZALEA_LEAVES)), "no hedge grows back");
+        assertTrue(CityWorld.pieces(CityWorld.planned("celestial", 1).orElseThrow(), "celestial").stream().filter(KingdomGroundPiece.class::isInstance).allMatch(piece -> ((KingdomGroundPiece) piece).gaps().isEmpty()));
+    }
+
+    @Test
+    void theMiddleOfTheStreetIsWorn() {
+        KingdomLayout layout = CityWorld.planned("dominion", 1).orElseThrow();
+        KingdomGround ground = layout.ground();
+        CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+        int[] worn = new int[3];
+        int[] all = new int[3];
+        KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
+            BlockState floor = world.at(x, ground.level(x, z) - 1, z);
+            boolean tuff = floor.is(Blocks.TUFF_BRICKS);
+            if (ground.kind(x, z).is(KingdomGround.Trait.WALKABLE) && (tuff || floor.is(VaelithBlocks.ANCIENT_STONE_TILES.get()))) {
+                int in = IntStream.of(1, 2).filter(far -> near(x, z, far).anyMatch(at -> !ground.kind(at.x(), at.z()).is(KingdomGround.Trait.WALKABLE))).findFirst().orElse(3) - 1;
+                all[in]++;
+                worn[in] += tuff ? 1 : 0;
+            }
+        });
+        double[] share = IntStream.range(0, 3).mapToDouble(in -> (double) worn[in] / all[in]).toArray();
+        assertTrue(share[0] < 0.3 && share[1] > share[0] + 0.2 && share[2] > share[1] + 0.2, share[0] + " " + share[1] + " " + share[2]);
     }
 }

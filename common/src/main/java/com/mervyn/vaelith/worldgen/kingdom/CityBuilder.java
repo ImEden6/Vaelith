@@ -185,12 +185,20 @@ abstract class CityBuilder {
             }
         });
         List<Lot> built = lots.stream().map(this::withFlanks).toList();
+        List<Lamp> burning = city.lamps().map(this::thinned).orElseGet(() -> List.copyOf(lamps));
         return Optional.of(new KingdomLayout(
                 cavern, draft.build(), waterLevel(), built.getFirst(),
                 IntStream.range(0, quarters.size()).mapToObj(index -> new District(index, quarters.get(index).name())).toList(),
                 built.subList(1, built.size()), Stream.concat(fixtures.stream(), arches.stream()).toList(), List.copyOf(walls), List.copyOf(brackets),
-                List.copyOf(lamps), List.copyOf(trees), List.copyOf(statues), List.copyOf(crowns), market, hut, portal
+                burning, List.copyOf(trees), List.copyOf(statues), List.copyOf(crowns), market, hut, portal
         ));
+    }
+
+    private List<Lamp> thinned(CitySettings.Lamps spacing) {
+        arches.replaceAll(arch -> new Fixture(arch.district(), arch.template(), arch.rect(), arch.turns(), arch.level(), true));
+        List<Point> lights = Stream.concat(arches.stream().map(Fixture::rect), lots.stream().map(Lot::rect).filter(rect -> kind(rect.minX(), rect.minZ()) == Kind.ALTAR))
+                .map(Rect::middle).toList();
+        return StreetLamps.thinned(ground, lamps, lights, spacing, seed);
     }
 
     private List<DistrictEntry> drawQuarters(int count) {

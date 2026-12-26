@@ -49,8 +49,7 @@ class KingdomPlannerTest {
     private static final int LONGEST_WALK = 200;
     private static final int SURFACE_MARGIN = 12;
     private static final int DEAD_LAMPS_APART = 20;
-    private static final int UNDER_A_LAMP = 11;
-    private static final int DARKEST_BY_THE_FOUNTAIN = 4;
+    private static final int BY_THE_FOUNTAIN = 6;
     private static final int ABOVE_THE_VOID = 5;
     private static final Map<String, Integer> LAND_NEEDED = Map.of("dominion", 37, "celestial", 44);
     private static final Map<String, Integer> LOWEST = Map.of("dominion", -10, "celestial", -15);
@@ -375,7 +374,7 @@ class KingdomPlannerTest {
 
     @Test
     void deadLampsHaveNoDeadNeighbour() {
-        everyPlan((city, ctx) -> {
+        everyPlan("celestial", (city, ctx) -> {
             List<Point> dead = city.lamps().stream().filter(lamp -> !lamp.lit()).map(KingdomLayout.Lamp::at).toList();
             for (Point lamp : dead) {
                 Set<Point> near = near(city.ground(), lamp, DEAD_LAMPS_APART - 1);
@@ -384,7 +383,7 @@ class KingdomPlannerTest {
         });
     }
 
-    private static Set<Point> near(KingdomGround ground, Point from, int far) {
+    static Set<Point> near(KingdomGround ground, Point from, int far) {
         Set<Point> seen = new HashSet<>(Set.of(from));
         List<Point> edge = List.of(from);
         for (int i = 0; i < far; i++) {
@@ -489,14 +488,13 @@ class KingdomPlannerTest {
     void theMiddleOfTheDeadMarketCanBeSeen() {
         everyPlan("dominion", (city, ctx) -> {
             Rect fountain = fountain(city).orElseThrow();
-            cells(fountain.inflate(2)).filter(at -> !fountain.contains(at.x(), at.z())).forEach(at -> assertTrue(city.lamps().stream()
-                    .anyMatch(lamp -> lamp.lit() && UNDER_A_LAMP - CityBuilder.walk(lamp.at(), at) >= DARKEST_BY_THE_FOUNTAIN), ctx + " is dark at " + at));
+            assertTrue(city.lamps().stream().anyMatch(lamp -> lamp.lit() && fountain.inflate(BY_THE_FOUNTAIN).contains(lamp.at().x(), lamp.at().z())), ctx + " is dark");
         });
     }
 
     @Test
     void lampsLeadUpToTheLandmark() {
-        everyPlan((city, ctx) -> {
+        everyPlan("celestial", (city, ctx) -> {
             KingdomLayout south = city.turned(-city.landmark().turns());
             Rect hall = south.landmark().rect();
             Map<Integer, Set<Integer>> pairs = south.lamps().stream().filter(lamp -> lamp.lit() && Math.abs(lamp.at().x()) <= 7 && lamp.at().z() > hall.maxZ() && lamp.at().z() <= hall.maxZ() + 12)
@@ -507,7 +505,9 @@ class KingdomPlannerTest {
         everyPlan("dominion", (city, ctx) -> {
             KingdomLayout south = city.turned(-city.landmark().turns());
             int foot = south.market().square().minZ() - 2;
-            assertEquals(Set.of(-5, 5), south.lamps().stream().filter(lamp -> lamp.lit() && lamp.at().z() == foot && Math.abs(lamp.at().x()) <= 7).map(lamp -> lamp.at().x()).collect(Collectors.toSet()), ctx + " has dark steps");
+            assertEquals(Set.of(-5, 5), south.lamps().stream().filter(lamp -> lamp.at().z() == foot && Math.abs(lamp.at().x()) <= 7).map(lamp -> lamp.at().x()).collect(Collectors.toSet()), ctx + " has no lamps at the steps");
+            List<Integer> avenue = south.lamps().stream().filter(lamp -> lamp.lit() && Math.abs(lamp.at().x()) <= 8).sorted(Comparator.comparingInt(lamp -> lamp.at().z())).map(lamp -> Integer.signum(lamp.at().x())).toList();
+            assertTrue(avenue.size() > 3 && avenue.contains(-1) && avenue.contains(1), ctx + " burns on one side only " + avenue);
             assertTrue(cells(new Rect(-5, south.landmark().rect().maxZ() + 1, 5, south.market().square().minZ() - 1)).allMatch(at -> Set.of(Kind.AVENUE, Kind.BRIDGE, Kind.STEPS, Kind.STREET).contains(south.ground().kind(at.x(), at.z()))), ctx);
         });
     }

@@ -17,6 +17,7 @@ final class GameTestRegistry {
         e.register(KingdomGameTests.class);
         e.register(KingdomWearGameTests.class);
         e.register(DressingGameTests.class);
+        e.register(GroundGameTests.class);
         e.register(RevivalGameTests.class);
         e.register(AltarGameTests.class);
         e.register(FolkGameTests.class);
