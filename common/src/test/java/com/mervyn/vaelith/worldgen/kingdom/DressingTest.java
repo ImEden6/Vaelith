@@ -37,7 +37,6 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DressingTest {
@@ -113,20 +112,20 @@ class DressingTest {
         assertEquals(GlowSet.NONE, city.glow());
         assertEquals(Optional.empty(), city.water());
         assertTrue(city.roads().worn().isEmpty() && city.roads().gardenWall().isEmpty());
-        List.of("rubble", "sites", "spans", "yards").forEach(plain.getAsJsonObject("wear")::remove);
-        WearSet wear = WearSet.CODEC.parse(JsonOps.INSTANCE, plain.get("wear")).getOrThrow();
+        WearSet wear = bareWear();
         assertTrue(wear.rubble().isEmpty() && wear.sites().isEmpty() && wear.spans().isEmpty() && wear.yards().isEmpty());
         Prop prop = survives(Prop.CODEC, "{\"dead\": []}");
         assertTrue(!prop.joins() && prop.glows().isEmpty());
-        assertInstanceOf(WoundSet.class, survives(Dressing.CODEC, "{\"roof_share\": 0.25, \"pane_share\": 0.45, \"templates\": {}}"));
     }
 
     private static JsonObject structure() {
         return FolkCity.json("/data/vaelith/worldgen/structure/celestial_kingdom.json");
     }
 
-    private static WearSet wear() {
-        return WearSet.CODEC.parse(JsonOps.INSTANCE, structure().get("wear")).getOrThrow();
+    private static WearSet bareWear() {
+        JsonObject wear = structure().getAsJsonObject("wear");
+        List.of("rubble", "sites", "spans", "yards").forEach(wear::remove);
+        return WearSet.CODEC.parse(JsonOps.INSTANCE, wear).getOrThrow();
     }
 
     @Test
@@ -191,7 +190,7 @@ class DressingTest {
 
     @Test
     void rubbleStaysOnTheStreetAndOutOfOtherProps() {
-        WearSet bare = wear();
+        WearSet bare = bareWear();
         Prop heap = new Prop(Stream.of(-1, 0, 1, 2, 3).flatMap(x -> Stream.of(0, 1, 2, 3).map(z -> new Part(new BlockPos(x, 0, z), Blocks.COBBLESTONE.defaultBlockState()))).toList(), List.of(), List.of(), Optional.empty());
         WearSet wear = new WearSet(bare.paving(), bare.mendedPaving(), bare.roadsides(), bare.fallenLamp(), bare.litter(), bare.beds(), bare.smallBeds(), bare.trees(), List.of(List.of(heap)), List.of(), List.of(), Optional.empty());
         int heaps = 0;

@@ -1,0 +1,54 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:wound",
+      "cut": [
+        [10, 2, 5], [10, 2, 7], [3, 2, 9],
+        [2, 3, 1], [8, 3, 1], [10, 3, 5], [10, 3, 7], [3, 3, 9],
+        [2, 7, 1], [5, 7, 1], [8, 7, 1], [2, 7, 11], [8, 7, 11],
+        [2, 8, 1], [5, 8, 1], [8, 8, 1], [2, 8, 11], [5, 8, 11], [8, 8, 11],
+        [2, 9, 1], [5, 9, 1], [8, 9, 1], [2, 9, 11], [5, 9, 11], [8, 9, 11],
+        [9, 13, 5], [9, 13, 6], [9, 13, 7], [8, 13, 8], [7, 13, 9], [8, 13, 9], [6, 13, 10],
+        [5, 14, 5], [8, 14, 5], [9, 14, 5], [4, 14, 6], [5, 14, 6], [6, 14, 6], [8, 14, 6], [9, 14, 6], [10, 14, 6], [5, 14, 7], [8, 14, 7], [9, 14, 7], [8, 14, 8], [5, 14, 9], [6, 14, 9], [7, 14, 9], [8, 14, 9], [5, 14, 10], [6, 14, 10],
+        [5, 15, 5], [8, 15, 5], [4, 15, 6], [5, 15, 6], [6, 15, 6], [8, 15, 6], [10, 15, 6], [5, 15, 7], [8, 15, 7], [7, 15, 8], [8, 15, 8], [4, 15, 9], [5, 15, 9], [6, 15, 9], [7, 15, 9],
+        [7, 16, 5], [8, 16, 5], [5, 16, 6], [7, 16, 6], [8, 16, 6], [6, 16, 7], [7, 16, 7], [8, 16, 7], [4, 16, 8], [5, 16, 8], [6, 16, 8], [7, 16, 8], [4, 16, 9], [5, 16, 9], [6, 16, 9],
+        [6, 17, 6], [7, 17, 6], [5, 17, 7], [6, 17, 7], [5, 17, 8]
+      ],
+      "parts": [
+        {"pos": [2, 2, 1], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [5, 2, 1], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [8, 2, 1], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [0, 2, 5], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [0, 2, 7], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [7, 2, 9], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [5, 3, 1], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [0, 3, 5], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [0, 3, 7], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [7, 3, 9], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [5, 6, 4], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "south", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
+        {"pos": [6, 6, 4], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [4, 6, 5], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
+        {"pos": [2, 6, 6], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
+        {"pos": [6, 6, 6], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "east", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
+        {"pos": [7, 6, 6], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [8, 6, 6], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [3, 6, 7], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [3, 6, 8], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [6, 6, 8], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [5, 7, 11], "block": {"Name": "vaelith:placeholder_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [9, 12, 5], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [9, 12, 6], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [9, 12, 7], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [8, 12, 8], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [7, 12, 9], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [8, 12, 9], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
+        {"pos": [6, 12, 10], "block": {"Name": "vaelith:cracked_pale_stone_bricks"}},
+        {"pos": [5, 13, 10], "block": {"Name": "vaelith:placeholder_stairs", "Properties": {"facing": "west", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
+        {"pos": [5, 17, 6], "block": {"Name": "vaelith:cracked_pale_stone_bricks"}}
+      ],
+      "glows": [
+        {"pos": [5, 14, 6], "dead": 10}
+      ]
+    }
+  ]
+}

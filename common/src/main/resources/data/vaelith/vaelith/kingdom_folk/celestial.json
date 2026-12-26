@@ -144,7 +144,7 @@
         { "pos": [5, 2, 5], "from": "vaelith:belongings/pots_celestial", "replaces": "minecraft:flower_pot" },
         { "pos": [1, 2, 8], "from": "vaelith:belongings/candles_celestial", "replaces": "minecraft:white_candle" },
         { "pos": [4, 7, 4], "from": "vaelith:belongings/keepsakes_celestial" },
-        { "pos": [1, 6, 9], "from": "vaelith:belongings/stowage" }
+        { "pos": [1, 6, 4], "from": "vaelith:belongings/stowage" }
       ]
     },
     "vaelith:kingdom/home_observatory": {

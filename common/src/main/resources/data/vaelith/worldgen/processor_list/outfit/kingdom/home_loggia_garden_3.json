@@ -111,7 +111,7 @@
         {"pos": [6, 18, 7], "block": {"Name": "minecraft:potted_cornflower"}},
         {"pos": [2, 19, 3], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
         {"pos": [6, 19, 3], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
-        {"pos": [4, 19, 4], "block": {"Name": "vaelith:placeholder_lantern", "Properties": {"hanging": "true", "waterlogged": "false"}}},
+        {"pos": [4, 19, 4], "block": {"Name": "vaelith:placeholder_lantern", "Properties": {"hanging": "true", "lit": "false", "waterlogged": "false"}}},
         {"pos": [2, 19, 5], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
         {"pos": [6, 19, 5], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
         {"pos": [2, 20, 3], "block": {"Name": "minecraft:oxidized_cut_copper_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},

@@ -3,7 +3,6 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
-import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
@@ -18,12 +17,11 @@ import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-public sealed interface Dressing permits Dressing.ByRank, WoundSet {
+public sealed interface Dressing {
 
     Dressing NONE = new ByRank(Map.of());
-    Codec<Dressing> CODEC = Codec.either(WoundSet.CODEC, ByRank.CODEC).xmap(Either::unwrap, dressing -> switch (dressing) {
-        case WoundSet shares -> Either.left(shares);
-        case ByRank ranks -> Either.right(ranks);
+    Codec<Dressing> CODEC = ByRank.CODEC.xmap(ranks -> ranks, dressing -> switch (dressing) {
+        case ByRank ranks -> ranks;
     });
 
     record Rubble(Point at, int prop) {

@@ -10,11 +10,15 @@ import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.folk.Sweep;
 import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
-import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
+import com.mervyn.vaelith.worldgen.kingdom.Dressing.ByRank;
+import com.mervyn.vaelith.worldgen.kingdom.Dressing.Layer;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGlowPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
@@ -31,6 +35,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -49,6 +55,7 @@ import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -80,11 +87,12 @@ public class WorksGameTests {
     private static final int SHARES = 4;
     private static final int IN_PLACE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final Map<String, List<String>> HOMES = Map.of("dominion", List.of("kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w"),
-            "celestial", List.of("kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory"));
+            "celestial", List.of("kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory", "kingdom/home_rotunda", "kingdom/home_rotunda_w"));
     private static final Wall WALL = new Wall(new Rect(-6, 0, 6, 2), 0, 8, 0, List.of(), List.of());
     private static final int PLOT = 32;
     private static final int PLOTS = 64;
     private static final int PATIENCE = 2000;
+    private static final int OVER_THE_ROOF = 8;
     private static final Map<String, Block> SHUTTERS = new TreeMap<>(Map.of("dominion_house_brick", Blocks.DARK_OAK_TRAPDOOR, "dominion_house_timber", Blocks.DARK_OAK_TRAPDOOR,
             "dominion_house_tuff", Blocks.DARK_OAK_TRAPDOOR, "dominion_house_black", Blocks.SPRUCE_TRAPDOOR));
     private static final List<String> OLD_PALETTES = List.of("dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes");
@@ -110,6 +118,7 @@ public class WorksGameTests {
                 add(tests, city + "_homes_are_whole_again_" + rotation.getSerializedName(), helper -> eachTorn(helper, city, (torn, corner) -> wholeAgain(helper, torn, rotation, corner)));
                 add(tests, city + "_torn_homes_can_be_lived_in_" + rotation.getSerializedName(), helper -> eachTorn(helper, city, (torn, corner) -> livedIn(helper, torn, rotation, corner)));
             }
+            add(tests, city + "_ruins_leave_nothing_behind", helper -> eachTorn(helper, city, (torn, corner) -> nothingLeftBehind(helper, torn, corner)));
             add(tests, city + "_holes_keep_what_a_player_built", helper -> eachTorn(helper, city, (torn, corner) -> spareTheHole(helper, torn, corner)));
             add(tests, city + "_wall_keeps_a_players_plants", helper -> spareThePlants(helper, city, 3, (level, corner, palette) -> new KingdomWallPiece(corner.offset(8, 4, 4), WALL, palette)));
             add(tests, city + "_fixture_keeps_a_players_plants", helper -> spareThePlants(helper, city, 3, (level, corner, palette) ->
@@ -155,11 +164,17 @@ public class WorksGameTests {
     }
 
     private static List<Torn> allTorn(GameTestHelper helper, String city, String palette) {
-        Map<ResourceLocation, List<Look>> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds().looks();
+        Map<ResourceLocation, List<Layer>> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds() instanceof ByRank ranks ? ranks.templates() : Map.of();
         helper.assertTrue(wounds.keySet().equals(HOMES.get(city).stream().map(WorksGameTests::id).collect(Collectors.toSet())), "wounds for " + wounds.keySet());
-        List<Torn> all = new ArrayList<>();
-        wounds.forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> all.add(new Torn(city, palette, home, GameTestKit.outfit(helper.getLevel(), city, home, all.size()), look.apply()))));
-        return all;
+        Set<Torn> all = new LinkedHashSet<>();
+        wounds.forEach((home, layers) -> layers.forEach(layer -> {
+            layer.first().forEach(option -> all.add(new Torn(city, palette, home, GameTestKit.outfit(helper.getLevel(), city, home, 0), option.apply())));
+            for (int turn = 0; turn < layer.options().size(); turn++) {
+                List<ResourceLocation> outfit = GameTestKit.outfit(helper.getLevel(), city, home, turn);
+                layer.options().get(turn).stream().filter(option -> !option.apply().isEmpty()).forEach(option -> all.add(new Torn(city, palette, home, outfit, option.apply())));
+            }
+        }));
+        return List.copyOf(all);
     }
 
     private static void aSpread(GameTestHelper helper, String palette, List<String> palettes, TornBody body) {
@@ -185,15 +200,25 @@ public class WorksGameTests {
                 EnumSet.allOf(Side.class), torn.outfits(), whole ? List.of() : torn.wounds());
     }
 
+    private static BoundingBox withGarden(StructurePiece piece) {
+        BoundingBox box = piece.getBoundingBox();
+        return new BoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY() + OVER_THE_ROOF, box.maxZ());
+    }
+
+    private static void draw(ServerLevel level, StructurePiece piece) {
+        BlockPos middle = piece.getBoundingBox().getCenter();
+        piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), withGarden(piece), new ChunkPos(middle), middle);
+    }
+
     private static Set<BlockPos> toClose(KingdomBuildingPiece piece) {
         return piece.gaps().entrySet().stream().filter(entry -> !entry.getValue().placeholder().is(entry.getValue().left().getBlock())).map(Map.Entry::getKey).collect(Collectors.toSet());
     }
 
     private static void drawLit(ServerLevel level, StructurePiece piece) {
-        clear(level, piece.getBoundingBox());
-        GameTestKit.draw(level, piece);
+        clear(level, withGarden(piece));
+        draw(level, piece);
         Set<BlockPos> dark = piece instanceof KingdomBuildingPiece home ? Set.copyOf(home.staysDark()) : Set.of();
-        BlockPos.betweenClosedStream(piece.getBoundingBox()).forEach(spot -> {
+        BlockPos.betweenClosedStream(withGarden(piece)).forEach(spot -> {
             BlockState state = level.getBlockState(spot);
             level.setBlock(spot, state.trySetValue(BlockStateProperties.LIT, !dark.contains(spot)), IN_PLACE);
         });
@@ -226,7 +251,7 @@ public class WorksGameTests {
     private static void wholeAgain(GameTestHelper helper, Torn torn, Rotation rotation, BlockPos corner) {
         ServerLevel level = helper.getLevel();
         KingdomBuildingPiece never = home(level, torn, rotation, corner, true);
-        BoundingBox box = never.getBoundingBox();
+        BoundingBox box = withGarden(never);
         drawLit(level, never);
         Map<BlockPos, BlockState> built = states(level, box);
         mendAll(helper, never, torn.city());
@@ -242,6 +267,39 @@ public class WorksGameTests {
         clear(level, box);
     }
 
+    private static void nothingLeftBehind(GameTestHelper helper, Torn torn, BlockPos corner) {
+        ServerLevel level = helper.getLevel();
+        List<Map<BlockPos, BlockState>> rebuilt = new ArrayList<>();
+        Set<BlockPos> dark = Set.copyOf(home(level, torn, Rotation.NONE, corner, true).staysDark());
+        Map<BlockPos, BlockState> dead = Map.of();
+        for (boolean whole : new boolean[]{true, false}) {
+            KingdomBuildingPiece piece = home(level, torn, Rotation.NONE, corner, whole);
+            BoundingBox box = withGarden(piece);
+            KingdomGlowPiece glows = new KingdomGlowPiece("residential#0", piece.ownGlows());
+            clear(level, box);
+            draw(level, piece);
+            GameTestKit.draw(level, glows);
+            dead = states(level, box);
+            QuarterState quarter = new QuarterState("residential#0", "residential", box.getCenter(), List.of(box), piece.deadLights(), piece.dryBasins(), Set.copyOf(piece.staysDark()), glows.glows(), List.of());
+            for (int stage : new int[]{2, KingdomRevivalData.REBUILT}) {
+                quarter.setRevivalStage(stage);
+                quarter.chunks().forEach(chunk -> KingdomRevival.applyQuarterPass(level, level.getChunk(chunk.x, chunk.z), quarter, false));
+                if (stage != KingdomRevivalData.REBUILT) {
+                    mendAll(helper, piece, torn.city());
+                    new Mending(piece, upkeep(torn.city())).hang(level, upkeep(torn.city()).adds().getOrDefault(torn.home(), List.of()));
+                }
+            }
+            rebuilt.add(states(level, box));
+            clear(level, box);
+        }
+        Map<BlockPos, BlockState> wanted = rebuilt.getFirst();
+        Map<BlockPos, BlockState> mended = rebuilt.getLast();
+        long ruined = dead.entrySet().stream().filter(cell -> cell.getValue() != mended.get(cell.getKey())).count();
+        helper.assertTrue(ruined > 50, torn + " was hardly broken, only " + ruined);
+        mended.forEach((pos, now) -> helper.assertTrue(now == wanted.get(pos) || dark.contains(pos) && now.is(wanted.get(pos).getBlock()), torn + " has " + now + " at " + pos.subtract(corner) + " when it's rebuilt, wanted " + wanted.get(pos)));
+        helper.assertTrue(mended.values().stream().noneMatch(now -> now.is(Blocks.DEAD_BUSH) || now.is(BlockTags.WALL_CORALS) || now.is(Mending.WEATHERED)), torn + " still looks dead");
+    }
+
     private static Set<Block> blocks(Collection<ResourceLocation> ids) {
         return ids.stream().map(BuiltInRegistries.BLOCK::get).collect(Collectors.toSet());
     }
@@ -250,7 +308,7 @@ public class WorksGameTests {
         ServerLevel level = helper.getLevel();
         Upkeep upkeep = upkeep(torn.city());
         KingdomBuildingPiece piece = home(level, torn, rotation, corner, false);
-        BoundingBox box = piece.getBoundingBox();
+        BoundingBox box = withGarden(piece);
         Set<Block> worn = blocks(upkeep.worn().keySet());
         Set<Block> bands = piece.paintedAs(level.registryAccess(), VaelithBlocks.PLACEHOLDER_TRIM_STAIRS.get());
         String ctx = torn + " " + rotation;
@@ -279,7 +337,7 @@ public class WorksGameTests {
         Upkeep before = new Upkeep(upkeep.postedBy(), clean, Map.of(), upkeep.loads(), upkeep.adds(), upkeep.builders(), upkeep.flanks(), upkeep.hut());
         StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
         KingdomBuildingPiece piece = new KingdomBuildingPiece(context, home(level, torn, rotation, corner, false).createTag(context));
-        BoundingBox box = piece.getBoundingBox();
+        BoundingBox box = withGarden(piece);
         List<Map<BlockPos, BlockState>> mended = new ArrayList<>();
         for (Upkeep each : List.of(before, upkeep)) {
             drawLit(level, piece);
@@ -299,7 +357,7 @@ public class WorksGameTests {
         FolkTheme theme = FolkTheme.Loader.INSTANCE.get(torn.city());
         FolkTheme.Site site = theme.sites().get(torn.home());
         KingdomBuildingPiece piece = home(level, torn, rotation, corner, false);
-        BoundingBox box = piece.getBoundingBox();
+        BoundingBox box = withGarden(piece);
         drawLit(level, piece);
         KingdomRecord record = new KingdomRecord(torn.city() + ":torn", torn.city(), box.getCenter(), new BoundingBox(box.getCenter()), new QuarterState("landmark", "palace", box.getCenter(), List.of()),
                 Map.of("residential#0", new QuarterState("residential#0", "residential", box.getCenter(), List.of(box))));
@@ -336,7 +394,7 @@ public class WorksGameTests {
         helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST) && inside.equals(level.getBlockEntity(chest).saveWithFullMetadata(level.registryAccess())), torn + " touched a player's chest");
         open.stream().filter(pos -> !pos.equals(planks) && !pos.equals(chest)).forEach(pos ->
                 helper.assertTrue(!level.getBlockState(pos).isAir(), torn + " still has a hole at " + pos.subtract(corner)));
-        clear(level, piece.getBoundingBox());
+        clear(level, withGarden(piece));
     }
 
     private static void spareThePlants(GameTestHelper helper, String city, int plants, Built built) {
