@@ -21,6 +21,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public final class HandMadeCity {
 
@@ -42,6 +43,12 @@ public final class HandMadeCity {
 
     private static Lot lot(int district, String template, Rect rect, int turns, int level, Side... flanks) {
         return new Lot(district, id(template), Optional.empty(), rect, turns, level, Set.of(flanks));
+    }
+
+    private static Point frontDoor(Lot lot) {
+        Rect rect = lot.rect();
+        boolean alongX = (lot.turns() & 1) == 0;
+        return lot.inWorld((alongX ? rect.sizeX() : rect.sizeZ()) / 2, alongX ? rect.sizeZ() : rect.sizeX());
     }
 
     private static ResourceLocation id(String path) {
@@ -96,7 +103,8 @@ public final class HandMadeCity {
                 new KingdomCavern(shape, 90, 90, 10, 1, 0, 6, List.of()).hollowed(PALACE.rect(), 51), ground.build(), Optional.of(TOWN - 1), PALACE,
                 List.of(new District(RESIDENTIAL, "residential"), new District(GARRISON, "garrison")), lots, List.of(arch),
                 List.of(new Wall(new Rect(-40, 29, 40, 32), TOWN, 10, 0, List.of(new Buttress(new Point(-24, 28), 2)), List.of(new Fire(new Point(-28, 28), 2, 2, true)))),
-                List.of(), lamps, List.of(tree), List.of(statue), List.of(new Point(0, 2)), new Market(square, TOWN, stalls), hut, portal
+                List.of(), lamps, List.of(tree), List.of(statue), List.of(new Point(0, 2)), new Market(square, TOWN, stalls), hut, portal,
+                Stream.concat(Stream.of(PALACE), lots.stream()).map(lot -> frontDoor(lot)).toList()
         );
     }
 }

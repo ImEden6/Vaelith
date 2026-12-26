@@ -82,7 +82,7 @@ class DressingTest {
                  "hedge": {"block": {"Name": "minecraft:azalea_leaves", "Properties": {"persistent": "true"}}, "share": 0.22}}""");
         Prop lamp = survives(Prop.CODEC, LAMP);
         assertTrue(lamp.joins() && lamp.glows().equals(List.of(new Glow(new BlockPos(0, 1, 0), 0, 9, 0))));
-        assertEquals(new WearSet.Spots(WearSet.Where.DOORSTEP, new WearSet.Size(3, 2), 0, 0.67, 2, List.of(lamp)),
+        assertEquals(new WearSet.Spots(WearSet.Where.DOORSTEP, new WearSet.Size(3, 2), 0, 0.67, 2, Optional.empty(), List.of(lamp)),
                 survives(WearSet.Spots.CODEC, "{\"where\": \"doorstep\", \"size\": [3, 2], \"share\": 0.67, \"props\": [" + LAMP + "]}"));
         WearSet.Span span = survives(WearSet.Span.CODEC, """
                 {"from": 4, "to": 8, "height": 7, "wide": 5, "apart": 20, "dead_ends": 2,
@@ -156,7 +156,7 @@ class DressingTest {
     void rubbleStaysOnTheStreetAndOutOfOtherProps() {
         WearSet bare = wear();
         Prop heap = new Prop(Stream.of(-1, 0, 1, 2, 3).flatMap(x -> Stream.of(0, 1, 2, 3).map(z -> new Part(new BlockPos(x, 0, z), Blocks.COBBLESTONE.defaultBlockState()))).toList(), List.of(), List.of(), Optional.empty());
-        WearSet wear = new WearSet(bare.paving(), bare.mendedPaving(), bare.roadsides(), bare.fallenLamp(), bare.litter(), bare.beds(), bare.smallBeds(), bare.trees(), List.of(heap), List.of(), List.of(), Optional.empty());
+        WearSet wear = new WearSet(bare.paving(), bare.mendedPaving(), bare.roadsides(), bare.fallenLamp(), bare.litter(), bare.beds(), bare.smallBeds(), bare.trees(), List.of(List.of(heap)), List.of(), List.of(), Optional.empty());
         int heaps = 0;
         int clipped = 0;
         for (KingdomLayout layout : KingdomPlannerTest.plans("celestial").subList(0, 8)) {

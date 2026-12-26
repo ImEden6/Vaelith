@@ -142,7 +142,7 @@ public class KingdomStructure extends Structure {
     }
 
     private List<Placed> furnish(KingdomLayout layout, StructureTemplateManager manager, Map<Lot, Look> worn, Map<Lot, Look> torn) {
-        return wear.map(set -> KingdomPlanner.furnish(layout, set.spans().isEmpty() ? Map.of() : templates(manager), set, List.of(worn, torn))).orElse(List.of());
+        return wear.map(set -> KingdomPlanner.furnish(layout, set.heights().isEmpty() ? Map.of() : templates(manager), set, List.of(worn, torn))).orElse(List.of());
     }
 
     public Dressing outfits() {
@@ -260,7 +260,7 @@ public class KingdomStructure extends Structure {
 
     private Map<ResourceLocation, Template> templates(StructureTemplateManager manager) {
         Set<ResourceLocation> walkedThrough = city.walkedThrough().collect(Collectors.toSet());
-        Set<Integer> heights = wear.stream().flatMap(set -> set.spans().stream()).map(WearSet.Span::height).collect(Collectors.toSet());
+        Set<Integer> heights = wear.map(WearSet::heights).orElse(Set.of());
         Map<ResourceLocation, Template> templates = new HashMap<>();
         city.templates().forEach(id -> manager.get(id).ifPresentOrElse(
                 template -> templates.put(id, heights.isEmpty() && !walkedThrough.contains(id) ? Template.of(template.getSize()) : read(template, walkedThrough.contains(id), heights)),

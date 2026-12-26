@@ -6,6 +6,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
+import com.google.common.collect.Sets;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
@@ -22,7 +23,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public final class KingdomPlanner {
@@ -30,6 +33,8 @@ public final class KingdomPlanner {
     public static final int MAX_EXTENT = 124;
     private static final int DRAWN_PLANS = 8;
     private static final int KNEE = 1;
+    private static final int LEFT_BESIDE_RUBBLE = 2;
+    private static final long RUBBLE_SALT = 62;
     private static final Set<String> EMPTY = Set.of("minecraft:air", "minecraft:cave_air", "minecraft:structure_void");
 
     public record Template(int sizeX, int sizeY, int sizeZ, List<Point> blocked, Map<Integer, Set<Point>> solid) {
@@ -87,12 +92,13 @@ public final class KingdomPlanner {
     }
 
     public static List<Placed> furnish(KingdomLayout layout, Map<ResourceLocation, Template> templates, WearSet wear, List<Map<Lot, Look>> looks) {
-        List<Placed> placed = new ArrayList<>(rubble(layout, wear, looks));
-        placed.addAll(SpanPlanner.plan(layout, templates, wear.spans()));
-        wear.yards().ifPresent(yards -> placed.addAll(YardPlanner.plan(layout, yards, ground(placed))));
-        KingdomWear.plan(layout, wear.choices(), ground(placed)).sites()
+        Set<Point> doors = wear.rubble().isEmpty() && wear.sites().isEmpty() ? Set.of() : SpotPlanner.beforeDoors(layout);
+        List<Placed> placed = new ArrayList<>(rubble(layout, doors, wear, looks));
+        placed.addAll(SpanPlanner.plan(layout, templates, wear.spans(), Sets.union(doors, ground(placed))));
+        wear.yards().ifPresent(yards -> placed.addAll(YardPlanner.plan(layout, yards, wear.trees(), Sets.union(doors, ground(placed)))));
+        KingdomWear.plan(layout, wear.choices(), Sets.union(doors, ground(placed))).sites()
                 .forEach(site -> placed.add(new Placed(new BlockPos(site.at().x(), site.level(), site.at().z()), site.turns(), site.district(), wear.prop(site))));
-        placed.addAll(KingdomWear.planSpots(layout, wear.sites(), ground(placed)));
+        placed.addAll(SpotPlanner.plan(layout, templates, wear.sites(), doors, placed));
         return placed;
     }
 
@@ -100,22 +106,35 @@ public final class KingdomPlanner {
         return placed.stream().flatMap(one -> one.ground().stream()).collect(Collectors.toSet());
     }
 
-    private static List<Placed> rubble(KingdomLayout layout, WearSet wear, List<Map<Lot, Look>> looks) {
+    private static List<Placed> rubble(KingdomLayout layout, Set<Point> doors, WearSet wear, List<Map<Lot, Look>> looks) {
         List<Placed> placed = new ArrayList<>();
+        Set<Point> under = new HashSet<>();
         Stream.concat(Stream.of(layout.landmark()), layout.lots().stream()).forEach(lot -> looks.stream().filter(chosen -> chosen.containsKey(lot))
                 .flatMap(chosen -> chosen.get(lot).rubble().stream()).forEach(heap -> {
                     Point at = lot.inWorld(heap.at().x(), heap.at().z());
-                    clipped(layout.ground(), lot, new Placed(new BlockPos(at.x(), lot.level(), at.z()), lot.turns(), lot.district(), wear.rubble().get(heap.prop()))).ifPresent(placed::add);
+                    List<Prop> heaps = wear.rubble().get(heap.prop());
+                    Prop prop = heaps.get((int) (KingdomCavern.hash01(layout.cavern().seed() + RUBBLE_SALT, at.x(), at.z()) * heaps.size()));
+                    clipped(layout.ground(), doors, under, lot, new Placed(new BlockPos(at.x(), lot.level(), at.z()), lot.turns(), lot.district(), prop)).ifPresent(one -> {
+                        placed.add(one);
+                        under.addAll(one.ground());
+                    });
                 }));
         return placed;
     }
 
-    private static Optional<Placed> clipped(KingdomGround ground, Lot lot, Placed heap) {
+    private static Optional<Placed> clipped(KingdomGround ground, Set<Point> doors, Set<Point> under, Lot lot, Placed heap) {
+        if (under.contains(new Point(heap.at().getX(), heap.at().getZ()))) {
+            return Optional.empty();
+        }
         Prop prop = heap.prop();
-        List<Part> dead = prop.dead().stream().filter(part -> {
+        Predicate<Part> stays = part -> {
             BlockPos at = heap.at().offset(part.pos().rotate(KingdomStructure.rotation(heap.turns())));
-            return lot.rect().contains(at.getX(), at.getZ()) || ground.walkable(at.getX(), at.getZ()) && ground.level(at.getX(), at.getZ()) == lot.level();
-        }).toList();
-        return dead.isEmpty() ? Optional.empty() : Optional.of(new Placed(heap.at(), heap.turns(), heap.district(), new Prop(dead, prop.revived(), prop.rebuilt(), prop.paving(), prop.glows(), prop.joins())));
+            Point here = new Point(at.getX(), at.getZ());
+            return !doors.contains(here) && !under.contains(here) && (lot.rect().contains(here.x(), here.z()) || IntStream.rangeClosed(0, LEFT_BESIDE_RUBBLE).mapToObj(far -> here.step(heap.turns(), far))
+                    .allMatch(next -> !under.contains(next) && ground.walkable(next.x(), next.z()) && ground.level(next.x(), next.z()) == lot.level()));
+        };
+        List<Part> dead = prop.dead().stream().filter(stays).toList();
+        return dead.isEmpty() ? Optional.empty() : Optional.of(new Placed(heap.at(), heap.turns(), heap.district(),
+                new Prop(dead, prop.revived().stream().filter(stays).toList(), prop.rebuilt(), prop.paving(), prop.glows(), prop.joins())));
     }
 }

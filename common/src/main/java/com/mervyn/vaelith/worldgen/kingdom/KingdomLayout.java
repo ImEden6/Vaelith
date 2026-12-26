@@ -30,7 +30,8 @@ public record KingdomLayout(
         List<Point> crowns,
         Market market,
         HutPlot hutPlot,
-        Portal portal
+        Portal portal,
+        List<Point> doors
 ) {
 
     public static final String LANDMARK = "landmark";
@@ -103,6 +104,10 @@ public record KingdomLayout(
 
         public boolean contains(int x, int z) {
             return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+        }
+
+        public Stream<Point> cells() {
+            return IntStream.rangeClosed(minX, maxX).boxed().flatMap(x -> IntStream.rangeClosed(minZ, maxZ).mapToObj(z -> new Point(x, z)));
         }
 
         public Rect inflate(int by) {
@@ -300,7 +305,8 @@ public record KingdomLayout(
                 trees.stream().map(tree -> tree.turned(by)).toList(),
                 statues.stream().map(statue -> statue.turned(by)).toList(),
                 crowns.stream().map(crown -> crown.turned(by)).toList(),
-                market.turned(by), hutPlot.turned(by), portal.turned(by)
+                market.turned(by), hutPlot.turned(by), portal.turned(by),
+                doors.stream().map(door -> door.turned(by)).toList()
         );
     }
 

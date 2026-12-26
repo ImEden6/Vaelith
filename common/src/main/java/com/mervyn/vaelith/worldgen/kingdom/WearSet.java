@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
-                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<Prop> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
+                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
 
     public record Part(BlockPos pos, BlockState block) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -61,15 +61,22 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         }
 
         public Set<BlockPos> footprint() {
-            return cells().stream().filter(cell -> cell.getY() == 0 || cell.getY() == 1).collect(Collectors.toSet());
+            return Stream.of(dead, revived, rebuilt).flatMap(List::stream).filter(part -> !part.block.isAir()).map(Part::pos).filter(cell -> cell.getY() == 0 || cell.getY() == 1).collect(Collectors.toSet());
         }
     }
 
     public record Placed(BlockPos at, int turns, int district, Prop prop) {
 
         Set<Point> ground() {
-            return prop.cells().stream().filter(cell -> cell.getY() <= 1).map(cell -> cell.rotate(KingdomStructure.rotation(turns)))
-                    .map(cell -> new Point(at.getX() + cell.getX(), at.getZ() + cell.getZ())).collect(Collectors.toSet());
+            return columns(Stream.concat(Stream.of(BlockPos.ZERO), prop.cells().stream().filter(cell -> cell.getY() <= 1)));
+        }
+
+        Set<Point> standing() {
+            return columns(prop.footprint().stream());
+        }
+
+        private Set<Point> columns(Stream<BlockPos> cells) {
+            return cells.map(cell -> cell.rotate(KingdomStructure.rotation(turns))).map(cell -> new Point(at.getX() + cell.getX(), at.getZ() + cell.getZ())).collect(Collectors.toSet());
         }
     }
 
@@ -88,13 +95,14 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         public static final Codec<Size> CODEC = Codec.intRange(1, 16).listOf(2, 2).xmap(size -> new Size(size.get(0), size.get(1)), size -> List.of(size.wide, size.deep));
     }
 
-    public record Spots(Where where, Size size, int apart, double share, int clear, List<Prop> props) {
+    public record Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props) {
         public static final Codec<Spots> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Where.CODEC.fieldOf("where").forGetter(Spots::where),
                 Size.CODEC.fieldOf("size").forGetter(Spots::size),
                 Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Spots::apart),
                 Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Spots::share),
                 Codec.intRange(0, 8).optionalFieldOf("clear", 2).forGetter(Spots::clear),
+                Codec.intRange(1, 64).optionalFieldOf("most").forGetter(Spots::most),
                 ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Spots::props)
         ).apply(i, Spots::new));
     }
@@ -144,7 +152,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             Prop.CODEC.listOf().optionalFieldOf("beds", List.of()).forGetter(WearSet::beds),
             Prop.CODEC.listOf().optionalFieldOf("small_beds", List.of()).forGetter(WearSet::smallBeds),
             Prop.CODEC.listOf().optionalFieldOf("trees", List.of()).forGetter(WearSet::trees),
-            Prop.CODEC.listOf().optionalFieldOf("rubble", List.of()).forGetter(WearSet::rubble),
+            ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf().optionalFieldOf("rubble", List.of()).forGetter(WearSet::rubble),
             Spots.CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(WearSet::sites),
             Span.CODEC.listOf().optionalFieldOf("spans", List.of()).forGetter(WearSet::spans),
             Yards.CODEC.optionalFieldOf("yards").forGetter(WearSet::yards)
@@ -162,6 +170,11 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             case SMALL_BED -> smallBeds.get(site.pick());
             case TREE -> trees.get(site.pick());
         };
+    }
+
+    public Set<Integer> heights() {
+        Stream<Integer> walls = sites.isEmpty() ? Stream.of() : SpotPlanner.WALL_HEIGHTS.stream();
+        return Stream.concat(walls, spans.stream().map(Span::height)).collect(Collectors.toSet());
     }
 
     KingdomWear.Choices choices() {

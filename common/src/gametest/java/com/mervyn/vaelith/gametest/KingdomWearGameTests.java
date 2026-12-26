@@ -16,6 +16,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
+import com.mervyn.vaelith.worldgen.kingdom.SpanPlanner;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
@@ -50,6 +51,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.PALETTES;
@@ -70,6 +72,12 @@ public class KingdomWearGameTests {
             tests.add(test(city + "_props_change_with_the_city", FLOOR, 20, helper -> propsChange(helper, city)));
         }
         tests.add(test("trees_grow_back_in_every_turn", FLOOR, 20, KingdomWearGameTests::treesGrowBack));
+        tests.add(test("street_groups_change_with_the_city", FLOOR, 20, helper -> eachStage(helper, sites(helper.getLevel()))));
+        tests.add(test("yard_corners_change_with_the_city", FLOOR, 20, helper -> eachStage(helper, yards(helper.getLevel()).purposes().stream().flatMap(List::stream).toList())));
+        tests.add(test("rubble_is_carted_off", FLOOR, 20, KingdomWearGameTests::rubbleGoes));
+        tests.add(test("yards_turn_green", FLOOR, 20, KingdomWearGameTests::yardsTurnGreen));
+        tests.add(test("spans_are_mended", FLOOR, 20, KingdomWearGameTests::spansAreMended));
+        tests.add(test("street_groups_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::groupsSpareThePlayer));
         tests.add(test("street_lamps_stand_as_drawn", FLOOR, 20, KingdomWearGameTests::streetLampsStand));
         tests.add(test("street_lamps_light_with_their_quarter", FLOOR, 20, KingdomWearGameTests::lampsLightWithTheirQuarter));
         tests.add(test("props_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::propsSpareThePlayer));
@@ -195,6 +203,131 @@ public class KingdomWearGameTests {
                     piece.clear(level, KingdomWearPiece.REBUILT);
                 }
             }
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static List<Prop> sites(ServerLevel level) {
+        return kingdom(level, "dominion").wear().orElseThrow().sites().stream().flatMap(spots -> spots.props().stream()).toList();
+    }
+
+    private static WearSet.Yards yards(ServerLevel level) {
+        return kingdom(level, "dominion").wear().orElseThrow().yards().orElseThrow();
+    }
+
+    private static void eachStage(GameTestHelper helper, List<Prop> props) {
+        helper.assertTrue(props.size() > 10, "only " + props.size() + " props");
+        for (Prop prop : props) {
+            helper.assertTrue(prop.dead().stream().allMatch(part -> part.block().getLightEmission() == 0), "light in the dead city, " + prop.dead());
+            CORNERS.forEach((rotation, corner) -> {
+                clear(helper);
+                changes(helper, lay(helper, helper.absolutePos(corner), rotation, prop), rotation, prop);
+            });
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void changes(GameTestHelper helper, KingdomWearPiece piece, Rotation rotation, Prop prop) {
+        ServerLevel level = helper.getLevel();
+        stands(helper, piece.at(), rotation, prop.dead());
+        helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REVIVED) == KingdomWearPiece.REVIVED, rotation + " didn't get to the second stage, " + prop.dead());
+        stands(helper, piece.at(), rotation, prop.revived());
+        helper.assertTrue(piece.dress(level, KingdomWearPiece.REVIVED, KingdomWearPiece.REBUILT) == KingdomWearPiece.REBUILT, rotation + " didn't get to the third stage, " + prop.revived());
+        stands(helper, piece.at(), rotation, prop.rebuilt());
+        prop.rebuilt().stream().map(part -> piece.at().offset(part.pos().rotate(rotation)))
+                .forEach(pos -> helper.assertTrue(level.getBlockState(pos).canSurvive(level, pos), rotation + " has " + level.getBlockState(pos) + " about to fall"));
+    }
+
+    private static void rubbleGoes(GameTestHelper helper) {
+        BoundingBox room = new BoundingBox(-3, 0, 0, 3, 5, 5);
+        List<List<Prop>> heaps = kingdom(helper.getLevel(), "dominion").wear().orElseThrow().rubble();
+        helper.assertTrue(heaps.size() == 9, heaps.size() + " kinds of rubble");
+        for (Prop whole : heaps.stream().flatMap(List::stream).toList()) {
+            Prop heap = new Prop(inside(whole.dead(), room), inside(whole.revived(), room), List.of(), Optional.empty());
+            CORNERS.keySet().forEach(rotation -> {
+                clear(helper);
+                BlockPos middle = new BlockPos(3, 2, 3);
+                BlockPos at = helper.absolutePos(middle.offset(new BlockPos(0, 0, -2).rotate(rotation)));
+                changes(helper, lay(helper, at, rotation, heap), rotation, heap);
+            });
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static List<Part> inside(List<Part> parts, BoundingBox room) {
+        return parts.stream().filter(part -> room.isInside(part.pos())).toList();
+    }
+
+    private static void yardsTurnGreen(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        WearSet.Yards yards = yards(level);
+        BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
+        List<BlockPos> soil = BlockPos.betweenClosedStream(-2, -1, -2, 2, -1, 2).map(BlockPos::immutable).toList();
+        for (WearSet.Cover cover : List.of(yards.bed(), yards.rest(), yards.path())) {
+            List<List<Part>> stages = Stream.of(cover.dead(), cover.revived(), cover.rebuilt())
+                    .map(mix -> soil.stream().map(pos -> new Part(pos, BuiltInRegistries.BLOCK.get(mix.get(Math.floorMod(pos.hashCode(), mix.size())).block()).defaultBlockState())).toList()).toList();
+            for (Prop tuft : yards.tufts()) {
+                clear(helper);
+                KingdomWearPiece ground = new KingdomWearPiece(at, Rotation.NONE, "garrison#0", new Prop(stages.get(0), stages.get(1), stages.get(2), Optional.empty()));
+                KingdomWearPiece plant = new KingdomWearPiece(at, Rotation.NONE, "garrison#0", tuft);
+                paint(level, ground, ground.getBoundingBox(), at);
+                soil.forEach(pos -> helper.assertFalse(level.getBlockState(at.offset(pos)).is(Blocks.STONE), "no soil at " + pos));
+                if (cover != yards.bed()) {
+                    helper.assertTrue(ground.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REBUILT) == KingdomWearPiece.REBUILT, "the ground stays dead");
+                    continue;
+                }
+                paint(level, plant, plant.getBoundingBox(), at);
+                for (int stage = KingdomWearPiece.DEAD; stage < KingdomWearPiece.REBUILT; stage++) {
+                    helper.assertTrue(ground.dress(level, stage, stage + 1) == stage + 1 && plant.dress(level, stage, stage + 1) == stage + 1, "a yard stops growing at " + stage);
+                }
+                tuft.rebuilt().forEach(part -> helper.assertTrue(level.getBlockState(at.offset(part.pos())).is(part.block().getBlock()), "no " + part));
+            }
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void spansAreMended(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (WearSet.Span drawn : kingdom(level, "dominion").wear().orElseThrow().spans()) {
+            WearSet.Span span = new WearSet.Span(drawn.from(), drawn.to(), 4, drawn.wide(), drawn.apart(), drawn.share(), drawn.deadEnds(), drawn.end(), drawn.middle(), drawn.fallen());
+            for (int far = Math.max(span.from(), 2 * span.deadEnds() + 1); far <= Math.min(span.to(), 6); far++) {
+                Prop prop = SpanPlanner.build(span, far, pos -> 0.5);
+                CORNERS.forEach((rotation, corner) -> {
+                    clear(helper);
+                    BlockPos at = helper.absolutePos(corner);
+                    KingdomWearPiece piece = new KingdomWearPiece(at, rotation, "garrison#0", prop);
+                    paint(level, piece, piece.getBoundingBox(), at);
+                    for (int stage = KingdomWearPiece.DEAD; stage < KingdomWearPiece.REBUILT; stage++) {
+                        helper.assertTrue(piece.standing(level, stage).size() == stages(prop).get(stage).size(), rotation + " misses a part of stage " + stage);
+                        helper.assertTrue(piece.dress(level, stage, stage + 1) == stage + 1, rotation + " stays at " + stage);
+                    }
+                    helper.assertTrue(piece.standing(level, KingdomWearPiece.REBUILT).size() == prop.rebuilt().size(), rotation + " has half a span");
+                    piece.clear(level, KingdomWearPiece.REBUILT);
+                });
+            }
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void groupsSpareThePlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(CORNERS.get(Rotation.NONE));
+        for (Prop prop : sites(level)) {
+            Optional<BlockPos> added = prop.rebuilt().stream().map(Part::pos).filter(pos -> Stream.concat(prop.dead().stream(), prop.revived().stream()).noneMatch(part -> part.pos().equals(pos))).findFirst();
+            if (added.isEmpty()) {
+                continue;
+            }
+            clear(helper);
+            KingdomWearPiece piece = lay(helper, at, Rotation.NONE, prop);
+            BlockPos chest = at.offset(added.get());
+            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REBUILT) == KingdomWearPiece.GONE, "didn't give up on the chest in " + prop.rebuilt());
+            helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST), "the chest is gone");
         }
         clear(helper);
         helper.succeed();

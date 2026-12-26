@@ -4,8 +4,6 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
-import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
-import com.mervyn.vaelith.worldgen.kingdom.WearSet.Spots;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,6 +42,7 @@ public record KingdomWear(List<Site> sites) {
     private static final long BED_SALT = 26;
     private static final long TREE_SALT = 27;
     private static final long SMALL_BED_SALT = 29;
+    private static final int LEFT_BESIDE = 2;
 
     private static final Set<KingdomGround.Kind> STREET = EnumSet.of(KingdomGround.Kind.STREET);
     private static final Set<KingdomGround.Kind> LAWN = EnumSet.of(KingdomGround.Kind.GARDEN);
@@ -82,10 +81,6 @@ public record KingdomWear(List<Site> sites) {
         return new Planner(layout, choices, built).plan();
     }
 
-    public static List<Placed> planSpots(KingdomLayout layout, List<Spots> spots, Set<Point> built) {
-        return List.of();
-    }
-
     private static final class Planner {
 
         private final KingdomLayout layout;
@@ -114,7 +109,7 @@ public record KingdomWear(List<Site> sites) {
             scatter(Kind.BED, WIDE, BED_DEEP, BEDS_APART, BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             scatter(Kind.SMALL_BED, SMALL_BED, SMALL_BED, BEDS_APART, SMALL_BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             if (choices.get(Kind.TREE) > 0) {
-                layout.trees().forEach(this::plant);
+                layout.trees().stream().filter(tree -> !built.contains(tree)).forEach(this::plant);
             }
             return new KingdomWear(List.copyOf(sites));
         }
@@ -145,7 +140,7 @@ public record KingdomWear(List<Site> sites) {
                 for (int x = area.minX(); x + sizeX - 1 <= area.maxX(); x++) {
                     for (int z = area.minZ(); z + sizeZ - 1 <= area.maxZ(); z++) {
                         Rect rect = new Rect(x, z, x + sizeX - 1, z + sizeZ - 1);
-                        if (fits.at(rect, turns)) {
+                        if (fits.at(rect, turns) && leavesAWay(rect, turns)) {
                             open.add(new Open(kind, rect, turns));
                         }
                     }
@@ -199,7 +194,11 @@ public record KingdomWear(List<Site> sites) {
         }
 
         private static Stream<Point> ends(Rect rect, int side) {
-            return cells(rect).map(at -> at.step(side, 1)).filter(at -> !rect.contains(at.x(), at.z()));
+            return rect.cells().map(at -> at.step(side, 1)).filter(at -> !rect.contains(at.x(), at.z()));
+        }
+
+        private boolean leavesAWay(Rect rect, int turns) {
+            return rect.cells().flatMap(at -> IntStream.rangeClosed(1, LEFT_BESIDE).mapToObj(far -> at.step(turns, far))).noneMatch(built::contains);
         }
 
         private boolean isFree(Rect rect, Set<KingdomGround.Kind> kinds) {
@@ -215,12 +214,8 @@ public record KingdomWear(List<Site> sites) {
         }
 
         private boolean hasAKerb(Rect rect) {
-            return cells(rect).filter(at -> ground.kind(at.x(), at.z()) == KingdomGround.Kind.GARDEN)
+            return rect.cells().filter(at -> ground.kind(at.x(), at.z()) == KingdomGround.Kind.GARDEN)
                     .anyMatch(at -> IntStream.range(0, 4).mapToObj(side -> at.step(side, 1)).anyMatch(next -> KERBED.contains(ground.kind(next.x(), next.z()))));
-        }
-
-        private static Stream<Point> cells(Rect rect) {
-            return IntStream.rangeClosed(rect.minX(), rect.maxX()).boxed().flatMap(x -> IntStream.rangeClosed(rect.minZ(), rect.maxZ()).mapToObj(z -> new Point(x, z)));
         }
     }
 }
