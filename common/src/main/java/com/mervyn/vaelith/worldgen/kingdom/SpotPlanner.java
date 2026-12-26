@@ -81,6 +81,7 @@ final class SpotPlanner {
     private final Set<Point> walls = new HashSet<>();
     private final Set<Point> taken = new HashSet<>();
     private final Set<Point> clearedLater = new HashSet<>();
+    private final Set<Point> laid;
     private final Set<Point> aroundThings;
     private final Set<Point> aroundHeaps;
     private final Set<Point> kept;
@@ -95,6 +96,7 @@ final class SpotPlanner {
         this.kept = new HashSet<>(doors);
         this.anchors = before.stream().map(Placed::at).collect(Collectors.toSet());
         before.forEach(one -> (one.prop().rebuilt().isEmpty() ? clearedLater : taken).addAll(one.standing()));
+        this.laid = before.stream().flatMap(one -> one.ground().stream()).collect(Collectors.toSet());
         this.aroundThings = around(taken);
         this.aroundHeaps = around(clearedLater);
         layout.lots().forEach(lot -> survey(lot, templates.get(lot.template())));
@@ -212,12 +214,12 @@ final class SpotPlanner {
                 && switch (spots.where()) {
                     case SQUARE -> isAtTheEdge(stand);
                     case AVENUE -> stand.cells(-1, -1).allMatch(at -> isWall(at) || porches.containsKey(at));
-                    case KERB -> stand.cells(-1, -1).allMatch(this::isAtTheWater) && stand.body().noneMatch(this::isAtTheWater);
-                    case BED -> stand.cells(-1, -1).allMatch(walls::contains) && stand.body().noneMatch(this::hasAKerb);
+                    case KERB -> stand.cells(-1, -1).allMatch(this::isAtTheWater);
+                    case BED -> stand.cells(-1, -1).allMatch(walls::contains) && stand.body().noneMatch(at -> laid.contains(at) || hasAKerb(at));
                     default -> hasAWall(stand);
                 }
                 && (waits(stand) ? spots.props().stream().noneMatch(prop -> prop.rebuilt().isEmpty()) : stand.body().noneMatch(aroundHeaps::contains))
-                && stand.body().noneMatch(aroundThings::contains)
+                && stand.body().noneMatch(at -> aroundThings.contains(at) || isAtTheWater(at))
                 && stand.body().allMatch(at -> isFree(at, stand.level, kinds) && !kept.contains(at))
                 && stand.front(spots.clear()).allMatch(at -> !porches.containsKey(at) && isFree(at, stand.level, IN_FRONT) && (waits(stand) || !clearedLater.contains(at)))
                 && (stand.size.deep() <= spots.clear() || stand.corners(spots.clear()).allMatch(at -> isFree(at, stand.level, IN_FRONT)))

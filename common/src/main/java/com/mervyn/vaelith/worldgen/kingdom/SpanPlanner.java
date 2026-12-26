@@ -31,6 +31,7 @@ import java.util.stream.Stream;
 public final class SpanPlanner {
 
     private static final int[] DIRECTIONS = {CityBuilder.SOUTH, CityBuilder.EAST};
+    private static final int UNDER_A_CROWN = 2;
     private static final int LEFT_BESIDE_FALLEN = 2;
     private static final long SPAN_SALT = 68;
     private static final long SHARE_SALT = 69;
@@ -95,6 +96,7 @@ public final class SpanPlanner {
         boolean fits = IntStream.range(0, span.wide()).mapToObj(along -> first.step(turns + 3, along))
                 .allMatch(at -> sides.get(at.step(turns, -1)) == lot && sides.get(at.step(turns, free)) == other && IntStream.range(0, free).mapToObj(far -> at.step(turns, far)).allMatch(under -> isOpen(span, under, sides)))
                 && (span.rests().isEmpty() || rests.contains(side.step(turns + 3, span.wide() / 2)) && rests.contains(side.step(turns + 3, span.wide() / 2).step(turns, free + 1)))
+                && (!span.overGardens() || layout.trees().stream().noneMatch(tree -> gap.rect().inflate(UNDER_A_CROWN).contains(tree.x(), tree.z())))
                 && closed.stream().noneMatch(gap.rect()::intersects);
         return fits ? Optional.of(gap) : Optional.empty();
     }

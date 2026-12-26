@@ -94,11 +94,13 @@ public final class KingdomPlanner {
     public static List<Placed> furnish(KingdomLayout layout, Map<ResourceLocation, Template> templates, WearSet wear, List<Map<Lot, Look>> looks) {
         Set<Point> doors = wear.rubble().isEmpty() && wear.sites().isEmpty() ? Set.of() : SpotPlanner.beforeDoors(layout);
         List<Placed> placed = new ArrayList<>(rubble(layout, doors, wear, looks));
-        placed.addAll(SpanPlanner.plan(layout, templates, wear.spans(), Sets.union(doors, ground(placed))));
-        wear.yards().ifPresent(yards -> placed.addAll(YardPlanner.plan(layout, yards, wear.trees(), Sets.union(doors, ground(placed)))));
-        KingdomWear.plan(layout, wear.choices(), Sets.union(doors, ground(placed))).sites()
+        Set<Point> kept = Stream.concat(doors.stream(), placed.stream().flatMap(heap -> heap.ground().stream().flatMap(at -> past(at, heap.turns())))
+                .filter(at -> layout.lots().stream().noneMatch(lot -> lot.rect().contains(at.x(), at.z())))).collect(Collectors.toSet());
+        placed.addAll(SpanPlanner.plan(layout, templates, wear.spans(), Sets.union(kept, ground(placed))));
+        wear.yards().ifPresent(yards -> placed.addAll(YardPlanner.plan(layout, yards, wear.trees(), Sets.union(kept, ground(placed)))));
+        KingdomWear.plan(layout, wear.choices(), Sets.union(kept, ground(placed))).sites()
                 .forEach(site -> placed.add(new Placed(new BlockPos(site.at().x(), site.level(), site.at().z()), site.turns(), site.district(), wear.prop(site))));
-        placed.addAll(SpotPlanner.plan(layout, templates, wear.sites(), doors, placed));
+        placed.addAll(SpotPlanner.plan(layout, templates, wear.sites(), kept, placed));
         return placed;
     }
 
@@ -130,14 +132,21 @@ public final class KingdomPlanner {
         Predicate<Part> stays = part -> {
             BlockPos at = heap.at().offset(part.pos().rotate(KingdomStructure.rotation(heap.turns())));
             Point here = new Point(at.getX(), at.getZ());
-            List<Point> around = Stream.concat(Stream.of(here), IntStream.rangeClosed(1, LEFT_BESIDE_RUBBLE).boxed()
-                    .flatMap(far -> IntStream.rangeClosed(-1, 1).mapToObj(along -> here.step(heap.turns(), far).step(heap.turns() + 1, along)))).toList();
+            List<Point> around = Stream.concat(Stream.of(here), past(here, heap.turns())).toList();
             return !doors.contains(here) && around.stream().noneMatch(under::contains) && (lot.rect().contains(here.x(), here.z())
-                    || around.stream().allMatch(next -> ground.walkable(next.x(), next.z()) && ground.level(next.x(), next.z()) == lot.level()));
+                    || isBefore(lot, here) && !KingdomWear.KEPT_CLEAR.contains(ground.kind(here.x(), here.z())) && around.stream().allMatch(next -> ground.walkable(next.x(), next.z()) && ground.level(next.x(), next.z()) == lot.level()));
         };
         List<Part> dead = sunk(prop.dead(), stays);
         return dead.isEmpty() ? Optional.empty() : Optional.of(new Placed(heap.at(), heap.turns(), heap.district(),
                 new Prop(dead, sunk(prop.revived(), stays), prop.rebuilt(), prop.paving(), prop.glows(), prop.joins())));
+    }
+
+    private static boolean isBefore(Lot lot, Point at) {
+        return (lot.turns() & 1) == 0 ? at.x() >= lot.rect().minX() && at.x() <= lot.rect().maxX() : at.z() >= lot.rect().minZ() && at.z() <= lot.rect().maxZ();
+    }
+
+    private static Stream<Point> past(Point rubble, int turns) {
+        return IntStream.rangeClosed(1, LEFT_BESIDE_RUBBLE).boxed().flatMap(far -> IntStream.rangeClosed(-LEFT_BESIDE_RUBBLE, LEFT_BESIDE_RUBBLE).mapToObj(along -> rubble.step(turns, far).step(turns + 1, along)));
     }
 
     private static List<Part> sunk(List<Part> heap, Predicate<Part> stays) {

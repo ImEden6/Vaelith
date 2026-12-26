@@ -82,6 +82,7 @@ public class KingdomWearGameTests {
         tests.add(test("trees_grow_back_in_every_turn", FLOOR, 20, KingdomWearGameTests::treesGrowBack));
         tests.add(test("street_groups_change_with_the_city", FLOOR, 20, helper -> eachStage(helper, sites(helper.getLevel()))));
         tests.add(test("yard_corners_change_with_the_city", FLOOR, 20, helper -> eachStage(helper, yards(helper.getLevel()).purposes().stream().flatMap(List::stream).toList())));
+        tests.add(test("beds_bloom_in_every_turn", FLOOR, 20, KingdomWearGameTests::bedsBloom));
         tests.add(test("rubble_is_carted_off", FLOOR, 20, KingdomWearGameTests::rubbleGoes));
         tests.add(test("yards_turn_green", FLOOR, 20, KingdomWearGameTests::yardsTurnGreen));
         tests.add(test("spans_are_mended", FLOOR, 20, KingdomWearGameTests::spansAreMended));
@@ -223,7 +224,7 @@ public class KingdomWearGameTests {
     }
 
     private static List<Prop> sites(ServerLevel level) {
-        return kingdom(level, "dominion").wear().orElseThrow().sites().stream().flatMap(spots -> spots.props().stream()).toList();
+        return PALETTES.stream().flatMap(city -> kingdom(level, city).wear().orElseThrow().sites().stream()).filter(spots -> spots.where() != WearSet.Where.BED).flatMap(spots -> spots.props().stream()).toList();
     }
 
     private static WearSet.Yards yards(ServerLevel level) {
@@ -252,6 +253,29 @@ public class KingdomWearGameTests {
         stands(helper, piece.at(), rotation, prop.rebuilt());
         prop.rebuilt().stream().map(part -> piece.at().offset(part.pos().rotate(rotation)))
                 .forEach(pos -> helper.assertTrue(level.getBlockState(pos).canSurvive(level, pos), rotation + " has " + level.getBlockState(pos) + " about to fall"));
+    }
+
+    private static void bedsBloom(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        WearSet wear = kingdom(level, "celestial").wear().orElseThrow();
+        List<Prop> beds = Stream.of(wear.beds(), wear.smallBeds(), wear.sites().stream().filter(spots -> spots.where() == WearSet.Where.BED).flatMap(spots -> spots.props().stream()).toList()).flatMap(List::stream).toList();
+        for (Prop bed : beds) {
+            CORNERS.forEach((rotation, corner) -> {
+                clear(helper);
+                BlockPos at = helper.absolutePos(corner);
+                KingdomWearPiece piece = new KingdomWearPiece(at, rotation, "garrison#0", bed);
+                paint(level, piece, piece.getBoundingBox(), at);
+                for (int stage = KingdomWearPiece.DEAD; stage <= KingdomWearPiece.REBUILT; stage++) {
+                    helper.assertTrue(stage == KingdomWearPiece.DEAD || piece.dress(level, stage - 1, stage) == stage, rotation + " stops growing before " + stage);
+                    helper.assertTrue(piece.standing(level, stage).size() == stages(bed).get(stage).size(), rotation + " misses a part of stage " + stage + ", " + stages(bed).get(stage));
+                    stages(bed).get(stage).stream().map(part -> at.offset(part.pos().rotate(rotation)))
+                            .forEach(pos -> helper.assertTrue(level.getBlockState(pos).canSurvive(level, pos), rotation + " has " + level.getBlockState(pos) + " about to fall"));
+                }
+                piece.clear(level, KingdomWearPiece.REBUILT);
+            });
+        }
+        clear(helper);
+        helper.succeed();
     }
 
     private static void rubbleGoes(GameTestHelper helper) {
@@ -306,9 +330,9 @@ public class KingdomWearGameTests {
 
     private static void spansAreMended(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        for (WearSet.Span drawn : kingdom(level, "dominion").wear().orElseThrow().spans()) {
-            WearSet.Span span = new WearSet.Span(drawn.from(), drawn.to(), 4, drawn.wide(), drawn.apart(), drawn.share(), drawn.deadEnds(), drawn.ragged(), drawn.end(), drawn.middle(), drawn.fallen());
-            for (int far = Math.max(span.from(), 2 * span.deadEnds() + 1); far <= Math.min(span.to(), 6); far++) {
+        for (WearSet.Span drawn : PALETTES.stream().flatMap(city -> kingdom(level, city).wear().orElseThrow().spans().stream()).toList()) {
+            WearSet.Span span = new WearSet.Span(drawn.from(), drawn.to(), 4, drawn.wide(), drawn.apart(), drawn.share(), drawn.deadEnds(), drawn.ragged(), drawn.end(), drawn.middle(), drawn.fallen(), drawn.centre(), drawn.stubs(), drawn.overGardens(), drawn.rests());
+            for (int far = Math.max(Math.min(span.from(), 6), 2 * span.deadEnds() + 1); far <= Math.min(span.to(), 6); far++) {
                 Prop prop = SpanPlanner.build(span, far, pos -> 0.5);
                 CORNERS.forEach((rotation, corner) -> {
                     clear(helper);
@@ -320,6 +344,7 @@ public class KingdomWearGameTests {
                         helper.assertTrue(piece.dress(level, stage, stage + 1) == stage + 1, rotation + " stays at " + stage);
                     }
                     helper.assertTrue(piece.standing(level, KingdomWearPiece.REBUILT).size() == prop.rebuilt().size(), rotation + " has half a span");
+                    piece.standing(level, KingdomWearPiece.REBUILT).forEach(pos -> helper.assertTrue(level.getBlockState(pos).canSurvive(level, pos), rotation + " has " + level.getBlockState(pos) + " about to fall"));
                     piece.clear(level, KingdomWearPiece.REBUILT);
                 });
             }
@@ -353,7 +378,7 @@ public class KingdomWearGameTests {
 
     private static List<Prop> stalls(GameTestHelper helper) {
         List<Prop> stalls = sites(helper.getLevel()).stream().filter(prop -> marked(prop.rebuilt()).findAny().isPresent()).distinct().toList();
-        helper.assertTrue(stalls.size() == 2, stalls.size() + " stalls take crates");
+        helper.assertTrue(stalls.size() == 3, stalls.size() + " stalls take crates");
         return stalls;
     }
 

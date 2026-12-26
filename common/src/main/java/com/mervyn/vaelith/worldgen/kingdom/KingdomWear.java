@@ -56,6 +56,7 @@ public record KingdomWear(List<Site> sites) {
             KingdomGround.Kind.PARAPET, KingdomGround.Kind.GARDEN);
     private static final Set<KingdomGround.Kind> HEAP_BACKS = EnumSet.of(KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL, KingdomGround.Kind.LOW_WALL,
             KingdomGround.Kind.INFILL, KingdomGround.Kind.PARAPET);
+    static final Set<KingdomGround.Kind> KEPT_CLEAR = EnumSet.of(KingdomGround.Kind.ALTAR, KingdomGround.Kind.STEPS, KingdomGround.Kind.BRIDGE, KingdomGround.Kind.GATE, KingdomGround.Kind.PORTAL);
     private static final Set<KingdomGround.Kind> CROWDED = EnumSet.of(KingdomGround.Kind.BUILDING, KingdomGround.Kind.INFILL, KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL,
             KingdomGround.Kind.ROCK, KingdomGround.Kind.BARE);
 
@@ -118,11 +119,10 @@ public record KingdomWear(List<Site> sites) {
             scatter(Kind.ROADSIDE, WIDE, DEEP, ROADSIDES_APART, ROADSIDE_SALT, this::isBesideAStreet);
             scatter(Kind.FALLEN_LAMP, FALLEN_LONG, FALLEN_DEEP, FALLEN_APART, FALLEN_SALT, this::isAlongAWall);
             scatter(Kind.LITTER, LITTER_LONG, LITTER_DEEP, LITTER_APART, LITTER_SALT, this::isAHeap);
+            treeRoom.ifPresent(this::plantWithRoom);
             scatter(Kind.BED, WIDE, BED_DEEP, BEDS_APART, BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             scatter(Kind.SMALL_BED, SMALL_BED, SMALL_BED, BEDS_APART, SMALL_BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
-            if (treeRoom.isPresent()) {
-                plantWithRoom(treeRoom.get());
-            } else if (choices.get(Kind.TREE) > 0) {
+            if (treeRoom.isEmpty() && choices.get(Kind.TREE) > 0) {
                 layout.trees().stream().filter(tree -> built.stream().noneMatch(at -> CityBuilder.reach(at, tree) < TREE_REACH)).forEach(this::plant);
             }
             return new KingdomWear(List.copyOf(sites));
@@ -153,13 +153,21 @@ public record KingdomWear(List<Site> sites) {
                     .filter(tree -> taken.stream().noneMatch(rect -> rect.inflate(1).contains(tree.x(), tree.z())) && windows.stream().noneMatch(at -> CityBuilder.reach(at, tree) <= room.fromWindows()))
                     .forEach(tree -> {
                         int quarter = ground.quarter(tree.x(), tree.z());
-                        if (counts.getOrDefault(quarter, 0) < room.most() && planted.stream().allMatch(other -> CityBuilder.walk(other, tree) >= room.apart())
-                                && IntStream.range(0, 4 * trees.size()).anyMatch(way -> crowding(tree, trees.get((pick(tree) + way / 4) % trees.size()), first(tree) + way) == 0)) {
-                            plant(tree);
-                            planted.add(tree);
-                            counts.merge(quarter, 1, Integer::sum);
+                        if (counts.getOrDefault(quarter, 0) >= room.most() || planted.stream().anyMatch(other -> CityBuilder.walk(other, tree) < room.apart())) {
+                            return;
                         }
+                        IntStream.range(0, 4 * trees.size()).filter(way -> hasRoom(tree, (pick(tree) + way / 4) % trees.size(), first(tree) + way)).findFirst().ifPresent(way -> {
+                            add(new Open(Kind.TREE, new Rect(tree.x(), tree.z(), tree.x(), tree.z()), first(tree) + way & 3), (pick(tree) + way / 4) % trees.size());
+                            planted.add(tree);
+                            taken.add(new Rect(tree.x(), tree.z(), tree.x(), tree.z()).inflate(1));
+                            counts.merge(quarter, 1, Integer::sum);
+                        });
                     });
+        }
+
+        private boolean hasRoom(Point tree, int shape, int turns) {
+            return crowding(tree, trees.get(shape), turns) == 0 && trees.get(shape).stream().map(off -> off.turned(turns)).map(off -> new Point(tree.x() + off.x(), tree.z() + off.z()))
+                    .allMatch(at -> ground.level(at.x(), at.z()) == ground.level(tree.x(), tree.z()) && !KEPT_CLEAR.contains(ground.kind(at.x(), at.z())) && fronts.stream().noneMatch(rect -> rect.contains(at.x(), at.z())));
         }
 
         private long crowding(Point tree, Set<Point> shape, int turns) {

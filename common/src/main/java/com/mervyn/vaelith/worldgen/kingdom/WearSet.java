@@ -26,8 +26,6 @@ import java.util.stream.Stream;
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
                       List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards, Optional<TreeRoom> treeRoom) {
 
-    private static final Codec<Map<ResourceLocation, List<Point>>> COLUMNS = Codec.unboundedMap(ResourceLocation.CODEC, Point.CODEC.listOf());
-
     public WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
                    List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
         this(paving, mendedPaving, roadsides, fallenLamp, litter, beds, smallBeds, trees, rubble, sites, spans, yards, Optional.empty());
@@ -162,11 +160,12 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
                 Part.CODEC.listOf().optionalFieldOf("centre", List.of()).forGetter(Span::centre),
                 Stubs.CODEC.optionalFieldOf("stubs").forGetter(Span::stubs),
                 Codec.BOOL.optionalFieldOf("over_gardens", false).forGetter(Span::overGardens),
-                COLUMNS.optionalFieldOf("rests", Map.of()).forGetter(Span::rests)
+                TreeRoom.COLUMNS.optionalFieldOf("rests", Map.of()).forGetter(Span::rests)
         ).apply(i, Span::new)).validate(span -> span.from <= span.to ? DataResult.success(span) : DataResult.error(() -> "span from " + span.from + " to " + span.to));
     }
 
     public record TreeRoom(int apart, int most, int fromWindows, Map<ResourceLocation, List<Point>> windows) {
+        private static final Codec<Map<ResourceLocation, List<Point>>> COLUMNS = Codec.unboundedMap(ResourceLocation.CODEC, Point.CODEC.listOf());
         public static final Codec<TreeRoom> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(1, 64).fieldOf("apart").forGetter(TreeRoom::apart),
                 Codec.intRange(1, 64).fieldOf("most").forGetter(TreeRoom::most),

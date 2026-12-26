@@ -246,31 +246,31 @@
       }
     ],
     "fallen_lamp": {
-        "dead": [
-          {"pos": [0, 0, 0], "block": {"Name": "vaelith:cracked_ancient_stone_bricks"}},
-          {"pos": [1, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_pillar", "Properties": {"axis": "x"}}},
-          {"pos": [3, 0, 0], "block": {"Name": "vaelith:pale_stone_pillar", "Properties": {"axis": "x"}}},
-          {"pos": [4, 0, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "false", "hanging": "false"}}},
-          {"pos": [1, 0, 1], "block": {"Name": "minecraft:moss_carpet"}},
-          {"pos": [2, 0, 1], "block": {"Name": "minecraft:moss_carpet"}},
-          {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}}
-        ],
-        "revived": [
-          {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
-          {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
-          {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
-          {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
-          {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
-        ],
-        "rebuilt": [
-          {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
-          {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
-          {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
-          {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
-          {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
-        ]
-      },
+      "dead": [
+        {"pos": [0, 0, 0], "block": {"Name": "vaelith:cracked_ancient_stone_bricks"}},
+        {"pos": [1, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_slab", "Properties": {"type": "bottom"}}},
+        {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_pillar", "Properties": {"axis": "x"}}},
+        {"pos": [3, 0, 0], "block": {"Name": "vaelith:pale_stone_pillar", "Properties": {"axis": "x"}}},
+        {"pos": [4, 0, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "false", "hanging": "false"}}},
+        {"pos": [1, 0, 1], "block": {"Name": "minecraft:moss_carpet"}},
+        {"pos": [2, 0, 1], "block": {"Name": "minecraft:moss_carpet"}},
+        {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}}
+      ],
+      "revived": [
+        {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
+        {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
+        {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
+        {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
+        {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
+      ],
+      "rebuilt": [
+        {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
+        {"pos": [0, 1, 0], "block": {"Name": "vaelith:pale_stone_brick_wall"}},
+        {"pos": [0, 2, 0], "block": {"Name": "minecraft:iron_bars"}},
+        {"pos": [0, 3, 0], "block": {"Name": "minecraft:iron_bars"}},
+        {"pos": [0, 4, 0], "block": {"Name": "vaelith:pale_stone_lantern", "Properties": {"lit": "true", "hanging": "false"}}}
+      ]
+    },
     "litter": [
       [
         {"pos": [0, 0, 0], "block": {"Name": "vaelith:cracked_ancient_stone_bricks"}},
@@ -392,8 +392,14 @@
           {"pos": [3, -1, 0], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [4, -1, 0], "block": {"Name": "vaelith:mossy_pale_stone_bricks"}},
           {"pos": [0, -1, 1], "block": {"Name": "vaelith:pale_stone_tiles"}},
+          {"pos": [1, -1, 1], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
+          {"pos": [2, -1, 1], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
+          {"pos": [3, -1, 1], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
           {"pos": [4, -1, 1], "block": {"Name": "vaelith:mossy_pale_stone_bricks"}},
           {"pos": [0, -1, 2], "block": {"Name": "vaelith:mossy_pale_stone_bricks"}},
+          {"pos": [1, -1, 2], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
+          {"pos": [2, -1, 2], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
+          {"pos": [3, -1, 2], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
           {"pos": [4, -1, 2], "block": {"Name": "vaelith:mossy_pale_stone_bricks"}},
           {"pos": [0, -1, 3], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [1, -1, 3], "block": {"Name": "vaelith:pale_stone_tiles"}},
@@ -401,13 +407,7 @@
           {"pos": [3, -1, 3], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [4, -1, 3], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [4, 0, 1], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [0, 0, 3], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [1, -1, 1], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}},
-          {"pos": [2, -1, 1], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}},
-          {"pos": [3, -1, 1], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}},
-          {"pos": [1, -1, 2], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}},
-          {"pos": [2, -1, 2], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}},
-          {"pos": [3, -1, 2], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}}
+          {"pos": [0, 0, 3], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}}
         ],
         "revived": [
           {"pos": [1, -2, 1], "block": {"Name": "minecraft:deepslate", "Properties": {"axis": "y"}}},
@@ -922,12 +922,12 @@
           {"pos": [1, -1, 0], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [2, -1, 0], "block": {"Name": "vaelith:cracked_pale_stone_bricks"}},
           {"pos": [0, -1, 1], "block": {"Name": "vaelith:pale_stone_tiles"}},
+          {"pos": [1, -1, 1], "block": {"Name": "minecraft:light", "Properties": {"level": "0", "waterlogged": "true"}}},
           {"pos": [2, -1, 1], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [0, -1, 2], "block": {"Name": "vaelith:mossy_pale_stone_bricks"}},
           {"pos": [1, -1, 2], "block": {"Name": "vaelith:pale_stone_tiles"}},
           {"pos": [2, -1, 2], "block": {"Name": "vaelith:pale_stone_tiles"}},
-          {"pos": [0, 0, 2], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [1, -1, 1], "block": {"Name": "minecraft:water", "Properties": {"level": "0"}}}
+          {"pos": [0, 0, 2], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}}
         ],
         "revived": [
           {"pos": [1, -2, 1], "block": {"Name": "vaelith:celestial_lake_star", "Properties": {"lit": "true"}}},
@@ -1199,7 +1199,7 @@
           {"pos": [1, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "west", "half": "bottom", "shape": "straight"}}},
           {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
           {"pos": [0, 0, 1], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [1, 0, 1], "block": {"Name": "minecraft:cyan_carpet"}}
+          {"pos": [1, 0, 1], "block": {"Name": "minecraft:blue_carpet"}}
         ]
       },
       {
@@ -1385,7 +1385,7 @@
           {"pos": [1, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "west", "half": "bottom", "shape": "straight"}}},
           {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
           {"pos": [0, 0, 1], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
-          {"pos": [1, 0, 1], "block": {"Name": "minecraft:cyan_carpet"}}
+          {"pos": [1, 0, 1], "block": {"Name": "minecraft:blue_carpet"}}
         ]
       }
     ],
@@ -1426,6 +1426,7 @@
               {"pos": [3, 0, 0], "block": {"Name": "minecraft:moss_carpet"}}
             ],
             "revived": [
+              {"pos": [0, 0, 0], "block": {"Name": "minecraft:bookshelf"}},
               {"pos": [1, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}},
               {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}},
               {
@@ -1480,7 +1481,8 @@
                 "block": {"Name": "vaelith:pale_stone_brick_wall", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "west": "none"}}
               },
               {"pos": [1, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}},
-              {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}}
+              {"pos": [2, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}},
+              {"pos": [3, 0, 0], "block": {"Name": "minecraft:bookshelf"}}
             ],
             "rebuilt": [
               {
@@ -1526,7 +1528,10 @@
         "props": [
           {
             "dead": [{"pos": [1, 0, 0], "block": {"Name": "minecraft:flower_pot"}}, {"pos": [0, 0, 0], "block": {"Name": "minecraft:moss_carpet"}}],
-            "revived": [{"pos": [1, 0, 0], "block": {"Name": "minecraft:flower_pot"}}],
+            "revived": [
+              {"pos": [0, 0, 0], "block": {"Name": "minecraft:decorated_pot", "Properties": {"cracked": "false", "facing": "south"}}},
+              {"pos": [1, 0, 0], "block": {"Name": "minecraft:potted_fern"}}
+            ],
             "rebuilt": [
               {"pos": [0, 0, 0], "block": {"Name": "minecraft:decorated_pot", "Properties": {"cracked": "false", "facing": "south"}}},
               {"pos": [1, 0, 0], "block": {"Name": "minecraft:potted_fern"}}
@@ -1541,9 +1546,10 @@
               }
             ],
             "revived": [
+              {"pos": [0, 0, 0], "block": {"Name": "minecraft:moss_block"}},
               {
                 "pos": [1, 0, 0],
-                "block": {"Name": "vaelith:pale_stone_brick_wall", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "west": "none"}}
+                "block": {"Name": "vaelith:pale_stone_brick_wall", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "west": "low"}}
               }
             ],
             "rebuilt": [
@@ -1562,8 +1568,8 @@
               {"pos": [1, 0, 0], "block": {"Name": "minecraft:birch_slab", "Properties": {"type": "bottom"}}}
             ],
             "revived": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:chiseled_bookshelf", "Properties": {"facing": "south"}}},
-              {"pos": [1, 0, 0], "block": {"Name": "minecraft:birch_slab", "Properties": {"type": "bottom"}}}
+              {"pos": [0, 0, 0], "block": {"Name": "minecraft:bookshelf"}},
+              {"pos": [1, 0, 0], "block": {"Name": "minecraft:birch_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}}
             ],
             "rebuilt": [
               {"pos": [0, 0, 0], "block": {"Name": "minecraft:bookshelf"}},
@@ -1573,7 +1579,7 @@
           },
           {
             "dead": [{"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}}, {"pos": [1, 0, 0], "block": {"Name": "minecraft:flower_pot"}}],
-            "revived": [{"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}}, {"pos": [1, 0, 0], "block": {"Name": "minecraft:flower_pot"}}],
+            "revived": [{"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}}, {"pos": [1, 0, 0], "block": {"Name": "minecraft:potted_allium"}}],
             "rebuilt": [
               {"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}},
               {"pos": [1, 0, 0], "block": {"Name": "minecraft:potted_allium"}},
@@ -1590,11 +1596,11 @@
               {"pos": [0, 0, 0], "block": {"Name": "minecraft:moss_carpet"}}
             ],
             "revived": [
+              {"pos": [0, 0, 0], "block": {"Name": "minecraft:azalea_leaves", "Properties": {"persistent": "true"}}},
               {
                 "pos": [1, 0, 0],
                 "block": {"Name": "vaelith:pale_stone_brick_wall", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "west": "none"}}
-              },
-              {"pos": [1, 1, 0], "block": {"Name": "minecraft:flower_pot"}}
+              }
             ],
             "rebuilt": [
               {"pos": [0, 0, 0], "block": {"Name": "minecraft:azalea_leaves", "Properties": {"persistent": "true"}}},
@@ -1611,7 +1617,7 @@
               {"pos": [1, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}}
             ],
             "revived": [
-              {"pos": [0, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_slab", "Properties": {"type": "bottom"}}},
+              {"pos": [0, 0, 0], "block": {"Name": "minecraft:cyan_wool"}},
               {"pos": [1, 0, 0], "block": {"Name": "vaelith:pale_stone_brick_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight"}}}
             ],
             "rebuilt": [
@@ -2590,42 +2596,6 @@
               {"pos": [2, 0, 0], "block": {"Name": "minecraft:azalea_leaves", "Properties": {"persistent": "true"}}},
               {"pos": [2, 1, 0], "block": {"Name": "minecraft:flowering_azalea_leaves", "Properties": {"persistent": "true"}}},
               {"pos": [1, 1, 0], "block": {"Name": "minecraft:potted_fern"}}
-            ]
-          },
-          {
-            "dead": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}},
-              {"pos": [1, 0, 0], "block": {"Name": "minecraft:birch_slab", "Properties": {"type": "bottom"}}},
-              {"pos": [2, 0, 0], "block": {"Name": "minecraft:birch_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "false"}}}
-            ],
-            "revived": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}},
-              {"pos": [2, 0, 0], "block": {"Name": "minecraft:stripped_birch_log", "Properties": {"axis": "z"}}}
-            ],
-            "rebuilt": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}},
-              {"pos": [1, 0, 0], "block": {"Name": "minecraft:melon"}},
-              {"pos": [2, 0, 0], "block": {"Name": "minecraft:stripped_birch_log", "Properties": {"axis": "z"}}},
-              {"pos": [0, 1, 0], "block": {"Name": "minecraft:birch_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "false"}}},
-              {"pos": [2, 1, 0], "block": {"Name": "minecraft:birch_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "false"}}}
-            ]
-          },
-          {
-            "dead": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "false"}}},
-              {"pos": [1, 0, 0], "block": {"Name": "minecraft:birch_slab", "Properties": {"type": "bottom"}}},
-              {"pos": [2, 0, 0], "block": {"Name": "minecraft:birch_planks"}}
-            ],
-            "revived": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:stripped_birch_log", "Properties": {"axis": "z"}}},
-              {"pos": [2, 0, 0], "block": {"Name": "minecraft:birch_planks"}}
-            ],
-            "rebuilt": [
-              {"pos": [0, 0, 0], "block": {"Name": "minecraft:birch_planks"}},
-              {"pos": [1, 0, 0], "block": {"Name": "minecraft:pumpkin"}},
-              {"pos": [2, 0, 0], "block": {"Name": "minecraft:stripped_birch_log", "Properties": {"axis": "z"}}},
-              {"pos": [0, 1, 0], "block": {"Name": "minecraft:birch_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "false"}}},
-              {"pos": [2, 1, 0], "block": {"Name": "minecraft:light_blue_carpet"}}
             ]
           },
           {
