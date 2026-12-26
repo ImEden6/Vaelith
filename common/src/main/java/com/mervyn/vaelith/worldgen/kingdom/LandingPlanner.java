@@ -18,7 +18,7 @@ import java.util.stream.IntStream;
 
 final class LandingPlanner {
 
-    private static final int OPEN_WATER = 2;
+    private static final int OPEN_WATER = 3;
     private static final int WAY = 3;
     private static final long LANDING_SALT = 74;
     private static final Set<Kind> CROSSINGS = EnumSet.of(Kind.BRIDGE, Kind.STEPS);

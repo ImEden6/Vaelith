@@ -12,6 +12,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.BoatSpot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Landing;
 import com.mervyn.vaelith.worldgen.kingdom.Mooring;
+import com.mervyn.vaelith.worldgen.kingdom.WaterSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -19,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.vehicle.Boat;
@@ -47,6 +49,8 @@ public class LandingGameTests {
     private static final int IN_PLACE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final int PATIENCE = 200;
     private static final int DEEP = 2;
+    private static final int CITY_DEEP = 3;
+    private static final double AROUND_THE_BOAT = 0.5;
     private static final Vec3i SIZE = new Vec3i(2, 4, 3);
     private static final BlockPos LEG = new BlockPos(0, 0, 1);
     private static final BlockPos DECK = new BlockPos(1, 2, 2);
@@ -59,6 +63,7 @@ public class LandingGameTests {
         List<TestFunction> tests = new ArrayList<>();
         for (Rotation rotation : Rotation.values()) {
             tests.add(test("landing_is_built_back_" + rotation.getSerializedName(), FLOOR, 100, helper -> builtBack(helper, rotation)));
+            tests.add(test("landing_of_the_city_is_built_back_" + rotation.getSerializedName(), FLOOR, 100, helper -> cityLanding(helper, rotation)));
         }
         return tests;
     }
@@ -124,6 +129,57 @@ public class LandingGameTests {
         helper.assertTrue(boats(level, box).isEmpty(), "a second boat came");
         BlockPos.betweenClosedStream(box.inflatedBy(1)).filter(at -> at.getY() >= box.minY()).forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), IN_PLACE));
         helper.succeed();
+    }
+
+    private static void cityLanding(GameTestHelper helper, Rotation rotation) {
+        ServerLevel level = helper.getLevel();
+        WaterSet.Landings set = GameTestKit.kingdom(level, "celestial").city().water().orElseThrow().landings().orElseThrow();
+        ResourceLocation deadId = set.dead().orElseThrow();
+        BlockPos corner = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), deadId, rotation, corner.getX(), corner.getY(), corner.getZ());
+        KingdomFixturePiece piece = new KingdomFixturePiece(level.getStructureManager(), level.registryAccess(), deadId, pos, rotation, Constants.MOD_ID + ":palette/celestial", "residential#0", false,
+                Optional.of(new Landing(set.template(), CITY_DEEP, set.boat())));
+        BoundingBox box = piece.getBoundingBox();
+        BlockPos.betweenClosedStream(box.inflatedBy(2)).filter(at -> at.getY() >= box.minY()).forEach(at ->
+                level.setBlock(at, (at.getY() < box.minY() + CITY_DEEP ? Blocks.WATER : Blocks.AIR).defaultBlockState(), IN_PLACE));
+        GameTestKit.draw(level, piece);
+        List<BlockState> dead = blocks(level, box);
+        helper.assertTrue(dead.stream().noneMatch(state -> state.hasProperty(BlockStateProperties.LIT)), "the dead landing is " + dead);
+
+        QuarterState quarter = new QuarterState("residential#0", "residential", corner, List.of(), piece.deadLights(), List.of(), Set.of(), List.of(), piece.moorings());
+        quarter.setRevivalStage(2);
+        pass(level, quarter);
+        helper.assertTrue(boats(level, box).isEmpty(), "a boat came too early");
+        Sweep sweep = new Sweep(piece, FolkTheme.Loader.INSTANCE.get("celestial").works().orElseThrow());
+        for (int i = 0; i < PATIENCE && !sweep.isDone(); i++) {
+            sweep.clean(level);
+        }
+        List<BlockState> whole = blocks(level, box);
+        List<BlockState> lanterns = whole.stream().filter(state -> state.hasProperty(BlockStateProperties.LIT)).toList();
+        long built = level.getStructureManager().getOrCreate(set.template()).save(new CompoundTag()).getList("blocks", Tag.TAG_COMPOUND).size();
+        helper.assertTrue(sweep.isDone() && lanterns.size() == 1 && lanterns.getFirst().getValue(BlockStateProperties.LIT), "lanterns " + lanterns + ", done " + sweep.isDone());
+        helper.assertTrue(whole.stream().filter(state -> !state.isAir() && !state.is(Blocks.WATER)).count() == built, built + " blocks in the template, stands as " + whole);
+
+        quarter.setRevivalStage(KingdomRevivalData.REBUILT);
+        pass(level, quarter);
+        List<Boat> boats = boats(level, box);
+        helper.assertTrue(boats.size() == 1 && isClear(level, box, boats.getFirst().getBoundingBox().inflate(AROUND_THE_BOAT, 0, AROUND_THE_BOAT)), "boats " + boats);
+        QuarterState again = QuarterState.load(quarter.save());
+        pass(level, again);
+        helper.assertTrue(boats(level, box).equals(boats), "after a reload there are " + boats(level, box));
+        boats.getFirst().discard();
+        pass(level, QuarterState.load(again.save()));
+        helper.assertTrue(boats(level, box).isEmpty(), "a second boat came");
+        BlockPos.betweenClosedStream(box.inflatedBy(2)).filter(at -> at.getY() >= box.minY()).forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), IN_PLACE));
+        helper.succeed();
+    }
+
+    private static boolean isClear(ServerLevel level, BoundingBox landing, AABB space) {
+        return BlockPos.betweenClosedStream(landing).filter(at -> !level.getBlockState(at).getCollisionShape(level, at).isEmpty()).noneMatch(at -> new AABB(at).intersects(space));
+    }
+
+    private static List<BlockState> blocks(ServerLevel level, BoundingBox box) {
+        return BlockPos.betweenClosedStream(box).map(level::getBlockState).toList();
     }
 
     private static BlockPos at(KingdomFixturePiece piece, BlockPos inTemplate) {

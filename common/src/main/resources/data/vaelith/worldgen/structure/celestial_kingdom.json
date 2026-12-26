@@ -86,7 +86,7 @@
       { "height": 15, "level": 9, "out": 2, "apart": 6 }
     ],
     "street_fill": { "steps": 8, "level": 6, "height": 3, "apart": 7 },
-    "lamp_pools": { "dead": 11, "rebuilt": 15, "sides": 3, "dead_sides": 2 },
+    "lamp_pools": { "dead": 12, "rebuilt": 15, "sides": 3, "dead_sides": 3 },
     "fade": { "near": 8, "per": 3, "most": 4 }
   },
   "water": {
@@ -105,7 +105,11 @@
         [[0, 0], [2, 1], [-1, 2]]
       ]
     },
-    "glow": { "apart": 15, "sway": 9, "from_shore": 7, "dead": 10, "rebuilt": 13 }
+    "glow": { "apart": 15, "sway": 9, "from_shore": 7, "dead": 10, "rebuilt": 13 },
+    "landings": {
+      "template": "vaelith:kingdom/landing", "dead": "vaelith:kingdom/landing_dead", "most": 4, "apart": 40, "from_door": 26,
+      "boat": { "at": [-2, 2, 2], "facing": "south", "wood": "birch" }
+    }
   },
   "lamp": [
     {"pos": [0, 0, 0], "block": {"Name": "vaelith:ancient_stone_brick_wall"}},
@@ -791,84 +795,10 @@
     ]
   },
   "outfits": {
-    "vaelith:kingdom/home_domed": [
-      {
-        "first": {"apply": ["vaelith:outfit/kingdom/home_domed_star"]},
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_domed_roof"]}
-        ]
-      },
+    "vaelith:kingdom/landmark_citadel": [
       {
         "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_domed_evening_1"]},
-          {"apply": ["vaelith:outfit/kingdom/home_domed_evening_2"]},
-          {"apply": ["vaelith:outfit/kingdom/home_domed_evening_3"]},
-          {"apply": ["vaelith:outfit/kingdom/home_domed_evening_4"]}
-        ]
-      }
-    ],
-    "vaelith:kingdom/home_loggia": [
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_garden_1"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_garden_2"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_garden_3"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_garden_4"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_garden_5"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_garden_6"]}
-        ]
-      },
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_evening_1"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_evening_2"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_evening_3"]},
-          {"apply": ["vaelith:outfit/kingdom/home_loggia_evening_4"]}
-        ]
-      }
-    ],
-    "vaelith:kingdom/home_observatory": [
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_observatory_roof"]}
-        ]
-      },
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_observatory_evening_1"]},
-          {"apply": ["vaelith:outfit/kingdom/home_observatory_evening_2"]},
-          {"apply": ["vaelith:outfit/kingdom/home_observatory_evening_3"]},
-          {"apply": ["vaelith:outfit/kingdom/home_observatory_evening_4"]}
-        ]
-      }
-    ],
-    "vaelith:kingdom/home_rotunda": [
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_roof"]}
-        ]
-      },
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_evening_1"]},
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_evening_2"]},
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_evening_3"]},
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_evening_4"]}
-        ]
-      }
-    ],
-    "vaelith:kingdom/home_rotunda_w": [
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_w_roof"]}
-        ]
-      },
-      {
-        "options": [
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_w_evening_1"]},
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_w_evening_2"]},
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_w_evening_3"]},
-          {"apply": ["vaelith:outfit/kingdom/home_rotunda_w_evening_4"]}
+          { "apply": ["vaelith:outfit/kingdom/landmark_citadel_front"] }
         ]
       }
     ]

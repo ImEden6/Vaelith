@@ -78,7 +78,7 @@ public record WaterLights(Optional<BedStars> stars, List<Glow> glows) {
             for (Point at : spots) {
                 if (taken.size() < set.rebuilt() && taken.stream().noneMatch(other -> CityBuilder.walk(other, at) < set.apart())) {
                     List<Point> group = turned(set.shapes(), (int) (roll(SHAPE_SALT, at) * set.shapes().size() * WAYS)).stream().map(off -> new Point(at.x() + off.x(), at.z() + off.z())).toList();
-                    if (group.stream().allMatch(star -> open.at(star.x(), star.z()))) {
+                    if (group.stream().allMatch(star -> open.at(star.x(), star.z()) && stars.stream().noneMatch(other -> CityBuilder.walk(other.at(), star) <= set.darkens()))) {
                         add(group, ground.level(at.x(), at.z()), taken.size() < set.dead(), set.bright());
                         taken.add(at);
                     }

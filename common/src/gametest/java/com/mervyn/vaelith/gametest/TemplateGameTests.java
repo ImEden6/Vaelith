@@ -85,6 +85,8 @@ public class TemplateGameTests {
             new Placed("street_arch", "dominion"),
             new Placed("street_arch_narrow", "dominion"),
             new Placed("arcade_bay", "celestial"),
+            new Placed("landing", "celestial"),
+            new Placed("landing_dead", "celestial"),
             new Placed("market_fountain", "dominion")
     );
 

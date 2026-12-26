@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
+import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Fixture;
@@ -13,6 +14,9 @@ import com.mervyn.vaelith.worldgen.kingdom.WaterLights.Star;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.level.ChunkPos;
@@ -23,6 +27,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +35,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,36 +43,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CelestialWaterTest {
 
-    private static final int SEEDS = 12;
-    private static final ResourceLocation LANDING = ResourceLocation.parse("vaelith:gametest/landing");
-    private static final Template PIER = new Template(3, 6, 5, List.of());
-    private static final CitySettings DRAWN = CityCodecTest.city("celestial", """
-            {"lamps": {"places": [{"near": "water", "reach": 6, "apart": 14}, {"near": "homes", "reach": 8, "apart": 14}, {"near": "axis", "reach": 10, "apart": 14}, {"apart": 24}]},
-             "glow": {
-               "upper_walls": [
-                 {"height": 4, "level": 4, "out": 1, "apart": 3}, {"height": 7, "level": 7, "out": 1, "apart": 4}, {"height": 9, "level": 9, "out": 1, "apart": 5},
-                 {"height": 12, "level": 12, "out": 2, "apart": 5}, {"height": 15, "level": 9, "out": 2, "apart": 6}],
-               "street_fill": {"steps": 8, "level": 6, "height": 3, "apart": 7}, "lamp_pools": {"dead": 11, "rebuilt": 15, "sides": 3, "dead_sides": 2},
-               "fade": {"near": 8, "per": 3, "most": 4}},
-             "water": {
-               "stars": {"block": "vaelith:pale_stone_lamp", "bright": 14, "darkens": 3, "apart": 16, "dead": 14, "rebuilt": 45, "from_shore": [4, 24],
-                 "shapes": [[[0, 0], [2, 1], [4, 1], [6, 2]], [[0, 0], [3, 1], [1, 3]]], "pools": [[[0, 0], [2, -2], [-1, -3], [1, -5], [-2, -6]], [[0, 0], [2, 1], [-1, 2]]]},
-               "glow": {"apart": 15, "sway": 9, "from_shore": 7, "dead": 10, "rebuilt": 13},
-               "landings": {"template": "vaelith:gametest/landing", "most": 4, "apart": 40, "from_door": 26, "boat": {"at": [-1, 2, 2], "wood": "birch"}}}}""");
+    private static final long[] SEEDS = LongStream.concat(LongStream.range(0, 12), LongStream.of(77, 12345)).toArray();
+    private static final long[] PICTURED = {8, 77, 12345};
+    private static final CitySettings CITY = CityCodecTest.city("celestial");
+    private static final WaterSet WATER = CITY.water().orElseThrow();
+    private static final WaterSet.Landings LANDINGS = WATER.landings().orElseThrow();
     private static List<KingdomLayout> plans;
     private static List<KingdomLayout> bare;
 
     @BeforeAll
     static void plan() {
-        Map<ResourceLocation, Template> templates = KingdomPlannerTest.templates(CityCodecTest.city("celestial"));
-        templates.put(LANDING, PIER);
+        Map<ResourceLocation, Template> templates = KingdomPlannerTest.templates(CITY);
         CitySettings without = CityCodecTest.cityWithout("celestial", "lamps", "glow", "water");
-        bare = IntStream.range(0, SEEDS).mapToObj(seed -> KingdomPlanner.plan(without, templates, seed).orElseThrow()).toList();
-        plans = IntStream.range(0, SEEDS).mapToObj(seed -> KingdomPlanner.plan(DRAWN, templates, seed).orElseThrow()).toList();
+        bare = LongStream.of(SEEDS).mapToObj(seed -> KingdomPlanner.plan(without, templates, seed).orElseThrow()).toList();
+        plans = LongStream.of(SEEDS).mapToObj(seed -> KingdomPlanner.plan(CITY, templates, seed).orElseThrow()).toList();
     }
 
     private static void everyPlan(KingdomPlannerTest.Check check) {
-        IntStream.range(0, SEEDS).forEach(seed -> check.of(plans.get(seed), "seed " + seed));
+        IntStream.range(0, SEEDS.length).forEach(i -> check.of(plans.get(i), "seed " + SEEDS[i]));
+    }
+
+    private static CityWorld drawn(KingdomLayout city) {
+        List<StructurePiece> pieces = CityWorld.pieces(city, "celestial");
+        return new CityWorld(at -> Blocks.STONE.defaultBlockState()).draw(pieces, CityWorld.chunks(pieces));
     }
 
     @Test
@@ -93,8 +92,8 @@ class CelestialWaterTest {
 
     @Test
     void wallLightRunsOutBeforeTheGround() {
-        GlowSet drawn = DRAWN.glow();
-        GlowSet rows = new GlowSet(drawn.upperWalls(), List.of(), Optional.empty(), Optional.empty(), drawn.fade());
+        GlowSet all = CITY.glow();
+        GlowSet rows = new GlowSet(all.upperWalls(), List.of(), Optional.empty(), Optional.empty(), all.fade());
         everyPlan((city, ctx) -> {
             List<Glow> glows = CityGlow.plan(city, rows, template -> 14);
             assertTrue(glows.stream().map(Glow::dead).distinct().count() > 5, ctx);
@@ -110,7 +109,7 @@ class CelestialWaterTest {
 
     @Test
     void onlyBurningLampsHaveAPoolInADeadCity() {
-        GlowSet pools = new GlowSet(List.of(), List.of(), Optional.empty(), DRAWN.glow().lampPools(), Optional.empty());
+        GlowSet pools = new GlowSet(List.of(), List.of(), Optional.empty(), CITY.glow().lampPools(), Optional.empty());
         everyPlan((city, ctx) -> {
             Set<Point> burning = city.lamps().stream().filter(Lamp::lit).map(Lamp::at).collect(Collectors.toSet());
             List<Glow> glows = CityGlow.plan(city, pools, template -> 0);
@@ -123,8 +122,8 @@ class CelestialWaterTest {
     @Test
     void theLakeHasItsStars() {
         everyPlan((city, ctx) -> {
-            WaterLights lights = WaterLights.plan(city, DRAWN.water().orElseThrow());
-            assertEquals(lights, WaterLights.plan(city, DRAWN.water().orElseThrow()), ctx);
+            WaterLights lights = WaterLights.plan(city, WATER);
+            assertEquals(lights, WaterLights.plan(city, WATER), ctx);
             KingdomGround ground = city.ground();
             List<Star> stars = lights.stars().orElseThrow().all();
             List<Glow> over = lights.glows().stream().filter(Glow::wet).toList();
@@ -132,8 +131,8 @@ class CelestialWaterTest {
             stars.forEach(star -> assertTrue(ground.kind(star.at().x(), star.at().z()).is(KingdomGround.Trait.WET) && cells.add(star.at()), ctx + " " + star));
             long pools = over.stream().filter(glow -> ground.kind(glow.pos().getX(), glow.pos().getZ()) == Kind.POOL).count();
             System.out.println(ctx + " " + over.size() + " groups, " + pools + " in the pools, " + (lights.glows().size() - over.size()) + " lights over the lake");
-            assertEquals(14, over.stream().filter(glow -> glow.dead() > 0).count(), ctx);
-            assertEquals(45, over.size() - pools, ctx);
+            assertEquals(WATER.stars().orElseThrow().dead(), over.stream().filter(glow -> glow.dead() > 0).count(), ctx);
+            assertEquals(WATER.stars().orElseThrow().rebuilt(), over.size() - pools, ctx);
             assertTrue(pools >= 1 && stars.stream().filter(star -> ground.kind(star.at().x(), star.at().z()) == Kind.POOL).noneMatch(Star::lit), ctx);
             assertTrue(lights.glows().size() - over.size() > 20, ctx);
         });
@@ -141,17 +140,17 @@ class CelestialWaterTest {
 
     @Test
     void theStarsLieInTheBed() {
-        for (int seed : new int[]{0, 3}) {
-            KingdomLayout city = plans.get(seed);
-            WaterLights lights = WaterLights.plan(city, DRAWN.water().orElseThrow());
-            List<StructurePiece> pieces = CityWorld.pieces(city, "celestial", DRAWN);
+        for (long seed : PICTURED) {
+            KingdomLayout city = plans.get(Arrays.binarySearch(SEEDS, seed));
+            WaterLights lights = WaterLights.plan(city, WATER);
+            List<StructurePiece> pieces = CityWorld.pieces(city, "celestial", CITY);
             CityWorld world = new CityWorld(at -> Blocks.STONE.defaultBlockState()).draw(pieces, CityWorld.chunks(pieces));
             KingdomGroundPiece landmark = pieces.stream().filter(KingdomGroundPiece.class::isInstance).map(KingdomGroundPiece.class::cast).filter(piece -> piece.quarter().equals(KingdomLayout.LANDMARK)).findFirst().orElseThrow();
             Set<BlockPos> dead = new HashSet<>(landmark.deadLights());
             Set<Point> seen = new HashSet<>();
             for (Star star : lights.stars().orElseThrow().all()) {
                 BlockPos column = CityWorld.CENTRE.offset(star.at().x(), 0, star.at().z());
-                BlockPos at = IntStream.rangeClosed(-20, 10).mapToObj(column::above).filter(pos -> world.block(pos).is(VaelithBlocks.PALE_STONE_LAMP.get())).findFirst().orElseThrow();
+                BlockPos at = IntStream.rangeClosed(-20, 10).mapToObj(column::above).filter(pos -> world.block(pos).is(VaelithBlocks.CELESTIAL_LAKE_STAR.get())).findFirst().orElseThrow();
                 assertEquals(star.lit(), world.block(at).getValue(LampBlock.LIT), star.toString());
                 assertEquals(star.lit(), !dead.contains(at), star.toString());
                 assertTrue(!world.block(at.above()).getFluidState().isEmpty() && !world.block(at.below()).is(Blocks.WATER), star.toString());
@@ -180,20 +179,61 @@ class CelestialWaterTest {
                 assertTrue(landing.mouth().cells().allMatch(at -> ground.kind(at.x(), at.z()) == Kind.QUAY && ground.blocked(at.x(), at.z())), ctx + " " + landing);
                 assertEquals(3, landing.mouth().sizeX() * landing.mouth().sizeZ(), ctx + " " + landing);
                 assertEquals(3, landing.landing().orElseThrow().deep(), ctx);
-                assertTrue(city.doors().stream().anyMatch(door -> CityBuilder.walk(door, landing.mouth().middle()) <= 26), ctx + " " + landing);
-                assertTrue(landings.stream().allMatch(other -> other == landing || CityBuilder.walk(other.rect().middle(), landing.rect().middle()) >= 40), ctx + " " + landing);
+                assertTrue(city.doors().stream().anyMatch(door -> CityBuilder.walk(door, landing.mouth().middle()) <= LANDINGS.fromDoor()), ctx + " " + landing);
+                assertTrue(landings.stream().allMatch(other -> other == landing || CityBuilder.walk(other.rect().middle(), landing.rect().middle()) >= LANDINGS.apart()), ctx + " " + landing);
             }
-            WaterLights.plan(city, DRAWN.water().orElseThrow()).glows().forEach(glow -> assertTrue(landings.stream().map(Fixture::rect).noneMatch(rect -> rect.contains(glow.pos().getX(), glow.pos().getZ())), ctx + " " + glow));
+            WaterLights.plan(city, WATER).glows().forEach(glow -> assertTrue(landings.stream().map(Fixture::rect).noneMatch(rect -> rect.contains(glow.pos().getX(), glow.pos().getZ())), ctx + " " + glow));
         });
     }
 
     @Test
-    void theKerbIsOpenAtALanding() {
-        KingdomLayout city = plans.getFirst();
-        List<StructurePiece> pieces = CityWorld.pieces(city, "celestial", DRAWN);
-        CityWorld world = new CityWorld(at -> Blocks.STONE.defaultBlockState()).draw(pieces, CityWorld.chunks(pieces));
-        city.fixtures().stream().filter(fixture -> fixture.landing().isPresent()).map(Fixture::mouth).flatMap(Rect::cells)
-                .forEach(at -> assertTrue(world.block(CityWorld.CENTRE.offset(at.x(), city.ground().level(at.x(), at.z()), at.z())).isAir(), at.toString()));
+    void aLandingLeavesTheQuayOpen() {
+        everyPlan((city, ctx) -> {
+            KingdomGround ground = city.ground();
+            for (Fixture landing : city.fixtures().stream().filter(fixture -> fixture.landing().isPresent()).toList()) {
+                Rect mouth = landing.mouth();
+                int back = landing.turns() + 2;
+                IntStream.rangeClosed(1, 2).mapToObj(far -> CityBuilder.shifted(mouth, back, far)).flatMap(Rect::cells)
+                        .forEach(at -> assertTrue(ground.walkable(at.x(), at.z()) && !ground.blocked(at.x(), at.z()), ctx + " is blocked at " + at + " behind " + landing));
+                StreetSteps way = new StreetSteps(ground);
+                way.startAt(mouth.middle());
+                assertTrue(city.doors().stream().allMatch(door -> way.beside(door) != StreetSteps.CUT_OFF), ctx + " " + landing);
+            }
+        });
+    }
+
+    @Test
+    void aLandingGoesFromTheKerbToTheBed() {
+        Map<BlockPos, String> whole = blocks(LANDINGS.template());
+        Map<BlockPos, String> dead = blocks(LANDINGS.dead().orElseThrow());
+        int deck = whole.entrySet().stream().filter(block -> block.getValue().endsWith("slab")).mapToInt(block -> block.getKey().getY()).max().orElseThrow();
+        assertTrue(dead.size() < whole.size() && dead.values().stream().noneMatch(block -> block.endsWith("lantern")));
+        assertEquals(1, whole.values().stream().filter(block -> block.endsWith("lantern")).count());
+        for (long seed : PICTURED) {
+            KingdomLayout city = plans.get(Arrays.binarySearch(SEEDS, seed));
+            CityWorld world = drawn(city);
+            for (Fixture landing : city.fixtures().stream().filter(fixture -> fixture.landing().isPresent()).toList()) {
+                int deep = landing.landing().orElseThrow().deep();
+                landing.mouth().cells().forEach(at -> {
+                    int street = city.ground().level(at.x(), at.z());
+                    assertEquals(landing.level() + deck + 1, street, seed + " " + landing);
+                    assertTrue(world.at(at.x(), street, at.z()).isAir() && !world.at(at.x(), street - 1, at.z()).isAir(), seed + " has a kerb at " + at);
+                });
+                landing.rect().cells().forEach(at -> {
+                    assertTrue(world.at(at.x(), landing.level() - 1, at.z()).isSolid(), seed + " has no bed at " + at);
+                    assertTrue(IntStream.range(0, deep).allMatch(y -> world.at(at.x(), landing.level() + y, at.z()).getFluidState().isSource()) && world.at(at.x(), landing.level() + deep, at.z()).isAir(), seed + " has no water at " + at);
+                });
+            }
+        }
+    }
+
+    private static Map<BlockPos, String> blocks(ResourceLocation template) {
+        CompoundTag saved = CityWorld.template(template);
+        ListTag palette = saved.getList("palette", Tag.TAG_COMPOUND);
+        return saved.getList("blocks", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast).collect(Collectors.toMap(block -> {
+            ListTag pos = block.getList("pos", Tag.TAG_INT);
+            return new BlockPos(pos.getInt(0), pos.getInt(1), pos.getInt(2));
+        }, block -> palette.getCompound(block.getInt("state")).getString("Name")));
     }
 
     @Test
@@ -208,8 +248,35 @@ class CelestialWaterTest {
     }
 
     @Test
+    void aCityFromBeforeTheLakeWasLitGoesOn() {
+        List<Glow> glows = List.of(new Glow(new BlockPos(3, 60, 7), 11, 0, 0), new Glow(new BlockPos(5, 60, 7), 0, 15, 15));
+        QuarterState quarter = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), List.of(new BlockPos(1, 60, 1)), List.of(), Set.of(), glows, List.of());
+        KingdomRecord record = new KingdomRecord("celestial:-3:12", "celestial", BlockPos.ZERO, new BoundingBox(BlockPos.ZERO), quarter, Map.of());
+        CompoundTag old = record.save();
+        CompoundTag palace = old.getCompound("Palace");
+        assertTrue(palace.contains("Moorings"), palace.getAllKeys().toString());
+        palace.remove("Moorings");
+        palace.getList("Glows", Tag.TAG_COMPOUND).forEach(glow -> assertFalse(((CompoundTag) glow).contains("wet")));
+        KingdomRecord loaded = KingdomRecord.load(old);
+        assertEquals(glows, loaded.palace().glows());
+        assertEquals(List.of(), loaded.palace().moorings());
+        loaded.palace().setRevivalStage(2);
+        assertEquals(record.save().getCompound("Palace").getAllKeys(), loaded.save().getCompound("Palace").getAllKeys());
+
+        KingdomLayout city = bare.getFirst();
+        CitySettings before = CityCodecTest.cityWithout("celestial", "lamps", "glow", "water");
+        for (StructurePiece piece : CityWorld.pieces(city, "celestial", before)) {
+            if (piece instanceof KingdomGroundPiece ground) {
+                CompoundTag saved = ground.createTag(null);
+                assertFalse(saved.toString().contains("stars"));
+                assertEquals(saved, new KingdomGroundPiece(saved).createTag(null));
+            }
+        }
+    }
+
+    @Test
     void theSettingsSurvive() {
-        CitySettings again = CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, CitySettings.CODEC.codec().encodeStart(JsonOps.INSTANCE, DRAWN).getOrThrow()).getOrThrow();
-        assertEquals(DRAWN, again);
+        CitySettings again = CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, CitySettings.CODEC.codec().encodeStart(JsonOps.INSTANCE, CITY).getOrThrow()).getOrThrow();
+        assertEquals(CITY, again);
     }
 }
