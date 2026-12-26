@@ -10,11 +10,12 @@ import java.util.Optional;
 public record GlowSet(List<UpperWalls> upperWalls, List<Yard> yards, Optional<StreetFill> streetFill, Optional<LampPools> lampPools, Optional<Fade> fade) {
 
     private static final Codec<Integer> HEIGHT = Codec.intRange(1, LightBlock.MAX_LEVEL);
+    private static final Codec<Integer> WALL_HEIGHT = Codec.intRange(1, 48);
     private static final Codec<Integer> APART = Codec.intRange(1, 32);
 
     public record UpperWalls(int height, Optional<Integer> level, int out, int apart) {
         public static final Codec<UpperWalls> CODEC = RecordCodecBuilder.create(i -> i.group(
-                HEIGHT.fieldOf("height").forGetter(UpperWalls::height),
+                WALL_HEIGHT.fieldOf("height").forGetter(UpperWalls::height),
                 HEIGHT.optionalFieldOf("level").forGetter(UpperWalls::level),
                 Codec.intRange(1, 8).fieldOf("out").forGetter(UpperWalls::out),
                 APART.fieldOf("apart").forGetter(UpperWalls::apart)

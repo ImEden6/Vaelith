@@ -36,7 +36,7 @@
     },
     "ground": { "block": "minecraft:gravel", "border": "vaelith:ancient_stone_tiles" },
     "glow": { "block": "minecraft:glow_lichen", "from": 0.55, "field": 0.15, "density": 0.06, "behind_landmark": 60 },
-    "stars": { "cell": 9, "chance": 0.6, "field": 0.1, "band": 14, "dead": 0.028, "cross": 0.1, "pair": 0.2, "block": "vaelith:pale_stone_lamp" }
+    "stars": { "cell": 9, "chance": 0.6, "field": 0.1, "band": 14, "dead": 0.08, "cross": 0.1, "pair": 0.2, "block": "vaelith:pale_stone_lamp" }
   },
   "layout": {
     "type": "vaelith:terraces",
@@ -83,7 +83,8 @@
       { "height": 7, "level": 7, "out": 1, "apart": 4 },
       { "height": 9, "level": 9, "out": 1, "apart": 5 },
       { "height": 12, "level": 12, "out": 2, "apart": 5 },
-      { "height": 15, "level": 9, "out": 2, "apart": 6 }
+      { "height": 16, "level": 9, "out": 2, "apart": 6 },
+      { "height": 21, "level": 8, "out": 2, "apart": 6 }
     ],
     "street_fill": { "steps": 8, "level": 6, "height": 3, "apart": 7 },
     "lamp_pools": { "dead": 12, "rebuilt": 15, "sides": 3, "dead_sides": 3 },

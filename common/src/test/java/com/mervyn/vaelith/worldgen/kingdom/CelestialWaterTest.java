@@ -44,6 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CelestialWaterTest {
 
     private static final long[] SEEDS = LongStream.concat(LongStream.range(0, 12), LongStream.of(77, 12345)).toArray();
+    private static final int TALLEST_HOME = 27;
     private static final long[] PICTURED = {8, 77, 12345};
     private static final CitySettings CITY = CityCodecTest.city("celestial");
     private static final WaterSet WATER = CITY.water().orElseThrow();
@@ -95,12 +96,12 @@ class CelestialWaterTest {
         GlowSet all = CITY.glow();
         GlowSet rows = new GlowSet(all.upperWalls(), List.of(), Optional.empty(), Optional.empty(), all.fade());
         everyPlan((city, ctx) -> {
-            List<Glow> glows = CityGlow.plan(city, rows, template -> 14);
+            List<Glow> glows = CityGlow.plan(city, rows, template -> TALLEST_HOME);
             assertTrue(glows.stream().map(Glow::dead).distinct().count() > 5, ctx);
             int street = city.lots().stream().mapToInt(KingdomLayout.Lot::level).max().orElseThrow();
             for (Glow glow : glows) {
                 Point at = new Point(glow.pos().getX(), glow.pos().getZ());
-                assertTrue(glow.dead() >= 3 && glow.pos().getY() < street + 14, ctx + " " + glow);
+                assertTrue(glow.dead() >= 3 && glow.pos().getY() < street + TALLEST_HOME, ctx + " " + glow);
                 CityGlow.around(at, glow.dead()).filter(near -> city.ground().walkable(near.x(), near.z()))
                         .forEach(near -> assertTrue(CityBuilder.walk(near, at) + Math.abs(city.ground().level(near.x(), near.z()) - glow.pos().getY()) >= glow.dead(), ctx + " lights " + near + " with " + glow));
             }

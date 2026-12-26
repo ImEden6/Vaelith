@@ -293,13 +293,12 @@ class KingdomCavernTest {
     }
 
     @Test
-    void aFewLoneStarsAreLeftInADeadSky() {
+    void someStarsAreLeftInADeadSky() {
         for (long seed = 0; seed < 40; seed++) {
             KingdomCavern cavern = KingdomCavern.draw(CityCodecTest.city("celestial").cavern(), 0, RandomSource.create(seed));
             List<Star> stars = cavern.stars();
             List<Star> lit = stars.stream().filter(Star::lit).toList();
-            assertTrue(lit.size() >= 6 && lit.size() <= 8, "seed " + seed + " has " + lit.size() + " of " + stars.size() + " lit");
-            assertTrue(lit.stream().allMatch(star -> star.shape() == StarShape.LONE), "seed " + seed);
+            assertTrue(lit.size() >= 14 && lit.size() * 2 <= stars.size(), "seed " + seed + " has " + lit.size() + " of " + stars.size() + " lit");
             assertTrue(stars.stream().map(Star::shape).collect(Collectors.toSet()).containsAll(Set.of(StarShape.values())), "seed " + seed + " has only one kind of star");
         }
     }

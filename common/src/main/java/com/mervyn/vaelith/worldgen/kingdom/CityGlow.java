@@ -13,6 +13,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.LightBlock;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,7 +77,7 @@ public final class CityGlow {
                 if (isOpen(at) && hung.stream().noneMatch(other -> CityBuilder.reach(other, at) <= row.apart() / 2)) {
                     hung.add(at);
                     int y = Math.max(level, ground.level(at.x(), at.z())) + row.height();
-                    int most = row.level().map(bright -> toTheGround(at, y, bright)).orElse(row.height());
+                    int most = row.level().map(bright -> toTheGround(at, y, bright)).orElse(Math.min(row.height(), LightBlock.MAX_LEVEL));
                     int bright = Math.min(most, row.level().orElse(most) - faded(at));
                     if (bright >= FAINTEST) {
                         dead(at, y, bright);
