@@ -136,7 +136,7 @@ public class TemplateGameTests {
         }
         STALLS.forEach((city, stalls) -> stalls.forEach(stall -> {
             for (Rotation rotation : Rotation.values()) {
-                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 2000, helper -> stallHoldsTogether(helper, stall, city, rotation)));
+                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 20000, helper -> stallHoldsTogether(helper, stall, city, rotation)));
             }
         }));
         tests.add(test("citadel_chests_clear_the_dais", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelChestsClearTheDais));

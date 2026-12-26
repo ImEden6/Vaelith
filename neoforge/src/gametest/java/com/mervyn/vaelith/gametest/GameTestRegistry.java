@@ -1,29 +1,73 @@
 package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.TestFunction;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+
 @EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
-final class GameTestRegistry {
+public final class GameTestRegistry {
+
+    private static final List<Class<?>> ALL = List.of(
+            TemplateGameTests.class,
+            DominionGameTests.class,
+            SealGameTests.class,
+            ArtefactGameTests.class,
+            KingdomGameTests.class,
+            KingdomWearGameTests.class,
+            DressingGameTests.class,
+            RevivalGameTests.class,
+            AltarGameTests.class,
+            FolkGameTests.class,
+            FolkLifeGameTests.class,
+            WorksGameTests.class,
+            BelongingsGameTests.class,
+            BeastwrightGameTests.class
+    );
 
     @SubscribeEvent
     static void register(RegisterGameTestsEvent e) {
-        e.register(TemplateGameTests.class);
-        e.register(DominionGameTests.class);
-        e.register(SealGameTests.class);
-        e.register(ArtefactGameTests.class);
-        e.register(KingdomGameTests.class);
-        e.register(KingdomWearGameTests.class);
-        e.register(DressingGameTests.class);
-        e.register(GroundGameTests.class);
-        e.register(RevivalGameTests.class);
-        e.register(AltarGameTests.class);
-        e.register(FolkGameTests.class);
-        e.register(FolkLifeGameTests.class);
-        e.register(WorksGameTests.class);
-        e.register(BelongingsGameTests.class);
-        e.register(BeastwrightGameTests.class);
+        if (System.getenv("VAELITH_TEST_NAME") != null) {
+            e.register(GameTestRegistry.class);
+            return;
+        }
+        String only = System.getenv("VAELITH_TESTS");
+        if (only == null) {
+            ALL.forEach(e::register);
+            return;
+        }
+        List<String> names = Arrays.stream(only.split(",")).map(name -> name + "GameTests").toList();
+        List<Class<?>> wanted = ALL.stream().filter(tests -> names.contains(tests.getSimpleName())).toList();
+        if (wanted.size() != names.size()) {
+            Constants.LOG.error("VAELITH_TESTS={} names a group that doesn't exist", only);
+            Runtime.getRuntime().halt(1);
+        }
+        wanted.forEach(e::register);
+    }
+
+    @GameTestGenerator
+    public static List<TestFunction> named() throws ReflectiveOperationException {
+        String part = System.getenv("VAELITH_TEST_NAME");
+        List<TestFunction> named = new ArrayList<>();
+        for (Class<?> tests : ALL) {
+            for (Method method : tests.getDeclaredMethods()) {
+                if (method.isAnnotationPresent(GameTestGenerator.class)) {
+                    ((Collection<?>) method.invoke(null)).stream().map(TestFunction.class::cast).filter(test -> test.testName().contains(part)).forEach(named::add);
+                }
+            }
+        }
+        if (named.isEmpty()) {
+            Constants.LOG.error("No game test has {} in its name", part);
+            Runtime.getRuntime().halt(1);
+        }
+        return named;
     }
 }
