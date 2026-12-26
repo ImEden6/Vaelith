@@ -24,11 +24,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
-                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards, Optional<TreeRoom> treeRoom) {
+                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards, Optional<TreeRoom> treeRoom, int pastRubble) {
 
     public WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
                    List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
-        this(paving, mendedPaving, roadsides, fallenLamp, litter, beds, smallBeds, trees, rubble, sites, spans, yards, Optional.empty());
+        this(paving, mendedPaving, roadsides, fallenLamp, litter, beds, smallBeds, trees, rubble, sites, spans, yards, Optional.empty(), 0);
     }
 
     public record Part(BlockPos pos, BlockState block, Optional<TagKey<Block>> from) {
@@ -250,7 +250,8 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             Spots.CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(WearSet::sites),
             Span.CODEC.listOf().optionalFieldOf("spans", List.of()).forGetter(WearSet::spans),
             Yards.CODEC.optionalFieldOf("yards").forGetter(WearSet::yards),
-            TreeRoom.CODEC.optionalFieldOf("tree_room").forGetter(WearSet::treeRoom)
+            TreeRoom.CODEC.optionalFieldOf("tree_room").forGetter(WearSet::treeRoom),
+            Codec.intRange(0, 4).optionalFieldOf("past_rubble", 0).forGetter(WearSet::pastRubble)
     ).apply(i, WearSet::new));
 
     Prop prop(KingdomWear.Site site) {

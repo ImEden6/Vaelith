@@ -42,7 +42,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -217,24 +216,29 @@ public class TemplateGameTests {
     private static void eachTorn(GameTestHelper helper, String city, Rotation rotation, Consumer<KingdomBuildingPiece> body) {
         ServerLevel level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 1, 1));
-        AtomicInteger rank = new AtomicInteger();
-        GameTestKit.kingdom(level, city).wounds().looks().forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> {
-            BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), home, rotation, corner.getX(), corner.getY(), corner.getZ());
-            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), GameTestKit.outfit(level, city, home, rank.getAndIncrement()), look.apply());
+        WorksGameTests.allTorn(helper, city, city).forEach(torn -> {
+            BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), torn.home(), rotation, corner.getX(), corner.getY(), corner.getZ());
+            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), torn.home(), pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), torn.outfits(), torn.wounds());
             body.accept(piece);
-            clear(level, piece.getBoundingBox());
-        }));
+            clear(level, room(piece));
+        });
         helper.succeed();
     }
 
+    private static BoundingBox room(KingdomBuildingPiece piece) {
+        BoundingBox box = piece.getBoundingBox();
+        return BoundingBox.encapsulatingBoxes(List.of(box, BoundingBox.encapsulatingPositions(piece.gaps().keySet()).orElse(box))).orElseThrow();
+    }
+
     private static Map<BlockPos, BlockState> drawn(ServerLevel level, StructurePiece piece, List<BoundingBox> order) {
-        clear(level, piece.getBoundingBox());
+        BoundingBox whole = BoundingBox.encapsulatingBoxes(order).orElseThrow();
+        clear(level, whole);
         order.forEach(box -> draw(level, piece, box));
-        return states(level, piece.getBoundingBox());
+        return states(level, whole);
     }
 
     private static void tornInAnyChunkOrder(GameTestHelper helper, KingdomBuildingPiece piece) {
-        BoundingBox box = piece.getBoundingBox();
+        BoundingBox box = room(piece);
         BlockPos middle = box.getCenter();
         BoundingBox northWest = new BoundingBox(box.minX(), box.minY(), box.minZ(), middle.getX(), box.maxY(), middle.getZ());
         BoundingBox northEast = new BoundingBox(middle.getX() + 1, box.minY(), box.minZ(), box.maxX(), box.maxY(), middle.getZ());
@@ -255,7 +259,7 @@ public class TemplateGameTests {
         StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
         CompoundTag saved = piece.createTag(context);
         KingdomBuildingPiece loaded = (KingdomBuildingPiece) piece.getType().load(context, saved);
-        List<BoundingBox> whole = List.of(piece.getBoundingBox());
+        List<BoundingBox> whole = List.of(room(piece));
         helper.assertTrue(loaded.createTag(context).equals(saved) && loaded.gaps().equals(piece.gaps()), piece.wounds() + " changed in a save");
         helper.assertTrue(drawn(level, piece, whole).equals(drawn(level, loaded, whole)), piece.wounds() + " looks different after a save");
 

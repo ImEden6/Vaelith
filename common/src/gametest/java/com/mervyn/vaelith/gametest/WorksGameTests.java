@@ -97,7 +97,7 @@ public class WorksGameTests {
             "dominion_house_tuff", Blocks.DARK_OAK_TRAPDOOR, "dominion_house_black", Blocks.SPRUCE_TRAPDOOR));
     private static final List<String> OLD_PALETTES = List.of("dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes");
 
-    private record Torn(String city, String palette, ResourceLocation home, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
+    record Torn(String city, String palette, ResourceLocation home, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
     }
 
     private interface Built {
@@ -163,7 +163,7 @@ public class WorksGameTests {
         void accept(Torn torn, Rotation rotation, BlockPos corner);
     }
 
-    private static List<Torn> allTorn(GameTestHelper helper, String city, String palette) {
+    static List<Torn> allTorn(GameTestHelper helper, String city, String palette) {
         Map<ResourceLocation, List<Layer>> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds() instanceof ByRank ranks ? ranks.templates() : Map.of();
         helper.assertTrue(wounds.keySet().equals(HOMES.get(city).stream().map(WorksGameTests::id).collect(Collectors.toSet())), "wounds for " + wounds.keySet());
         Set<Torn> all = new LinkedHashSet<>();

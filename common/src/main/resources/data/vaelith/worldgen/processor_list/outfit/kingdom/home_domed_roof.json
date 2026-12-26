@@ -2,6 +2,9 @@
   "processors": [
     {
       "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [10, 9, 6], "block": {"Name": "vaelith:placeholder_wall"}}
+      ],
       "glows": [
         {"pos": [2, 13, 2], "dead": 9, "revived": 13, "rebuilt": 13},
         {"pos": [7, 13, 2], "dead": 9, "revived": 13, "rebuilt": 13},

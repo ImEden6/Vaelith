@@ -182,11 +182,26 @@ class WoundTest {
             for (KingdomLayout layout : KingdomPlannerTest.plans(city).subList(0, SEEDS)) {
                 Map<Lot, Dressing.Look> chosen = wounds.choose(layout);
                 layout.lots().stream().filter(lot -> homes.contains(lot.template())).forEach(lot -> assertTrue(chosen.containsKey(lot), lot + " is whole"));
-                chosen.forEach((lot, look) -> look.rubble().forEach(heap -> {
-                    Point at = lot.inWorld(heap.at().x(), heap.at().z());
-                    assertFalse(lot.rect().contains(at.x(), at.z()), lot + " has its rubble indoors at " + at);
-                }));
             }
+        }
+    }
+
+    @Test
+    void rubbleLiesInFrontOfTheHome() {
+        for (String city : CITIES) {
+            List<List<WearSet.Prop>> rubble = WearSet.CODEC.parse(JsonOps.INSTANCE, FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").get("wear")).getOrThrow().rubble();
+            dressing(city, "wounds").looks().forEach((template, looks) -> {
+                Home home = home(city, template);
+                Set<BlockPos> taken = taken(home);
+                looks.stream().flatMap(look -> look.rubble().stream()).forEach(heap -> rubble.get(heap.prop()).stream().flatMap(prop -> prop.cells().stream())
+                        .map(pos -> pos.offset(heap.at().x(), 0, heap.at().z())).forEach(at -> {
+                            assertTrue(at.getZ() > FRONT && home.blocks.getOrDefault(at, Blocks.AIR.defaultBlockState()).isAir(), template + " has its rubble indoors at " + at);
+                            if (city.equals("celestial")) {
+                                assertTrue(at.getZ() <= FRONT + 3 && home.blocks.containsKey(new BlockPos(at.getX(), 0, FRONT)), template + " has rubble too far out at " + at);
+                            }
+                            assertFalse(taken.contains(at), template + " has its rubble where people put their things at " + at);
+                        }));
+            });
         }
     }
 

@@ -3,6 +3,7 @@
     {
       "processor_type": "vaelith:outfit",
       "parts": [
+        {"pos": [8, 9, 6], "block": {"Name": "vaelith:placeholder_wall"}},
         {"pos": [3, 19, 3], "block": {"Name": "vaelith:celestial_blue_tiles"}},
         {"pos": [5, 19, 3], "block": {"Name": "vaelith:celestial_blue_tiles"}},
         {"pos": [2, 19, 4], "block": {"Name": "vaelith:celestial_blue_tiles"}},
