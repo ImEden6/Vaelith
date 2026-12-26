@@ -1,0 +1,8 @@
+{
+  "values": [
+    "minecraft:target",
+    "minecraft:red_mushroom_block",
+    "#vaelith:gametest/crates",
+    "minecraft:moss_block"
+  ]
+}

@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.google.gson.JsonObject;
+import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
 import com.mervyn.vaelith.worldgen.kingdom.Dressing.Rubble;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
@@ -12,6 +13,7 @@ import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -243,6 +245,33 @@ class StreetWearTest {
             long cubes = heap.dead().stream().filter(part -> part.block().isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && !(part.block().getBlock() instanceof SlabBlock)).count();
             assertTrue(cubes * 4 <= heap.dead().size(), cubes + " cubes of " + heap.dead().size());
         });
+    }
+
+    @Test
+    void cratesOnlyStandInForFoodOnAStall() {
+        List<List<Prop>> markets = wear.sites().stream().map(WearSet.Spots::props).filter(props -> props.stream().anyMatch(StreetWearTest::takesCrates)).toList();
+        assertEquals(3, markets.size());
+        markets.forEach(looks -> {
+            assertEquals(4, looks.size());
+            List<Prop> food = looks.stream().filter(StreetWearTest::takesCrates).toList();
+            assertEquals(2, food.size());
+            assertTrue(food.stream().flatMap(prop -> prop.rebuilt().stream()).noneMatch(part -> part.block().is(Blocks.LOOM) || part.block().is(Blocks.MUD_BRICKS)));
+        });
+        assertEquals(2, markets.stream().flatMap(List::stream).filter(StreetWearTest::takesCrates).distinct().count());
+        assertTrue(Stream.of(props(), wear.roadsides().stream(), Stream.of(wear.fallenLamp())).flatMap(Function.identity()).flatMap(prop -> prop.dead().stream()).allMatch(part -> part.from().isEmpty()));
+        assertTrue(Stream.concat(wear.litter().stream(), wear.spans().stream().flatMap(span -> Stream.concat(Stream.of(span.end(), span.fallen()), span.middle().stream()))).flatMap(List::stream).allMatch(part -> part.from().isEmpty()));
+        Stream.concat(props(), wear.roadsides().stream()).filter(StreetWearTest::takesCrates).forEach(prop -> {
+            assertTrue(markets.stream().anyMatch(looks -> looks.contains(prop)), () -> "crates in " + prop);
+            Stream.of(prop.revived(), prop.rebuilt()).forEach(parts -> parts.stream().filter(part -> part.from().isPresent()).forEach(part -> {
+                assertEquals(FolkLife.PRODUCE, part.from().orElseThrow());
+                assertTrue(part.block().isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), part.toString());
+                assertTrue(part.pos().getY() == 0 || parts.stream().anyMatch(below -> below.pos().equals(part.pos().below()) && below.block().isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP)), () -> part + " hangs in the air");
+            }));
+        });
+    }
+
+    private static boolean takesCrates(Prop prop) {
+        return Stream.concat(prop.revived().stream(), prop.rebuilt().stream()).anyMatch(part -> part.from().isPresent());
     }
 
     @Test

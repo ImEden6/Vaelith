@@ -18,6 +18,7 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
+import com.mervyn.vaelith.worldgen.kingdom.Crates;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
@@ -29,7 +30,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
@@ -50,7 +50,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -385,13 +384,11 @@ public final class FolkLife {
     }
 
     public static List<Block> produce() {
-        Map<String, Block> crates = new LinkedHashMap<>();
-        BuiltInRegistries.BLOCK.getTagOrEmpty(PRODUCE).forEach(crate -> crates.putIfAbsent(crate.unwrapKey().orElseThrow().location().getPath(), crate.value()));
-        return List.copyOf(crates.values());
+        return Crates.kinds(PRODUCE);
     }
 
     public static void stock(ServerLevel level, BoundingBox box, List<Block> produce) {
-        List<Block> crates = Util.toShuffledList(produce.stream(), RandomSource.create(Mth.getSeed(box.minX(), box.minY(), box.minZ())));
+        List<Block> crates = Crates.shuffled(produce, new BlockPos(box.minX(), box.minY(), box.minZ()));
         List<BlockPos> bins = BlockPos.betweenClosedStream(box).filter(pos -> level.getBlockState(pos).is(Blocks.COMPOSTER) || level.getBlockState(pos).is(Blocks.PUMPKIN))
                 .map(BlockPos::immutable).toList();
         for (int i = 0; i < Math.min(bins.size(), crates.size()); i++) {

@@ -7,7 +7,9 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.Block;
@@ -24,11 +26,16 @@ import java.util.stream.Stream;
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
                       List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
 
-    public record Part(BlockPos pos, BlockState block) {
+    public record Part(BlockPos pos, BlockState block, Optional<TagKey<Block>> from) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Part::pos),
-                BlockState.CODEC.fieldOf("block").forGetter(Part::block)
+                BlockState.CODEC.fieldOf("block").forGetter(Part::block),
+                TagKey.codec(Registries.BLOCK).optionalFieldOf("from").forGetter(Part::from)
         ).apply(i, Part::new));
+
+        public Part(BlockPos pos, BlockState block) {
+            this(pos, block, Optional.empty());
+        }
     }
 
     public record Paving(Block worn, Block mended) {

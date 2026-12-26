@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -171,7 +172,9 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
                 return GONE;
             }
             clear(level, stage);
-            next.forEach(part -> level.setBlockAndUpdate(toWorld(part), part.block().rotate(rotation)));
+            List<Part> stocked = Crates.stocked(next, at, Crates::kinds);
+            stocked.forEach(part -> level.setBlockAndUpdate(toWorld(part), part.block().rotate(rotation)));
+            stocked.stream().filter(part -> !next.contains(part)).map(this::toWorld).forEach(pos -> level.getBlockState(pos).updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS));
             if (prop.joins()) {
                 next.forEach(part -> Brush.join(level, toWorld(part)));
             }
@@ -194,6 +197,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
 
     private boolean stands(ServerLevel level, Part part) {
         BlockPos pos = toWorld(part);
-        return level.getBlockState(pos).is(part.block().getBlock()) && !(level.getBlockEntity(pos) instanceof Container container && !container.isEmpty());
+        BlockState there = level.getBlockState(pos);
+        return (there.is(part.block().getBlock()) || part.from().filter(there::is).isPresent()) && !(level.getBlockEntity(pos) instanceof Container container && !container.isEmpty());
     }
 }

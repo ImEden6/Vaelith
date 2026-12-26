@@ -9,6 +9,7 @@ import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
+import com.mervyn.vaelith.worldgen.kingdom.Crates;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
@@ -28,9 +29,11 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -38,6 +41,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarpetBlock;
+import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -63,6 +67,10 @@ public class KingdomWearGameTests {
             Rotation.NONE, new BlockPos(1, 2, 1), Rotation.CLOCKWISE_90, new BlockPos(5, 2, 1),
             Rotation.CLOCKWISE_180, new BlockPos(6, 2, 5), Rotation.COUNTERCLOCKWISE_90, new BlockPos(1, 2, 6));
 
+    private static final TagKey<Block> NO_CRATES = crates("no_crates");
+    private static final TagKey<Block> CRATES = crates("crates");
+    private static final TagKey<Block> MORE_CRATES = crates("more_crates");
+
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
@@ -78,6 +86,12 @@ public class KingdomWearGameTests {
         tests.add(test("yards_turn_green", FLOOR, 20, KingdomWearGameTests::yardsTurnGreen));
         tests.add(test("spans_are_mended", FLOOR, 20, KingdomWearGameTests::spansAreMended));
         tests.add(test("street_groups_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::groupsSpareThePlayer));
+        tests.add(test("stalls_without_crates_stay_as_drawn", FLOOR, 20, KingdomWearGameTests::stallsStayAsDrawn));
+        tests.add(test("stalls_get_crates", FLOOR, 20, KingdomWearGameTests::stallsGetCrates));
+        tests.add(test("crates_come_off_a_list", FLOOR, 20, KingdomWearGameTests::cratesComeOffAList));
+        tests.add(test("stalls_outlive_their_mods", FLOOR, 20, KingdomWearGameTests::stallsOutliveTheirMods));
+        tests.add(test("stalls_saved_before_crates_stay_plain", FLOOR, 20, KingdomWearGameTests::oldStallsStayPlain));
+        tests.add(test("stalls_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::stallsSpareThePlayer));
         tests.add(test("street_lamps_stand_as_drawn", FLOOR, 20, KingdomWearGameTests::streetLampsStand));
         tests.add(test("street_lamps_light_with_their_quarter", FLOOR, 20, KingdomWearGameTests::lampsLightWithTheirQuarter));
         tests.add(test("props_leave_what_a_player_put_there", FLOOR, 20, KingdomWearGameTests::propsSpareThePlayer));
@@ -333,6 +347,191 @@ public class KingdomWearGameTests {
         helper.succeed();
     }
 
+    private static TagKey<Block> crates(String name) {
+        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "gametest/" + name));
+    }
+
+    private static List<Prop> stalls(GameTestHelper helper) {
+        List<Prop> stalls = sites(helper.getLevel()).stream().filter(prop -> marked(prop.rebuilt()).findAny().isPresent()).distinct().toList();
+        helper.assertTrue(stalls.size() == 2, stalls.size() + " stalls take crates");
+        return stalls;
+    }
+
+    private static Stream<Part> marked(List<Part> parts) {
+        return parts.stream().filter(part -> part.from().isPresent());
+    }
+
+    private static Prop from(Prop prop, Optional<TagKey<Block>> tag) {
+        List<List<Part>> stages = stages(prop).stream().map(parts -> parts.stream().map(part -> new Part(part.pos(), part.block(), part.from().flatMap(old -> tag))).toList()).toList();
+        return new Prop(stages.get(0), stages.get(1), stages.get(2), prop.paving(), prop.glows(), prop.joins());
+    }
+
+    private static KingdomWearPiece piece(GameTestHelper helper, Rotation rotation, Prop prop, TagKey<Block> tag) {
+        return new KingdomWearPiece(helper.absolutePos(CORNERS.get(rotation)), rotation, "garrison#0", from(prop, Optional.of(tag)));
+    }
+
+    private static Map<BlockPos, BlockState> snapshot(GameTestHelper helper) {
+        return BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(0, 2, 0)), helper.absolutePos(new BlockPos(7, 6, 7))).filter(pos -> !helper.getLevel().isEmptyBlock(pos))
+                .collect(Collectors.toMap(BlockPos::immutable, helper.getLevel()::getBlockState));
+    }
+
+    private static List<Map<BlockPos, BlockState>> build(GameTestHelper helper, Rotation rotation, Prop prop) {
+        clear(helper);
+        KingdomWearPiece piece = lay(helper, helper.absolutePos(CORNERS.get(rotation)), rotation, prop);
+        List<Map<BlockPos, BlockState>> stages = new ArrayList<>(List.of(snapshot(helper)));
+        for (int stage = KingdomWearPiece.DEAD; stage < KingdomWearPiece.REBUILT; stage++) {
+            helper.assertTrue(piece.dress(helper.getLevel(), stage, stage + 1) == stage + 1, rotation + " stays at " + stage + ", " + prop);
+            stages.add(snapshot(helper));
+        }
+        return stages;
+    }
+
+    private static List<BlockPos> bins(GameTestHelper helper, Rotation rotation, List<Part> parts) {
+        return marked(parts).map(part -> helper.absolutePos(CORNERS.get(rotation)).offset(part.pos().rotate(rotation))).toList();
+    }
+
+    private static void stallsStayAsDrawn(GameTestHelper helper) {
+        for (Prop prop : sites(helper.getLevel())) {
+            for (Rotation rotation : Rotation.values()) {
+                List<Map<BlockPos, BlockState>> plain = build(helper, rotation, from(prop, Optional.empty()));
+                helper.assertTrue(build(helper, rotation, from(prop, Optional.of(NO_CRATES))).equals(plain), rotation + " changed without a crate, " + prop);
+            }
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void stallsGetCrates(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (Prop prop : stalls(helper)) {
+            for (Rotation rotation : Rotation.values()) {
+                List<Map<BlockPos, BlockState>> plain = build(helper, rotation, from(prop, Optional.empty()));
+                List<Map<BlockPos, BlockState>> stocked = build(helper, rotation, from(prop, Optional.of(CRATES)));
+                helper.assertTrue(stocked.get(KingdomWearPiece.DEAD).equals(plain.get(KingdomWearPiece.DEAD)), rotation + " has something fresh in the dead city");
+                for (int stage = KingdomWearPiece.REVIVED; stage <= KingdomWearPiece.REBUILT; stage++) {
+                    Map<BlockPos, BlockState> before = plain.get(stage);
+                    Map<BlockPos, BlockState> after = stocked.get(stage);
+                    List<BlockPos> bins = bins(helper, rotation, stages(prop).get(stage));
+                    helper.assertTrue(!bins.isEmpty() && bins.stream().allMatch(pos -> after.get(pos).is(CRATES)), rotation + " has " + bins.stream().map(after::get).toList());
+                    helper.assertTrue(bins.stream().map(pos -> after.get(pos).getBlock()).distinct().count() == bins.size(), rotation + " has the same crate twice, " + bins.stream().map(after::get).toList());
+                    helper.assertTrue(after.keySet().equals(before.keySet()), rotation + " fills other cells at " + stage);
+                    before.forEach((pos, state) -> helper.assertTrue(bins.contains(pos) || after.get(pos) == state || state.getBlock() instanceof FenceBlock && after.get(pos).is(state.getBlock()),
+                            rotation + " turned " + state + " into " + after.get(pos)));
+                }
+                stocked.getLast().forEach((pos, state) -> helper.assertTrue(!(state.getBlock() instanceof FenceBlock) || Block.updateFromNeighbourShapes(state, level, pos) == state, rotation + " has a loose " + state));
+                bins(helper, rotation, prop.revived()).forEach(pos -> helper.assertTrue(stocked.get(KingdomWearPiece.REVIVED).get(pos) == stocked.getLast().get(pos), rotation + " swaps its crates when it's rebuilt"));
+                helper.assertTrue(build(helper, rotation, from(prop, Optional.of(CRATES))).equals(stocked), rotation + " has different crates the second time");
+            }
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void cratesComeOffAList(GameTestHelper helper) {
+        List<Block> kinds = List.of(Blocks.DRIED_KELP_BLOCK, Blocks.BONE_BLOCK, Blocks.MUSHROOM_STEM);
+        for (Prop prop : stalls(helper)) {
+            List<Part> parts = prop.rebuilt();
+            int places = (int) marked(parts).count();
+            Set<List<Part>> looks = new HashSet<>();
+            for (int x = 0; x < 20; x++) {
+                BlockPos at = new BlockPos(x, 0, 0);
+                for (int many = 0; many <= kinds.size(); many++) {
+                    List<Block> some = kinds.subList(0, many);
+                    List<Part> stocked = Crates.stocked(parts, at, tag -> some);
+                    List<Block> crates = stocked.stream().map(part -> part.block().getBlock()).filter(some::contains).toList();
+                    helper.assertTrue(crates.size() == Math.min(places, many) && Set.copyOf(crates).size() == crates.size(), many + " kinds give " + crates);
+                    helper.assertTrue(stocked.stream().filter(part -> part.from().isEmpty()).toList().equals(parts.stream().filter(part -> part.from().isEmpty()).toList()), "swapped more than the produce");
+                    helper.assertTrue(Crates.stocked(parts, at, tag -> some).equals(stocked), "another draw at " + at);
+                }
+                looks.add(Crates.stocked(parts, at, tag -> kinds));
+            }
+            helper.assertTrue(looks.size() > 1, "every stall has the same crates");
+        }
+        helper.succeed();
+    }
+
+    private static void stallsOutliveTheirMods(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<TagKey<Block>> mods = List.of(NO_CRATES, CRATES, MORE_CRATES);
+        int changed = 0;
+        for (Prop prop : stalls(helper)) {
+            for (Rotation rotation : Rotation.values()) {
+                for (TagKey<Block> first : mods) {
+                    for (TagKey<Block> then : mods) {
+                        Map<BlockPos, BlockState> wanted = build(helper, rotation, from(prop, Optional.of(then))).getLast();
+                        clear(helper);
+                        KingdomWearPiece piece = piece(helper, rotation, prop, first);
+                        paint(level, piece, piece.getBoundingBox(), piece.at());
+                        String mix = rotation + " from " + first.location() + " to " + then.location();
+                        helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REVIVED) == KingdomWearPiece.REVIVED, mix + " doesn't get going");
+                        List<BlockPos> bins = bins(helper, rotation, prop.revived());
+                        List<BlockState> crates = bins.stream().map(level::getBlockState).toList();
+                        uninstall(level, bins, first, then);
+                        piece = piece(helper, rotation, prop, then);
+                        helper.assertTrue(piece.dress(level, KingdomWearPiece.REVIVED, KingdomWearPiece.REBUILT) == KingdomWearPiece.REBUILT, mix + " gives up");
+                        helper.assertTrue(snapshot(helper).equals(wanted), mix + " has " + snapshot(helper) + " instead of " + wanted);
+                        changed += first == CRATES && then == MORE_CRATES && !bins.stream().map(level::getBlockState).toList().equals(crates) ? 1 : 0;
+
+                        uninstall(level, bins(helper, rotation, prop.rebuilt()), then, first);
+                        piece(helper, rotation, prop, first).clear(level, KingdomWearPiece.REBUILT);
+                        helper.assertTrue(snapshot(helper).isEmpty(), mix + " leaves " + snapshot(helper));
+                    }
+                }
+            }
+        }
+        helper.assertTrue(changed > 0, "another mod never changes a crate");
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void uninstall(ServerLevel level, List<BlockPos> bins, TagKey<Block> before, TagKey<Block> after) {
+        bins.stream().filter(pos -> level.getBlockState(pos).is(before) && !level.getBlockState(pos).is(after))
+                .forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+    }
+
+    private static void oldStallsStayPlain(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (Prop prop : stalls(helper)) {
+            Map<BlockPos, BlockState> plain = build(helper, Rotation.NONE, from(prop, Optional.empty())).getLast();
+            clear(helper);
+            CompoundTag saved = piece(helper, Rotation.NONE, prop, CRATES).createTag(StructurePieceSerializationContext.fromLevel(level));
+            for (String stage : List.of("revived", "rebuilt")) {
+                List<CompoundTag> marked = saved.getCompound("Prop").getList(stage, Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast).filter(part -> part.contains("from")).toList();
+                helper.assertFalse(marked.isEmpty(), "nothing marked in " + saved);
+                marked.forEach(part -> part.remove("from"));
+            }
+            KingdomWearPiece piece = new KingdomWearPiece(saved);
+            paint(level, piece, piece.getBoundingBox(), piece.at());
+            helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REBUILT) == KingdomWearPiece.REBUILT, "an old stall gives up");
+            helper.assertTrue(snapshot(helper).equals(plain), "an old stall has " + snapshot(helper));
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void stallsSpareThePlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        for (Prop prop : stalls(helper)) {
+            BlockPos bin = bins(helper, Rotation.NONE, prop.revived()).getFirst();
+            Prop stall = from(prop, Optional.of(CRATES));
+            BlockPos at = helper.absolutePos(CORNERS.get(Rotation.NONE));
+            clear(helper);
+            KingdomWearPiece piece = lay(helper, at, Rotation.NONE, stall);
+            level.setBlockAndUpdate(bin, Blocks.BONE_BLOCK.defaultBlockState());
+            helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REVIVED) == KingdomWearPiece.GONE, "took a crate somebody left on a dead stall");
+            helper.assertTrue(level.getBlockState(bin).is(Blocks.BONE_BLOCK), "the crate is gone");
+
+            clear(helper);
+            piece = lay(helper, at, Rotation.NONE, stall);
+            helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REVIVED) == KingdomWearPiece.REVIVED, "the stall doesn't get going");
+            level.setBlockAndUpdate(bin, Blocks.CHEST.defaultBlockState());
+            helper.assertTrue(piece.dress(level, KingdomWearPiece.REVIVED, KingdomWearPiece.REBUILT) == KingdomWearPiece.GONE, "didn't give up on the chest");
+            helper.assertTrue(level.getBlockState(bin).is(Blocks.CHEST), "the chest is gone");
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
     private static KingdomWearPiece lay(GameTestHelper helper, BlockPos at, Rotation rotation, Prop prop) {
         ServerLevel level = helper.getLevel();
         StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
@@ -365,7 +564,7 @@ public class KingdomWearGameTests {
         ServerLevel level = helper.getLevel();
         parts.forEach(part -> {
             BlockState there = level.getBlockState(at.offset(part.pos().rotate(rotation)));
-            helper.assertTrue(there.is(part.block().getBlock()), rotation + " has " + there + " for " + part);
+            helper.assertTrue(there.is(part.block().getBlock()) || part.from().filter(there::is).isPresent(), rotation + " has " + there + " for " + part);
         });
         long all = BlockPos.betweenClosedStream(helper.absolutePos(new BlockPos(0, 2, 0)), helper.absolutePos(new BlockPos(7, 6, 7))).filter(pos -> !level.isEmptyBlock(pos)).count();
         helper.assertTrue(all == parts.size(), all + " blocks up instead of " + parts.size());
