@@ -8,9 +8,12 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -56,7 +59,11 @@ public record KingdomWear(List<Site> sites) {
     private static final Set<KingdomGround.Kind> CROWDED = EnumSet.of(KingdomGround.Kind.BUILDING, KingdomGround.Kind.INFILL, KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL,
             KingdomGround.Kind.ROCK, KingdomGround.Kind.BARE);
 
-    public record Choices(Map<Kind, Integer> counts, List<Set<Point>> trees) {
+    public record Choices(Map<Kind, Integer> counts, List<Set<Point>> trees, Optional<WearSet.TreeRoom> treeRoom) {
+
+        public Choices(Map<Kind, Integer> counts, List<Set<Point>> trees) {
+            this(counts, trees, Optional.empty());
+        }
     }
 
     private record Open(Kind kind, Rect rect, int turns) {
@@ -88,7 +95,9 @@ public record KingdomWear(List<Site> sites) {
         private final KingdomGround ground;
         private final Map<Kind, Integer> choices;
         private final List<Set<Point>> trees;
+        private final Optional<WearSet.TreeRoom> treeRoom;
         private final Set<Point> built;
+        private final Set<Point> bare;
         private final List<Rect> fronts;
         private final List<Rect> taken = new ArrayList<>();
         private final List<Site> sites = new ArrayList<>();
@@ -98,7 +107,9 @@ public record KingdomWear(List<Site> sites) {
             this.ground = layout.ground();
             this.choices = choices.counts;
             this.trees = choices.trees;
+            this.treeRoom = choices.treeRoom;
             this.built = built;
+            this.bare = treeRoom.isPresent() ? Set.copyOf(layout.trees()) : Set.of();
             this.fronts = Stream.of(Stream.of(layout.landmark().rect(), layout.hutPlot().rect()), layout.lots().stream().map(Lot::rect), layout.fixtures().stream().map(KingdomLayout.Fixture::rect))
                     .flatMap(rects -> rects).toList();
         }
@@ -109,24 +120,51 @@ public record KingdomWear(List<Site> sites) {
             scatter(Kind.LITTER, LITTER_LONG, LITTER_DEEP, LITTER_APART, LITTER_SALT, this::isAHeap);
             scatter(Kind.BED, WIDE, BED_DEEP, BEDS_APART, BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             scatter(Kind.SMALL_BED, SMALL_BED, SMALL_BED, BEDS_APART, SMALL_BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
-            if (choices.get(Kind.TREE) > 0) {
+            if (treeRoom.isPresent()) {
+                plantWithRoom(treeRoom.get());
+            } else if (choices.get(Kind.TREE) > 0) {
                 layout.trees().stream().filter(tree -> built.stream().noneMatch(at -> CityBuilder.reach(at, tree) < TREE_REACH)).forEach(this::plant);
             }
             return new KingdomWear(List.copyOf(sites));
         }
 
         private void plant(Point tree) {
-            int first = (int) (hash(TREE_SALT, tree) * 4);
-            int pick = (int) (hash(TREE_SALT + 1, tree) * choices.get(Kind.TREE));
+            int first = first(tree);
+            int pick = pick(tree);
             int shapes = trees.size();
             int best = shapes == 0 ? 0 : IntStream.range(0, 4 * shapes).boxed()
                     .min(Comparator.comparingLong(way -> crowding(tree, trees.get((pick + way / 4) % shapes), first + way))).orElseThrow();
             add(new Open(Kind.TREE, new Rect(tree.x(), tree.z(), tree.x(), tree.z()), first + best & 3), (pick + best / 4) % choices.get(Kind.TREE));
         }
 
+        private int first(Point tree) {
+            return (int) (hash(TREE_SALT, tree) * 4);
+        }
+
+        private int pick(Point tree) {
+            return (int) (hash(TREE_SALT + 1, tree) * choices.get(Kind.TREE));
+        }
+
+        private void plantWithRoom(WearSet.TreeRoom room) {
+            Set<Point> windows = layout.lots().stream().flatMap(lot -> room.windows().getOrDefault(lot.template(), List.of()).stream().map(at -> lot.inWorld(at.x(), at.z()))).collect(Collectors.toSet());
+            Map<Integer, Integer> counts = new HashMap<>();
+            List<Point> planted = new ArrayList<>();
+            layout.trees().stream().sorted(Comparator.comparingDouble(tree -> hash(TREE_SALT + 2, tree))).filter(tree -> built.stream().noneMatch(at -> CityBuilder.reach(at, tree) < TREE_REACH))
+                    .filter(tree -> taken.stream().noneMatch(rect -> rect.inflate(1).contains(tree.x(), tree.z())) && windows.stream().noneMatch(at -> CityBuilder.reach(at, tree) <= room.fromWindows()))
+                    .forEach(tree -> {
+                        int quarter = ground.quarter(tree.x(), tree.z());
+                        if (counts.getOrDefault(quarter, 0) < room.most() && planted.stream().allMatch(other -> CityBuilder.walk(other, tree) >= room.apart())
+                                && IntStream.range(0, 4 * trees.size()).anyMatch(way -> crowding(tree, trees.get((pick(tree) + way / 4) % trees.size()), first(tree) + way) == 0)) {
+                            plant(tree);
+                            planted.add(tree);
+                            counts.merge(quarter, 1, Integer::sum);
+                        }
+                    });
+        }
+
         private long crowding(Point tree, Set<Point> shape, int turns) {
             return shape.stream().map(off -> off.turned(turns)).map(off -> new Point(tree.x() + off.x(), tree.z() + off.z())).filter(at -> !at.equals(tree))
-                    .filter(at -> CROWDED.contains(ground.kind(at.x(), at.z())) || ground.blocked(at.x(), at.z()) || ground.level(at.x(), at.z()) > ground.level(tree.x(), tree.z())).count();
+                    .filter(at -> CROWDED.contains(ground.kind(at.x(), at.z())) || isBlocked(at.x(), at.z()) || ground.level(at.x(), at.z()) > ground.level(tree.x(), tree.z())).count();
         }
 
         private void scatter(Kind kind, int wide, int deep, int apart, long salt, Fits fits) {
@@ -206,12 +244,16 @@ public record KingdomWear(List<Site> sites) {
             int level = ground.level(rect.minX(), rect.minZ());
             for (int x = rect.minX(); x <= rect.maxX(); x++) {
                 for (int z = rect.minZ(); z <= rect.maxZ(); z++) {
-                    if (!kinds.contains(ground.kind(x, z)) || ground.blocked(x, z) || ground.level(x, z) != level || built.contains(new Point(x, z))) {
+                    if (!kinds.contains(ground.kind(x, z)) || isBlocked(x, z) || ground.level(x, z) != level || built.contains(new Point(x, z))) {
                         return false;
                     }
                 }
             }
             return true;
+        }
+
+        private boolean isBlocked(int x, int z) {
+            return ground.blocked(x, z) && !bare.contains(new Point(x, z));
         }
 
         private boolean hasAKerb(Rect rect) {

@@ -47,6 +47,9 @@ final class SpotPlanner {
     private static final Set<Kind> SQUARE = EnumSet.of(Kind.PLAZA);
     private static final Set<Kind> YARD = EnumSet.of(Kind.COURT, Kind.GARDEN);
     private static final Set<Kind> IN_FRONT = EnumSet.of(Kind.STREET, Kind.COURT, Kind.AVENUE, Kind.PLAZA, Kind.PATH, Kind.QUAY, Kind.GARDEN);
+    private static final Set<Kind> KERB = EnumSet.of(Kind.QUAY);
+    private static final Set<Kind> BED = EnumSet.of(Kind.GARDEN);
+    private static final Set<Kind> KERBED = EnumSet.of(Kind.STREET, Kind.QUAY, Kind.PATH, Kind.AVENUE);
     private static final Set<Kind> GATE = EnumSet.of(Kind.PATH, Kind.STREET);
 
     private record Stand(Point at, int turns, int level, Size size) {
@@ -144,7 +147,7 @@ final class SpotPlanner {
             if (roll(SHARE_SALT + entry, first) >= spots.share()) {
                 continue;
             }
-            int trade = IntStream.range(0, spots.props().size()).boxed().min(Comparator.<Integer>comparingInt(one -> -apart(trades, one, first)).thenComparingDouble(one -> roll(TRADE_SALT + one, first))).orElseThrow();
+            int trade = IntStream.range(0, spots.props().size()).boxed().min(Comparator.<Integer>comparingInt(one -> -apart(trades, one, first, SAME_TRADE_APART)).thenComparingDouble(one -> roll(TRADE_SALT + one, first))).orElseThrow();
             layout.doors().stream().filter(door -> isIn(lot.rect(), door.step(lot.turns() + 2, 1))).findFirst().flatMap(door -> IntStream.rangeClosed(0, wide - spots.size().wide())
                             .mapToObj(x -> new Stand(lot.inWorld(x, deep - 1), lot.turns(), lot.level(), spots.size()))
                             .filter(stand -> stand.cells(0, 0).allMatch(at -> porches.get(at) == lot) && fits(stand, spots, STREET))
@@ -156,8 +159,14 @@ final class SpotPlanner {
         }
     }
 
-    private static int apart(Map<Point, Integer> trades, int trade, Point at) {
-        return trades.entrySet().stream().filter(one -> one.getValue() == trade).mapToInt(one -> CityBuilder.reach(one.getKey(), at)).filter(far -> far < SAME_TRADE_APART).min().orElse(SAME_TRADE_APART);
+    private static int apart(Map<Point, Integer> trades, int trade, Point at, int most) {
+        return trades.entrySet().stream().filter(one -> one.getValue() == trade).mapToInt(one -> CityBuilder.reach(one.getKey(), at)).filter(far -> far < most).min().orElse(most);
+    }
+
+    private int unlike(Spots spots, Point at, Map<Point, Integer> before, int entry) {
+        WearSet.Mixed mixed = spots.mixed().orElseThrow();
+        return IntStream.range(0, spots.props().size()).boxed().min(Comparator.<Integer>comparingInt(one -> -apart(before, mixed.kind(one), at, mixed.apart()))
+                .thenComparingDouble(one -> roll(TRADE_SALT + entry + one, at))).orElseThrow();
     }
 
     private void alongWalls(Spots spots, int entry) {
@@ -165,6 +174,8 @@ final class SpotPlanner {
             case YARD -> YARD;
             case SQUARE -> SQUARE;
             case AVENUE -> AVENUE;
+            case KERB -> KERB;
+            case BED -> BED;
             default -> ALONG_A_WALL;
         };
         List<Stand> open = new ArrayList<>();
@@ -176,12 +187,15 @@ final class SpotPlanner {
         });
         open.sort(Comparator.comparingDouble(stand -> roll(SPOT_SALT + entry, stand.at)));
         Map<Integer, Integer> counts = new HashMap<>();
+        Map<Point, Integer> before = new LinkedHashMap<>();
         int turn = 0;
         for (Stand stand : open) {
             int district = district(stand.at);
             if (roll(SHARE_SALT + entry, stand.at) < spots.share() && counts.getOrDefault(district, 0) < spots.most().orElse(Integer.MAX_VALUE)
                     && isApart(stand, spots) && fits(stand, spots, kinds)) {
-                Prop prop = spots.props().get(turn++ % spots.props().size());
+                int next = spots.mixed().isPresent() ? unlike(spots, stand.at, before, entry) : turn++ % spots.props().size();
+                Prop prop = spots.props().get(next);
+                spots.mixed().ifPresent(mixed -> before.put(stand.at, mixed.kind(next)));
                 place(stand, district, prop);
                 (prop.rebuilt().isEmpty() ? heaps : stands).add(stand.rect());
                 counts.merge(district, 1, Integer::sum);
@@ -198,6 +212,8 @@ final class SpotPlanner {
                 && switch (spots.where()) {
                     case SQUARE -> isAtTheEdge(stand);
                     case AVENUE -> stand.cells(-1, -1).allMatch(at -> isWall(at) || porches.containsKey(at));
+                    case KERB -> stand.cells(-1, -1).allMatch(this::isAtTheWater) && stand.body().noneMatch(this::isAtTheWater);
+                    case BED -> stand.cells(-1, -1).allMatch(walls::contains) && stand.body().noneMatch(this::hasAKerb);
                     default -> hasAWall(stand);
                 }
                 && (waits(stand) ? spots.props().stream().noneMatch(prop -> prop.rebuilt().isEmpty()) : stand.body().noneMatch(aroundHeaps::contains))
@@ -205,6 +221,7 @@ final class SpotPlanner {
                 && stand.body().allMatch(at -> isFree(at, stand.level, kinds) && !kept.contains(at))
                 && stand.front(spots.clear()).allMatch(at -> !porches.containsKey(at) && isFree(at, stand.level, IN_FRONT) && (waits(stand) || !clearedLater.contains(at)))
                 && (stand.size.deep() <= spots.clear() || stand.corners(spots.clear()).allMatch(at -> isFree(at, stand.level, IN_FRONT)))
+                && (spots.fromAltars() == 0 || stand.rect().inflate(spots.fromAltars()).cells().noneMatch(at -> ground.kind(at.x(), at.z()) == Kind.ALTAR))
                 && (spots.where() != Where.YARD || stand.rect().inflate(GATE_REACH).cells().noneMatch(at -> GATE.contains(ground.kind(at.x(), at.z()))));
     }
 
@@ -215,6 +232,14 @@ final class SpotPlanner {
 
     private boolean isAtTheEdge(Stand stand) {
         return stand.rect().inflate(AROUND_A_HEAP).cells().allMatch(at -> isFree(at, stand.level, IN_FRONT)) && !stand.cells(-TO_THE_EDGE, -1).allMatch(at -> SQUARE.contains(ground.kind(at.x(), at.z())));
+    }
+
+    private boolean isAtTheWater(Point at) {
+        return ground.kind(at.x(), at.z()) == Kind.QUAY && CityGlow.beside(at).anyMatch(next -> ground.kind(next.x(), next.z()) == Kind.WATER);
+    }
+
+    private boolean hasAKerb(Point at) {
+        return CityGlow.beside(at).anyMatch(next -> KERBED.contains(ground.kind(next.x(), next.z())));
     }
 
     private int district(Point at) {

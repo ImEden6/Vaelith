@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -71,7 +72,8 @@ public final class SpanPlanner {
 
     private void add(Span span, Map<Point, Lot> sides, int entry) {
         List<Gap> gaps = new ArrayList<>();
-        sides.forEach((side, lot) -> IntStream.of(DIRECTIONS).forEach(turns -> gap(span, sides, side, lot, turns).ifPresent(gaps::add)));
+        Set<Point> rests = layout.lots().stream().flatMap(lot -> span.rests().getOrDefault(lot.template(), List.of()).stream().map(at -> lot.inWorld(at.x(), at.z()))).collect(Collectors.toSet());
+        sides.forEach((side, lot) -> IntStream.of(DIRECTIONS).forEach(turns -> gap(span, sides, rests, side, lot, turns).ifPresent(gaps::add)));
         gaps.sort(Comparator.<Gap>comparingDouble(gap -> roll(SPAN_SALT + entry, gap.at, gap.turns)).thenComparingInt(gap -> gap.at.x()).thenComparingInt(gap -> gap.at.z()));
         for (Gap gap : gaps) {
             if (roll(SHARE_SALT + entry, gap.at, gap.turns) < span.share() && made.stream().noneMatch(gap.rect().inflate(span.apart())::intersects)) {
@@ -82,7 +84,7 @@ public final class SpanPlanner {
         }
     }
 
-    private Optional<Gap> gap(Span span, Map<Point, Lot> sides, Point side, Lot lot, int turns) {
+    private Optional<Gap> gap(Span span, Map<Point, Lot> sides, Set<Point> rests, Point side, Lot lot, int turns) {
         Point first = side.step(turns, 1);
         int free = (int) IntStream.rangeClosed(0, span.to()).mapToObj(far -> first.step(turns, far)).takeWhile(at -> !sides.containsKey(at)).count();
         Lot other = sides.get(first.step(turns, free));
@@ -91,14 +93,15 @@ public final class SpanPlanner {
         }
         Gap gap = new Gap(first, turns, span.wide(), free, lot.level());
         boolean fits = IntStream.range(0, span.wide()).mapToObj(along -> first.step(turns + 3, along))
-                .allMatch(at -> sides.get(at.step(turns, -1)) == lot && sides.get(at.step(turns, free)) == other && IntStream.range(0, free).mapToObj(far -> at.step(turns, far)).allMatch(under -> isOpen(under, sides)))
+                .allMatch(at -> sides.get(at.step(turns, -1)) == lot && sides.get(at.step(turns, free)) == other && IntStream.range(0, free).mapToObj(far -> at.step(turns, far)).allMatch(under -> isOpen(span, under, sides)))
+                && (span.rests().isEmpty() || rests.contains(side.step(turns + 3, span.wide() / 2)) && rests.contains(side.step(turns + 3, span.wide() / 2).step(turns, free + 1)))
                 && closed.stream().noneMatch(gap.rect()::intersects);
         return fits ? Optional.of(gap) : Optional.empty();
     }
 
-    private boolean isOpen(Point at, Map<Point, Lot> sides) {
+    private boolean isOpen(Span span, Point at, Map<Point, Lot> sides) {
         Kind kind = layout.ground().kind(at.x(), at.z());
-        return !sides.containsKey(at) && (kind.is(Trait.WALKABLE) || kind == Kind.BUILDING) && kind != Kind.ALTAR;
+        return !sides.containsKey(at) && (kind.is(Trait.WALKABLE) || kind == Kind.BUILDING || span.overGardens() && kind == Kind.GARDEN) && kind != Kind.ALTAR;
     }
 
     public static Prop build(Span span, int free, ToDoubleFunction<BlockPos> roll) {
@@ -115,15 +118,26 @@ public final class SpanPlanner {
                 }
             }
         }
-        List<Part> ends = Stream.concat(span.end().stream().map(part -> new Part(part.pos().offset(0, span.height(), 0), part.block())),
-                span.end().stream().map(part -> new Part(new BlockPos(part.pos().getX(), part.pos().getY() + span.height(), last - part.pos().getZ()), part.block().mirror(Mirror.LEFT_RIGHT)))).toList();
-        ends.forEach(part -> {
+        Stream.concat(raised(span.end(), span), mirrored(span.end(), span, last)).forEach(part -> {
             whole.put(part.pos(), part);
             broken.put(part.pos(), part);
+        });
+        raised(span.centre(), span).map(part -> new Part(part.pos().south(free / 2), part.block())).forEach(part -> whole.put(part.pos(), part));
+        span.stubs().ifPresent(stubs -> {
+            broken.clear();
+            Stream.concat(raised(stubs.near(), span), mirrored(stubs.far(), span, last)).forEach(part -> broken.put(part.pos(), part));
         });
         List<Part> dead = new ArrayList<>(broken.values());
         dead.addAll(span.fallen());
         return new Prop(dead, List.copyOf(broken.values()), List.copyOf(whole.values()), Optional.empty());
+    }
+
+    private static Stream<Part> raised(List<Part> parts, Span span) {
+        return parts.stream().map(part -> new Part(part.pos().above(span.height()), part.block()));
+    }
+
+    private static Stream<Part> mirrored(List<Part> parts, Span span, int last) {
+        return raised(parts, span).map(part -> new Part(new BlockPos(part.pos().getX(), part.pos().getY(), last - part.pos().getZ()), part.block().mirror(Mirror.LEFT_RIGHT)));
     }
 
     private Prop cleared(Gap gap, Prop prop) {

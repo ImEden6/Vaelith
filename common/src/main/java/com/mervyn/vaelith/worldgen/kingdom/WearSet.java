@@ -24,7 +24,14 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
-                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
+                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards, Optional<TreeRoom> treeRoom) {
+
+    private static final Codec<Map<ResourceLocation, List<Point>>> COLUMNS = Codec.unboundedMap(ResourceLocation.CODEC, Point.CODEC.listOf());
+
+    public WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
+                   List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<List<Prop>> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
+        this(paving, mendedPaving, roadsides, fallenLamp, litter, beds, smallBeds, trees, rubble, sites, spans, yards, Optional.empty());
+    }
 
     public record Part(BlockPos pos, BlockState block, Optional<TagKey<Block>> from) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -88,7 +95,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     }
 
     public enum Where implements StringRepresentable {
-        DOORSTEP, WALL, AVENUE, SQUARE, YARD;
+        DOORSTEP, WALL, AVENUE, SQUARE, YARD, KERB, BED;
 
         public static final Codec<Where> CODEC = StringRepresentable.fromEnum(Where::values);
 
@@ -102,7 +109,18 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         public static final Codec<Size> CODEC = Codec.intRange(1, 16).listOf(2, 2).xmap(size -> new Size(size.get(0), size.get(1)), size -> List.of(size.wide, size.deep));
     }
 
-    public record Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props) {
+    public record Mixed(int looks, int apart) {
+        public static final Codec<Mixed> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(1, 16).optionalFieldOf("looks", 1).forGetter(Mixed::looks),
+                Codec.intRange(1, 64).fieldOf("apart").forGetter(Mixed::apart)
+        ).apply(i, Mixed::new));
+
+        int kind(int prop) {
+            return prop / looks;
+        }
+    }
+
+    public record Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props, int fromAltars, Optional<Mixed> mixed) {
         public static final Codec<Spots> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Where.CODEC.fieldOf("where").forGetter(Spots::where),
                 Size.CODEC.fieldOf("size").forGetter(Spots::size),
@@ -110,11 +128,25 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
                 Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Spots::share),
                 Codec.intRange(0, 8).optionalFieldOf("clear", 2).forGetter(Spots::clear),
                 Codec.intRange(1, 64).optionalFieldOf("most").forGetter(Spots::most),
-                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Spots::props)
+                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Spots::props),
+                Codec.intRange(0, 16).optionalFieldOf("from_altars", 0).forGetter(Spots::fromAltars),
+                Mixed.CODEC.optionalFieldOf("mixed").forGetter(Spots::mixed)
         ).apply(i, Spots::new));
+
+        public Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props) {
+            this(where, size, apart, share, clear, most, props, 0, Optional.empty());
+        }
     }
 
-    public record Span(int from, int to, int height, int wide, int apart, double share, int deadEnds, double ragged, List<Part> end, List<List<Part>> middle, List<Part> fallen) {
+    public record Stubs(List<Part> near, List<Part> far) {
+        public static final Codec<Stubs> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Part.CODEC.listOf().fieldOf("near").forGetter(Stubs::near),
+                Part.CODEC.listOf().fieldOf("far").forGetter(Stubs::far)
+        ).apply(i, Stubs::new));
+    }
+
+    public record Span(int from, int to, int height, int wide, int apart, double share, int deadEnds, double ragged, List<Part> end, List<List<Part>> middle, List<Part> fallen,
+                       List<Part> centre, Optional<Stubs> stubs, boolean overGardens, Map<ResourceLocation, List<Point>> rests) {
         public static final Codec<Span> CODEC = RecordCodecBuilder.<Span>create(i -> i.group(
                 Codec.intRange(1, 32).fieldOf("from").forGetter(Span::from),
                 Codec.intRange(1, 32).fieldOf("to").forGetter(Span::to),
@@ -126,8 +158,21 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
                 Codec.doubleRange(0, 1).optionalFieldOf("ragged", 0.0).forGetter(Span::ragged),
                 Part.CODEC.listOf().optionalFieldOf("end", List.of()).forGetter(Span::end),
                 ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("middle").forGetter(Span::middle),
-                Part.CODEC.listOf().optionalFieldOf("fallen", List.of()).forGetter(Span::fallen)
+                Part.CODEC.listOf().optionalFieldOf("fallen", List.of()).forGetter(Span::fallen),
+                Part.CODEC.listOf().optionalFieldOf("centre", List.of()).forGetter(Span::centre),
+                Stubs.CODEC.optionalFieldOf("stubs").forGetter(Span::stubs),
+                Codec.BOOL.optionalFieldOf("over_gardens", false).forGetter(Span::overGardens),
+                COLUMNS.optionalFieldOf("rests", Map.of()).forGetter(Span::rests)
         ).apply(i, Span::new)).validate(span -> span.from <= span.to ? DataResult.success(span) : DataResult.error(() -> "span from " + span.from + " to " + span.to));
+    }
+
+    public record TreeRoom(int apart, int most, int fromWindows, Map<ResourceLocation, List<Point>> windows) {
+        public static final Codec<TreeRoom> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(1, 64).fieldOf("apart").forGetter(TreeRoom::apart),
+                Codec.intRange(1, 64).fieldOf("most").forGetter(TreeRoom::most),
+                Codec.intRange(0, 16).fieldOf("from_windows").forGetter(TreeRoom::fromWindows),
+                COLUMNS.fieldOf("windows").forGetter(TreeRoom::windows)
+        ).apply(i, TreeRoom::new));
     }
 
     public record Cover(List<Slab> dead, List<Slab> revived, List<Slab> rebuilt) {
@@ -188,7 +233,8 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf().optionalFieldOf("rubble", List.of()).forGetter(WearSet::rubble),
             Spots.CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(WearSet::sites),
             Span.CODEC.listOf().optionalFieldOf("spans", List.of()).forGetter(WearSet::spans),
-            Yards.CODEC.optionalFieldOf("yards").forGetter(WearSet::yards)
+            Yards.CODEC.optionalFieldOf("yards").forGetter(WearSet::yards),
+            TreeRoom.CODEC.optionalFieldOf("tree_room").forGetter(WearSet::treeRoom)
     ).apply(i, WearSet::new));
 
     Prop prop(KingdomWear.Site site) {
@@ -213,7 +259,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     KingdomWear.Choices choices() {
         return new KingdomWear.Choices(Map.of(KingdomWear.Kind.ROADSIDE, roadsides.size(), KingdomWear.Kind.FALLEN_LAMP, 1, KingdomWear.Kind.LITTER, litter.size(),
                 KingdomWear.Kind.BED, beds.size(), KingdomWear.Kind.SMALL_BED, smallBeds.size(), KingdomWear.Kind.TREE, trees.size()),
-                trees.stream().map(tree -> tree.cells().stream().map(cell -> new Point(cell.getX(), cell.getZ())).collect(Collectors.toSet())).toList());
+                trees.stream().map(tree -> tree.cells().stream().map(cell -> new Point(cell.getX(), cell.getZ())).collect(Collectors.toSet())).toList(), treeRoom);
     }
 
     Stream<ResourceLocation> blocks() {
