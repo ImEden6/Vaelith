@@ -124,18 +124,18 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
             BlockPos pivot
     ) {
         prop.paving().ifPresent(paving -> slabs().filter(box::isInside).forEach(slab -> {
-            level.setBlock(slab, paving.worn().defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(slab, paving.worn().defaultBlockState(), Brush.IN_PLACE);
             for (int up = 1; up <= HEADROOM; up++) {
-                level.setBlock(slab.above(up), Blocks.CAVE_AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(slab.above(up), Blocks.CAVE_AIR.defaultBlockState(), Brush.IN_PLACE);
             }
         }));
         Stream.of(prop.dead(), prop.revived(), prop.rebuilt()).flatMap(List::stream).map(part -> toWorld(part).above(part.pos().getY() < 0 ? 1 : 0))
                 .filter(pos -> box.isInside(pos) && level.getBlockState(pos).getBlock() instanceof BushBlock)
-                .forEach(pos -> level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
+                .forEach(pos -> level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), Brush.IN_PLACE));
         for (Part part : prop.dead()) {
             BlockPos pos = toWorld(part);
             if (box.isInside(pos)) {
-                level.setBlock(pos, part.block().rotate(rotation), Block.UPDATE_CLIENTS);
+                level.setBlock(pos, part.block().rotate(rotation), Brush.IN_PLACE);
             }
         }
         if (prop.joins()) {
@@ -193,7 +193,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
 
     public void clear(ServerLevel level, int stage) {
         prop.at(stage).reversed().stream().filter(part -> stands(level, part))
-                .forEach(part -> level.setBlock(toWorld(part), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+                .forEach(part -> level.setBlock(toWorld(part), Blocks.AIR.defaultBlockState(), Brush.IN_PLACE));
     }
 
     private boolean stands(ServerLevel level, Part part) {

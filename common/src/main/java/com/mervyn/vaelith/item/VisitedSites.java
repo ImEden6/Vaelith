@@ -1,8 +1,10 @@
 package com.mervyn.vaelith.item;
 
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -32,9 +34,14 @@ public class VisitedSites extends SavedData {
 
     public void visit(ServerLevel level, ServerPlayer player) {
         StructureStart site = level.structureManager().getStructureWithPieceAt(player.blockPosition(), DepthAstrolabeItem.MAJOR_SITES);
-        if (site.isValid() && visited.computeIfAbsent(player.getUUID(), id -> new LongOpenHashSet()).add(site.getChunkPos().toLong())) {
+        if (site.isValid() && isInside(site, player.blockPosition()) && visited.computeIfAbsent(player.getUUID(), id -> new LongOpenHashSet()).add(site.getChunkPos().toLong())) {
             setDirty();
         }
+    }
+
+    private static boolean isInside(StructureStart site, BlockPos pos) {
+        return !(site.getPieces().getFirst() instanceof KingdomCavernPiece cavern)
+                || cavern.getBoundingBox().isInside(pos) && cavern.cavern().inside(pos.getX() - cavern.centerX(), pos.getZ() - cavern.centerZ());
     }
 
     public LongSet of(ServerPlayer player) {

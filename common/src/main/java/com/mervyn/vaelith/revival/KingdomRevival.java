@@ -73,6 +73,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class KingdomRevival {
 
@@ -206,8 +207,7 @@ public final class KingdomRevival {
         int maxZ = chunkPos.getMaxBlockZ();
 
         for (KingdomRecord record : data.all()) {
-            BoundingBox cb = biomeBounds(record);
-            if (cb.maxX() < minX || cb.minX() > maxX || cb.maxZ() < minZ || cb.minZ() > maxZ) {
+            if (!biomeBounds(record).intersects(minX, minZ, maxX, maxZ) && !isLitOutside(record, chunkPos)) {
                 continue;
             }
             for (QuarterState q : record.allQuarters()) {
@@ -218,6 +218,10 @@ public final class KingdomRevival {
             }
             refresh(level, chunk, record);
         }
+    }
+
+    private static boolean isLitOutside(KingdomRecord record, ChunkPos chunk) {
+        return chunk.getChessboardDistance(new ChunkPos(record.center())) <= ChunkStatus.MAX_STRUCTURE_DISTANCE && record.allQuarters().stream().anyMatch(quarter -> quarter.intersectsChunk(chunk));
     }
 
     private static BoundingBox biomeBounds(KingdomRecord record) {
@@ -243,7 +247,8 @@ public final class KingdomRevival {
 
     public static void refreshLoaded(ServerLevel level, KingdomRecord record) {
         BoundingBox cb = biomeBounds(record);
-        List<LevelChunk> loaded = ChunkPos.rangeClosed(new ChunkPos(cb.minX() >> 4, cb.minZ() >> 4), new ChunkPos(cb.maxX() >> 4, cb.maxZ() >> 4))
+        Stream<ChunkPos> hall = ChunkPos.rangeClosed(new ChunkPos(cb.minX() >> 4, cb.minZ() >> 4), new ChunkPos(cb.maxX() >> 4, cb.maxZ() >> 4));
+        List<LevelChunk> loaded = Stream.concat(hall, record.allQuarters().stream().flatMap(quarter -> quarter.chunks().stream())).distinct()
                 .map(at -> level.getChunkSource().getChunkNow(at.x, at.z)).filter(Objects::nonNull).toList();
         loaded.forEach(chunk -> refresh(level, chunk, record));
     }

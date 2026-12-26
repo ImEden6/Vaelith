@@ -18,6 +18,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.StructureSearch;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRuinPiece;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -554,6 +555,10 @@ public class ArtefactGameTests {
             Structure kingdom = GameTestKit.kingdom(level, city);
             StructureStart start = new StructureStart(kingdom, chunk.getPos(), 0, new PiecesContainer(List.of(cavern)));
             helper.assertTrue(StructureSearch.wayIn(start, located).equals(origin.offset(0, 0, 40)), city + " is found at " + StructureSearch.wayIn(start, located));
+
+            StructureStart open = KingdomGameTests.start(level, city, chunk.getPos());
+            BlockPos entrance = open.getPieces().stream().filter(KingdomRuinPiece.class::isInstance).map(ruin -> ((KingdomRuinPiece) ruin).entrance()).findFirst().orElseThrow();
+            helper.assertTrue(StructureSearch.wayIn(open, located).equals(entrance), city + " has a ruin and is found at " + StructureSearch.wayIn(open, located));
 
             chunk.setStartForStructure(kingdom, start);
             chunk.addReferenceForStructure(kingdom, chunk.getPos().toLong());

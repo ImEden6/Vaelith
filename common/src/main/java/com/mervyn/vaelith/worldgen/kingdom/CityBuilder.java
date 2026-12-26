@@ -52,7 +52,7 @@ abstract class CityBuilder {
     static final int CLEARANCE = 2;
     private static final int LANDMARK_CLEARANCE = 3;
     private static final int TUNNEL = 9;
-    private static final int TUNNEL_HEIGHT = 10;
+    static final int TUNNEL_HEIGHT = 10;
     private static final int DRAWN_ROWS = 40;
     private static final double CORNER_BONUS = 4;
     private static final double ONE_LEFT = 2;

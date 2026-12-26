@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.worldgen;
 
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRuinPiece;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.core.BlockPos;
@@ -146,6 +147,7 @@ public class StructureSearch {
     }
 
     public static BlockPos wayIn(StructureStart start, BlockPos located) {
-        return start.getPieces().getFirst() instanceof KingdomCavernPiece cavern ? cavern.portalPos() : located;
+        return start.getPieces().stream().filter(KingdomRuinPiece.class::isInstance).map(ruin -> ((KingdomRuinPiece) ruin).entrance()).findFirst()
+                .orElseGet(() -> start.getPieces().getFirst() instanceof KingdomCavernPiece cavern ? cavern.portalPos() : located);
     }
 }

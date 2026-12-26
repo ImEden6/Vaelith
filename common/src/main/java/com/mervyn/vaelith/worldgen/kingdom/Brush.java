@@ -24,6 +24,8 @@ import java.util.function.Consumer;
 @FunctionalInterface
 interface Brush {
 
+    int IN_PLACE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
     void put(int x, int y, int z, BlockState state);
 
     default void putLoose(int x, int y, int z, BlockState state) {
@@ -63,7 +65,7 @@ interface Brush {
         if (!(chunk instanceof LevelChunk)) {
             chunk.markPosForPostprocessing(pos);
         } else {
-            level.setBlock(pos, Block.updateFromNeighbourShapes(state, level, pos), Block.UPDATE_CLIENTS);
+            level.setBlock(pos, Block.updateFromNeighbourShapes(state, level, pos), IN_PLACE);
         }
     }
 

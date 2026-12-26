@@ -12,6 +12,9 @@ sourceSets {
     }
 }
 
+processGametestResources {
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.layered {

@@ -342,19 +342,19 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         }
         for (int y = floor; y < ceiling; y++) {
             if (!level.getBlockState(pos.setY(floorY() + y)).is(Blocks.CAVE_AIR)) {
-                level.setBlock(pos, AIR, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                level.setBlock(pos, AIR, Brush.IN_PLACE);
             }
         }
         int seen = hall.highestExposed(dx, dz);
         for (int y = ceiling; y <= seen; y++) {
-            level.setBlock(pos.setY(floorY() + y), face.block(y, rock.vault(y)), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.setY(floorY() + y), face.block(y, rock.vault(y)), Brush.IN_PLACE);
         }
         for (int y = seen + 1; y <= seen + KingdomCavern.SHELL; y++) {
             plug(level, pos.setY(floorY() + y));
         }
         if (ceiling > floor && cavern.glows(dx, dz, landmarkBack)) {
             BlockState glow = Brush.block(cavern.shape().glow().block());
-            level.setBlock(pos.setY(floorY() + ceiling - 1), glow.trySetValue(BlockStateProperties.UP, true), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.setY(floorY() + ceiling - 1), glow.trySetValue(BlockStateProperties.UP, true), Brush.IN_PLACE);
         }
     }
 
@@ -369,7 +369,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         for (int y = boundingBox.minY() - floorY(); y <= top; y++) {
             pos.setY(floorY() + y);
             if (y >= from && y <= to) {
-                level.setBlock(pos, face.block(y, rock.wall(y)), Block.UPDATE_CLIENTS);
+                level.setBlock(pos, face.block(y, rock.wall(y)), Brush.IN_PLACE);
             } else {
                 plug(level, pos);
             }
@@ -382,9 +382,9 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
             case Tiers tiers -> tiers.body();
         });
         for (int y = lowest; y < floor - 1; y++) {
-            level.setBlock(pos.setY(floorY() + y), face.block(y, body), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.setY(floorY() + y), face.block(y, body), Brush.IN_PLACE);
         }
-        level.setBlock(pos.setY(floorY() + floor - 1), Brush.block(rimTop(floor, dx, dz)), Block.UPDATE_CLIENTS);
+        level.setBlock(pos.setY(floorY() + floor - 1), Brush.block(rimTop(floor, dx, dz)), Brush.IN_PLACE);
     }
 
     private ResourceLocation rimTop(int floor, int dx, int dz) {
@@ -487,16 +487,16 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         }
         boolean inside = hall.inside(dx, dz);
         if (inside && y >= KingdomGroundPiece.floor(ground, dx, dz) && y < hall.ceiling(dx, dz)) {
-            level.setBlock(pos, AIR, Block.UPDATE_CLIENTS);
+            level.setBlock(pos, AIR, Brush.IN_PLACE);
         } else if (y <= (inside ? hall.highestExposed(dx, dz) + KingdomCavern.SHELL : hall.highestNear(dx, dz))) {
-            level.setBlock(pos, rock(pos.getY()), Block.UPDATE_CLIENTS);
+            level.setBlock(pos, rock(pos.getY()), Brush.IN_PLACE);
         }
     }
 
     private void plug(WorldGenLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (!state.isSolidRender(level, pos) || state.getBlock() instanceof FallingBlock || sculk(state)) {
-            level.setBlock(pos, rock(pos.getY()), Block.UPDATE_CLIENTS);
+            level.setBlock(pos, rock(pos.getY()), Brush.IN_PLACE);
         }
     }
 

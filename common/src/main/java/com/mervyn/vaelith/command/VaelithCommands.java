@@ -10,6 +10,8 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGlowPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayoutRenderer;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRuinPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomStairPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -167,7 +169,7 @@ public class VaelithCommands {
         KingdomStructure.Plan plan = replanned.get();
         List<StructurePiece> pieces = start.getPieces();
         int expected = 2 + plan.layout().districts().size() + plan.layout().walls().size() + plan.layout().fixtures().size() + plan.layout().buildingCount() + structure.furnish(plan.layout(), level.getStructureManager()).size()
-                + (int) pieces.stream().filter(KingdomGlowPiece.class::isInstance).count();
+                + (int) pieces.stream().filter(piece -> piece instanceof KingdomGlowPiece || piece instanceof KingdomStairPiece || piece instanceof KingdomRuinPiece).count();
         KingdomCavernPiece cavern = (KingdomCavernPiece) pieces.getFirst();
         boolean matches = expected == pieces.size() && cavern.floorY() == plan.center().getY();
 
