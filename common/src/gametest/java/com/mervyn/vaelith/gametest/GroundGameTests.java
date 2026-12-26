@@ -22,6 +22,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 
@@ -63,7 +64,8 @@ public class GroundGameTests {
         Map<BlockPos, Mendable.Gap> gaps = garden.gaps();
         gaps.forEach((pos, gap) -> helper.assertTrue(level.getBlockState(pos).is(gap.left().getBlock()), level.getBlockState(pos) + " isn't broken at " + pos.toShortString()));
         List<BlockPos> rails = gaps.keySet().stream().filter(pos -> gaps.get(pos).left().isAir()).sorted().toList();
-        List<BlockPos> feet = gaps.keySet().stream().filter(pos -> !gaps.get(pos).left().isAir()).sorted().toList();
+        List<BlockPos> hedges = gaps.keySet().stream().filter(pos -> gaps.get(pos).left().is(Blocks.DARK_OAK_FENCE)).sorted().toList();
+        List<BlockPos> feet = gaps.keySet().stream().filter(pos -> gaps.get(pos).left().getBlock() instanceof StairBlock).sorted().toList();
         helper.assertTrue(rails.size() > 4 && !feet.isEmpty(), "only " + rails.size() + " rails and " + feet.size() + " feet are broken");
         Map<BlockPos, Block> own = Map.of(rails.getFirst(), Blocks.OAK_PLANKS, feet.getLast(), Blocks.CHEST);
         own.forEach((pos, block) -> level.setBlock(pos, block.defaultBlockState(), IN_PLACE));
@@ -82,6 +84,7 @@ public class GroundGameTests {
             }
         });
         feet.stream().filter(pos -> !own.containsKey(pos)).forEach(pos -> helper.assertTrue(level.getBlockState(pos).is(VaelithBlocks.ANCIENT_STONE_BRICKS.get()), "the foot is " + level.getBlockState(pos)));
+        hedges.forEach(pos -> helper.assertTrue(level.getBlockState(pos).is(gaps.get(pos).placeholder().getBlock()), "the hedge is " + level.getBlockState(pos)));
         helper.succeed();
     }
 

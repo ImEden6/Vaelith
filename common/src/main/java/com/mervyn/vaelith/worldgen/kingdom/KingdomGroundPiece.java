@@ -63,6 +63,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private static final Set<Kind> BANKS = EnumSet.complementOf(EnumSet.of(Kind.CHASM));
     private static final Set<Kind> OFF_THE_PAVING = EnumSet.copyOf(Stream.of(Kind.values()).filter(kind -> !kind.is(Trait.WALKABLE)).toList());
     private static final Set<Kind> HOLDS_A_RAIL = EnumSet.of(Kind.LOW_WALL, Kind.HIGH_WALL, Kind.INFILL, Kind.BUILDING, Kind.WALL);
+    private static final Set<Kind> HOLDS_STAIRS = EnumSet.of(Kind.BUILDING, Kind.STEPS, Kind.GRAVE);
     private static final Set<Kind> MOUTHS = EnumSet.of(Kind.BRIDGE, Kind.STEPS);
     private static final int ROADWAY_SCAN = 16;
     private static final int GRID = 8;
@@ -568,7 +569,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private void gardenWall(Brush brush, int x, int z, int y, RoadSet.GardenWall wall, boolean whole) {
         boolean post = Math.floorMod(x + z, wall.every()) == 0 || !isHeld(x, z, 0) && !isHeld(x, z, 1);
         boolean gone = !whole && !post && patch(RAIL_SALT, x, z) < wall.broken();
-        brush.put(x, y, z, gone && roll(FOOT_SALT, x, z) < FOOT_BROKEN ? stair(Brush.block(style.roads.stair()), x + z) : VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
+        int across = isHeld(x, z, 0) ? 1 : 0;
+        brush.put(x, y, z, gone && isClear(x, z, across) && roll(FOOT_SALT, x, z) < FOOT_BROKEN ? stair(Brush.block(style.roads.stair()), across + 2 * (x + z)) : VaelithBlocks.PLACEHOLDER_WALL.get().defaultBlockState());
         if (!gone) {
             brush.put(x, y + 1, z, post ? Brush.block(wall.post()) : wall.hedge().filter(hedge -> whole && hedge(x, z) < hedge.share()).map(hedge -> Brush.block(hedge.block())).orElseGet(() -> Brush.block(wall.rail())));
         }
@@ -577,6 +579,11 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private boolean isHeld(int x, int z, int side) {
         Point here = new Point(x, z);
         return IntStream.of(-1, 1).mapToObj(way -> here.step(side, way)).allMatch(at -> HOLDS_A_RAIL.contains(ground.kind(at.x(), at.z())));
+    }
+
+    private boolean isClear(int x, int z, int across) {
+        Point here = new Point(x, z);
+        return !touches(x, z, HOLDS_STAIRS) && IntStream.of(-1, 1).mapToObj(way -> here.step(across, way)).noneMatch(at -> ground.kind(at.x(), at.z()) == Kind.LOW_WALL);
     }
 
     private double hedge(int x, int z) {

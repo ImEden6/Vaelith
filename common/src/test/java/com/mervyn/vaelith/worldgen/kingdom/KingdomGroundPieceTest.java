@@ -459,6 +459,29 @@ class KingdomGroundPieceTest {
     }
 
     @Test
+    void brokenFeetNeverBendWithTheirNeighbours() {
+        int[] feet = {0};
+        for (long seed = 0; seed < 4; seed++) {
+            KingdomLayout layout = CityWorld.planned("dominion", seed).orElseThrow().turned((int) seed);
+            CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
+            for (BlockPos rail : gardenWalls(layout)) {
+                BlockState foot = world.block(rail.below());
+                if (!(foot.getBlock() instanceof StairBlock)) {
+                    continue;
+                }
+                feet[0]++;
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    BlockPos next = rail.below().relative(side);
+                    BlockState beside = world.block(next);
+                    assertTrue(!(beside.getBlock() instanceof StairBlock) || beside.getValue(StairBlock.FACING).getAxis() == foot.getValue(StairBlock.FACING).getAxis(), beside + " " + layout.ground().kind(next.getX() - CityWorld.CENTRE.getX(), next.getZ() - CityWorld.CENTRE.getZ()) + " bends " + foot + " at " + next);
+                    assertNotEquals(Kind.BUILDING, layout.ground().kind(next.getX() - CityWorld.CENTRE.getX(), next.getZ() - CityWorld.CENTRE.getZ()), "beside a house at " + next);
+                }
+            }
+        }
+        assertTrue(feet[0] > 20, "only " + feet[0] + " broken feet");
+    }
+
+    @Test
     void theMiddleOfTheStreetIsWorn() {
         KingdomLayout layout = CityWorld.planned("dominion", 1).orElseThrow();
         KingdomGround ground = layout.ground();
