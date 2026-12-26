@@ -12,6 +12,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -20,6 +21,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.ChunkPos;
@@ -42,6 +44,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -137,7 +140,7 @@ public class TemplateGameTests {
         }
         STALLS.forEach((city, stalls) -> stalls.forEach(stall -> {
             for (Rotation rotation : Rotation.values()) {
-                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 20000, helper -> stallHoldsTogether(helper, stall, city, rotation)));
+                tests.add(test("stall_holds_together_" + stall + "_" + rotation.getSerializedName(), FLOOR, 300, helper -> stallHoldsTogether(helper, stall, city, rotation)));
             }
         }));
         tests.add(test("citadel_chests_clear_the_dais", Constants.MOD_ID + ":kingdom/landmark_citadel", 20, TemplateGameTests::citadelChestsClearTheDais));
@@ -306,10 +309,21 @@ public class TemplateGameTests {
         helper.startSequence().thenIdle(200).thenExecute(() -> {
             before.forEach((pos, state) -> helper.assertTrue(level.getBlockState(pos) == state, state + " turned into " + level.getBlockState(pos)));
             helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, AABB.of(box).inflate(2)).isEmpty(), "something fell off");
-        }).thenWaitUntil(() -> {
+        }).thenExecute(() -> {
+            lightUp(level, middle);
+            lightUp(level, front);
             int light = level.getBrightness(LightLayer.BLOCK, front);
             helper.assertTrue(light >= bright, "light in front is " + light + " of " + bright);
         }).thenSucceed();
+    }
+
+    private static void lightUp(ServerLevel level, BlockPos pos) {
+        ThreadedLevelLightEngine light = level.getChunkSource().getLightEngine();
+        CompletableFuture<?> done = light.waitForPendingTasks(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        while (!done.isDone()) {
+            light.tryScheduleUpdate();
+            Thread.yield();
+        }
     }
 
     private static void noPlaceholdersLeft(GameTestHelper helper, String template, String palette) {
