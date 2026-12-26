@@ -11,10 +11,13 @@ import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Rota.Leg;
 import com.mervyn.vaelith.folk.Streets.Stop;
+import com.mervyn.vaelith.folk.Streets;
 import com.mervyn.vaelith.folk.Trip;
 import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -91,6 +94,11 @@ public class FolkGameTests {
             "crypt/tier1_burial_chamber", "vault/tier1_sealed_vault", "kingdom/altar_court_celestial"
     );
 
+    private static final List<String> STALLS = List.of(
+            "kingdom/stall_provisioner", "kingdom/stall_chandler", "kingdom/stall_stonecutter",
+            "kingdom/stall_glassblower", "kingdom/stall_mason", "kingdom/stall_gardener"
+    );
+
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
@@ -111,6 +119,11 @@ public class FolkGameTests {
         tests.add(test("watchers_talk_about_their_own_hut", FLOOR, 200, helper -> hutLines(helper, "watcher")));
         SITES.forEach(site -> tests.addAll(walks("dominion", site)));
         PALE_SITES.forEach(site -> tests.addAll(walks("celestial", site)));
+        for (String stall : STALLS) {
+            for (Rotation rotation : Rotation.values()) {
+                tests.add(new TestFunction("vaelith_folk", "vaelith.folk_walk_round_" + stall.substring(stall.indexOf('/') + 1) + "_" + rotation.getSerializedName(), "vaelith:" + stall, rotation, 2000, 0, true, helper -> walkRoundTheStall(helper, stall)));
+            }
+        }
         tests.addAll(hut("dominion", "builders_hut"));
         tests.addAll(hut("celestial", "builders_hut_celestial"));
         return tests;
@@ -584,6 +597,46 @@ public class FolkGameTests {
             });
         }
         walkAll(helper, outside, trips);
+    }
+
+    private static void walkRoundTheStall(GameTestHelper helper, String template) {
+        FolkTheme.Market market = Stream.of("dominion", "celestial").map(theme -> FolkTheme.Loader.INSTANCE.get(theme).market().orElseThrow())
+                .filter(stalls -> stalls.stalls().containsValue(id(template))).findFirst().orElseThrow();
+        Vec3i size = helper.getLevel().getStructureManager().getOrCreate(id(template)).getSize();
+        BoundingBox stall = BoundingBox.fromCorners(world(helper, BlockPos.ZERO), world(helper, new BlockPos(size.getX() - 1, 0, size.getZ() - 1)));
+        BoundingBox around = stall.inflatedBy(4);
+        BlockPos.betweenClosed(around.minX(), stall.minY() - 1, around.minZ(), around.maxX(), stall.maxY() + 2, around.maxZ()).forEach(pos -> {
+            if (pos.getY() < stall.minY() || pos.getX() < stall.minX() || pos.getX() > stall.maxX() || pos.getZ() < stall.minZ() || pos.getZ() > stall.maxZ()) {
+                helper.getLevel().setBlockAndUpdate(pos, (pos.getY() < stall.minY() ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+            }
+        });
+        ChunkPos.rangeClosed(new ChunkPos(new BlockPos(around.minX(), 0, around.minZ())), new ChunkPos(new BlockPos(around.maxX(), 0, around.maxZ())))
+                .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
+        Rect square = new Rect(0, 0, around.getXSpan() - 1, around.getZSpan() - 1);
+        Streets streets = new Streets(new KingdomGround.Draft(square).paint(square, KingdomGround.Kind.PLAZA, 0, 0).build(), new BlockPos(around.minX(), stall.minY(), around.minZ()));
+        streets.close(List.of(stall));
+        Stop stand = new Stop(world(helper, market.stand().pos()), world(helper, market.door()));
+        Stop customer = new Stop(world(helper, new BlockPos(market.door().getX(), 0, size.getZ() + 1)), null);
+        KingdomFolk trader = VaelithEntities.KINGDOM_FOLK.get().create(helper.getLevel());
+        trader.moveTo(stand.spot(), 0, 0);
+        helper.getLevel().addFreshEntity(trader);
+        trader.walk(streets.trip(stand, customer));
+        boolean[] back = new boolean[1];
+        helper.onEachTick(() -> {
+            helper.assertTrue(trader.getY() < stall.minY() + 0.5, "climbed to " + trader.position());
+            helper.assertTrue(trader.stuckAt().isEmpty(), "stuck at " + trader.stuckAt());
+            if (trader.isWalking()) {
+                return;
+            }
+            Stop goal = back[0] ? stand : customer;
+            helper.assertTrue(trader.distanceToSqr(goal.spot().getBottomCenter()) < 4, "stopped short of " + goal.spot());
+            if (back[0]) {
+                helper.succeed();
+                return;
+            }
+            back[0] = true;
+            trader.walk(streets.trip(customer, stand));
+        });
     }
 
     private static void walkTheHut(GameTestHelper helper, String theme) {

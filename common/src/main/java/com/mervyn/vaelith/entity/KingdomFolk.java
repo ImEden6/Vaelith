@@ -133,6 +133,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private Vec3 checkpoint;
     private int sinceCheckpoint;
     private final List<BlockPos> stuckAt = new ArrayList<>();
+    private int highest;
 
     public KingdomFolk(EntityType<? extends KingdomFolk> type, Level level) {
         super(type, level);
@@ -160,7 +161,8 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
                         int found = super.getNeighbors(around, from);
                         int kept = 0;
                         for (int i = 0; i < found; i++) {
-                            if (around[i].y <= from.y || around[i].x == from.x || around[i].z == from.z) {
+                            boolean diagonal = around[i].x != from.x && around[i].z != from.z;
+                            if (around[i].y <= from.y || !diagonal && around[i].y <= highest) {
                                 around[kept++] = around[i];
                             }
                         }
@@ -823,7 +825,9 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
                 sinceCheckpoint = 0;
             }
             if (--repath <= 0 || getNavigation().isDone()) {
-                BlockPos target = points.get(trip.ahead(next, LOOK_AHEAD));
+                int aim = trip.ahead(next, LOOK_AHEAD);
+                BlockPos target = points.get(aim);
+                highest = points.subList(next, aim + 1).stream().mapToInt(BlockPos::getY).max().getAsInt();
                 getNavigation().moveTo(getNavigation().createPath(target, 0), 1.0);
                 repath = 20;
             }
