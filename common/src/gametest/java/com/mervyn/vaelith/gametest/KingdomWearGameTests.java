@@ -207,9 +207,12 @@ public class KingdomWearGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(new BlockPos(4, 2, 4));
         for (String city : PALETTES) {
-            for (Prop tree : kingdom(level, city).wear().orElseThrow().trees()) {
+            WearSet wear = kingdom(level, city).wear().orElseThrow();
+            Stream<Prop> planted = wear.sites().stream().filter(spots -> spots.where() == WearSet.Where.GARDEN).flatMap(spots -> spots.props().stream());
+            for (Prop tree : Stream.concat(wear.trees().stream(), planted).distinct().toList()) {
                 for (Rotation rotation : Rotation.values()) {
                     clear(helper);
+                    BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, -1, 1)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.MOSS_BLOCK.defaultBlockState()));
                     KingdomWearPiece piece = new KingdomWearPiece(at, rotation, "garrison#0", tree);
                     paint(level, piece, piece.getBoundingBox(), at);
                     helper.assertTrue(piece.standing(level, KingdomWearPiece.DEAD).size() == tree.dead().size(), city + " has half a dead tree, " + rotation);
@@ -224,7 +227,7 @@ public class KingdomWearGameTests {
     }
 
     private static List<Prop> sites(ServerLevel level) {
-        return PALETTES.stream().flatMap(city -> kingdom(level, city).wear().orElseThrow().sites().stream()).filter(spots -> spots.where() != WearSet.Where.BED).flatMap(spots -> spots.props().stream()).toList();
+        return PALETTES.stream().flatMap(city -> kingdom(level, city).wear().orElseThrow().sites().stream()).filter(spots -> spots.where() != WearSet.Where.BED && spots.where() != WearSet.Where.GARDEN).flatMap(spots -> spots.props().stream()).toList();
     }
 
     private static WearSet.Yards yards(ServerLevel level) {

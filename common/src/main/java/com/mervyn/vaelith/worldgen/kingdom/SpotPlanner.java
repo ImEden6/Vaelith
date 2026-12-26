@@ -5,6 +5,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Size;
@@ -21,6 +22,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -38,6 +40,7 @@ final class SpotPlanner {
     private static final long SPOT_SALT = 60;
     private static final long SHARE_SALT = 61;
     private static final long TRADE_SALT = 71;
+    private static final long GROWTH_SALT = 140;
 
     private static final Set<Kind> WALLS = EnumSet.of(Kind.WALL, Kind.HIGH_WALL, Kind.INFILL);
     private static final Set<Kind> LOW_WALLS = EnumSet.of(Kind.LOW_WALL, Kind.PARAPET);
@@ -86,19 +89,25 @@ final class SpotPlanner {
     private final Set<Point> aroundHeaps;
     private final Set<Point> kept;
     private final Set<BlockPos> anchors;
+    private final List<Rect> buildings;
     private final List<Rect> stands = new ArrayList<>();
     private final List<Rect> heaps = new ArrayList<>();
     private final List<Placed> placed = new ArrayList<>();
+    private final List<Point> trees;
+    private final Set<BlockPos> filled;
 
     private SpotPlanner(KingdomLayout layout, Map<ResourceLocation, Template> templates, Set<Point> doors, List<Placed> before) {
         this.layout = layout;
         this.ground = layout.ground();
         this.kept = new HashSet<>(doors);
+        this.buildings = Stream.concat(buildings(layout), layout.fixtures().stream().map(KingdomLayout.Fixture::rect)).toList();
         this.anchors = before.stream().map(Placed::at).collect(Collectors.toSet());
         before.forEach(one -> (one.prop().rebuilt().isEmpty() ? clearedLater : taken).addAll(one.standing()));
         this.laid = before.stream().flatMap(one -> one.ground().stream()).collect(Collectors.toSet());
         this.aroundThings = around(taken);
         this.aroundHeaps = around(clearedLater);
+        this.trees = before.stream().map(one -> new Point(one.at().getX(), one.at().getZ())).filter(layout.trees()::contains).collect(Collectors.toCollection(ArrayList::new));
+        this.filled = before.stream().flatMap(SpotPlanner::cells).collect(Collectors.toSet());
         layout.lots().forEach(lot -> survey(lot, templates.get(lot.template())));
     }
 
@@ -109,22 +118,26 @@ final class SpotPlanner {
         SpotPlanner planner = new SpotPlanner(layout, templates, doors, before);
         for (int i = 0; i < spots.size(); i++) {
             Spots wanted = spots.get(i);
-            if (wanted.where() == Where.DOORSTEP) {
-                planner.besideDoors(wanted, i);
-            } else {
-                planner.alongWalls(wanted, i);
+            switch (wanted.where()) {
+                case DOORSTEP -> planner.besideDoors(wanted, i);
+                case GARDEN -> planner.inGardens(wanted, i);
+                default -> planner.alongWalls(wanted, i);
             }
         }
         return planner.placed;
     }
 
     static Set<Point> beforeDoors(KingdomLayout layout) {
-        List<Rect> buildings = Stream.concat(Stream.of(layout.landmark().rect(), layout.hutPlot().rect()), layout.lots().stream().map(Lot::rect)).toList();
+        List<Rect> buildings = buildings(layout).toList();
         Stream<Point> landings = layout.fixtures().stream().filter(fixture -> fixture.landing().isPresent())
                 .flatMap(landing -> IntStream.range(0, DOOR_REACH).boxed().flatMap(far -> CityBuilder.shifted(landing.mouth(), landing.turns() + 2, far).cells()));
         return Stream.concat(landings, layout.doors().stream().flatMap(door -> Stream.concat(Rect.between(door, door).inflate(DOOR_HALF).cells(),
                 IntStream.range(0, 4).filter(side -> buildings.stream().anyMatch(rect -> isIn(rect, door.step(side + 2, 1)))).boxed().flatMap(side -> IntStream.range(0, DOOR_REACH).boxed()
                         .flatMap(far -> IntStream.rangeClosed(-DOOR_HALF, DOOR_HALF).mapToObj(along -> door.step(side, far).step(side + 1, along))))))).collect(Collectors.toSet());
+    }
+
+    private static Stream<Rect> buildings(KingdomLayout layout) {
+        return Stream.concat(Stream.of(layout.landmark().rect(), layout.hutPlot().rect()), layout.lots().stream().map(Lot::rect));
     }
 
     private Set<Point> around(Set<Point> things) {
@@ -203,6 +216,73 @@ final class SpotPlanner {
                 counts.merge(district, 1, Integer::sum);
             }
         }
+    }
+
+    private void inGardens(Spots spots, int entry) {
+        WearSet.Growth growth = spots.growth().orElseThrow();
+        Set<Point> windows = layout.lots().stream().flatMap(lot -> growth.windows().getOrDefault(lot.template(), List.of()).stream().map(at -> lot.inWorld(at.x(), at.z()))).collect(Collectors.toSet());
+        List<Point> open = new ArrayList<>();
+        CityBuilder.everywhere((x, z) -> {
+            Point at = new Point(x, z);
+            if (isSoil(at, ground.level(x, z)) && growth.near().stream().allMatch(near -> Rect.between(at, at).inflate(near.within()).cells().anyMatch(next -> near.kinds().contains(ground.kind(next.x(), next.z()))))
+                    && windows.stream().noneMatch(window -> isInTheLight(window, at, growth.fromWindows()))) {
+                open.add(at);
+            }
+        });
+        open.sort(Comparator.comparingDouble(at -> roll(GROWTH_SALT + entry, at)));
+        Map<Integer, Integer> counts = new HashMap<>();
+        for (Point at : open) {
+            int district = district(at);
+            if (counts.getOrDefault(district, 0) >= spots.most().orElse(Integer.MAX_VALUE) || trees.stream().anyMatch(other -> CityBuilder.walk(other, at) < spots.apart())) {
+                continue;
+            }
+            Prop whole = spots.props().get(trees.size() % spots.props().size());
+            IntStream.range(0, 4).mapToObj(turns -> new Placed(new BlockPos(at.x(), ground.level(at.x(), at.z()), at.z()), turns, district, whole)).flatMap(tree -> trimmed(tree, growth.trimmed()).stream())
+                    .max(Comparator.comparingInt(tree -> tree.prop().rebuilt().size())).ifPresent(tree -> {
+                        placed.add(tree);
+                        anchors.add(tree.at());
+                        trees.add(at);
+                        taken.addAll(tree.ground());
+                        cells(tree).forEach(filled::add);
+                        counts.merge(district, 1, Integer::sum);
+                    });
+        }
+    }
+
+    private Optional<Placed> trimmed(Placed tree, double most) {
+        Prop prop = tree.prop();
+        if (!tree.ground().stream().allMatch(at -> isSoil(at, tree.at().getY())) || !prop.dead().stream().allMatch(part -> hasAir(tree, part))) {
+            return Optional.empty();
+        }
+        List<Part> rebuilt = prop.rebuilt().stream().filter(part -> hasAir(tree, part)).toList();
+        return rebuilt.size() < prop.rebuilt().size() * (1 - most) ? Optional.empty() : Optional.of(new Placed(tree.at(), tree.turns(), tree.district(),
+                new Prop(prop.dead(), prop.revived().stream().filter(part -> hasAir(tree, part)).toList(), rebuilt, prop.paving(), prop.glows(), prop.joins())));
+    }
+
+    private boolean isSoil(Point at, int level) {
+        return isFree(at, level, BED) && !laid.contains(at) && !kept.contains(at) && !hasAKerb(at);
+    }
+
+    private boolean hasAir(Placed tree, Part part) {
+        BlockPos cell = inWorld(tree, part);
+        Point at = new Point(cell.getX(), cell.getZ());
+        Kind kind = ground.kind(at.x(), at.z());
+        return !filled.contains(cell) && !kept.contains(at) && !KingdomWear.CROWDED.contains(kind) && !KingdomWear.KEPT_CLEAR.contains(kind) && ground.level(at.x(), at.z()) <= tree.at().getY()
+                && (!ground.blocked(at.x(), at.z()) || layout.trees().contains(at)) && buildings.stream().noneMatch(rect -> isIn(rect, at));
+    }
+
+    static boolean isInTheLight(Point window, Point tree, int far) {
+        int x = Math.abs(window.x() - tree.x());
+        int z = Math.abs(window.z() - tree.z());
+        return Math.max(x, z) <= far && Math.min(x, z) <= 1;
+    }
+
+    private static Stream<BlockPos> cells(Placed one) {
+        return Stream.of(one.prop().dead(), one.prop().revived(), one.prop().rebuilt()).flatMap(List::stream).map(part -> inWorld(one, part));
+    }
+
+    private static BlockPos inWorld(Placed one, Part part) {
+        return one.at().offset(part.pos().rotate(KingdomStructure.rotation(one.turns())));
     }
 
     private boolean isApart(Stand stand, Spots spots) {

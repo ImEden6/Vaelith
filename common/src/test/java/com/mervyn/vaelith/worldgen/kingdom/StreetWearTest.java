@@ -53,6 +53,8 @@ class StreetWearTest {
     private static final List<Function<Prop, List<Part>>> STAGES = List.of(Prop::dead, Prop::revived, Prop::rebuilt);
     private static final int BEFORE_A_HOME = 13;
     private static final int FURNISHED_TWICE = 20;
+    private static final int FEWEST_TREES = 14;
+    private static final int BY_THE_AVENUE = 6;
     private static final Set<Kind> KEPT_CLEAR = EnumSet.of(Kind.STEPS, Kind.BRIDGE, Kind.GATE, Kind.PORTAL, Kind.ALTAR);
 
     private record City(String name, WearSet wear, Map<ResourceLocation, Template> templates, Map<KingdomLayout, List<Placed>> furnished) {
@@ -389,20 +391,28 @@ class StreetWearTest {
     @Test
     void treesLeaveWindowsAndWallsAlone() {
         List<Integer> trees = new ArrayList<>();
+        List<Integer> byTheAvenue = new ArrayList<>();
         celestial.furnished.forEach((city, placed) -> {
             Set<Point> windows = city.lots().stream().flatMap(lot -> celestial.wear.treeRoom().orElseThrow().windows().getOrDefault(lot.template(), List.of()).stream().map(at -> lot.inWorld(at.x(), at.z()))).collect(Collectors.toSet());
             Set<Point> built = city.lots().stream().flatMap(lot -> celestial.templates.get(lot.template()).solid().values().stream().flatMap(Set::stream).map(at -> lot.inWorld(at.x(), at.z()))).collect(Collectors.toSet());
-            List<Placed> grown = placed.stream().filter(one -> celestial.wear.trees().contains(one.prop())).toList();
+            List<Placed> grown = placed.stream().filter(one -> celestial.wear.trees().stream().anyMatch(tree -> tree.dead().equals(one.prop().dead()))).toList();
             trees.add(grown.size());
+            byTheAvenue.add((int) grown.stream().filter(tree -> KingdomLayout.Rect.between(at(tree), at(tree)).inflate(BY_THE_AVENUE).cells().anyMatch(next -> city.ground().kind(next.x(), next.z()) == Kind.AVENUE)).count());
             grown.forEach(tree -> {
-                Point trunk = new Point(tree.at().getX(), tree.at().getZ());
-                assertTrue(windows.stream().allMatch(window -> CityBuilder.reach(window, trunk) > 3), "a tree before a window at " + trunk);
+                Point trunk = at(tree);
+                assertTrue(windows.stream().noneMatch(window -> SpotPlanner.isInTheLight(window, trunk, 3)), "a tree before a window at " + trunk);
                 assertTrue(columns(tree, Prop::rebuilt).noneMatch(built::contains), "a crown in a wall at " + trunk);
             });
         });
         System.out.println("beds " + celestial.furnished.values().stream().mapToInt(placed -> (int) placed.stream().filter(one -> celestial.wear.beds().contains(one.prop()) || celestial.wear.smallBeds().contains(one.prop())).count()).summaryStatistics());
         System.out.println("trees " + trees.stream().mapToInt(count -> count).summaryStatistics());
-        assertTrue(trees.stream().allMatch(count -> count > 0));
+        System.out.println("trees by the avenue " + byTheAvenue.stream().mapToInt(count -> count).summaryStatistics());
+        assertTrue(trees.stream().allMatch(count -> count >= FEWEST_TREES), trees.toString());
+        assertTrue(byTheAvenue.stream().allMatch(count -> count > 0), byTheAvenue.toString());
+    }
+
+    private static Point at(Placed one) {
+        return new Point(one.at().getX(), one.at().getZ());
     }
 
     private static Stream<Point> columns(Placed one, Function<Prop, List<Part>> stage) {

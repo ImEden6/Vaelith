@@ -173,7 +173,7 @@ class CelestialWaterTest {
         everyPlan((city, ctx) -> {
             KingdomGround ground = city.ground();
             List<Fixture> landings = city.fixtures().stream().filter(fixture -> fixture.landing().isPresent()).toList();
-            assertTrue(landings.size() >= 3 && landings.size() <= 4, ctx + " has " + landings.size());
+            assertTrue(landings.size() >= 4 && landings.size() <= LANDINGS.most(), ctx + " has " + landings.size());
             assertTrue(landings.stream().map(Fixture::district).distinct().count() >= 2 && landings.stream().noneMatch(landing -> landing.district() == KingdomGround.LANDMARK), ctx);
             for (Fixture landing : landings) {
                 assertTrue(landing.rect().cells().allMatch(at -> ground.kind(at.x(), at.z()) == Kind.WATER), ctx + " " + landing);

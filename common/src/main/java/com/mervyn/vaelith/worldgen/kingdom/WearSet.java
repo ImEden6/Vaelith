@@ -93,7 +93,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     }
 
     public enum Where implements StringRepresentable {
-        DOORSTEP, WALL, AVENUE, SQUARE, YARD, KERB, BED;
+        DOORSTEP, WALL, AVENUE, SQUARE, YARD, KERB, BED, GARDEN;
 
         public static final Codec<Where> CODEC = StringRepresentable.fromEnum(Where::values);
 
@@ -118,8 +118,24 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         }
     }
 
-    public record Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props, int fromAltars, Optional<Mixed> mixed) {
-        public static final Codec<Spots> CODEC = RecordCodecBuilder.create(i -> i.group(
+    public record Near(List<KingdomGround.Kind> kinds, int within) {
+        public static final Codec<Near> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ExtraCodecs.nonEmptyList(KingdomGround.Kind.CODEC.listOf()).fieldOf("kinds").forGetter(Near::kinds),
+                Codec.intRange(1, 16).fieldOf("within").forGetter(Near::within)
+        ).apply(i, Near::new));
+    }
+
+    public record Growth(double trimmed, int fromWindows, Map<ResourceLocation, List<Point>> windows, Optional<Near> near) {
+        public static final Codec<Growth> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.doubleRange(0, 1).optionalFieldOf("trimmed", 0.0).forGetter(Growth::trimmed),
+                Codec.intRange(0, 16).optionalFieldOf("from_windows", 0).forGetter(Growth::fromWindows),
+                TreeRoom.COLUMNS.optionalFieldOf("windows", Map.of()).forGetter(Growth::windows),
+                Near.CODEC.optionalFieldOf("near").forGetter(Growth::near)
+        ).apply(i, Growth::new));
+    }
+
+    public record Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props, int fromAltars, Optional<Mixed> mixed, Optional<Growth> growth) {
+        public static final Codec<Spots> CODEC = RecordCodecBuilder.<Spots>create(i -> i.group(
                 Where.CODEC.fieldOf("where").forGetter(Spots::where),
                 Size.CODEC.fieldOf("size").forGetter(Spots::size),
                 Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Spots::apart),
@@ -128,11 +144,12 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
                 Codec.intRange(1, 64).optionalFieldOf("most").forGetter(Spots::most),
                 ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Spots::props),
                 Codec.intRange(0, 16).optionalFieldOf("from_altars", 0).forGetter(Spots::fromAltars),
-                Mixed.CODEC.optionalFieldOf("mixed").forGetter(Spots::mixed)
-        ).apply(i, Spots::new));
+                Mixed.CODEC.optionalFieldOf("mixed").forGetter(Spots::mixed),
+                Growth.CODEC.optionalFieldOf("growth").forGetter(Spots::growth)
+        ).apply(i, Spots::new)).validate(spots -> (spots.where == Where.GARDEN) == spots.growth.isPresent() ? DataResult.success(spots) : DataResult.error(() -> "growth goes with garden, not with " + spots.where));
 
         public Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props) {
-            this(where, size, apart, share, clear, most, props, 0, Optional.empty());
+            this(where, size, apart, share, clear, most, props, 0, Optional.empty(), Optional.empty());
         }
     }
 

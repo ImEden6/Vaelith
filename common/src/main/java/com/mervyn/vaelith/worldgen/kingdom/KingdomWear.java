@@ -57,7 +57,7 @@ public record KingdomWear(List<Site> sites) {
     private static final Set<KingdomGround.Kind> HEAP_BACKS = EnumSet.of(KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL, KingdomGround.Kind.LOW_WALL,
             KingdomGround.Kind.INFILL, KingdomGround.Kind.PARAPET);
     static final Set<KingdomGround.Kind> KEPT_CLEAR = EnumSet.of(KingdomGround.Kind.ALTAR, KingdomGround.Kind.STEPS, KingdomGround.Kind.BRIDGE, KingdomGround.Kind.GATE, KingdomGround.Kind.PORTAL);
-    private static final Set<KingdomGround.Kind> CROWDED = EnumSet.of(KingdomGround.Kind.BUILDING, KingdomGround.Kind.INFILL, KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL,
+    static final Set<KingdomGround.Kind> CROWDED = EnumSet.of(KingdomGround.Kind.BUILDING, KingdomGround.Kind.INFILL, KingdomGround.Kind.WALL, KingdomGround.Kind.HIGH_WALL,
             KingdomGround.Kind.ROCK, KingdomGround.Kind.BARE);
 
     public record Choices(Map<Kind, Integer> counts, List<Set<Point>> trees, Optional<WearSet.TreeRoom> treeRoom) {
