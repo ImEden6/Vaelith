@@ -6,6 +6,7 @@ import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.OutfitProcessor;
+import com.mervyn.vaelith.worldgen.PaletteSwapProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
@@ -219,7 +220,16 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     private Map<BlockPos, BlockState> left() {
         Map<BlockPos, BlockState> left = new HashMap<>();
         processors(WoundProcessor.class).forEach(wound -> left.putAll(wound.left()));
+        left.replaceAll(this::painted);
         return left;
+    }
+
+    public BlockState painted(BlockPos inTemplate, BlockState state) {
+        BlockState painted = state;
+        for (PaletteSwapProcessor swaps : processors(PaletteSwapProcessor.class).toList()) {
+            painted = swaps.swap(painted, placeSettings.getRandom(toWorld(inTemplate)));
+        }
+        return painted;
     }
 
     private Map<BlockPos, BlockState> added() {

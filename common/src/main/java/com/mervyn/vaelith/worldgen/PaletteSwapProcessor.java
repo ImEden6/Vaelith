@@ -72,13 +72,13 @@ public class PaletteSwapProcessor extends StructureProcessor {
             StructureTemplate.StructureBlockInfo current,
             StructurePlaceSettings settings
     ) {
-        WeightedPool pool = lookup.get(current.state().getBlock());
-        if (pool == null) {
-            return current;
-        }
-        Block chosen = pool.pick(settings.getRandom(current.pos()));
-        BlockState swapped = chosen.withPropertiesOf(current.state());
-        return new StructureTemplate.StructureBlockInfo(current.pos(), swapped, current.nbt());
+        BlockState swapped = swap(current.state(), settings.getRandom(current.pos()));
+        return swapped == current.state() ? current : new StructureTemplate.StructureBlockInfo(current.pos(), swapped, current.nbt());
+    }
+
+    public BlockState swap(BlockState state, RandomSource random) {
+        WeightedPool pool = lookup.get(state.getBlock());
+        return pool == null ? state : pool.pick(random).withPropertiesOf(state);
     }
 
     @Override

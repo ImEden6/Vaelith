@@ -154,6 +154,21 @@ class KingdomCavernTest {
     }
 
     @Test
+    void dripstoneIsSweptButNotOutOfTheHouses() {
+        KingdomLayout layout = HandMadeCity.LAYOUT;
+        List<StructurePiece> pieces = CityWorld.pieces(layout, "dominion");
+        CityWorld world = new CityWorld(at -> Blocks.STONE.defaultBlockState()).draw(pieces, CityWorld.chunks(pieces));
+        Point house = layout.lots().getFirst().rect().middle();
+        Point street = new Point(layout.portal().at().x(), layout.portal().at().z());
+        for (Point at : List.of(house, street)) {
+            BlockPos pos = CityWorld.CENTRE.offset(at.x(), layout.ground().level(at.x(), at.z()) + 1, at.z());
+            world.level.setBlock(pos, Blocks.DRIPSTONE_BLOCK.defaultBlockState(), 2);
+            world.draw(pieces.subList(0, 1), List.of(new ChunkPos((pos.getX() >> 4) + 1, pos.getZ() >> 4), new ChunkPos((pos.getX() >> 4) - 1, pos.getZ() >> 4)));
+            assertEquals(at == house, world.block(pos).is(Blocks.DRIPSTONE_BLOCK), at + " has " + world.block(pos));
+        }
+    }
+
+    @Test
     void chunksDecoratedLaterAlreadyHaveTheBiome() {
         KingdomLayout layout = CityWorld.planned("dominion", 3).orElseThrow();
         KingdomCavernPiece piece = new KingdomCavernPiece(CityWorld.CENTRE, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), "dominion", CityWorld.KINGDOM.location());
@@ -274,7 +289,7 @@ class KingdomCavernTest {
     }
 
     private static CitySettings settings(CitySettings city, CavernSet cavern) {
-        return new CitySettings(cavern, city.layout(), city.roads(), city.landmark(), city.districts(), city.homes(), city.cornerHomes(), city.altarCourt(), city.hutPlot(), city.lamps(), city.glow());
+        return new CitySettings(cavern, city.layout(), city.roads(), city.landmark(), city.districts(), city.homes(), city.cornerHomes(), city.houseStyles(), city.altarCourt(), city.hutPlot(), city.lamps(), city.glow());
     }
 
     @Test

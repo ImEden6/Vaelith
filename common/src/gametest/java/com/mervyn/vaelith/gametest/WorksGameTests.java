@@ -34,11 +34,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -49,6 +52,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -81,8 +85,11 @@ public class WorksGameTests {
     private static final int PLOT = 32;
     private static final int PLOTS = 64;
     private static final int PATIENCE = 2000;
+    private static final Map<String, Block> SHUTTERS = new TreeMap<>(Map.of("dominion_house_brick", Blocks.DARK_OAK_TRAPDOOR, "dominion_house_timber", Blocks.DARK_OAK_TRAPDOOR,
+            "dominion_house_tuff", Blocks.DARK_OAK_TRAPDOOR, "dominion_house_black", Blocks.SPRUCE_TRAPDOOR));
+    private static final List<String> OLD_PALETTES = List.of("dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes");
 
-    private record Torn(String city, ResourceLocation home, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
+    private record Torn(String city, String palette, ResourceLocation home, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
     }
 
     private interface Built {
@@ -112,6 +119,29 @@ public class WorksGameTests {
             add(tests, city + "_home_keeps_a_players_plants", helper -> spareThePlants(helper, city, 3, (level, corner, palette) ->
                     new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(HOMES.get(city).getFirst()), corner, Rotation.NONE, palette, "residential#0")));
         }
+        for (String palette : SHUTTERS.keySet()) {
+            add(tests, palette + "_keeps_its_style", helper -> {
+                List<BlockState> shutters = new ArrayList<>();
+                aSpread(helper, palette, List.copyOf(SHUTTERS.keySet()), (torn, rotation, corner) -> {
+                    wholeAgain(helper, torn, rotation, corner);
+                    shutters.addAll(inItsStyle(helper, torn, rotation, corner));
+                });
+                helper.assertTrue(!shutters.isEmpty(), "no house had shutters");
+                shutters.forEach(shutter -> helper.assertTrue(shutter.is(SHUTTERS.get(palette)), palette + " has " + shutter));
+                helper.succeed();
+            });
+        }
+        for (String palette : OLD_PALETTES) {
+            add(tests, palette + "_is_mended_as_before", helper -> {
+                aSpread(helper, palette, OLD_PALETTES, (torn, rotation, corner) -> mendedAsBefore(helper, torn, rotation, corner));
+                helper.succeed();
+            });
+        }
+        add(tests, "timber_posts_stand_up_again", helper -> {
+            wholeAgain(helper, new Torn("dominion", "dominion_house_timber", id("kingdom/home_turret"), List.of(), List.of(id("wound/kingdom/home_turret_shop_lamp"))), Rotation.CLOCKWISE_90,
+                    helper.absolutePos(BlockPos.ZERO).atY(0).offset(4096, 0, 0));
+            helper.succeed();
+        });
         tests.add(new TestFunction("vaelith_mending", "vaelith.mend_waits_for_a_player_in_the_hole", Constants.MOD_ID + ":kingdom/palace", 200, 0, true, WorksGameTests::waitForThePlayer));
         return tests;
     }
@@ -120,11 +150,28 @@ public class WorksGameTests {
         tests.add(new TestFunction("vaelith_mending", "vaelith.mend_" + name, FLOOR, 200, 0, true, body));
     }
 
-    private static void eachTorn(GameTestHelper helper, String city, BiConsumer<Torn, BlockPos> body) {
+    private interface TornBody {
+        void accept(Torn torn, Rotation rotation, BlockPos corner);
+    }
+
+    private static List<Torn> allTorn(GameTestHelper helper, String city, String palette) {
         Map<ResourceLocation, List<Look>> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds().looks();
         helper.assertTrue(wounds.keySet().equals(HOMES.get(city).stream().map(WorksGameTests::id).collect(Collectors.toSet())), "wounds for " + wounds.keySet());
         List<Torn> all = new ArrayList<>();
-        wounds.forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> all.add(new Torn(city, home, GameTestKit.outfit(helper.getLevel(), city, home, all.size()), look.apply()))));
+        wounds.forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> all.add(new Torn(city, palette, home, GameTestKit.outfit(helper.getLevel(), city, home, all.size()), look.apply()))));
+        return all;
+    }
+
+    private static void aSpread(GameTestHelper helper, String palette, List<String> palettes, TornBody body) {
+        List<Torn> all = allTorn(helper, "dominion", palette);
+        BlockPos start = helper.absolutePos(BlockPos.ZERO).atY(0).offset(4096, 0, 0);
+        for (int i = palettes.indexOf(palette); i < all.size(); i += palettes.size()) {
+            body.accept(all.get(i), Rotation.values()[i / palettes.size() % 4], start.offset(0, 0, i * PLOT));
+        }
+    }
+
+    private static void eachTorn(GameTestHelper helper, String city, BiConsumer<Torn, BlockPos> body) {
+        List<Torn> all = allTorn(helper, city, city);
         BlockPos start = helper.absolutePos(BlockPos.ZERO).atY(0).offset(4096, 0, GameTestKit.PALETTES.indexOf(city) * PLOTS * PLOT);
         for (int i = 0; i < all.size(); i++) {
             body.accept(all.get(i), start.offset(0, 0, i * PLOT));
@@ -134,7 +181,7 @@ public class WorksGameTests {
 
     private static KingdomBuildingPiece home(ServerLevel level, Torn torn, Rotation rotation, BlockPos corner, boolean whole) {
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), torn.home(), rotation, corner.getX(), corner.getY(), corner.getZ());
-        return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), torn.home(), pos, rotation, Constants.MOD_ID + ":palette/" + torn.city(), "residential#0",
+        return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), torn.home(), pos, rotation, Constants.MOD_ID + ":palette/" + torn.palette(), "residential#0",
                 EnumSet.allOf(Side.class), torn.outfits(), whole ? List.of() : torn.wounds());
     }
 
@@ -165,7 +212,11 @@ public class WorksGameTests {
     }
 
     private static void mendAll(GameTestHelper helper, KingdomBuildingPiece piece, String city) {
-        Mending mending = new Mending(piece, upkeep(city));
+        mendAll(helper, piece, upkeep(city));
+    }
+
+    private static void mendAll(GameTestHelper helper, KingdomBuildingPiece piece, Upkeep upkeep) {
+        Mending mending = new Mending(piece, upkeep);
         for (int i = 0; i < PATIENCE && !mending.isDone(1, 1); i++) {
             mending.clean(helper.getLevel(), 1, 1);
         }
@@ -188,6 +239,58 @@ public class WorksGameTests {
         helper.assertTrue(holes.size() > 4 && holes.stream().noneMatch(pos -> built.get(pos).isAir()), torn + " " + rotation + " isn't torn");
         mendAll(helper, piece, torn.city());
         states(level, box).forEach((pos, now) -> helper.assertTrue(now == wanted.get(pos), torn + " " + rotation + " has " + now + " at " + pos.subtract(corner) + ", wanted " + wanted.get(pos)));
+        clear(level, box);
+    }
+
+    private static Set<Block> blocks(Collection<ResourceLocation> ids) {
+        return ids.stream().map(BuiltInRegistries.BLOCK::get).collect(Collectors.toSet());
+    }
+
+    private static List<BlockState> inItsStyle(GameTestHelper helper, Torn torn, Rotation rotation, BlockPos corner) {
+        ServerLevel level = helper.getLevel();
+        Upkeep upkeep = upkeep(torn.city());
+        KingdomBuildingPiece piece = home(level, torn, rotation, corner, false);
+        BoundingBox box = piece.getBoundingBox();
+        Set<Block> worn = blocks(upkeep.worn().keySet());
+        Set<Block> bands = piece.paintedAs(level.registryAccess(), VaelithBlocks.PLACEHOLDER_TRIM_STAIRS.get());
+        String ctx = torn + " " + rotation;
+        drawLit(level, piece);
+        helper.assertTrue(states(level, box).values().stream().filter(state -> worn.contains(state.getBlock())).count() > 50, ctx + " isn't worn");
+        List<BlockState> shutters = new ArrayList<>(shutters(level, box));
+        mendAll(helper, piece, upkeep);
+        new Mending(piece, upkeep).hang(level, upkeep.adds().getOrDefault(torn.home(), List.of()));
+        states(level, box).forEach((pos, now) -> helper.assertTrue(!worn.contains(now.getBlock()), ctx + " still has " + now + " at " + pos.subtract(corner)));
+        shutters.addAll(shutters(level, box));
+        upkeep.adds().getOrDefault(torn.home(), List.of()).stream().flatMap(List::stream).map(fixture -> level.getBlockState(piece.toWorld(fixture.pos()))).filter(now -> now.getBlock() instanceof StairBlock)
+                .forEach(now -> helper.assertTrue(bands.contains(now.getBlock()), ctx + " got " + now));
+        clear(level, box);
+        return shutters;
+    }
+
+    private static List<BlockState> shutters(ServerLevel level, BoundingBox box) {
+        return states(level, box).values().stream().filter(state -> state.getBlock() instanceof TrapDoorBlock).toList();
+    }
+
+    private static void mendedAsBefore(GameTestHelper helper, Torn torn, Rotation rotation, BlockPos corner) {
+        ServerLevel level = helper.getLevel();
+        Upkeep upkeep = upkeep(torn.city());
+        Map<ResourceLocation, ResourceLocation> clean = new HashMap<>(upkeep.clean());
+        clean.remove(BuiltInRegistries.BLOCK.getKey(VaelithBlocks.PLACEHOLDER_PILLAR.get()));
+        Upkeep before = new Upkeep(upkeep.postedBy(), clean, Map.of(), upkeep.loads(), upkeep.adds(), upkeep.builders(), upkeep.flanks(), upkeep.hut());
+        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(level);
+        KingdomBuildingPiece piece = new KingdomBuildingPiece(context, home(level, torn, rotation, corner, false).createTag(context));
+        BoundingBox box = piece.getBoundingBox();
+        List<Map<BlockPos, BlockState>> mended = new ArrayList<>();
+        for (Upkeep each : List.of(before, upkeep)) {
+            drawLit(level, piece);
+            mendAll(helper, piece, each);
+            new Mending(piece, each).hang(level, each.adds().getOrDefault(torn.home(), List.of()));
+            mended.add(states(level, box));
+        }
+        Set<Block> styled = blocks(Stream.concat(upkeep.worn().keySet().stream(), upkeep.worn().values().stream()).filter(id -> id.getNamespace().equals("minecraft")).toList());
+        styled.add(Blocks.DARK_OAK_TRAPDOOR);
+        mended.getLast().forEach((pos, now) -> helper.assertTrue(now == mended.getFirst().get(pos) && !styled.contains(now.getBlock()),
+                torn + " " + rotation + " got " + now + " at " + pos.subtract(corner) + ", it was " + mended.getFirst().get(pos)));
         clear(level, box);
     }
 
@@ -276,7 +379,7 @@ public class WorksGameTests {
         ServerLevel level = helper.getLevel();
         ResourceLocation home = id(HOMES.get("dominion").getFirst());
         List<ResourceLocation> wounds = GameTestKit.kingdom(level, "dominion").wounds().looks().get(home).getFirst().apply();
-        KingdomBuildingPiece piece = home(level, new Torn("dominion", home, List.of(), wounds), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
+        KingdomBuildingPiece piece = home(level, new Torn("dominion", "dominion", home, List.of(), wounds), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
         drawLit(level, piece);
         List<BlockPos> open = toClose(piece).stream().filter(pos -> level.getBlockState(pos).isAir()).sorted().toList();
         BlockPos stand = open.get(open.size() / 2);

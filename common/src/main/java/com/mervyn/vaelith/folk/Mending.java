@@ -59,7 +59,7 @@ public final class Mending {
         List<BlockPos> up = new ArrayList<>();
         for (Fixture fixture : group) {
             BlockPos pos = building.toWorld(fixture.pos());
-            BlockState state = NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), fixture.block()).rotate(building.getRotation());
+            BlockState state = building.painted(fixture.pos(), NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), fixture.block())).rotate(building.getRotation());
             if (state.isAir() || !state.canSurvive(level, pos)) {
                 up.reversed().forEach(placed -> level.setBlockAndUpdate(placed, Blocks.AIR.defaultBlockState()));
                 return;

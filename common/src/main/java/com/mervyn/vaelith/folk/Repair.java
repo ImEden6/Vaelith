@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
@@ -29,12 +30,14 @@ final class Repair {
 
     private final Mendable piece;
     private final Map<Block, Block> clean = new HashMap<>();
+    private final Map<Block, Block> worn = new HashMap<>();
     private final Map<BlockPos, Block> fresh;
     private final Map<BlockPos, Gap> gaps;
 
     Repair(Mendable piece, Upkeep upkeep) {
         this.piece = piece;
         upkeep.clean().forEach((from, to) -> clean.put(BuiltInRegistries.BLOCK.get(from), BuiltInRegistries.BLOCK.get(to)));
+        upkeep.worn().forEach((from, to) -> worn.put(BuiltInRegistries.BLOCK.get(from), BuiltInRegistries.BLOCK.get(to)));
         this.fresh = piece.placeholders(clean.keySet());
         this.gaps = piece.gaps();
     }
@@ -69,7 +72,7 @@ final class Repair {
         if (!old.is(Mending.WEATHERED) || !piece.paintedAs(level.registryAccess(), placeholder).contains(old.getBlock())) {
             return false;
         }
-        level.setBlock(pos, clean.get(placeholder).defaultBlockState(), IN_PLACE);
+        level.setBlock(pos, worn.getOrDefault(old.getBlock(), clean.get(placeholder)).defaultBlockState(), IN_PLACE);
         if (dusty) {
             level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(old));
         }
@@ -79,12 +82,15 @@ final class Repair {
     private BlockState whole(ServerLevel level, BlockPos pos, Gap gap) {
         BlockState whole = piece.whole(level, pos, gap);
         Block mended = clean.get(gap.placeholder().getBlock());
-        return whole.is(Mending.WEATHERED) && mended != null ? mended.defaultBlockState() : whole;
+        return whole.is(Mending.WEATHERED) && mended != null ? worn.getOrDefault(whole.getBlock(), mended).defaultBlockState() : whole;
     }
 
     private static boolean isOpen(ServerLevel level, BlockPos pos, Gap gap, BlockState whole) {
         BlockState now = level.getBlockState(pos);
-        return !now.is(whole.getBlock()) && (now.isAir() || now.is(Blocks.LIGHT) || now.is(gap.left().getBlock()));
+        if (now.is(whole.getBlock())) {
+            return now == gap.left() && now != whole && !now.hasProperty(BlockStateProperties.LIT);
+        }
+        return now.isAir() || now.is(Blocks.LIGHT) || now.is(gap.left().getBlock());
     }
 
     private static void close(ServerLevel level, BlockPos pos, BlockState whole, boolean dusty) {

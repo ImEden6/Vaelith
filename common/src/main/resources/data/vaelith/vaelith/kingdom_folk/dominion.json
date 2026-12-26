@@ -336,10 +336,22 @@
       "vaelith:placeholder_wall_alt": "vaelith:dark_marble_bricks",
       "vaelith:placeholder_trim": "vaelith:ancient_metal_bricks",
       "vaelith:placeholder_roof": "vaelith:dark_marble_bricks",
+      "vaelith:placeholder_pillar": "vaelith:ancient_stone_pillar",
       "minecraft:dead_bush": "minecraft:fern",
       "minecraft:coarse_dirt": "minecraft:moss_block",
       "minecraft:rooted_dirt": "minecraft:grass_block",
       "minecraft:glow_lichen": "minecraft:air"
+    },
+    "worn": {
+      "minecraft:dripstone_block": "minecraft:bricks",
+      "minecraft:cyan_terracotta": "minecraft:mud_bricks",
+      "minecraft:tuff": "minecraft:tuff_bricks",
+      "minecraft:cracked_polished_blackstone_bricks": "minecraft:polished_blackstone_bricks",
+      "minecraft:cracked_deepslate_bricks": "minecraft:deepslate_bricks",
+      "vaelith:cracked_ancient_stone_bricks": "vaelith:ancient_stone_bricks",
+      "vaelith:cracked_dark_marble_bricks": "vaelith:dark_marble_bricks",
+      "vaelith:mossy_dark_marble_bricks": "vaelith:dark_marble_bricks",
+      "vaelith:tarnished_ancient_metal_bricks": "vaelith:ancient_metal_bricks"
     },
     "loads": {
       "vaelith:kingdom/home_gabled": 0,

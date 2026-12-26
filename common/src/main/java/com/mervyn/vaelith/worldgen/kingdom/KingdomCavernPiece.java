@@ -477,7 +477,8 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         int dx = pos.getX() - centerX();
         int dz = pos.getZ() - centerZ();
         int y = pos.getY() - floorY();
-        if (!boundingBox.isInside(pos) || KingdomGroundPiece.wet(ground, dx, dz) || ground.kind(dx, dz) == Kind.CHASM && y == KingdomGroundPiece.floor(ground, dx, dz) - 1) {
+        if (!boundingBox.isInside(pos) || KingdomGroundPiece.wet(ground, dx, dz) || ground.kind(dx, dz) == Kind.CHASM && y == KingdomGroundPiece.floor(ground, dx, dz) - 1
+                || state.is(Blocks.DRIPSTONE_BLOCK) && ground.kind(dx, dz) == Kind.BUILDING && y >= KingdomGroundPiece.floor(ground, dx, dz)) {
             return;
         }
         boolean inside = hall.inside(dx, dz);

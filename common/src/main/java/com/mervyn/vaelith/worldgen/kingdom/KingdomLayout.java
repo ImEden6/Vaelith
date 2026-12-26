@@ -145,6 +145,10 @@ public record KingdomLayout(
             return new Point(rect.minX + at.x, rect.minZ + at.z);
         }
 
+        Lot painted(ResourceLocation palette) {
+            return new Lot(district, template, Optional.of(palette), rect, turns, level, flanks);
+        }
+
         Lot turned(int by) {
             return new Lot(district, template, palette, rect.turned(by), turns + by & 3, level, flanks);
         }
@@ -292,6 +296,10 @@ public record KingdomLayout(
 
     public int buildingCount() {
         return 1 + lots.size();
+    }
+
+    KingdomLayout withLots(List<Lot> lots) {
+        return new KingdomLayout(cavern, ground, waterLevel, landmark, districts, lots, fixtures, walls, brackets, lamps, trees, statues, crowns, market, hutPlot, portal, doors);
     }
 
     public KingdomLayout turned(int by) {

@@ -85,7 +85,7 @@ public final class KingdomPlanner {
             };
             Optional<KingdomLayout> layout = builder.layout();
             if (layout.isPresent()) {
-                return layout.map(plan -> plan.turned(random.nextInt(4)));
+                return layout.map(plan -> plan.turned(random.nextInt(4))).map(plan -> plan.withLots(HouseStyles.paint(plan.lots(), city)));
             }
         }
         return Optional.empty();

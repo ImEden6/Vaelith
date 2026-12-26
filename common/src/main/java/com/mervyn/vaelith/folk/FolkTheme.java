@@ -167,10 +167,11 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
         ).apply(i, Lodge::new));
     }
 
-    public record Upkeep(List<List<String>> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Map<ResourceLocation, Map<Side, List<Fixture>>> flanks, Optional<Lodge> hut) {
+    public record Upkeep(List<List<String>> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, ResourceLocation> worn, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Map<ResourceLocation, Map<Side, List<Fixture>>> flanks, Optional<Lodge> hut) {
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
+                Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).optionalFieldOf("worn", Map.of()).forGetter(Upkeep::worn),
                 Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.NON_NEGATIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
                 Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
                 Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders),

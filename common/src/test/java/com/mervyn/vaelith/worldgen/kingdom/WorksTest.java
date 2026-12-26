@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -97,7 +99,8 @@ class WorksTest {
         JsonObject lang = json("/assets/vaelith/lang/en_us.json");
         Set<String> quarters = new HashSet<>(Set.of("palace"));
         json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").getAsJsonArray("districts").forEach(d -> quarters.add(d.getAsJsonObject().get("name").getAsString()));
-        String palette = json("/data/vaelith/worldgen/processor_list/palette/" + city + ".json").toString();
+        String palette = Stream.concat(Stream.of("vaelith:palette/" + city), CityCodecTest.city(city).houseStyles().stream().map(ResourceLocation::toString))
+                .map(id -> json("/data/vaelith/worldgen/processor_list/" + ResourceLocation.parse(id).getPath() + ".json").toString()).collect(Collectors.joining());
         for (String quarter : quarters) {
             JsonObject commission = json("/data/vaelith/vaelith/commissions/" + city + "/" + quarter + ".json");
             String title = commission.has("title") ? commission.get("title").getAsString() : "commission.vaelith." + quarter;
@@ -225,13 +228,19 @@ class WorksTest {
         FolkCity.json("/data/vaelith/tags/block/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(block.getAsString()));
         THEMES.forEach((city, theme) -> {
             Map<ResourceLocation, ResourceLocation> clean = theme.works().orElseThrow().clean();
+            Map<ResourceLocation, ResourceLocation> renewed = theme.works().orElseThrow().worn();
+            renewed.forEach((from, to) -> assertTrue(worn.contains(from.toString()) && !worn.contains(to.toString()), from + " can't turn into " + to));
             clean.keySet().stream().filter(from -> from.getNamespace().equals("minecraft")).forEach(from -> assertTrue(worn.contains(from.toString()), from + " never gets cleaned"));
-            for (String palette : city.equals("dominion") ? List.of("dominion", "dominion_scholars", "dominion_garrison", "dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes") : List.of("celestial", "celestial_pale_roof")) {
+            for (String palette : city.equals("dominion") ? List.of("dominion", "dominion_scholars", "dominion_garrison", "dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes",
+                    "dominion_house_brick", "dominion_house_timber", "dominion_house_tuff", "dominion_house_black") : List.of("celestial", "celestial_pale_roof")) {
                 for (JsonElement rule : FolkCity.json("/data/vaelith/worldgen/processor_list/palette/" + palette + ".json").getAsJsonArray("processors").get(0).getAsJsonObject().getAsJsonArray("rules")) {
                     ResourceLocation from = ResourceLocation.parse(rule.getAsJsonObject().get("from").getAsString());
-                    for (JsonElement to : rule.getAsJsonObject().getAsJsonArray("to")) {
-                        String block = to.getAsJsonObject().get("block").getAsString();
-                        assertTrue(!worn.contains(block) || clean.containsKey(from) && block.endsWith("_" + clean.get(from).getPath()), palette + " " + from + " " + block);
+                    List<String> blocks = rule.getAsJsonObject().getAsJsonArray("to").asList().stream().map(to -> to.getAsJsonObject().get("block").getAsString()).toList();
+                    List<String> whole = blocks.stream().filter(block -> !worn.contains(block)).toList();
+                    for (String block : blocks) {
+                        ResourceLocation back = renewed.getOrDefault(ResourceLocation.parse(block), clean.get(from));
+                        assertTrue(!worn.contains(block) || clean.containsKey(from) && whole.contains(back.toString()), palette + " " + from + " " + block);
+                        assertTrue(!worn.contains(block) || !palette.startsWith("dominion_house") || whole.equals(List.of(back.toString())), palette + " " + from + " has " + whole);
                     }
                 }
             }

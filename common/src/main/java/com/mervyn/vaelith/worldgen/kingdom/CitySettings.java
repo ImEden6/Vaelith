@@ -22,6 +22,7 @@ public record CitySettings(
         List<DistrictEntry> districts,
         List<BuildingEntry> homes,
         CornerHomes cornerHomes,
+        List<ResourceLocation> houseStyles,
         ResourceLocation altarCourt,
         PlotSize hutPlot,
         Optional<Lamps> lamps,
@@ -87,6 +88,7 @@ public record CitySettings(
             ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(CitySettings::districts),
             ExtraCodecs.nonEmptyList(BuildingEntry.CODEC.listOf()).fieldOf("homes").forGetter(CitySettings::homes),
             CornerHomes.CODEC.fieldOf("corner_homes").forGetter(CitySettings::cornerHomes),
+            ResourceLocation.CODEC.listOf().optionalFieldOf("house_styles", List.of()).forGetter(CitySettings::houseStyles),
             ResourceLocation.CODEC.fieldOf("altar_court").forGetter(CitySettings::altarCourt),
             PlotSize.CODEC.fieldOf("hut_plot").forGetter(CitySettings::hutPlot),
             Lamps.CODEC.optionalFieldOf("lamps").forGetter(CitySettings::lamps),
@@ -102,6 +104,10 @@ public record CitySettings(
 
     public List<BuildingEntry> homes(DistrictEntry district) {
         return district.homes.isEmpty() ? homes : district.homes;
+    }
+
+    public Set<ResourceLocation> houses() {
+        return Stream.concat(homes.stream(), Stream.of(cornerHomes.east, cornerHomes.west)).map(BuildingEntry::template).collect(Collectors.toSet());
     }
 
     public Stream<ResourceLocation> templates() {
