@@ -269,7 +269,7 @@ public class KingdomWearGameTests {
         for (WearSet.Cover cover : List.of(yards.bed(), yards.rest(), yards.path())) {
             List<List<Part>> stages = Stream.of(cover.dead(), cover.revived(), cover.rebuilt())
                     .map(mix -> soil.stream().map(pos -> new Part(pos, BuiltInRegistries.BLOCK.get(mix.get(Math.floorMod(pos.hashCode(), mix.size())).block()).defaultBlockState())).toList()).toList();
-            for (Prop tuft : yards.tufts()) {
+            for (Prop tuft : Stream.concat(yards.tufts().orElseThrow().props().stream(), yards.hedges().orElseThrow().props().stream()).toList()) {
                 clear(helper);
                 KingdomWearPiece ground = new KingdomWearPiece(at, Rotation.NONE, "garrison#0", new Prop(stages.get(0), stages.get(1), stages.get(2), Optional.empty()));
                 KingdomWearPiece plant = new KingdomWearPiece(at, Rotation.NONE, "garrison#0", tuft);
@@ -293,7 +293,7 @@ public class KingdomWearGameTests {
     private static void spansAreMended(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         for (WearSet.Span drawn : kingdom(level, "dominion").wear().orElseThrow().spans()) {
-            WearSet.Span span = new WearSet.Span(drawn.from(), drawn.to(), 4, drawn.wide(), drawn.apart(), drawn.share(), drawn.deadEnds(), drawn.end(), drawn.middle(), drawn.fallen());
+            WearSet.Span span = new WearSet.Span(drawn.from(), drawn.to(), 4, drawn.wide(), drawn.apart(), drawn.share(), drawn.deadEnds(), drawn.ragged(), drawn.end(), drawn.middle(), drawn.fallen());
             for (int far = Math.max(span.from(), 2 * span.deadEnds() + 1); far <= Math.min(span.to(), 6); far++) {
                 Prop prop = SpanPlanner.build(span, far, pos -> 0.5);
                 CORNERS.forEach((rotation, corner) -> {

@@ -43,6 +43,7 @@ final class SpotPlanner {
     private static final Set<Kind> LOW_WALLS = EnumSet.of(Kind.LOW_WALL, Kind.PARAPET);
     private static final Set<Kind> STREET = EnumSet.of(Kind.STREET, Kind.COURT);
     private static final Set<Kind> ALONG_A_WALL = EnumSet.of(Kind.STREET, Kind.COURT, Kind.AVENUE, Kind.PLAZA, Kind.QUAY);
+    private static final Set<Kind> AVENUE = EnumSet.of(Kind.AVENUE);
     private static final Set<Kind> SQUARE = EnumSet.of(Kind.PLAZA);
     private static final Set<Kind> YARD = EnumSet.of(Kind.COURT, Kind.GARDEN);
     private static final Set<Kind> IN_FRONT = EnumSet.of(Kind.STREET, Kind.COURT, Kind.AVENUE, Kind.PLAZA, Kind.PATH, Kind.QUAY, Kind.GARDEN);
@@ -62,6 +63,10 @@ final class SpotPlanner {
             return cells(size.deep(), size.deep() + clear - 1);
         }
 
+        private Stream<Point> corners(int clear) {
+            return IntStream.range(0, clear).boxed().flatMap(far -> Stream.of(-1, size.wide()).map(along -> at.step(turns + 3, along).step(turns, size.deep() + far)));
+        }
+
         private Rect rect() {
             return Rect.between(at, at.step(turns + 3, size.wide() - 1).step(turns, size.deep() - 1));
         }
@@ -73,10 +78,12 @@ final class SpotPlanner {
     private final Set<Point> walls = new HashSet<>();
     private final Set<Point> taken = new HashSet<>();
     private final Set<Point> clearedLater = new HashSet<>();
+    private final Set<Point> aroundThings;
     private final Set<Point> aroundHeaps;
     private final Set<Point> kept;
     private final Set<BlockPos> anchors;
     private final List<Rect> stands = new ArrayList<>();
+    private final List<Rect> heaps = new ArrayList<>();
     private final List<Placed> placed = new ArrayList<>();
 
     private SpotPlanner(KingdomLayout layout, Map<ResourceLocation, Template> templates, Set<Point> doors, List<Placed> before) {
@@ -85,8 +92,8 @@ final class SpotPlanner {
         this.kept = new HashSet<>(doors);
         this.anchors = before.stream().map(Placed::at).collect(Collectors.toSet());
         before.forEach(one -> (one.prop().rebuilt().isEmpty() ? clearedLater : taken).addAll(one.standing()));
-        this.aroundHeaps = Stream.concat(taken.stream(), clearedLater.stream()).filter(at -> ground.walkable(at.x(), at.z()))
-                .flatMap(at -> Rect.between(at, at).inflate(AROUND_A_HEAP).cells()).collect(Collectors.toSet());
+        this.aroundThings = around(taken);
+        this.aroundHeaps = around(clearedLater);
         layout.lots().forEach(lot -> survey(lot, templates.get(lot.template())));
     }
 
@@ -111,6 +118,10 @@ final class SpotPlanner {
         return layout.doors().stream().flatMap(door -> Stream.concat(Rect.between(door, door).inflate(DOOR_HALF).cells(),
                 IntStream.range(0, 4).filter(side -> buildings.stream().anyMatch(rect -> isIn(rect, door.step(side + 2, 1)))).boxed().flatMap(side -> IntStream.range(0, DOOR_REACH).boxed()
                         .flatMap(far -> IntStream.rangeClosed(-DOOR_HALF, DOOR_HALF).mapToObj(along -> door.step(side, far).step(side + 1, along)))))).collect(Collectors.toSet());
+    }
+
+    private Set<Point> around(Set<Point> things) {
+        return things.stream().filter(at -> ground.walkable(at.x(), at.z())).flatMap(at -> Rect.between(at, at).inflate(AROUND_A_HEAP).cells()).collect(Collectors.toSet());
     }
 
     private void survey(Lot lot, Template template) {
@@ -151,6 +162,7 @@ final class SpotPlanner {
         Set<Kind> kinds = switch (spots.where()) {
             case YARD -> YARD;
             case SQUARE -> SQUARE;
+            case AVENUE -> AVENUE;
             default -> ALONG_A_WALL;
         };
         List<Stand> open = new ArrayList<>();
@@ -166,20 +178,31 @@ final class SpotPlanner {
         for (Stand stand : open) {
             int district = district(stand.at);
             if (roll(SHARE_SALT + entry, stand.at) < spots.share() && counts.getOrDefault(district, 0) < spots.most().orElse(Integer.MAX_VALUE)
-                    && stands.stream().noneMatch(stand.rect().inflate(spots.apart())::intersects) && fits(stand, spots, kinds)) {
-                place(stand, district, spots.props().get(turn++ % spots.props().size()));
-                stands.add(stand.rect());
+                    && isApart(stand, spots) && fits(stand, spots, kinds)) {
+                Prop prop = spots.props().get(turn++ % spots.props().size());
+                place(stand, district, prop);
+                (prop.rebuilt().isEmpty() ? heaps : stands).add(stand.rect());
                 counts.merge(district, 1, Integer::sum);
             }
         }
     }
 
+    private boolean isApart(Stand stand, Spots spots) {
+        return (waits(stand) ? stands.stream() : Stream.concat(stands.stream(), heaps.stream())).noneMatch(stand.rect().inflate(spots.apart())::intersects);
+    }
+
     private boolean fits(Stand stand, Spots spots, Set<Kind> kinds) {
         return !anchors.contains(new BlockPos(stand.at.x(), stand.level, stand.at.z()))
-                && (spots.where() == Where.SQUARE ? isAtTheEdge(stand) : hasAWall(stand))
+                && switch (spots.where()) {
+                    case SQUARE -> isAtTheEdge(stand);
+                    case AVENUE -> stand.cells(-1, -1).allMatch(at -> isWall(at) || porches.containsKey(at));
+                    default -> hasAWall(stand);
+                }
                 && (waits(stand) ? spots.props().stream().noneMatch(prop -> prop.rebuilt().isEmpty()) : stand.body().noneMatch(aroundHeaps::contains))
+                && stand.body().noneMatch(aroundThings::contains)
                 && stand.body().allMatch(at -> isFree(at, stand.level, kinds) && !kept.contains(at))
-                && stand.front(spots.clear()).allMatch(at -> !porches.containsKey(at) && isFree(at, stand.level, IN_FRONT))
+                && stand.front(spots.clear()).allMatch(at -> !porches.containsKey(at) && isFree(at, stand.level, IN_FRONT) && (waits(stand) || !clearedLater.contains(at)))
+                && (stand.size.deep() <= spots.clear() || stand.corners(spots.clear()).allMatch(at -> isFree(at, stand.level, IN_FRONT)))
                 && (spots.where() != Where.YARD || stand.rect().inflate(GATE_REACH).cells().noneMatch(at -> GATE.contains(ground.kind(at.x(), at.z()))));
     }
 
@@ -218,7 +241,7 @@ final class SpotPlanner {
         Placed one = new Placed(new BlockPos(stand.at.x(), stand.level, stand.at.z()), stand.turns, district, prop);
         placed.add(waits(stand) ? new Placed(one.at(), one.turns(), district, new Prop(List.of(), List.of(), prop.rebuilt(), prop.paving(), prop.glows(), prop.joins())) : one);
         anchors.add(one.at());
-        stand.body().forEach(taken::add);
+        stand.body().forEach((prop.rebuilt().isEmpty() ? clearedLater : taken)::add);
         stand.front(DOOR_REACH - 1).forEach(kept::add);
     }
 

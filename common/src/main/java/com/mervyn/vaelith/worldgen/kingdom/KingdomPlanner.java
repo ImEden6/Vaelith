@@ -135,8 +135,26 @@ public final class KingdomPlanner {
             return !doors.contains(here) && around.stream().noneMatch(under::contains) && (lot.rect().contains(here.x(), here.z())
                     || around.stream().allMatch(next -> ground.walkable(next.x(), next.z()) && ground.level(next.x(), next.z()) == lot.level()));
         };
-        List<Part> dead = prop.dead().stream().filter(stays).toList();
+        List<Part> dead = sunk(prop.dead(), stays);
         return dead.isEmpty() ? Optional.empty() : Optional.of(new Placed(heap.at(), heap.turns(), heap.district(),
-                new Prop(dead, prop.revived().stream().filter(stays).toList(), prop.rebuilt(), prop.paving(), prop.glows(), prop.joins())));
+                new Prop(dead, sunk(prop.revived(), stays), prop.rebuilt(), prop.paving(), prop.glows(), prop.joins())));
+    }
+
+    private static List<Part> sunk(List<Part> heap, Predicate<Part> stays) {
+        Set<Point> cut = heap.stream().filter(stays.negate()).map(KingdomPlanner::column).collect(Collectors.toSet());
+        Map<Point, Integer> heights = heap.stream().collect(Collectors.toMap(KingdomPlanner::column, part -> part.pos().getY() + 1, Math::max));
+        Map<Point, Integer> down = new HashMap<>();
+        heights.forEach((at, height) -> down.put(at, Math.max(0, height - cut.stream().mapToInt(edge -> CityBuilder.walk(at, edge)).min().orElse(height))));
+        Set<Point> lying = heap.stream().filter(part -> part.block().blocksMotion()).map(KingdomPlanner::column).filter(at -> !cut.contains(at)).collect(Collectors.toSet());
+        Set<Point> joined = lying.stream().filter(at -> at.z() == 0).collect(Collectors.toSet());
+        for (List<Point> next = List.copyOf(joined); !next.isEmpty(); ) {
+            next = next.stream().flatMap(at -> IntStream.range(0, 4).mapToObj(side -> at.step(side, 1))).filter(at -> lying.contains(at) && joined.add(at)).toList();
+        }
+        return heap.stream().filter(part -> !cut.contains(column(part)) && part.pos().getY() >= down.get(column(part)) && (joined.contains(column(part)) || !lying.contains(column(part))))
+                .map(part -> new Part(part.pos().below(down.get(column(part))), part.block())).toList();
+    }
+
+    private static Point column(Part part) {
+        return new Point(part.pos().getX(), part.pos().getZ());
     }
 }

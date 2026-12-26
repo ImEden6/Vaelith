@@ -69,7 +69,7 @@ class StreetWearTest {
 
     private static Stream<Prop> props() {
         return Stream.of(wear.trees().stream(), wear.rubble().stream().flatMap(List::stream), sites(), wear.yards().stream().flatMap(yards -> yards.purposes().stream()).flatMap(List::stream),
-                wear.yards().stream().flatMap(yards -> yards.tufts().stream())).flatMap(Function.identity());
+                wear.yards().stream().flatMap(yards -> Stream.concat(yards.tufts().orElseThrow().props().stream(), yards.hedges().orElseThrow().props().stream()))).flatMap(Function.identity());
     }
 
     private static Set<Point> closed(List<Placed> placed) {
@@ -80,7 +80,7 @@ class StreetWearTest {
     void everythingHasItsOwnPlace() {
         furnished.forEach((city, placed) -> {
             Set<BlockPos> anchors = new HashSet<>();
-            placed.forEach(one -> assertTrue(anchors.add(one.at()), "two things at " + one.at() + ", " + placed.stream().filter(other -> other.at().equals(one.at())).map(StreetWearTest::name).toList()));
+            placed.forEach(one -> assertTrue(anchors.add(one.at()), () -> "two things at " + one.at() + ", " + placed.stream().filter(other -> other.at().equals(one.at())).map(StreetWearTest::name).toList()));
             assertEquals(placed, KingdomPlanner.furnish(city, templates, wear, List.of(heaps(city))));
         });
     }
@@ -97,15 +97,19 @@ class StreetWearTest {
             STAGES.forEach(stage -> {
                 Set<Point> standing = standing(placed, stage);
                 Set<Point> reached = reached(city, standing);
-                city.doors().stream().filter(inAnEmptyCity::contains).forEach(door -> assertTrue(reached.contains(door), () -> "nobody gets to the door at " + door + plan(ground, standing, reached, door)
-                        + placed.stream().filter(one -> below(one, stage).anyMatch(at -> CityBuilder.reach(at, door) < 6)).map(one -> name(one) + below(one, stage).toList()).toList()));
+                city.doors().stream().filter(inAnEmptyCity::contains).forEach(door -> assertTrue(reached.contains(door), () -> "nobody gets to the door at " + door + between(standing, reached, reached(city, door, standing))
+                        + placed.stream().filter(one -> below(one, stage).anyMatch(between(standing, reached, reached(city, door, standing))::contains)).map(one -> name(one) + below(one, stage).toList()).toList()));
             });
         });
     }
 
     private static Set<Point> reached(KingdomLayout city, Set<Point> closed) {
+        return reached(city, city.doors().getFirst(), closed);
+    }
+
+    private static Set<Point> reached(KingdomLayout city, Point start, Set<Point> closed) {
         KingdomGround ground = city.ground();
-        Set<Point> reached = new HashSet<>(Set.of(city.doors().getFirst()));
+        Set<Point> reached = new HashSet<>(Set.of(start));
         ArrayDeque<Point> next = new ArrayDeque<>(reached);
         while (!next.isEmpty()) {
             Point here = next.poll();
@@ -115,9 +119,8 @@ class StreetWearTest {
         return reached;
     }
 
-    private static String plan(KingdomGround ground, Set<Point> closed, Set<Point> reached, Point middle) {
-        return IntStream.rangeClosed(-10, 10).mapToObj(z -> IntStream.rangeClosed(-20, 20).mapToObj(x -> new Point(middle.x() + x, middle.z() + z))
-                .map(at -> at.equals(middle) ? "D" : closed.contains(at) ? "#" : reached.contains(at) ? "." : ground.walkable(at.x(), at.z()) ? "?" : "X").collect(Collectors.joining())).collect(Collectors.joining("\n", "\n", "\n"));
+    private static Set<Point> between(Set<Point> closed, Set<Point> here, Set<Point> there) {
+        return closed.stream().filter(at -> Stream.of(here, there).allMatch(side -> new KingdomLayout.Rect(at.x(), at.z(), at.x(), at.z()).inflate(1).cells().anyMatch(side::contains))).collect(Collectors.toSet());
     }
 
     @Test
@@ -130,7 +133,7 @@ class StreetWearTest {
                 placed.stream().filter(one -> ground.kind(one.at().getX(), one.at().getZ()) == KingdomGround.Kind.STREET && looks.contains(look(one.prop()))).forEach(one -> {
                     Set<Point> own = below(one, stage).collect(Collectors.toSet());
                     own.forEach(at -> IntStream.rangeClosed(1, 2).mapToObj(far -> at.step(one.turns(), far)).filter(front -> !own.contains(front))
-                            .forEach(front -> assertTrue(!closed.contains(front) && !ground.kind(front.x(), front.z()).is(KingdomGround.Trait.SOLID), name(one) + " leaves no way at " + front + ", " + placed.stream().filter(other -> below(other, stage).anyMatch(front::equals)).map(StreetWearTest::name).toList() + ground.kind(front.x(), front.z()))));
+                            .forEach(front -> assertTrue(!closed.contains(front) && !ground.kind(front.x(), front.z()).is(KingdomGround.Trait.SOLID), () -> name(one) + " leaves no way at " + front + ", " + placed.stream().filter(other -> below(other, stage).anyMatch(front::equals)).map(StreetWearTest::name).toList() + ground.kind(front.x(), front.z()))));
                 });
             }
         });
@@ -191,6 +194,7 @@ class StreetWearTest {
         Set<Block> trunks = wear.trees().stream().map(tree -> tree.dead().stream().filter(part -> part.pos().equals(BlockPos.ZERO)).findFirst().orElseThrow().block().getBlock()).collect(Collectors.toSet());
         List<Integer> trees = new ArrayList<>();
         Map<Integer, Integer> purposes = new TreeMap<>();
+        List<Double> fills = new ArrayList<>();
         List<List<Prop>> all = wear.yards().orElseThrow().purposes();
         for (KingdomLayout city : furnished.keySet()) {
             List<Placed> placed = YardPlanner.plan(city, wear.yards().orElseThrow(), wear.trees(), Set.of());
@@ -199,9 +203,14 @@ class StreetWearTest {
             assertFalse(gates.isEmpty());
             grown.forEach(tree -> gates.forEach(gate -> assertTrue(CityBuilder.reach(gate, new Point(tree.at().getX(), tree.at().getZ())) > 3, "a trunk in the gate at " + gate)));
             trees.add(grown.size());
+            for (Placed yard : placed.stream().filter(one -> one.prop().rebuilt().stream().allMatch(part -> part.pos().getY() == -1)).toList()) {
+                Set<Point> cells = yard.ground();
+                double filled = placed.stream().filter(one -> all.stream().anyMatch(looks -> looks.contains(one.prop()))).flatMap(one -> one.ground().stream()).filter(cells::contains).count();
+                fills.add(filled / cells.size());
+            }
             IntStream.range(0, all.size()).forEach(i -> placed.stream().filter(one -> all.get(i).contains(one.prop())).forEach(one -> purposes.merge(i, 1, Integer::sum)));
         }
-        System.out.println("yard trees " + trees.stream().mapToInt(count -> count).summaryStatistics() + ", purposes " + purposes);
+        System.out.println("yard trees " + trees.stream().mapToInt(count -> count).summaryStatistics() + ", purposes " + purposes + ", filled " + fills.stream().mapToDouble(fill -> fill).summaryStatistics() + ", idle " + fills.stream().filter(fill -> fill == 0).count());
         assertEquals(all.size(), purposes.size());
     }
 
@@ -212,7 +221,7 @@ class StreetWearTest {
         Stream.concat(props(), furnished.values().stream().flatMap(List::stream).map(Placed::prop).filter(prop -> !wear.roadsides().contains(prop) && prop.paving().isEmpty())).distinct()
                 .flatMap(prop -> prop.revived().stream()).filter(part -> part.pos().getY() <= 0)
                 .forEach(part -> assertFalse(worn.contains(BuiltInRegistries.BLOCK.getKey(part.block().getBlock())), part.toString()));
-        wear.yards().orElseThrow().tufts().forEach(tuft -> assertNotEquals(tuft.dead(), tuft.rebuilt()));
+        wear.yards().orElseThrow().tufts().orElseThrow().props().forEach(tuft -> assertNotEquals(tuft.dead(), tuft.rebuilt()));
         assertTrue(Stream.of(wear.yards().orElseThrow().path(), wear.yards().orElseThrow().bed(), wear.yards().orElseThrow().rest()).flatMap(cover -> cover.revived().stream()).map(Slab::block).noneMatch(worn::contains));
     }
 
@@ -226,7 +235,7 @@ class StreetWearTest {
             assertTrue(parts.stream().filter(part -> jobs.contains(part.block().getBlock())).count() <= 1, "jobs in " + parts);
             assertTrue(parts.stream().noneMatch(part -> part.block().is(Blocks.SWEET_BERRY_BUSH)));
         }));
-        sites().forEach(prop -> assertTrue(prop.dead().stream().filter(part -> part.pos().getY() == 0).count() >= 2, "a lone piece in " + prop.dead()));
+        wear.sites().stream().filter(spots -> spots.size().wide() > 1).flatMap(spots -> spots.props().stream()).forEach(prop -> assertTrue(prop.dead().stream().filter(part -> part.pos().getY() == 0).count() >= 2, "a lone piece in " + prop.dead()));
         assertEquals(9, wear.rubble().size());
         wear.rubble().stream().flatMap(List::stream).forEach(heap -> {
             assertTrue(heap.rebuilt().isEmpty() && !heap.revived().isEmpty());

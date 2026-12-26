@@ -90,7 +90,7 @@ class DressingTest {
         assertEquals(1.0, span.share());
         assertTrue(WearSet.Span.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"from\": 5, \"to\": 4, \"height\": 7, \"wide\": 1, \"middle\": [[]]}")).isError());
         survives(WearSet.Yards.CODEC, "{\"least\": 18, \"reach\": 3, \"bed_radius\": 3.5, \"path\": " + COVER + ", \"bed\": " + COVER + ", \"rest\": " + COVER
-                + ", \"tufts\": [" + LAMP + "], \"purposes\": [[" + LAMP + ", " + LAMP + "]]}");
+                + ", \"tufts\": {\"clumps\": 2, \"reach\": 2, \"thick\": 0.75, \"thinner\": 0.2, \"loose\": 0.08, \"props\": [" + LAMP + "]}, \"purposes\": [[" + LAMP + ", " + LAMP + "]]}");
     }
 
     @Test

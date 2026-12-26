@@ -30,7 +30,6 @@ import java.util.stream.Stream;
 public final class SpanPlanner {
 
     private static final int[] DIRECTIONS = {CityBuilder.SOUTH, CityBuilder.EAST};
-    private static final double RAGGED = 0.45;
     private static final int LEFT_BESIDE_FALLEN = 2;
     private static final long SPAN_SALT = 68;
     private static final long SHARE_SALT = 69;
@@ -111,7 +110,7 @@ public final class SpanPlanner {
             for (Part part : span.middle().get(far % span.middle().size())) {
                 Part here = new Part(part.pos().offset(0, span.height(), far), part.block());
                 whole.put(here.pos(), here);
-                if (fromEnd < span.deadEnds() - 1 || fromEnd == span.deadEnds() - 1 && roll.applyAsDouble(here.pos()) >= RAGGED) {
+                if (fromEnd < span.deadEnds() - 1 || fromEnd == span.deadEnds() - 1 && roll.applyAsDouble(here.pos()) >= span.ragged()) {
                     broken.put(here.pos(), here);
                 }
             }

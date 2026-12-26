@@ -81,7 +81,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     }
 
     public enum Where implements StringRepresentable {
-        DOORSTEP, WALL, SQUARE, YARD;
+        DOORSTEP, WALL, AVENUE, SQUARE, YARD;
 
         public static final Codec<Where> CODEC = StringRepresentable.fromEnum(Where::values);
 
@@ -107,7 +107,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         ).apply(i, Spots::new));
     }
 
-    public record Span(int from, int to, int height, int wide, int apart, double share, int deadEnds, List<Part> end, List<List<Part>> middle, List<Part> fallen) {
+    public record Span(int from, int to, int height, int wide, int apart, double share, int deadEnds, double ragged, List<Part> end, List<List<Part>> middle, List<Part> fallen) {
         public static final Codec<Span> CODEC = RecordCodecBuilder.<Span>create(i -> i.group(
                 Codec.intRange(1, 32).fieldOf("from").forGetter(Span::from),
                 Codec.intRange(1, 32).fieldOf("to").forGetter(Span::to),
@@ -116,6 +116,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
                 Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Span::apart),
                 Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Span::share),
                 Codec.intRange(0, 16).optionalFieldOf("dead_ends", 0).forGetter(Span::deadEnds),
+                Codec.doubleRange(0, 1).optionalFieldOf("ragged", 0.0).forGetter(Span::ragged),
                 Part.CODEC.listOf().optionalFieldOf("end", List.of()).forGetter(Span::end),
                 ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("middle").forGetter(Span::middle),
                 Part.CODEC.listOf().optionalFieldOf("fallen", List.of()).forGetter(Span::fallen)
@@ -130,15 +131,40 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         ).apply(i, Cover::new));
     }
 
-    public record Yards(int least, int reach, double bedRadius, Cover path, Cover bed, Cover rest, List<Prop> tufts, List<List<Prop>> purposes) {
+    public record Tufts(int clumps, int reach, double thick, double thinner, double loose, List<Prop> props) {
+        public static final Codec<Tufts> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(1, 16).fieldOf("clumps").forGetter(Tufts::clumps),
+                Codec.intRange(0, 16).fieldOf("reach").forGetter(Tufts::reach),
+                Codec.doubleRange(0, 1).fieldOf("thick").forGetter(Tufts::thick),
+                Codec.doubleRange(0, 1).fieldOf("thinner").forGetter(Tufts::thinner),
+                Codec.doubleRange(0, 1).fieldOf("loose").forGetter(Tufts::loose),
+                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Tufts::props)
+        ).apply(i, Tufts::new));
+
+        double share(int away) {
+            return away <= reach ? thick - thinner * away : loose;
+        }
+    }
+
+    public record Hedges(double share, List<Prop> props) {
+        public static final Codec<Hedges> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.doubleRange(0, 1).fieldOf("share").forGetter(Hedges::share),
+                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Hedges::props)
+        ).apply(i, Hedges::new));
+    }
+
+    public record Yards(int least, int reach, double bedRadius, double ragged, Cover path, Cover bed, Cover rest, Optional<Tufts> tufts, Optional<Hedges> hedges, double filled, List<List<Prop>> purposes) {
         public static final Codec<Yards> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(1, 1000).fieldOf("least").forGetter(Yards::least),
                 Codec.intRange(0, 16).fieldOf("reach").forGetter(Yards::reach),
                 Codec.doubleRange(0, 16).fieldOf("bed_radius").forGetter(Yards::bedRadius),
+                Codec.doubleRange(0, 16).optionalFieldOf("ragged", 0.0).forGetter(Yards::ragged),
                 Cover.CODEC.fieldOf("path").forGetter(Yards::path),
                 Cover.CODEC.fieldOf("bed").forGetter(Yards::bed),
                 Cover.CODEC.fieldOf("rest").forGetter(Yards::rest),
-                Prop.CODEC.listOf().optionalFieldOf("tufts", List.of()).forGetter(Yards::tufts),
+                Tufts.CODEC.optionalFieldOf("tufts").forGetter(Yards::tufts),
+                Hedges.CODEC.optionalFieldOf("hedges").forGetter(Yards::hedges),
+                Codec.doubleRange(0, 1).optionalFieldOf("filled", 0.0).forGetter(Yards::filled),
                 ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf().optionalFieldOf("purposes", List.of()).forGetter(Yards::purposes)
         ).apply(i, Yards::new));
     }
