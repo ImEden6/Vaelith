@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.EntityType;
@@ -70,6 +71,7 @@ public class DominionGameTests {
         tests.add(test("trim_template_copies", FLOOR, 20, helper -> trimCopies(helper, VaelithItems.DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE.get(), VaelithBlocks.ANCIENT_STONE_BRICKS.get())));
         tests.add(test("celestial_trim_applies_at_smithing_table", FLOOR, 20, helper -> trimApplies(helper, VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get(), "celestial")));
         tests.add(test("celestial_trim_template_copies", FLOOR, 20, helper -> trimCopies(helper, VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get(), VaelithBlocks.PALE_STONE_BRICKS.get())));
+        tests.add(test("celestial_blocks_can_be_made", FLOOR, 20, DominionGameTests::celestialBlocksCanBeMade));
         tests.add(test("books_have_pages", FLOOR, 20, DominionGameTests::booksHavePages));
         tests.add(test("tablet_needs_a_wall", FLOOR, 20, DominionGameTests::tabletNeedsWall));
         tests.add(test("statue_halves_stay_paired", FLOOR, 20, DominionGameTests::statueHalvesPaired));
@@ -165,6 +167,28 @@ public class DominionGameTests {
                 .value().assemble(input, level.registryAccess());
         helper.assertTrue(out.is(t.getItem()) && out.getCount() == 2, "copy recipe gave " + out);
         helper.succeed();
+    }
+
+    private static void celestialBlocksCanBeMade(GameTestHelper helper) {
+        ItemStack tiles = new ItemStack(VaelithBlocks.PALE_STONE_TILES.get());
+        ItemStack pane = new ItemStack(VaelithBlocks.CELESTIAL_LEADED_GLASS_PANE.get());
+        ItemStack stone = new ItemStack(Items.COBBLED_DEEPSLATE);
+        crafts(helper, List.of(tiles, tiles, tiles, tiles, new ItemStack(VaelithBlocks.CELESTIAL_LEADED_GLASS.get()), tiles, tiles, tiles, tiles), VaelithBlocks.CELESTIAL_BLUE_TILES.get(), 8);
+        crafts(helper, List.of(pane, pane, pane, pane, new ItemStack(Items.GOLD_NUGGET), pane, pane, pane, pane), VaelithBlocks.CELESTIAL_WARM_GLASS_PANE.get(), 8);
+        crafts(helper, List.of(ItemStack.EMPTY, stone, ItemStack.EMPTY, stone, new ItemStack(VaelithBlocks.PALE_STONE_LAMP.get()), stone, ItemStack.EMPTY, stone, ItemStack.EMPTY), VaelithBlocks.CELESTIAL_LAKE_STAR.get(), 1);
+        helper.succeed();
+    }
+
+    private static void crafts(GameTestHelper helper, List<ItemStack> grid, Block wanted, int count) {
+        ServerLevel level = helper.getLevel();
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        ItemStack out = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
+                .orElseThrow(() -> new GameTestAssertException("no recipe for " + wanted))
+                .value().assemble(input, level.registryAccess());
+        helper.assertTrue(out.is(wanted.asItem()) && out.getCount() == count, wanted + " recipe gave " + out);
+        BlockState state = wanted.defaultBlockState();
+        List<ItemStack> drops = Block.getDrops(state, level, helper.absolutePos(BlockPos.ZERO), null, null, new ItemStack(Items.IRON_PICKAXE));
+        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(wanted.asItem()) && state.is(BlockTags.MINEABLE_WITH_PICKAXE), wanted + " mined with a pickaxe gave " + drops);
     }
 
     private static void booksHavePages(GameTestHelper helper) {

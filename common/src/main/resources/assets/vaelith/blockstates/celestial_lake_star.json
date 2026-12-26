@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=true": {
+      "model": "vaelith:block/celestial_lake_star"
+    },
+    "lit=false": {
+      "model": "vaelith:block/celestial_lake_star_unlit"
+    }
+  }
+}

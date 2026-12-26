@@ -42,6 +42,7 @@ public class VaelithFabricClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.AMBER_LEADED_GLASS_PANE.get(), RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.CELESTIAL_LEADED_GLASS.get(), RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.CELESTIAL_LEADED_GLASS_PANE.get(), RenderType.translucent());
+        BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.CELESTIAL_WARM_GLASS_PANE.get(), RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.CELESTIAL_DOME_GLASS.get(), RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.PLACEHOLDER_DOME_GLASS.get(), RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(VaelithBlocks.SMOKED_LEADED_GLASS.get(), RenderType.translucent());

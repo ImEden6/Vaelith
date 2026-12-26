@@ -118,6 +118,12 @@ public class VaelithBlocks {
                     .pushReaction(PushReaction.DESTROY))
     );
 
+    public static final Supplier<Block> CELESTIAL_BLUE_TILES = register("celestial_blue_tiles", () -> new Block(paleStoneProps()));
+    public static final Supplier<Block> CELESTIAL_LAKE_STAR = register(
+            "celestial_lake_star",
+            () -> new LampBlock(paleStoneProps().sound(SoundType.LANTERN).lightLevel(state -> state.getValue(LampBlock.LIT) ? 11 : 0))
+    );
+
     public static final Supplier<Block> AMBER_LEADED_GLASS = register(
             "amber_leaded_glass",
             () -> new StainedGlassBlock(DyeColor.ORANGE, leadedGlassProps())
@@ -133,6 +139,10 @@ public class VaelithBlocks {
     public static final Supplier<Block> CELESTIAL_LEADED_GLASS_PANE = register(
             "celestial_leaded_glass_pane",
             () -> new StainedGlassPaneBlock(DyeColor.LIGHT_BLUE, leadedGlassProps())
+    );
+    public static final Supplier<Block> CELESTIAL_WARM_GLASS_PANE = register(
+            "celestial_warm_glass_pane",
+            () -> new StainedGlassPaneBlock(DyeColor.YELLOW, leadedGlassProps())
     );
     public static final Supplier<Block> CELESTIAL_DOME_GLASS = register("celestial_dome_glass", () -> new GlassLampBlock(domeGlassProps()));
     public static final Supplier<Block> SMOKED_LEADED_GLASS = register(

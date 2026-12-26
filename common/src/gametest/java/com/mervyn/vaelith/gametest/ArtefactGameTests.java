@@ -15,6 +15,7 @@ import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
+import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.StructureSearch;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import net.minecraft.core.BlockPos;
@@ -51,6 +52,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -58,6 +60,8 @@ import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
@@ -107,6 +111,7 @@ public class ArtefactGameTests {
         tests.add(test("sentinel_slam_ends_with_it", FLOOR, 60, ArtefactGameTests::sentinelSlamEndsWithIt));
         tests.add(test("sentinel_waits_when_placed_by_structure", FLOOR, 20, ArtefactGameTests::sentinelPersists));
         tests.add(test("lantern_lights_and_wards", FLOOR, 20, ArtefactGameTests::lanternLights));
+        tests.add(test("lake_star_goes_out_and_wakes", FLOOR, 20, ArtefactGameTests::lakeStarSleeps));
         tests.add(test("lantern_pushes_back_darkness", FLOOR, 20, ArtefactGameTests::lanternClearsDarkness));
         tests.add(test("astrolabe_needs_fuel_and_knows_sites", FLOOR, 20, ArtefactGameTests::astrolabeBasics));
         tests.add(test("fuel_and_repair_come_from_tags", FLOOR, 20, ArtefactGameTests::itemTags));
@@ -196,6 +201,15 @@ public class ArtefactGameTests {
         wandering.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
         helper.assertTrue(placed.isPersistenceRequired(), "structure sentinel can despawn");
         helper.assertTrue(!wandering.isPersistenceRequired(), "egg sentinel marked persistent");
+        helper.succeed();
+    }
+
+    private static void lakeStarSleeps(GameTestHelper helper) {
+        BlockState star = VaelithBlocks.CELESTIAL_LAKE_STAR.get().defaultBlockState();
+        StructureTemplate.StructureBlockInfo info = new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, star, null);
+        BlockState out = new LightsOutProcessor(List.of()).processBlock(helper.getLevel(), BlockPos.ZERO, BlockPos.ZERO, info, info, new StructurePlaceSettings()).state();
+        helper.assertTrue(star.getLightEmission() == 11 && out.getLightEmission() == 0, "the lake star gives " + star.getLightEmission() + " lit and " + out.getLightEmission() + " out");
+        helper.assertTrue(LampBlock.canLight(out) && !LampBlock.canLight(star), "a restored city wouldn't light the lake star");
         helper.succeed();
     }
 

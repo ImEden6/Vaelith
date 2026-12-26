@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": {
+      "item": "vaelith:pale_stone_tiles"
+    },
+    "G": {
+      "item": "vaelith:celestial_leaded_glass"
+    }
+  },
+  "pattern": [
+    "###",
+    "#G#",
+    "###"
+  ],
+  "result": {
+    "count": 8,
+    "id": "vaelith:celestial_blue_tiles"
+  }
+}
