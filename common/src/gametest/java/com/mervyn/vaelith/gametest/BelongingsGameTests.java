@@ -19,6 +19,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -101,6 +102,7 @@ public class BelongingsGameTests {
                 helper.assertTrue(Belongings.tagged(tag).isEmpty(), tag + " has " + Belongings.tagged(tag));
             });
         }
+        helper.assertTrue(BuiltInRegistries.BLOCK.getTag(KingdomCavernPiece.SWEPT).isPresent(), KingdomCavernPiece.SWEPT + " didn't load");
         TagKey<EntityType<?>> ignoresSeats = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("create", "ignore_seat"));
         helper.assertTrue(VaelithEntities.KINGDOM_FOLK.get().is(ignoresSeats), "folk get caught by a seat");
         helper.succeed();

@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.CavernSet.Columns;
@@ -21,6 +22,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -51,6 +53,8 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public class KingdomCavernPiece extends StructurePiece implements Mendable {
+
+    public static final TagKey<Block> SWEPT = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "swept_from_cities"));
 
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState();
@@ -497,7 +501,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     }
 
     private static boolean spilled(BlockState state) {
-        return state.getBlock() instanceof LiquidBlock || state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK) || sculk(state);
+        return state.getBlock() instanceof LiquidBlock || state.is(Blocks.POINTED_DRIPSTONE) || state.is(Blocks.DRIPSTONE_BLOCK) || sculk(state) || state.is(SWEPT);
     }
 
     private static boolean sculk(BlockState state) {
