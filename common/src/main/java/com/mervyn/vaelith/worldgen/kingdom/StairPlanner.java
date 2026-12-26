@@ -5,6 +5,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Portal;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.WayUp.Approach;
 import com.mervyn.vaelith.worldgen.kingdom.WayUp.Corner;
+import com.mervyn.vaelith.worldgen.kingdom.WayUp.Fallen;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,10 @@ import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntPredicate;
+import java.util.function.IntUnaryOperator;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -65,7 +70,7 @@ public final class StairPlanner {
         ).apply(i, Step::new));
     }
 
-    public record Spot(Stairs stairs, int turns, Rect ruin, List<Step> approach, List<Integer> fallen, int shift, int slope, int askew) {
+    public record Spot(Stairs stairs, int turns, Rect ruin, List<Step> approach, List<Integer> fallen, Optional<Integer> surface, int shift, int slope, int askew) {
 
         public int floor() {
             return stairs.top - 1;
@@ -78,14 +83,14 @@ public final class StairPlanner {
     private record Start(Corner landing, boolean clockwise) {
     }
 
-    private record Site(Shaft shaft, int turns, Rect ruin, int over, int askew, int slope, int lowest) {
+    private record Site(Shaft shaft, int turns, Rect ruin, int over, int askew, int slope) {
 
         private boolean isPerfect() {
             return over == 0 && askew == 0;
         }
     }
 
-    private record Found(Site site, Spot spot) {
+    private record Found(Site site, Stairs stairs, List<Step> approach, Optional<Integer> surface) {
     }
 
     private final WayUp way;
@@ -95,6 +100,7 @@ public final class StairPlanner {
     private final BlockPos center;
     private final Land land;
     private final Map<Point, Integer> surfaces = new HashMap<>();
+    private final Map<Point, Integer> beds = new HashMap<>();
 
     private StairPlanner(WayUp way, Vec3i size, KingdomCavern cavern, Portal portal, BlockPos center, Land land) {
         this.way = way;
@@ -110,20 +116,42 @@ public final class StairPlanner {
     }
 
     private Optional<Spot> best() {
+        int near = way.shift().near().orElse(way.shift().farthest());
+        return nearby(shafts(shift -> Math.abs(shift) <= near).toList())
+                .or(() -> shafts(shift -> Math.abs(shift) > near).flatMap(shaft -> best(List.of(shaft)).stream()).findFirst()).map(this::spot);
+    }
+
+    private Stream<Shaft> shafts(IntPredicate wanted) {
+        return shifts().filter(wanted).mapToObj(this::shaft).filter(this::isInRock);
+    }
+
+    private Optional<Found> nearby(List<Shaft> shafts) {
+        Map<Boolean, List<Shaft>> onLand = shafts.stream().collect(Collectors.partitioningBy(shaft -> surface(shaft.middle) > land.seaLevel()));
+        Optional<Found> dry = best(onLand.get(true));
+        if (dry.filter(found -> found.site.over == 0).isPresent()) {
+            return dry;
+        }
+        return Stream.concat(dry.stream(), best(onLand.get(false)).stream()).min(Comparator.comparing(Found::site, BEST));
+    }
+
+    private Optional<Found> best(List<Shaft> shafts) {
         List<Site> rough = new ArrayList<>();
-        for (Shaft shaft : (Iterable<Shaft>) shifts().mapToObj(this::shaft).filter(this::isInRock).filter(shaft -> isAboveTheSea(shaft.middle))::iterator) {
-            List<Site> here = IntStream.range(0, 4).mapToObj(turn -> turn + portal.side() & 3).flatMap(turns -> site(shaft, turns, corners(ruin(shaft, turns))).stream()).toList();
+        for (Shaft shaft : shafts) {
+            List<Site> here = IntStream.range(0, 4).mapToObj(turn -> turn + portal.side() & 3).flatMap(turns -> site(shaft, turns, corners(around(ruin(shaft, turns)))).stream()).toList();
             Optional<Found> perfect = here.stream().filter(Site::isPerfect).flatMap(site -> look(site).stream()).filter(found -> found.site.isPerfect()).findFirst();
             if (perfect.isPresent()) {
-                return perfect.map(Found::spot);
+                return perfect;
             }
             rough.addAll(here);
         }
-        return rough.stream().sorted(BEST).flatMap(site -> look(site).stream()).limit(CLOSER_LOOKS).min(Comparator.comparing(Found::site, BEST)).map(Found::spot);
+        return rough.stream().sorted(BEST).flatMap(site -> look(site).stream()).limit(CLOSER_LOOKS).min(Comparator.comparing(Found::site, BEST));
     }
 
     private Optional<Found> look(Site site) {
-        return site(site.shaft, site.turns, grid(site.ruin)).filter(this::isDry).flatMap(whole -> spot(whole).map(spot -> new Found(whole, spot)));
+        if (corners(around(site.ruin)).stream().anyMatch(at -> isPond(at) || isTooDeep(at))) {
+            return Optional.empty();
+        }
+        return site(site.shaft, site.turns, grid(site.ruin)).flatMap(this::found);
     }
 
     private IntStream shifts() {
@@ -178,23 +206,20 @@ public final class StairPlanner {
         return placed(shaft, turns, new Rect(0, 0, size.getX() - 1, size.getZ() - 1));
     }
 
-    private boolean isAboveTheSea(Point at) {
-        return surface(at) >= land.seaLevel() + way.ground().aboveSea();
-    }
-
     private Optional<Site> site(Shaft shaft, int turns, List<Point> samples) {
         Rect ruin = ruin(shaft, turns);
-        if (!isInReach(ruin) || !samples.stream().allMatch(this::isAboveTheSea)) {
+        if (!isInReach(ruin)) {
             return Optional.empty();
         }
         IntSummaryStatistics heights = samples.stream().mapToInt(this::surface).summaryStatistics();
+        Rect sampled = around(ruin);
         int slope = heights.getMax() - heights.getMin();
         if (slope > way.ground().steepest()) {
             return Optional.empty();
         }
-        double[] falls = IntStream.range(0, 4).mapToDouble(side -> average(samples, CityBuilder.edge(ruin, side + 2 & 3)) - average(samples, CityBuilder.edge(ruin, side))).toArray();
+        double[] falls = IntStream.range(0, 4).mapToDouble(side -> average(samples, CityBuilder.edge(sampled, side + 2 & 3)) - average(samples, CityBuilder.edge(sampled, side))).toArray();
         int askew = (int) Math.round(Arrays.stream(falls).max().orElseThrow() - falls[way.ruin().falls().get2DDataValue() + turns & 3]);
-        return Optional.of(new Site(shaft, turns, ruin, Math.max(0, slope - way.ground().slope()), askew, slope, heights.getMin()));
+        return Optional.of(new Site(shaft, turns, ruin, Math.max(0, slope - way.ground().slope()), askew, slope));
     }
 
     private double average(List<Point> samples, Rect edge) {
@@ -205,41 +230,77 @@ public final class StairPlanner {
         return surfaces.computeIfAbsent(at, point -> land.surface(center.getX() + at.x(), center.getZ() + at.z()));
     }
 
-    private boolean isDry(Site site) {
-        return grid(site.ruin).stream().allMatch(at -> land.bed(center.getX() + at.x(), center.getZ() + at.z()) == surface(at));
+    private int bed(Point at) {
+        return beds.computeIfAbsent(at, point -> land.bed(center.getX() + at.x(), center.getZ() + at.z()));
+    }
+
+    private int depth(Point at) {
+        return surface(at) > land.seaLevel() ? 0 : surface(at) - bed(at);
+    }
+
+    private int ground(Point at) {
+        return surface(at) - depth(at) - 1;
+    }
+
+    private boolean isTooDeep(Point at) {
+        return depth(at) > way.footings().deepestInWater();
+    }
+
+    private boolean isPond(Point at) {
+        return surface(at) > land.seaLevel() && surface(at) > bed(at);
     }
 
     private static List<Point> corners(Rect rect) {
         return List.of(rect.middle(), new Point(rect.minX(), rect.minZ()), new Point(rect.maxX(), rect.minZ()), new Point(rect.minX(), rect.maxZ()), new Point(rect.maxX(), rect.maxZ()));
     }
 
+    private Rect around(Rect rect) {
+        int apart = way.ground().sample();
+        IntUnaryOperator nearest = at -> Math.round((float) at / apart) * apart;
+        return new Rect(nearest.applyAsInt(rect.minX()), nearest.applyAsInt(rect.minZ()), nearest.applyAsInt(rect.maxX()), nearest.applyAsInt(rect.maxZ()));
+    }
+
     private List<Point> grid(Rect rect) {
-        return spread(rect.minX(), rect.maxX()).boxed().flatMap(x -> spread(rect.minZ(), rect.maxZ()).mapToObj(z -> new Point(x, z))).toList();
+        int apart = way.ground().sample();
+        if (Math.min(rect.sizeX(), rect.sizeZ()) < apart) {
+            return rect.cells().toList();
+        }
+        return around(rect).cells().filter(at -> at.x() % apart == 0 && at.z() % apart == 0).toList();
     }
 
-    private IntStream spread(int from, int to) {
-        return IntStream.concat(IntStream.iterate(from, at -> at < to, at -> at + way.ground().sample()), IntStream.of(to));
-    }
-
-    private int median(Rect area) {
-        int[] heights = grid(area).stream().mapToInt(this::surface).sorted().toArray();
+    private int median(Rect area, ToIntFunction<Point> height) {
+        int[] heights = grid(area).stream().mapToInt(height).sorted().toArray();
         return heights[heights.length / 2];
     }
 
-    private Optional<Spot> spot(Site site) {
+    private Optional<Found> found(Site site) {
         Shaft shaft = site.shaft;
+        List<Point> samples = grid(site.ruin);
+        Optional<Integer> surface = waterOver(samples.stream());
         int bottom = center.getY() + portal.level();
         int rise = way.spiral().rise();
-        int flights = Math.round((float) (median(placed(shaft, site.turns, way.ruin().level())) + 1 - bottom) / rise);
+        int stepUp = median(placed(shaft, site.turns, way.ruin().level()), this::surface) + 1 - bottom;
+        int flights = surface.map(water -> Math.ceilDiv(Math.max(stepUp, water + 2 - bottom), rise))
+                .orElseGet(() -> Math.max(Math.round((float) stepUp / rise), Math.ceilDiv(land.seaLevel() + way.ground().aboveSea() - bottom, rise)));
         int top = bottom + flights * rise;
         int floor = top - 1;
-        if (flights < 1 || flights * rise > way.ground().deepest() || floor - site.lowest >= way.footings().deepest()) {
+        if (flights < 1 || top - bottom > way.ground().deepest() || samples.stream().anyMatch(surface.isPresent() ? this::isTooDeep : at -> floor - ground(at) > way.footings().deepest())) {
             return Optional.empty();
         }
         List<BlockPos> path = shaft.path.stream().map(at -> center.offset(at.x(), portal.level(), at.z())).toList();
         return starts(shaft.shift).map(start -> new Stairs(center.offset(shaft.middle.x(), portal.level(), shaft.middle.z()), top, start.landing, start.clockwise, portal.side(), path))
                 .filter(stairs -> way.ruin().landings().stream().anyMatch(landing -> landing.turned(site.turns) == stairs.landingAfter(flights)))
-                .findFirst().flatMap(stairs -> approach(site, floor).map(steps -> new Spot(stairs, site.turns, site.ruin, steps, fallen(site, floor), shaft.shift, site.slope, site.askew)));
+                .findFirst().flatMap(stairs -> approach(site, floor).map(steps -> new Found(site, stairs, steps, waterOver(Stream.concat(samples.stream(), steps.stream().map(step -> new Point(step.at.getX() - center.getX(), step.at.getZ() - center.getZ())))))));
+    }
+
+    private Spot spot(Found found) {
+        Site site = found.site;
+        List<Integer> fallen = way.fallen().stream().map(one -> lies(found, one)).toList();
+        return new Spot(found.stairs, site.turns, site.ruin, found.approach, fallen, found.surface, site.shaft.shift, site.slope, site.askew);
+    }
+
+    private Optional<Integer> waterOver(Stream<Point> samples) {
+        return samples.filter(at -> depth(at) > 0).map(at -> surface(at) - 1).max(Comparator.naturalOrder());
     }
 
     private Optional<List<Step>> approach(Site site, int floor) {
@@ -261,11 +322,11 @@ public final class StairPlanner {
         List<Step> steps = new ArrayList<>();
         for (int row = 0; row < strip.rows(); row++) {
             Point at = placed(site.shaft, site.turns, x, strip.first() + row);
-            int ground = surface(at) - 1;
-            if (Math.abs(ground - first) <= row) {
+            int ground = ground(at);
+            if (Math.abs(ground - first) <= row || depth(at) > 0 && first - row < surface(at) - 1 - strip.underWater()) {
                 return Optional.of(steps);
             }
-            if (!isInReach(new Rect(at.x(), at.z(), at.x(), at.z()))) {
+            if (isTooDeep(at) || !isInReach(new Rect(at.x(), at.z(), at.x(), at.z()))) {
                 return Optional.empty();
             }
             boolean dug = ground > first;
@@ -274,11 +335,12 @@ public final class StairPlanner {
         return Optional.empty();
     }
 
-    private List<Integer> fallen(Site site, int floor) {
-        return way.fallen().stream().map(one -> {
-            int ground = median(placed(site.shaft, site.turns, one.over())) - 1;
-            return one.highest().map(highest -> Math.min(ground, floor + highest)).orElse(ground);
-        }).toList();
+    private int lies(Found found, Fallen one) {
+        Rect over = placed(found.site.shaft, found.site.turns, one.over());
+        int bed = median(over, this::ground);
+        int ground = found.surface.filter(water -> over.sizeX() * over.sizeZ() == 1).flatMap(water -> way.footings().inWater().stream()
+                .filter(piers -> piers.at().contains(new Point(one.over().minX(), one.over().minZ())) && bed <= water + piers.top()).findFirst().map(piers -> water + piers.top() + 1)).orElse(bed);
+        return one.highest().map(highest -> Math.min(ground, found.stairs.top - 1 + highest)).orElse(ground);
     }
 
     private Stream<Start> starts(int shift) {

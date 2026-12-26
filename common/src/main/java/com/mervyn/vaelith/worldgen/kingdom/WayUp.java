@@ -54,7 +54,7 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
         ).apply(i, Ruin::new));
     }
 
-    public record Approach(int from, int to, int first, int height, int rows, int clear, ResourceLocation step, ResourceLocation fill, ResourceLocation turf) {
+    public record Approach(int from, int to, int first, int height, int rows, int clear, int underWater, ResourceLocation step, ResourceLocation fill, ResourceLocation turf) {
         public static final Codec<Approach> CODEC = RecordCodecBuilder.create(i -> i.group(
                 CELL.fieldOf("from").forGetter(Approach::from),
                 CELL.fieldOf("to").forGetter(Approach::to),
@@ -62,6 +62,7 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
                 HEIGHT.fieldOf("height").forGetter(Approach::height),
                 Codec.intRange(1, 16).fieldOf("rows").forGetter(Approach::rows),
                 Codec.intRange(2, 16).fieldOf("clear").forGetter(Approach::clear),
+                Codec.intRange(0, 16).optionalFieldOf("under_water", 0).forGetter(Approach::underWater),
                 ResourceLocation.CODEC.fieldOf("step").forGetter(Approach::step),
                 ResourceLocation.CODEC.fieldOf("fill").forGetter(Approach::fill),
                 ResourceLocation.CODEC.fieldOf("turf").forGetter(Approach::turf)
@@ -76,13 +77,15 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
         ).apply(i, Piers::new));
     }
 
-    public record Footings(int deepest, ResourceLocation stone, ResourceLocation earth, List<ResourceLocation> earthUnder, Optional<Piers> piers) {
+    public record Footings(int deepest, int deepestInWater, ResourceLocation stone, ResourceLocation earth, List<ResourceLocation> earthUnder, Optional<Piers> piers, List<Piers> inWater) {
         public static final Codec<Footings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(0, 64).fieldOf("deepest").forGetter(Footings::deepest),
+                Codec.intRange(0, 64).optionalFieldOf("deepest_in_water", 0).forGetter(Footings::deepestInWater),
                 ResourceLocation.CODEC.fieldOf("stone").forGetter(Footings::stone),
                 ResourceLocation.CODEC.fieldOf("earth").forGetter(Footings::earth),
                 ResourceLocation.CODEC.listOf().optionalFieldOf("earth_under", List.of()).forGetter(Footings::earthUnder),
-                Piers.CODEC.optionalFieldOf("piers").forGetter(Footings::piers)
+                Piers.CODEC.optionalFieldOf("piers").forGetter(Footings::piers),
+                Piers.CODEC.listOf().optionalFieldOf("in_water", List.of()).forGetter(Footings::inWater)
         ).apply(i, Footings::new));
     }
 
@@ -135,12 +138,14 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
         }
     }
 
-    public record Lamps(ResourceLocation block, ResourceLocation chain, int apart, int litEvery, int landingGlow) {
+    public record Lamps(ResourceLocation block, ResourceLocation chain, int apart, int passageApart, int litEvery, int wayLitEvery, int landingGlow) {
         public static final Codec<Lamps> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("block").forGetter(Lamps::block),
                 ResourceLocation.CODEC.fieldOf("chain").forGetter(Lamps::chain),
                 Codec.intRange(1, 16).fieldOf("apart").forGetter(Lamps::apart),
+                Codec.intRange(1, 16).fieldOf("passage_apart").forGetter(Lamps::passageApart),
                 Codec.intRange(1, 16).fieldOf("lit_every").forGetter(Lamps::litEvery),
+                Codec.intRange(1, 16).fieldOf("way_lit_every").forGetter(Lamps::wayLitEvery),
                 Glow.LEVEL.fieldOf("landing_glow").forGetter(Lamps::landingGlow)
         ).apply(i, Lamps::new));
     }
@@ -152,11 +157,12 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
         ).apply(i, Passage::new));
     }
 
-    public record Shift(int from, int farthest, int step) {
+    public record Shift(int from, Optional<Integer> near, int farthest, int step) {
         private static final Codec<Integer> FAR = Codec.intRange(0, 120);
 
         public static final Codec<Shift> CODEC = RecordCodecBuilder.create(i -> i.group(
                 FAR.fieldOf("from").forGetter(Shift::from),
+                FAR.optionalFieldOf("near").forGetter(Shift::near),
                 FAR.fieldOf("farthest").forGetter(Shift::farthest),
                 Codec.intRange(1, 16).fieldOf("step").forGetter(Shift::step)
         ).apply(i, Shift::new));

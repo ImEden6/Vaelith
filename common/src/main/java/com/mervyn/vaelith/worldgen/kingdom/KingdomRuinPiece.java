@@ -47,6 +47,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
     private final List<Fallen> fallen;
     private final List<Integer> lies;
     private final List<Glow> glows;
+    private final Optional<Integer> surface;
 
     public KingdomRuinPiece(StructureTemplateManager templates, RegistryAccess access, WayUp way, Spot spot, BlockPos center, String palette) {
         super(VaelithStructures.KINGDOM_RUIN.get(), 6, templates, way.ruin().template(), way.ruin().template().toString(),
@@ -63,6 +64,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
         this.steps = spot.approach();
         this.fallen = way.fallen();
         this.lies = spot.fallen();
+        this.surface = spot.surface();
         this.glows = way.glows().stream().map(glow -> glow.moved(toWorld(glow.pos()))).toList();
         this.boundingBox = box();
     }
@@ -80,6 +82,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
         this.fallen = Fallen.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Fallen")).getOrThrow();
         this.lies = Arrays.stream(tag.getIntArray("Lies")).boxed().toList();
         this.glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Glows")).getOrThrow();
+        this.surface = tag.contains("Surface") ? Optional.of(tag.getInt("Surface")) : Optional.empty();
         this.boundingBox = box();
     }
 
@@ -90,7 +93,8 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
     private BoundingBox box() {
         BoundingBox stone = stone();
         BoundingBox all = BoundingBox.encapsulatingPositions(Stream.concat(Stream.of(new BlockPos(stone.minX(), stone.minY(), stone.minZ()), new BlockPos(stone.maxX(), stone.maxY(), stone.maxZ())), steps.stream().map(Step::at)).toList()).orElseThrow();
-        return new BoundingBox(all.minX() - KingdomStairPiece.NEIGHBOURS, all.minY() - footings.deepest(), all.minZ() - KingdomStairPiece.NEIGHBOURS,
+        int lowest = Math.min(all.minY() - footings.deepest(), surface.map(water -> water - footings.deepestInWater()).orElse(Integer.MAX_VALUE));
+        return new BoundingBox(all.minX() - KingdomStairPiece.NEIGHBOURS, lowest, all.minZ() - KingdomStairPiece.NEIGHBOURS,
                 all.maxX() + KingdomStairPiece.NEIGHBOURS, all.maxY(), all.maxZ() + KingdomStairPiece.NEIGHBOURS);
     }
 
@@ -144,6 +148,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
         tag.put("Steps", Step.CODEC.listOf().encodeStart(NbtOps.INSTANCE, steps).getOrThrow());
         tag.put("Fallen", Fallen.CODEC.listOf().encodeStart(NbtOps.INSTANCE, fallen).getOrThrow());
         tag.putIntArray("Lies", lies);
+        surface.ifPresent(water -> tag.putInt("Surface", water));
         tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow());
     }
 

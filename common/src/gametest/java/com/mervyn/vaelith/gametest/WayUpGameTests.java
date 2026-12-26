@@ -32,7 +32,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -40,6 +42,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -68,6 +71,9 @@ public class WayUpGameTests {
     private static final int SPILLED = 16;
     private static final int SHAFT = 4;
     private static final int TUNNEL = 10;
+    private static final int LAMP_NEAR = 9;
+    private static final double STEP = 0.6;
+    private static final double TALL = 1.8;
     private static final int PORTAL_STONE = 12;
     private static final int TICKS = 400;
     private static final int FLIGHTS = 8;
@@ -156,6 +162,30 @@ public class WayUpGameTests {
     private static Set<BlockPos> door(Stairs stairs) {
         Direction across = Direction.from2DDataValue(stairs.side() + 1 & 3);
         return BlockPos.betweenClosedStream(stairs.gate().relative(across, -1), stairs.gate().relative(across, 1).above(4)).map(BlockPos::immutable).collect(Collectors.toSet());
+    }
+
+    private static void isWideOpen(GameTestHelper helper, Climb climb, KingdomStairPiece stair, int flights, Map<BlockPos, Double> up) {
+        ServerLevel level = helper.getLevel();
+        Stairs stairs = stair.stairs();
+        int wall = SHAFT - 1;
+        int rise = stairs.drop() / flights;
+        BlockPos foot = stairs.foot();
+        List<BlockPos> steps = BlockPos.betweenClosedStream(foot.offset(-wall, 0, -wall), foot.offset(wall, stairs.drop() - 1, wall)).map(BlockPos::immutable)
+                .filter(pos -> level.getBlockState(pos).getBlock() instanceof StairBlock && level.getBlockState(pos).getValue(StairBlock.HALF) == Half.BOTTOM).toList();
+        List<BlockPos> landings = IntStream.range(0, flights).boxed().flatMap(flight -> {
+            Direction one = Direction.from2DDataValue(stairs.landingAfter(flight).ordinal());
+            BlockPos outer = foot.above(flight * rise).relative(one, wall).relative(one.getClockWise(), wall);
+            return Stream.of(outer, outer.relative(one, -1), outer.relative(one.getClockWise(), -1), outer.relative(one, -1).relative(one.getClockWise(), -1));
+        }).toList();
+        List<BlockPos> passage = up.keySet().stream().filter(pos -> pos.getY() == foot.getY() && Math.max(Math.abs(pos.getX() - foot.getX()), Math.abs(pos.getZ() - foot.getZ())) > wall && stone(stair).isInside(pos)).toList();
+        helper.assertTrue(steps.size() == flights * rise * 2, climb + " has " + steps.size() + " steps in " + flights + " flights");
+        List<BlockPos> lamps = BlockPos.betweenClosedStream(stone(stair)).filter(pos -> level.getBlockState(pos).hasProperty(LampBlock.LIT)).map(BlockPos::immutable).toList();
+        Stream.of(steps, landings, passage).flatMap(List::stream).forEach(pos -> {
+            helper.assertTrue(up.containsKey(pos), climb + ": nobody gets to " + pos.toShortString() + ", foot at " + foot.toShortString());
+            AABB body = new AABB(pos.getX(), up.get(pos) + STEP, pos.getZ(), pos.getX() + 1, up.get(pos) + TALL, pos.getZ() + 1);
+            helper.assertTrue(level.noCollision(body), climb + ": something is in the way at " + pos.toShortString() + ", foot at " + foot.toShortString());
+            helper.assertTrue(pos.getY() > stairs.top() - 3 * rise || lamps.stream().anyMatch(lamp -> lamp.distManhattan(pos) <= LAMP_NEAR), climb + ": no lamp near " + pos.toShortString() + ", foot at " + foot.toShortString());
+        });
     }
 
     private static Set<BlockPos> open(GameTestHelper helper, KingdomStairPiece stair) {
@@ -397,6 +427,7 @@ public class WayUpGameTests {
             int lane = way.spiral().inside() / 2;
             BlockPos top = stairs.foot().atY(stairs.top()).relative(one, lane).relative(other, lane);
             helper.assertTrue(up.containsKey(top), climb + ": got to y " + up.keySet().stream().mapToInt(BlockPos::getY).max().orElse(0) + " of " + stairs.top() + ", not to " + top.toShortString());
+            isWideOpen(helper, climb, stair, flights, up);
             chunks.forEach(at -> level.setChunkForced(at.x, at.z, false));
         }
         helper.succeed();

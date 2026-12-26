@@ -35,12 +35,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 public class KingdomStairPiece extends StructurePiece implements Mendable {
 
     static final int NEIGHBOURS = SectionPos.SECTION_SIZE;
     private static final int BAND = 2;
     private static final int STATUE = 3;
+    private static final int HEADROOM = 3;
     private static final BlockState AIR = Blocks.CAVE_AIR.defaultBlockState();
 
     private final Stairs stairs;
@@ -218,9 +220,12 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
         }
         if (spiral.caged()) {
             for (int corner = 0; corner < 4; corner++) {
-                for (int y = 0; y <= ruin; y++) {
-                    put(brush, corner(corner, half, half).above(y), Brush.block(isBand(y) ? spiral.blocks().band() : spiral.blocks().pier()));
+                BlockPos pier = corner(corner, half, half);
+                for (int y = 0; y < ruin - 1; y++) {
+                    put(brush, pier.above(y), Brush.block(isBand(y) ? spiral.blocks().band() : spiral.blocks().pier()));
                 }
+                put(brush, pier.above(ruin - 1), Brush.block(spiral.blocks().band()));
+                put(brush, pier.above(ruin), ledge());
             }
         }
     }
@@ -229,14 +234,22 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
         Direction out = facing(stairs.side());
         BlockPos gate = stairs.gate().subtract(stairs.foot());
         BlockPos end = stairs.passage().getLast().subtract(stairs.foot());
-        int shift = along(end.subtract(gate), facing(stairs.side() + 1));
-        Direction way = facing(shift > 0 ? stairs.side() + 1 : stairs.side() - 1);
+        int shift = shift();
+        Direction way = way(shift);
         if (shift != 0) {
             corridor(brush, gate, way, out, Math.abs(shift));
             opening(brush, end, out);
         }
         opening(brush, gate, way);
         put(brush, gate, glow());
+    }
+
+    private int shift() {
+        return along(stairs.passage().getLast().subtract(stairs.gate()), facing(stairs.side() + 1));
+    }
+
+    private Direction way(int shift) {
+        return facing(shift > 0 ? stairs.side() + 1 : stairs.side() - 1);
     }
 
     private void corridor(Brush brush, BlockPos gate, Direction way, Direction out, int length) {
@@ -312,15 +325,47 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
             put(brush, at.above(), Brush.block(newel ? spiral.blocks().band() : spiral.blocks().rail()));
         }
         if (newel && at.getY() + 1 < ruin) {
-            put(brush, at.above(2), Brush.block(spiral.blocks().under()).trySetValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM));
+            put(brush, at.above(2), ledge());
         }
+    }
+
+    private BlockState ledge() {
+        return Brush.block(spiral.blocks().under()).trySetValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM);
     }
 
     private void lamps(Brush brush) {
         for (int y = lamps.apart(); y <= ruin; y++) {
             boolean lamp = y % lamps.apart() == 0 && y < ruin;
-            BlockState lantern = Brush.block(lamps.block()).trySetValue(BlockStateProperties.HANGING, true).trySetValue(BlockStateProperties.LIT, (y / lamps.apart() - 1) % lamps.litEvery() == 0);
-            brush.put(0, y, 0, lamp ? lantern : Brush.block(lamps.chain()));
+            brush.put(0, y, 0, lamp ? lantern(y / lamps.apart() - 1, lamps.litEvery()) : Brush.block(lamps.chain()));
         }
+        for (int flight = 0; flight * spiral.rise() + HEADROOM + 1 < ruin; flight++) {
+            bracket(brush, corner(stairs.landingAfter(flight).ordinal(), wall - 1, wall - 1).above(flight * spiral.rise()), flight + 1);
+        }
+        int middle = spiral.rise() / 2 + 1;
+        for (int flight = 0; spiral.caged() && flight * spiral.rise() + middle + HEADROOM + 1 < ruin; flight++) {
+            Direction out = facing(stairs.landingAfter(stairs.clockwise() ? flight + 1 : flight).ordinal());
+            bracket(brush, BlockPos.ZERO.relative(out, wall - 1).above(flight * spiral.rise() + middle), flight + 1);
+        }
+        BlockPos gate = stairs.gate().subtract(stairs.foot());
+        int shift = shift();
+        if (shift == 0) {
+            IntStream.of(stairs.side(), stairs.side() + 3 & 3).filter(corner -> corner != stairs.landing().ordinal() && corner != stairs.landingAfter(1).ordinal()).forEach(corner -> bracket(brush, corner(corner, wall - 1, wall - 1), 1));
+            return;
+        }
+        BlockPos ceiling = gate.relative(facing(stairs.side()), side + 1).above(passage.height() - 1);
+        put(brush, ceiling.relative(way(shift), -side), lantern(0, lamps.wayLitEvery()));
+        for (int lamp = 1; side + 1 + (lamp - 1) * lamps.passageApart() < Math.abs(shift); lamp++) {
+            put(brush, ceiling.relative(way(shift), side + 1 + (lamp - 1) * lamps.passageApart()), lantern(lamp, lamps.wayLitEvery()));
+        }
+    }
+
+    private void bracket(Brush brush, BlockPos feet, int lamp) {
+        BlockPos at = feet.above(HEADROOM);
+        put(brush, at, lantern(lamp, lamps.wayLitEvery()));
+        put(brush, at.above(), ledge());
+    }
+
+    private BlockState lantern(int lamp, int litEvery) {
+        return Brush.block(lamps.block()).trySetValue(BlockStateProperties.HANGING, true).trySetValue(BlockStateProperties.LIT, lamp % litEvery == 0);
     }
 }

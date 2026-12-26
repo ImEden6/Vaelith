@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntBinaryOperator;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -231,24 +232,72 @@ class StairPlannerTest {
     }
 
     @Test
-    void waterCarriesNoRuin() {
+    void ruinStandsOneStepAboveTheSea() {
+        everyCity((city, way, layout, ctx) -> IntStream.of(1, 10, way.footings().deepestInWater()).forEach(deep -> {
+            Spot spot = plan(city, way, layout, land((x, z) -> SEA, (x, z) -> SEA - deep)).orElseThrow(() -> new AssertionError(ctx + " in water " + deep));
+            assertEquals(Optional.of(SEA - 1), spot.surface(), ctx);
+            assertEquals(0, spot.shift(), ctx);
+            assertTrue(spot.stairs().top() > SEA && spot.stairs().top() <= SEA + way.spiral().rise(), ctx + " " + spot);
+            Set<Point> columns = spot.approach().stream().map(step -> new Point(step.at().getX(), step.at().getZ())).collect(Collectors.toSet());
+            int wide = way.approach().orElseThrow().to() - way.approach().get().from() + 1;
+            int first = spot.floor() + way.approach().get().height();
+            int last = Math.max(SEA - 1 - way.approach().get().underWater(), SEA - deep);
+            assertEquals(wide * (first - last + 1), columns.size(), ctx + " " + spot);
+            assertEquals(last, spot.approach().stream().mapToInt(step -> step.at().getY()).min().orElseThrow(), ctx);
+            assertTrue(spot.approach().stream().noneMatch(Step::dug), ctx);
+        }));
+    }
+
+    @Test
+    void waterTooDeepAndPondsCarryNoRuin() {
         everyCity((city, way, layout, ctx) -> {
-            assertEquals(Optional.empty(), plan(city, way, layout, land((x, z) -> SEA, (x, z) -> SEA - 10)), ctx + " in the sea");
-            assertEquals(Optional.empty(), plan(city, way, layout, land((x, z) -> LAND, (x, z) -> LAND - 2)), ctx + " in a lake");
-            assertEquals(Optional.empty(), plan(city, way, layout, land((x, z) -> SEA + 1)), ctx + " on the beach");
+            assertEquals(Optional.empty(), plan(city, way, layout, land((x, z) -> SEA, (x, z) -> SEA - way.footings().deepestInWater() - 1)), ctx + " in the deep");
+            assertEquals(Optional.empty(), plan(city, way, layout, land((x, z) -> LAND, (x, z) -> LAND - 2)), ctx + " in a pond");
+            WayUp dry = changed(city, json -> json.getAsJsonObject("footings").remove("deepest_in_water"));
+            assertEquals(Optional.empty(), plan(city, dry, layout, land((x, z) -> SEA, (x, z) -> SEA - 1)), ctx + " only on land");
         });
     }
 
     @Test
-    void ruinMovesOffTheLake() {
+    void ruinStandsHalfInTheWaterOnAShore() {
         everyCity((city, way, layout, ctx) -> {
-            int side = layout.portal().side() + 1;
-            Point shore = new Point(0, 0).step(side, 1);
-            IntBinaryOperator bed = (x, z) -> x * shore.x() + z * shore.z() > 0 ? LAND : LAND - 5;
-            Spot spot = plan(city, way, layout, land((x, z) -> LAND, bed)).orElseThrow(() -> new AssertionError(ctx));
-            assertTrue(spot.shift() > 0, ctx + " " + spot);
-            assertTrue(spot.ruin().cells().filter(at -> bed.applyAsInt(at.x(), at.z()) < LAND).count() < spot.ruin().sizeX() * way.ground().sample(), ctx + " " + spot);
+            Point out = new Point(0, 0).step(layout.portal().side(), 1);
+            Point end = layout.portal().tunnelEnd();
+            int shore = end.x() * out.x() + end.z() * out.z() + way.spiral().inside() / 2 + 2;
+            IntBinaryOperator beyond = (x, z) -> x * out.x() + z * out.z() - shore;
+            Spot spot = plan(city, way, layout, land((x, z) -> beyond.applyAsInt(x, z) > 0 ? SEA : SEA + 1, (x, z) -> beyond.applyAsInt(x, z) > 0 ? SEA - 6 : SEA + 1)).orElseThrow(() -> new AssertionError(ctx));
+            assertEquals(Optional.of(SEA - 1), spot.surface(), ctx);
+            assertTrue(spot.floor() >= SEA, ctx + " " + spot);
         });
+    }
+
+    @Test
+    void rubbleLiesOnTheLedgesOrTheBed() {
+        everyCity((city, way, layout, ctx) -> {
+            WayUp ledges = changed(city, json -> json.add("fallen", JsonParser.parseString("""
+                    [{"over":[-2,12,-2,12],"parts":[{"pos":[-2,1,12],"block":{"Name":"minecraft:stone"}}]},
+                     {"over":[-2,11,-2,11],"parts":[{"pos":[-2,1,11],"block":{"Name":"minecraft:stone"}}]},
+                     {"over":[-2,11,-2,12],"parts":[{"pos":[-2,1,12],"block":{"Name":"minecraft:stone"}}]}]""")));
+            assertEquals(List.of(SEA, SEA - 11, SEA - 11), plan(city, ledges, layout, land((x, z) -> SEA, (x, z) -> SEA - 10)).orElseThrow().fallen(), ctx);
+        });
+    }
+
+    @Test
+    void longPassageOnlyWhenNothingNearWillDo() {
+        int[] far = new int[1];
+        everyCity((city, way, layout, ctx) -> {
+            int near = way.shift().near().orElseThrow();
+            Point along = new Point(0, 0).step(layout.portal().side() + 1, 1);
+            Point end = layout.portal().tunnelEnd();
+            int door = end.x() * along.x() + end.z() * along.z();
+            IntFunction<Land> bumps = high -> land((x, z) -> Math.abs(x * along.x() + z * along.z() - door) < near + way.spiral().inside() && (Math.floorDiv(x, 4) + Math.floorDiv(z, 4) & 1) == 0 ? LAND + high : LAND);
+            assertTrue(Math.abs(plan(city, way, layout, bumps.apply(way.ground().slope() + 1)).orElseThrow(() -> new AssertionError(ctx)).shift()) <= near, ctx);
+            plan(city, way, layout, bumps.apply(way.ground().steepest() + 1)).ifPresent(spot -> {
+                far[0]++;
+                assertTrue(Math.abs(spot.shift()) > near, ctx + " " + spot);
+            });
+        });
+        assertTrue(far[0] > 0);
     }
 
     @Test

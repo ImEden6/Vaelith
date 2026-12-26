@@ -29,12 +29,14 @@
       "height": -1,
       "rows": 7,
       "clear": 4,
+      "under_water": 2,
       "step": "vaelith:placeholder_stairs",
       "fill": "vaelith:placeholder_wall_alt",
       "turf": "minecraft:grass_block"
     },
     "footings": {
       "deepest": 8,
+      "deepest_in_water": 28,
       "stone": "vaelith:placeholder_wall_alt",
       "earth": "minecraft:dirt",
       "earth_under": [
@@ -43,6 +45,39 @@
         "minecraft:grass_block",
         "minecraft:dirt",
         "minecraft:coarse_dirt"
+      ],
+      "in_water": [
+        {
+          "top": 0,
+          "cap": {
+            "Name": "vaelith:placeholder_wall_alt"
+          },
+          "at": [
+            [
+              -2,
+              12
+            ]
+          ]
+        },
+        {
+          "top": -1,
+          "cap": {
+            "Name": "vaelith:placeholder_slab",
+            "Properties": {
+              "type": "bottom"
+            }
+          },
+          "at": [
+            [
+              -2,
+              13
+            ],
+            [
+              -3,
+              10
+            ]
+          ]
+        }
       ],
       "piers": {
         "at": [
@@ -203,7 +238,8 @@
     },
     "shift": {
       "from": 12,
-      "farthest": 116,
+      "near": 32,
+      "farthest": 72,
       "step": 4
     }
   },
@@ -237,12 +273,14 @@
       "height": 0,
       "rows": 8,
       "clear": 4,
+      "under_water": 2,
       "step": "vaelith:placeholder_stairs",
       "fill": "vaelith:placeholder_wall_alt",
       "turf": "minecraft:grass_block"
     },
     "footings": {
       "deepest": 8,
+      "deepest_in_water": 28,
       "stone": "vaelith:placeholder_wall_alt",
       "earth": "minecraft:dirt",
       "earth_under": [
@@ -251,6 +289,39 @@
         "minecraft:grass_block",
         "minecraft:dirt",
         "minecraft:coarse_dirt"
+      ],
+      "in_water": [
+        {
+          "top": 0,
+          "cap": {
+            "Name": "vaelith:placeholder_wall_alt"
+          },
+          "at": [
+            [
+              -2,
+              12
+            ]
+          ]
+        },
+        {
+          "top": -1,
+          "cap": {
+            "Name": "vaelith:placeholder_slab",
+            "Properties": {
+              "type": "bottom"
+            }
+          },
+          "at": [
+            [
+              -2,
+              13
+            ],
+            [
+              -3,
+              10
+            ]
+          ]
+        }
       ]
     },
     "ground": {
@@ -335,7 +406,8 @@
     },
     "shift": {
       "from": 12,
-      "farthest": 116,
+      "near": 32,
+      "farthest": 72,
       "step": 4
     }
   }
