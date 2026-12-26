@@ -7,6 +7,7 @@ import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.item.VisitedSites;
+import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
@@ -18,6 +19,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -39,6 +42,10 @@ public class VaelithFabric implements ModInitializer {
         reload(PackType.SERVER_DATA, "kingdom_folk", FolkTheme.Loader.INSTANCE);
         reload(PackType.SERVER_DATA, "folk_trades", FolkTrades.INSTANCE);
         reload(PackType.SERVER_DATA, "commissions", Commission.Loader.INSTANCE);
+        if (Services.PLATFORM.isModLoaded(RoofPack.MOD)) {
+            ResourceManagerHelper.registerBuiltinResourcePack(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, RoofPack.NAME),
+                    FabricLoader.getInstance().getModContainer(Constants.MOD_ID).orElseThrow(), RoofPack.TITLE, ResourcePackActivationType.NORMAL);
+        }
         ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
         ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);

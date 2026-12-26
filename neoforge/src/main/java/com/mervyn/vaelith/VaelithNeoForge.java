@@ -9,14 +9,20 @@ import com.mervyn.vaelith.folk.FolkTrades;
 import com.mervyn.vaelith.item.VisitedSites;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.platform.NeoForgeRegistryHelper;
+import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
@@ -33,6 +39,12 @@ public class VaelithNeoForge {
         eventBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes().build());
             e.put(VaelithEntities.KINGDOM_FOLK.get(), KingdomFolk.createAttributes().build());
+        });
+        eventBus.addListener((AddPackFindersEvent e) -> {
+            if (Services.PLATFORM.isModLoaded(RoofPack.MOD)) {
+                e.addPackFinders(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "resourcepacks/" + RoofPack.NAME), PackType.SERVER_DATA, RoofPack.TITLE,
+                        PackSource.create(PackSource.NO_DECORATION, false), false, Pack.Position.TOP);
+            }
         });
         if (FMLEnvironment.dist.isClient()) {
             VaelithNeoForgeClient.register(eventBus);

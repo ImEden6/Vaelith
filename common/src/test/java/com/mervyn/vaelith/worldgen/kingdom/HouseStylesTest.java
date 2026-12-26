@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mervyn.vaelith.RoofPack;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +66,32 @@ class HouseStylesTest {
         System.out.println("house styles: " + alike + " of " + facing + " facing pairs share one, at most " + widest + " more houses of one style than of another");
         assertTrue(facing > 0 && alike <= facing * MOST_FACING_ALIKE, alike + " of " + facing);
         assertTrue(widest <= 2, "off by " + widest);
+    }
+
+    private static Map<String, JsonElement> palette(String root, ResourceLocation style) {
+        Map<String, JsonElement> blocks = new HashMap<>();
+        FolkCity.json(root + "/data/vaelith/worldgen/processor_list/" + style.getPath() + ".json").getAsJsonArray("processors").get(0).getAsJsonObject().getAsJsonArray("rules")
+                .forEach(rule -> blocks.put(rule.getAsJsonObject().get("from").getAsString(), rule.getAsJsonObject().get("to")));
+        return blocks;
+    }
+
+    @Test
+    void theRoofPackOnlyChangesRoofs() {
+        Set<String> roofs = Set.of("vaelith:placeholder_roof", "vaelith:placeholder_roof_stairs", "vaelith:placeholder_roof_slab");
+        String pack = "/resourcepacks/" + RoofPack.NAME;
+        int shingled = 0;
+        for (ResourceLocation style : DOMINION.houseStyles()) {
+            if (HouseStylesTest.class.getResource(pack + "/data/vaelith/worldgen/processor_list/" + style.getPath() + ".json") == null) {
+                continue;
+            }
+            Map<String, JsonElement> ours = palette("", style);
+            Map<String, JsonElement> theirs = palette(pack, style);
+            assertEquals(ours.keySet(), theirs.keySet(), style.toString());
+            assertEquals(roofs, ours.keySet().stream().filter(from -> !ours.get(from).equals(theirs.get(from))).collect(Collectors.toSet()), style.toString());
+            assertTrue(theirs.get("vaelith:placeholder_roof_stairs").toString().contains(RoofPack.MOD + ":"), style.toString());
+            shingled++;
+        }
+        assertEquals(3, shingled);
     }
 
     @Test

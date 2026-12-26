@@ -266,5 +266,7 @@
   "message.vaelith.altar.mended": "%s: done.",
   "message.vaelith.works.mended": "%s are done.",
   "message.vaelith.works.rebuilt.dominion": "Vaelith Stands",
-  "message.vaelith.works.rebuilt.celestial": "The Celestial Vault Stands"
+  "message.vaelith.works.rebuilt.celestial": "The Celestial Vault Stands",
+  "pack.vaelith.macaws_roofs": "Macaw's Roofs for Vaelith",
+  "pack.vaelith.macaws_roofs.description": "Shingles on the Dominion's houses. Those roofs vanish if you remove Macaw's Roofs later."
 }
