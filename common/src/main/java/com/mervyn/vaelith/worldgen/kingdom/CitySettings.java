@@ -1,14 +1,17 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.StringRepresentable;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,7 +29,8 @@ public record CitySettings(
         ResourceLocation altarCourt,
         PlotSize hutPlot,
         Optional<Lamps> lamps,
-        GlowSet glow
+        GlowSet glow,
+        Optional<WaterSet> water
 ) {
 
     public record BuildingEntry(ResourceLocation template, int weight, Optional<Integer> door, Optional<ResourceLocation> palette) {
@@ -72,12 +76,44 @@ public record CitySettings(
         public static final Codec<PlotSize> CODEC = SIDE.listOf(2, 2).xmap(size -> new PlotSize(size.get(0), size.get(1)), size -> List.of(size.width, size.depth));
     }
 
-    public record Lamps(int apart, int least, int avenueReach) {
-        public static final Codec<Lamps> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.intRange(1, 64).fieldOf("apart").forGetter(Lamps::apart),
-                Codec.intRange(1, 64).fieldOf("least").forGetter(Lamps::least),
-                Codec.intRange(0, 64).fieldOf("avenue_reach").forGetter(Lamps::avenueReach)
-        ).apply(i, Lamps::new));
+    public sealed interface Lamps permits Spaced, Places {
+        Codec<Lamps> CODEC = Codec.either(Spaced.CODEC, Places.CODEC).xmap(Either::unwrap, lamps -> switch (lamps) {
+            case Spaced spaced -> Either.left(spaced);
+            case Places places -> Either.right(places);
+        });
+    }
+
+    public record Spaced(int apart, int least, int avenueReach) implements Lamps {
+        public static final Codec<Spaced> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(1, 64).fieldOf("apart").forGetter(Spaced::apart),
+                Codec.intRange(1, 64).fieldOf("least").forGetter(Spaced::least),
+                Codec.intRange(0, 64).fieldOf("avenue_reach").forGetter(Spaced::avenueReach)
+        ).apply(i, Spaced::new));
+    }
+
+    public record Places(List<LampPlace> places) implements Lamps {
+        public static final Codec<Places> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ExtraCodecs.nonEmptyList(LampPlace.CODEC.listOf()).fieldOf("places").forGetter(Places::places)
+        ).apply(i, Places::new));
+    }
+
+    public record LampPlace(Near near, int reach, int apart) {
+        public static final Codec<LampPlace> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Near.CODEC.optionalFieldOf("near", Near.ANYWHERE).forGetter(LampPlace::near),
+                Codec.intRange(0, 64).optionalFieldOf("reach", 0).forGetter(LampPlace::reach),
+                Codec.intRange(1, 64).fieldOf("apart").forGetter(LampPlace::apart)
+        ).apply(i, LampPlace::new));
+    }
+
+    public enum Near implements StringRepresentable {
+        WATER, HOMES, AXIS, ANYWHERE;
+
+        public static final Codec<Near> CODEC = StringRepresentable.fromEnum(Near::values);
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
     }
 
     public static final MapCodec<CitySettings> CODEC = RecordCodecBuilder.<CitySettings>mapCodec(i -> i.group(
@@ -92,7 +128,8 @@ public record CitySettings(
             ResourceLocation.CODEC.fieldOf("altar_court").forGetter(CitySettings::altarCourt),
             PlotSize.CODEC.fieldOf("hut_plot").forGetter(CitySettings::hutPlot),
             Lamps.CODEC.optionalFieldOf("lamps").forGetter(CitySettings::lamps),
-            GlowSet.CODEC.optionalFieldOf("glow", GlowSet.NONE).forGetter(CitySettings::glow)
+            GlowSet.CODEC.optionalFieldOf("glow", GlowSet.NONE).forGetter(CitySettings::glow),
+            WaterSet.CODEC.optionalFieldOf("water").forGetter(CitySettings::water)
     ).apply(i, CitySettings::new)).validate(CitySettings::ordersNameTheDistricts);
 
     private static DataResult<CitySettings> ordersNameTheDistricts(CitySettings city) {
@@ -111,7 +148,7 @@ public record CitySettings(
     }
 
     public Stream<ResourceLocation> templates() {
-        return Stream.concat(walkedThrough(), Stream.concat(Stream.of(landmark),
+        return Stream.concat(Stream.concat(walkedThrough(), water.stream().flatMap(WaterSet::templates)), Stream.concat(Stream.of(landmark),
                 Stream.of(districts.stream().flatMap(DistrictEntry::buildings), homes.stream(), Stream.of(cornerHomes.east, cornerHomes.west))
                         .flatMap(entries -> entries).map(BuildingEntry::template))).distinct();
     }
@@ -121,6 +158,6 @@ public record CitySettings(
     }
 
     public Stream<ResourceLocation> blocks() {
-        return Stream.of(cavern.blocks(), layout.bed().stream(), roads.blocks()).flatMap(ids -> ids);
+        return Stream.of(cavern.blocks(), layout.bed().stream(), roads.blocks(), water.stream().flatMap(WaterSet::blocks)).flatMap(ids -> ids);
     }
 }

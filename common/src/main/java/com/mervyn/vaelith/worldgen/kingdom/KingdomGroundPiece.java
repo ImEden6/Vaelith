@@ -13,6 +13,8 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Statue;
+import com.mervyn.vaelith.worldgen.kingdom.WaterLights.BedStars;
+import com.mervyn.vaelith.worldgen.kingdom.WaterLights.Star;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -22,6 +24,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
@@ -56,6 +59,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private static final int HEADROOM = 8;
     private static final int SAFE_FROM_LAVA = 3;
     static final int MARGIN = SAFE_FROM_LAVA;
+    static final int POOL_DEPTH = 2;
     private static final Set<Kind> ROADWAY = EnumSet.of(Kind.AVENUE, Kind.BRIDGE, Kind.GATE, Kind.STEPS);
     private static final Set<Kind> KERBED = EnumSet.of(Kind.STREET, Kind.QUAY, Kind.PATH, Kind.AVENUE);
     private static final Set<Kind> SPANNED = EnumSet.of(Kind.CHASM, Kind.WATER);
@@ -122,14 +126,14 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         ).apply(i, Style::new));
     }
 
-    public record Details(List<Niche> niches, List<Point> growth) {
-        public static Details plan(KingdomLayout layout, RoadSet roads) {
-            return new Details(Niche.plan(layout), roads.growth().map(growth -> StreetGrowth.plan(layout, growth)).orElse(List.of()));
+    public record Details(List<Niche> niches, List<Point> growth, Optional<BedStars> stars) {
+        public static Details plan(KingdomLayout layout, RoadSet roads, Optional<BedStars> stars) {
+            return new Details(Niche.plan(layout), roads.growth().map(growth -> StreetGrowth.plan(layout, growth)).orElse(List.of()), stars);
         }
     }
 
     public record Contents(List<Lamp> lamps, List<Statue> statues, List<Fire> brackets, Optional<Integer> waterLevel, Optional<Market> market, Optional<HutPlot> hutPlot,
-                           List<Niche> niches, List<Point> growth) {
+                           List<Niche> niches, List<Point> growth, Optional<BedStars> stars) {
         public static final Codec<Contents> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Lamp.CODEC.listOf().fieldOf("lamps").forGetter(Contents::lamps),
                 Statue.CODEC.listOf().fieldOf("statues").forGetter(Contents::statues),
@@ -138,11 +142,12 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
                 Market.CODEC.optionalFieldOf("market").forGetter(Contents::market),
                 HutPlot.CODEC.optionalFieldOf("hut_plot").forGetter(Contents::hutPlot),
                 Niche.CODEC.listOf().optionalFieldOf("niches", List.of()).forGetter(Contents::niches),
-                Point.CODEC.listOf().optionalFieldOf("growth", List.of()).forGetter(Contents::growth)
+                Point.CODEC.listOf().optionalFieldOf("growth", List.of()).forGetter(Contents::growth),
+                BedStars.CODEC.optionalFieldOf("stars").forGetter(Contents::stars)
         ).apply(i, Contents::new));
 
         public Contents(List<Lamp> lamps, List<Statue> statues, List<Fire> brackets, Optional<Integer> waterLevel, Optional<Market> market, Optional<HutPlot> hutPlot) {
-            this(lamps, statues, brackets, waterLevel, market, hutPlot, List.of(), List.of());
+            this(lamps, statues, brackets, waterLevel, market, hutPlot, List.of(), List.of(), Optional.empty());
         }
 
         public static Contents of(KingdomLayout layout, Details details, int district) {
@@ -156,7 +161,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
                     landmark ? Optional.of(layout.market()) : Optional.empty(),
                     landmark ? Optional.of(layout.hutPlot()) : Optional.empty(),
                     details.niches.stream().filter(niche -> ground.quarter(niche.at().x(), niche.at().z()) == district).toList(),
-                    details.growth.stream().filter(at -> ground.quarter(at.x(), at.z()) == district).toList()
+                    details.growth.stream().filter(at -> ground.quarter(at.x(), at.z()) == district).toList(),
+                    landmark ? details.stars : Optional.empty()
             );
         }
     }
@@ -315,6 +321,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
                 }
             }
         }
+        contents.stars.ifPresent(stars -> stars(brush, stars));
         headstones(area, brush);
         Rect near = area.inflate(Niche.BAY);
         contents.niches.stream().filter(niche -> near.contains(niche.at().x(), niche.at().z())).forEach(niche -> niche(brush, niche));
@@ -461,13 +468,25 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
 
     private void pool(Brush brush, int x, int z, int y) {
         BlockState beam = Brush.block(style.roads.beam());
-        brush.put(x, y - 3, z, beam);
+        brush.put(x, y - POOL_DEPTH - 1, z, beam);
         if (sides(x, z).allMatch(at -> ground.kind(at.x(), at.z()) == Kind.POOL)) {
-            flood(brush, x, z, y - 2, y);
+            flood(brush, x, z, y - POOL_DEPTH, y);
         } else {
             brush.put(x, y - 2, z, beam);
             brush.put(x, y - 1, z, VaelithBlocks.PLACEHOLDER_TRIM.get().defaultBlockState());
         }
+    }
+
+    private void stars(Brush brush, BedStars stars) {
+        BlockState dark = Brush.block(style.bed.getFirst());
+        int disc = stars.darkens() * stars.darkens() + 1;
+        stars.all().stream().map(Star::at).flatMap(star -> CityGlow.around(star, stars.darkens()).filter(at -> Mth.square(at.x() - star.x()) + Mth.square(at.z() - star.z()) <= disc))
+                .filter(at -> ground.kind(at.x(), at.z()) == Kind.WATER).forEach(at -> brush.put(at.x(), ground.level(at.x(), at.z()) - 1, at.z(), dark));
+        stars.all().forEach(star -> {
+            Point at = star.at();
+            int bed = ground.level(at.x(), at.z()) - (ground.kind(at.x(), at.z()) == Kind.POOL ? POOL_DEPTH : 0) - 1;
+            brush.put(at.x(), bed, at.z(), Brush.block(stars.block()).trySetValue(BlockStateProperties.LIT, star.lit()));
+        });
     }
 
     private void bridge(Brush brush, int x, int z, int y) {

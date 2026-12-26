@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,13 +49,20 @@ public sealed interface Dressing permits Dressing.ByRank, WoundSet {
         }
     }
 
-    record Layer(List<List<Option>> options) {
+    record Layer(List<List<Option>> options, List<Option> first) {
+        private static final Codec<List<Option>> CHOICE = Codec.withAlternative(Option.CODEC.listOf(), Option.CODEC, List::of);
+
         public static final Codec<Layer> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ExtraCodecs.nonEmptyList(Codec.withAlternative(Option.CODEC.listOf(), Option.CODEC, List::of).listOf()).fieldOf("options").forGetter(Layer::options)
+                ExtraCodecs.nonEmptyList(CHOICE.listOf()).fieldOf("options").forGetter(Layer::options),
+                CHOICE.optionalFieldOf("first", List.of()).forGetter(Layer::first)
         ).apply(i, Layer::new));
 
-        private Stream<Option> pick(int rank, Set<Side> flanks) {
-            return IntStream.range(0, options.size()).mapToObj(next -> options.get((rank + next) % options.size())).flatMap(List::stream).filter(option -> option.fits(flanks)).limit(1);
+        private Stream<Option> all() {
+            return Stream.concat(first.stream(), options.stream().flatMap(List::stream));
+        }
+
+        private Stream<Option> pick(int rank, boolean isFirst, Set<Side> flanks) {
+            return Stream.concat(isFirst ? first.stream() : Stream.empty(), IntStream.range(0, options.size()).mapToObj(next -> options.get((rank + next) % options.size())).flatMap(List::stream)).filter(option -> option.fits(flanks)).limit(1);
         }
     }
 
@@ -64,10 +72,12 @@ public sealed interface Dressing permits Dressing.ByRank, WoundSet {
         @Override
         public Map<Lot, Look> choose(KingdomLayout layout) {
             Map<Integer, Integer> ranks = new HashMap<>();
+            Map<Integer, Set<ResourceLocation>> seen = new HashMap<>();
             Map<Lot, Look> looks = new HashMap<>();
             Stream.concat(Stream.of(layout.landmark()), layout.lots().stream()).forEach(lot -> {
                 int rank = ranks.merge(lot.district(), 1, Integer::sum) - 1;
-                List<Option> picked = templates.getOrDefault(lot.template(), List.of()).stream().flatMap(layer -> layer.pick(rank, lot.flanks())).toList();
+                boolean first = seen.computeIfAbsent(lot.district(), district -> new HashSet<>()).add(lot.template());
+                List<Option> picked = templates.getOrDefault(lot.template(), List.of()).stream().flatMap(layer -> layer.pick(rank, first, lot.flanks())).toList();
                 if (!picked.isEmpty()) {
                     looks.put(lot, new Look(picked.stream().flatMap(option -> option.apply.stream()).toList(), picked.stream().flatMap(option -> option.rubble.stream()).toList()));
                 }
@@ -78,7 +88,7 @@ public sealed interface Dressing permits Dressing.ByRank, WoundSet {
         @Override
         public Map<ResourceLocation, List<Look>> looks() {
             Map<ResourceLocation, List<Look>> looks = new HashMap<>();
-            templates.forEach((template, layers) -> looks.put(template, layers.stream().flatMap(layer -> layer.options.stream()).flatMap(List::stream).map(option -> new Look(option.apply, option.rubble)).toList()));
+            templates.forEach((template, layers) -> looks.put(template, layers.stream().flatMap(Layer::all).map(option -> new Look(option.apply, option.rubble)).toList()));
             return looks;
         }
     }

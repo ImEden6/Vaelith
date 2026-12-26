@@ -75,19 +75,23 @@ public class KingdomGlowPiece extends StructurePiece implements Mendable {
             ChunkPos chunkPos,
             BlockPos pivot
     ) {
-        glows.stream().filter(glow -> glow.dead() > 0 && box.isInside(glow.pos()) && level.isEmptyBlock(glow.pos()))
-                .forEach(glow -> level.setBlock(glow.pos(), light(glow.dead()), Block.UPDATE_CLIENTS));
+        glows.stream().filter(glow -> glow.dead() > 0 && box.isInside(glow.pos()) && isFree(level.getBlockState(glow.pos()), glow))
+                .forEach(glow -> level.setBlock(glow.pos(), light(glow, glow.dead()), Block.UPDATE_CLIENTS));
     }
 
     public static void turn(ServerLevel level, Glow glow, int stage) {
         BlockState now = level.getBlockState(glow.pos());
-        BlockState wanted = glow.at(stage) > 0 ? light(glow.at(stage)) : Blocks.AIR.defaultBlockState();
-        if (now != wanted && (now.is(Blocks.LIGHT) || now.isAir() && glow.at(stage) > 0)) {
+        BlockState wanted = glow.at(stage) > 0 ? light(glow, glow.at(stage)) : (glow.wet() ? Blocks.WATER : Blocks.AIR).defaultBlockState();
+        if (now != wanted && (now.is(Blocks.LIGHT) || isFree(now, glow) && glow.at(stage) > 0)) {
             level.setBlock(glow.pos(), wanted, Block.UPDATE_CLIENTS);
         }
     }
 
-    private static BlockState light(int level) {
-        return Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, level);
+    private static boolean isFree(BlockState now, Glow glow) {
+        return glow.wet() ? now.is(Blocks.WATER) && now.getFluidState().isSource() : now.isAir();
+    }
+
+    private static BlockState light(Glow glow, int level) {
+        return Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, level).setValue(LightBlock.WATERLOGGED, glow.wet());
     }
 }

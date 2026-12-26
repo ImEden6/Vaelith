@@ -1,0 +1,8 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "lit": [[1, 3, 5]]
+    }
+  ]
+}

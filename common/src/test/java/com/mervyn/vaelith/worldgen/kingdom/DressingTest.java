@@ -73,9 +73,9 @@ class DressingTest {
         GlowSet glow = survives(GlowSet.CODEC, """
                 {"upper_walls": [{"height": 11, "out": 2, "apart": 6}, {"height": 7, "out": 1, "apart": 5}], "yards": [{"height": 12, "apart": 5}],
                  "street_fill": {"steps": 5, "level": 8, "height": 3, "apart": 7}, "lamp_pools": {"rebuilt": 14}}""");
-        assertEquals(new GlowSet(List.of(new GlowSet.UpperWalls(11, 2, 6), new GlowSet.UpperWalls(7, 1, 5)), List.of(new GlowSet.Yard(12, 5)),
-                Optional.of(new GlowSet.StreetFill(5, 8, 3, 7)), Optional.of(new GlowSet.LampPools(0, 0, 14))), glow);
-        assertEquals(new CitySettings.Lamps(13, 8, 8), survives(CitySettings.Lamps.CODEC, "{\"apart\": 13, \"least\": 8, \"avenue_reach\": 8}"));
+        assertEquals(new GlowSet(List.of(new GlowSet.UpperWalls(11, Optional.empty(), 2, 6), new GlowSet.UpperWalls(7, Optional.empty(), 1, 5)), List.of(new GlowSet.Yard(12, 5)),
+                Optional.of(new GlowSet.StreetFill(5, 8, 3, 7)), Optional.of(new GlowSet.LampPools(0, 0, 14, 1, 1)), Optional.empty()), glow);
+        assertEquals(new CitySettings.Spaced(13, 8, 8), survives(CitySettings.Lamps.CODEC, "{\"apart\": 13, \"least\": 8, \"avenue_reach\": 8}"));
         assertEquals(List.of(0.2, 0.6, 0.9), survives(RoadSet.Worn.CODEC, "{\"from\": \"minecraft:stone\", \"to\": \"minecraft:tuff\", \"shares\": [0.2, 0.6, 0.9]}").shares());
         survives(RoadSet.GardenWall.CODEC, """
                 {"rail": "minecraft:dark_oak_fence", "post": "minecraft:cobblestone_wall", "every": 6, "broken": 0.3,
@@ -105,14 +105,20 @@ class DressingTest {
 
     @Test
     void everythingNewIsOffWithoutJson() {
-        CitySettings city = CityCodecTest.city("celestial");
+        JsonObject plain = structure();
+        List.of("lamps", "glow", "water").forEach(plain::remove);
+        List.of("worn", "garden_wall").forEach(plain.getAsJsonObject("roads")::remove);
+        CitySettings city = CityCodecTest.parse(plain);
         assertEquals(Optional.empty(), city.lamps());
         assertEquals(GlowSet.NONE, city.glow());
+        assertEquals(Optional.empty(), city.water());
         assertTrue(city.roads().worn().isEmpty() && city.roads().gardenWall().isEmpty());
-        WearSet wear = wear();
+        List.of("rubble", "sites", "spans", "yards").forEach(plain.getAsJsonObject("wear")::remove);
+        WearSet wear = WearSet.CODEC.parse(JsonOps.INSTANCE, plain.get("wear")).getOrThrow();
         assertTrue(wear.rubble().isEmpty() && wear.sites().isEmpty() && wear.spans().isEmpty() && wear.yards().isEmpty());
-        assertTrue(Stream.of(wear.roadsides(), wear.beds(), wear.smallBeds(), wear.trees()).flatMap(List::stream).noneMatch(prop -> prop.joins() || !prop.glows().isEmpty()));
-        assertInstanceOf(WoundSet.class, survives(Dressing.CODEC, structure().get("wounds").toString()));
+        Prop prop = survives(Prop.CODEC, "{\"dead\": []}");
+        assertTrue(!prop.joins() && prop.glows().isEmpty());
+        assertInstanceOf(WoundSet.class, survives(Dressing.CODEC, "{\"roof_share\": 0.25, \"pane_share\": 0.45, \"templates\": {}}"));
     }
 
     private static JsonObject structure() {
@@ -166,6 +172,21 @@ class DressingTest {
             });
         }
         assertTrue(seen.size() >= 2, "only " + seen);
+    }
+
+    @Test
+    void theFirstOfItsKindInEveryQuarterIsPutAside() {
+        Dressing ranks = survives(Dressing.CODEC, """
+                {"vaelith:kingdom/home_domed": [{"first": {"apply": ["vaelith:outfit/star"]}, "options": [{"apply": ["vaelith:outfit/one"]}, {"apply": ["vaelith:outfit/two"]}]}]}""");
+        ResourceLocation domed = ResourceLocation.parse("vaelith:kingdom/home_domed");
+        assertEquals(3, ranks.looks().get(domed).size());
+        for (KingdomLayout layout : KingdomPlannerTest.plans("celestial").subList(0, 8)) {
+            Map<Lot, Look> chosen = ranks.choose(layout);
+            Set<Integer> seen = new HashSet<>();
+            layout.lots().stream().filter(lot -> lot.template().equals(domed))
+                    .forEach(lot -> assertEquals(seen.add(lot.district()), chosen.get(lot).apply().equals(List.of(ResourceLocation.parse("vaelith:outfit/star"))), lot.toString()));
+            assertFalse(seen.isEmpty());
+        }
     }
 
     @Test

@@ -281,8 +281,9 @@ public class KingdomStructure extends Structure {
         ResourceLocation biomeId = biome.flatMap(Holder::unwrapKey).map(ResourceKey::location).orElse(null);
         builder.addPiece(new KingdomCavernPiece(c, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), paletteId, biomeId));
 
+        WaterLights lights = city.water().map(set -> WaterLights.plan(layout, set)).orElse(WaterLights.NONE);
         KingdomGroundPiece.Style style = new KingdomGroundPiece.Style(city.roads(), city.cavern().ground(), city.layout().bed(), lamp);
-        KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, city.roads());
+        KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, city.roads(), lights.stars());
         for (int district = KingdomGround.LANDMARK; district < layout.districts().size(); district++) {
             builder.addPiece(KingdomGroundPiece.of(c, layout, details, district, style, paletteId));
         }
@@ -302,7 +303,7 @@ public class KingdomStructure extends Structure {
         for (Fixture fixture : layout.fixtures()) {
             builder.addPiece(new KingdomFixturePiece(manager, context.registryAccess(), fixture.template(),
                     anchor(manager, fixture.template(), c, fixture.rect(), fixture.turns(), fixture.level()), rotation(fixture.turns()),
-                    paletteId, layout.quarter(fixture.district()), fixture.lit()));
+                    paletteId, layout.quarter(fixture.district()), fixture.lit(), fixture.landing()));
         }
         for (Placed placed : furnish(layout, manager, worn, torn)) {
             KingdomWearPiece piece = new KingdomWearPiece(c.offset(placed.at()), rotation(placed.turns()), layout.quarter(placed.district()), placed.prop());
@@ -310,7 +311,7 @@ public class KingdomStructure extends Structure {
             used.addAll(piece.cells());
             glows.computeIfAbsent(piece.quarter(), quarter -> new ArrayList<>()).addAll(piece.ownGlows());
         }
-        CityGlow.plan(layout, city.glow()).forEach(glow -> glows.computeIfAbsent(layout.quarter(layout.ground().quarter(glow.pos().getX(), glow.pos().getZ())), quarter -> new ArrayList<>())
+        Stream.concat(CityGlow.plan(layout, city.glow(), template -> manager.getOrCreate(template).getSize().getY()).stream(), lights.glows().stream()).forEach(glow -> glows.computeIfAbsent(layout.quarter(layout.ground().quarter(glow.pos().getX(), glow.pos().getZ())), quarter -> new ArrayList<>())
                 .add(glow.moved(c.offset(glow.pos()))));
         List<Rect> builtLater = Stream.concat(Stream.of(layout.hutPlot().rect()), layout.market().stalls().stream().map(Stall::rect)).toList();
         glows.forEach((quarter, all) -> {

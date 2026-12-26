@@ -145,11 +145,12 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
 
     private static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, List<ResourceLocation> outfits) {
         StructurePlaceSettings settings = settings(access, rotation, palette, outfits);
+        List<BlockPos> lit = settings.getProcessors().stream().filter(OutfitProcessor.class::isInstance).map(OutfitProcessor.class::cast).flatMap(outfit -> outfit.lit().stream()).toList();
         access.registryOrThrow(Registries.PROCESSOR_LIST)
                 .getOptional(template.withPrefix("lights_out/"))
                 .map(StructureProcessorList::list)
                 .orElse(List.of(new LightsOutProcessor(List.of())))
-                .forEach(settings::addProcessor);
+                .forEach(processor -> settings.addProcessor(processor instanceof LightsOutProcessor out ? out.sparing(lit) : processor));
         return settings;
     }
 
@@ -225,11 +226,29 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     }
 
     public BlockState painted(BlockPos inTemplate, BlockState state) {
+        return painted(placeSettings, toWorld(inTemplate), state);
+    }
+
+    static BlockState painted(StructurePlaceSettings settings, BlockPos pos, BlockState state) {
         BlockState painted = state;
-        for (PaletteSwapProcessor swaps : processors(PaletteSwapProcessor.class).toList()) {
-            painted = swaps.swap(painted, placeSettings.getRandom(toWorld(inTemplate)));
+        for (StructureProcessor processor : settings.getProcessors()) {
+            if (processor instanceof PaletteSwapProcessor swaps) {
+                painted = swaps.swap(painted, settings.getRandom(pos));
+            }
         }
         return painted;
+    }
+
+    static Map<BlockPos, BlockState> blocks(StructureTemplate template) {
+        Map<BlockPos, BlockState> blocks = new HashMap<>();
+        CompoundTag saved = template.save(new CompoundTag());
+        ListTag states = saved.getList("palette", Tag.TAG_COMPOUND);
+        for (Tag entry : saved.getList("blocks", Tag.TAG_COMPOUND)) {
+            CompoundTag block = (CompoundTag) entry;
+            ListTag at = block.getList("pos", Tag.TAG_INT);
+            blocks.put(new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2)), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), states.getCompound(block.getInt("state"))));
+        }
+        return blocks;
     }
 
     private Map<BlockPos, BlockState> added() {
@@ -255,17 +274,8 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         if (left.isEmpty()) {
             return Map.of();
         }
-        Map<BlockPos, BlockState> whole = new HashMap<>();
-        CompoundTag saved = template.save(new CompoundTag());
-        ListTag states = saved.getList("palette", Tag.TAG_COMPOUND);
-        for (Tag entry : saved.getList("blocks", Tag.TAG_COMPOUND)) {
-            CompoundTag block = (CompoundTag) entry;
-            ListTag at = block.getList("pos", Tag.TAG_INT);
-            BlockPos inTemplate = new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2));
-            if (left.containsKey(inTemplate)) {
-                whole.put(inTemplate, NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), states.getCompound(block.getInt("state"))));
-            }
-        }
+        Map<BlockPos, BlockState> whole = blocks(template);
+        whole.keySet().retainAll(left.keySet());
         added().forEach((inTemplate, state) -> whole.put(inTemplate, state.trySetValue(BlockStateProperties.LIT, true)));
         whole.keySet().retainAll(left.keySet());
         processors(OutfitProcessor.class).flatMap(outfit -> outfit.dark().stream()).forEach(dark -> whole.computeIfPresent(dark, (at, state) -> state.trySetValue(BlockStateProperties.LIT, false)));

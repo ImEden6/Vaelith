@@ -115,9 +115,11 @@ final class SpotPlanner {
 
     static Set<Point> beforeDoors(KingdomLayout layout) {
         List<Rect> buildings = Stream.concat(Stream.of(layout.landmark().rect(), layout.hutPlot().rect()), layout.lots().stream().map(Lot::rect)).toList();
-        return layout.doors().stream().flatMap(door -> Stream.concat(Rect.between(door, door).inflate(DOOR_HALF).cells(),
+        Stream<Point> landings = layout.fixtures().stream().filter(fixture -> fixture.landing().isPresent())
+                .flatMap(landing -> IntStream.range(0, DOOR_REACH).boxed().flatMap(far -> CityBuilder.shifted(landing.mouth(), landing.turns() + 2, far).cells()));
+        return Stream.concat(landings, layout.doors().stream().flatMap(door -> Stream.concat(Rect.between(door, door).inflate(DOOR_HALF).cells(),
                 IntStream.range(0, 4).filter(side -> buildings.stream().anyMatch(rect -> isIn(rect, door.step(side + 2, 1)))).boxed().flatMap(side -> IntStream.range(0, DOOR_REACH).boxed()
-                        .flatMap(far -> IntStream.rangeClosed(-DOOR_HALF, DOOR_HALF).mapToObj(along -> door.step(side, far).step(side + 1, along)))))).collect(Collectors.toSet());
+                        .flatMap(far -> IntStream.rangeClosed(-DOOR_HALF, DOOR_HALF).mapToObj(along -> door.step(side, far).step(side + 1, along))))))).collect(Collectors.toSet());
     }
 
     private Set<Point> around(Set<Point> things) {

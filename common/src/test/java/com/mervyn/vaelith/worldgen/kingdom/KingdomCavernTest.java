@@ -289,7 +289,7 @@ class KingdomCavernTest {
     }
 
     private static CitySettings settings(CitySettings city, CavernSet cavern) {
-        return new CitySettings(cavern, city.layout(), city.roads(), city.landmark(), city.districts(), city.homes(), city.cornerHomes(), city.houseStyles(), city.altarCourt(), city.hutPlot(), city.lamps(), city.glow());
+        return new CitySettings(cavern, city.layout(), city.roads(), city.landmark(), city.districts(), city.homes(), city.cornerHomes(), city.houseStyles(), city.altarCourt(), city.hutPlot(), city.lamps(), city.glow(), city.water());
     }
 
     @Test

@@ -45,6 +45,10 @@ public interface Mendable {
         return List.of();
     }
 
+    default List<Mooring> moorings() {
+        return List.of();
+    }
+
     default List<Glow> glows() {
         return List.of();
     }

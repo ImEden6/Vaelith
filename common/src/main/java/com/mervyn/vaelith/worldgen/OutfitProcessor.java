@@ -22,17 +22,20 @@ public class OutfitProcessor extends StructureProcessor {
     public static final MapCodec<OutfitProcessor> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Part.CODEC.listOf().optionalFieldOf("parts", List.of()).forGetter(p -> p.parts),
             BlockPos.CODEC.listOf().optionalFieldOf("dark", List.of()).forGetter(p -> p.dark),
+            BlockPos.CODEC.listOf().optionalFieldOf("lit", List.of()).forGetter(p -> p.lit),
             Glow.CODEC.listOf().optionalFieldOf("glows", List.of()).forGetter(p -> p.glows)
     ).apply(i, OutfitProcessor::new));
 
     private final List<Part> parts;
     private final List<BlockPos> dark;
+    private final List<BlockPos> lit;
     private final List<Glow> glows;
     private final Map<BlockPos, BlockState> worn = new HashMap<>();
 
-    public OutfitProcessor(List<Part> parts, List<BlockPos> dark, List<Glow> glows) {
+    public OutfitProcessor(List<Part> parts, List<BlockPos> dark, List<BlockPos> lit, List<Glow> glows) {
         this.parts = parts;
         this.dark = dark;
+        this.lit = lit;
         this.glows = glows;
         parts.forEach(part -> worn.put(part.pos(), part.block()));
     }
@@ -43,6 +46,10 @@ public class OutfitProcessor extends StructureProcessor {
 
     public List<BlockPos> dark() {
         return dark;
+    }
+
+    public List<BlockPos> lit() {
+        return lit;
     }
 
     public List<Glow> glows() {

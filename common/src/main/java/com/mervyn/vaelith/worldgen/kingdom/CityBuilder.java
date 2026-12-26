@@ -184,17 +184,27 @@ abstract class CityBuilder {
                 draft.quarter(x, z, quarter(x, z));
             }
         });
+        List<Fixture> landings = city.water().flatMap(WaterSet::landings)
+                .flatMap(set -> template(set.template()).map(size -> LandingPlanner.plan(ground, doors, set, size, waterLevel().orElseThrow(), seed))).orElse(List.of());
+        landings.stream().flatMap(landing -> landing.mouth().cells()).forEach(at -> draft.block(at.x(), at.z()));
         List<Lot> built = lots.stream().map(this::withFlanks).toList();
         List<Lamp> burning = city.lamps().map(this::thinned).orElseGet(() -> List.copyOf(lamps));
         return Optional.of(new KingdomLayout(
                 cavern, draft.build(), waterLevel(), built.getFirst(),
                 IntStream.range(0, quarters.size()).mapToObj(index -> new District(index, quarters.get(index).name())).toList(),
-                built.subList(1, built.size()), Stream.concat(fixtures.stream(), arches.stream()).toList(), List.copyOf(walls), List.copyOf(brackets),
+                built.subList(1, built.size()), Stream.of(fixtures, arches, landings).flatMap(List::stream).toList(), List.copyOf(walls), List.copyOf(brackets),
                 burning, List.copyOf(trees), List.copyOf(statues), List.copyOf(crowns), market, hut, portal, List.copyOf(doors)
         ));
     }
 
-    private List<Lamp> thinned(CitySettings.Lamps spacing) {
+    private List<Lamp> thinned(CitySettings.Lamps settings) {
+        return switch (settings) {
+            case CitySettings.Spaced spacing -> thinned(spacing);
+            case CitySettings.Places places -> LampTrail.lit(ground, lamps, lots.stream().filter(lot -> city.houses().contains(lot.template())).toList(), places.places(), seed);
+        };
+    }
+
+    private List<Lamp> thinned(CitySettings.Spaced spacing) {
         arches.replaceAll(arch -> new Fixture(arch.district(), arch.template(), arch.rect(), arch.turns(), arch.level(), true));
         List<Point> lights = Stream.concat(arches.stream().map(Fixture::rect), lots.stream().map(Lot::rect).filter(rect -> kind(rect.minX(), rect.minZ()) == Kind.ALTAR))
                 .map(Rect::middle).toList();

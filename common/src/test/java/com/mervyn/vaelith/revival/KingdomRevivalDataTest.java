@@ -278,8 +278,8 @@ class KingdomRevivalDataTest {
     @Test
     void glowsAndDarkLightsSurviveASave() {
         BlockPos far = new BlockPos(200, 70, 200);
-        List<Glow> glows = List.of(new Glow(far, 5, 0, 14), new Glow(new BlockPos(1, 2, 3), 0, 9, 0));
-        QuarterState quarter = new QuarterState("residential#0", "residential", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), List.of(), List.of(), Set.of(new BlockPos(4, 5, 6)), glows);
+        List<Glow> glows = List.of(new Glow(far, 5, 0, 14), new Glow(new BlockPos(1, 2, 3), 0, 9, 0), new Glow(new BlockPos(1, 2, 4), 14, 14, 14, true));
+        QuarterState quarter = new QuarterState("residential#0", "residential", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), List.of(), List.of(), Set.of(new BlockPos(4, 5, 6)), glows, List.of());
         CompoundTag saved = quarter.save();
         QuarterState loaded = QuarterState.load(saved);
         assertEquals(glows, loaded.glows());
@@ -287,6 +287,7 @@ class KingdomRevivalDataTest {
         assertTrue(loaded.intersectsChunk(new ChunkPos(far)) && loaded.chunks().contains(new ChunkPos(far)));
 
         saved.remove("Glows");
+        saved.remove("Moorings");
         saved.remove("StaysDark");
         QuarterState old = QuarterState.load(saved);
         assertTrue(old.glows().isEmpty() && old.staysDark().isEmpty());

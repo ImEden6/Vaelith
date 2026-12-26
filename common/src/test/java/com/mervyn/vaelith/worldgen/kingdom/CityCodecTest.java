@@ -168,6 +168,12 @@ class CityCodecTest {
         return parse(json("/data/vaelith/worldgen/structure/" + name + "_kingdom.json"));
     }
 
+    static CitySettings city(String name, String more) {
+        JsonObject city = json("/data/vaelith/worldgen/structure/" + name + "_kingdom.json");
+        JsonParser.parseString(more).getAsJsonObject().asMap().forEach(city::add);
+        return parse(city);
+    }
+
     static KingdomPlanner.Template template(ResourceLocation id) throws IOException {
         try (InputStream in = CityCodecTest.class.getResourceAsStream("/data/" + id.getNamespace() + "/structure/" + id.getPath() + ".nbt")) {
             CompoundTag saved = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
@@ -175,7 +181,14 @@ class CityCodecTest {
         }
     }
 
-    private static CitySettings parse(JsonObject json) {
+    static CitySettings cityWithout(String name, String... keys) {
+        JsonObject city = json("/data/vaelith/worldgen/structure/" + name + "_kingdom.json");
+        List.of(keys).forEach(city::remove);
+        return parse(city);
+    }
+
+    static CitySettings parse(JsonObject json) {
+        CityWorld.start();
         return CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
     }
 

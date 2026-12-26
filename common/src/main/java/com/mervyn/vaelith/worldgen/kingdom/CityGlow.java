@@ -12,34 +12,43 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public final class CityGlow {
 
     private static final Set<Kind> YARDS = EnumSet.of(Kind.GARDEN, Kind.GRAVE);
+    private static final int FAINTEST = 3;
     private static final long POOL_SALT = 49;
     private static final long FILL_SALT = 50;
 
     private final KingdomLayout layout;
     private final KingdomGround ground;
+    private final GlowSet settings;
+    private final ToIntFunction<ResourceLocation> heights;
+    private final List<Point> burning;
     private final long seed;
     private final List<Glow> glows = new ArrayList<>();
 
-    private CityGlow(KingdomLayout layout) {
+    private CityGlow(KingdomLayout layout, GlowSet settings, ToIntFunction<ResourceLocation> heights) {
         this.layout = layout;
         this.ground = layout.ground();
+        this.settings = settings;
+        this.heights = heights;
+        this.burning = layout.lamps().stream().filter(Lamp::lit).map(Lamp::at).toList();
         this.seed = layout.cavern().seed();
     }
 
-    public static List<Glow> plan(KingdomLayout layout, GlowSet settings) {
-        CityGlow city = new CityGlow(layout);
+    public static List<Glow> plan(KingdomLayout layout, GlowSet settings, ToIntFunction<ResourceLocation> heights) {
+        CityGlow city = new CityGlow(layout, settings, heights);
         settings.upperWalls().forEach(city::upperWalls);
         settings.yards().forEach(city::yards);
         settings.streetFill().ifPresent(city::streetFill);
@@ -49,11 +58,14 @@ public final class CityGlow {
 
     private void upperWalls(UpperWalls row) {
         List<Point> hung = new ArrayList<>();
-        layout.lots().stream().filter(lot -> !isCourt(lot)).forEach(lot -> upperWalls(row, lot.rect(), lot.level(), hung));
-        layout.walls().forEach(wall -> upperWalls(row, wall.rect(), wall.level(), hung));
+        layout.lots().stream().filter(lot -> !isCourt(lot)).forEach(lot -> upperWalls(row, lot.rect(), lot.level(), heights.applyAsInt(lot.template()), hung));
+        layout.walls().forEach(wall -> upperWalls(row, wall.rect(), wall.level(), wall.height(), hung));
     }
 
-    private void upperWalls(UpperWalls row, Rect rect, int level, List<Point> hung) {
+    private void upperWalls(UpperWalls row, Rect rect, int level, int high, List<Point> hung) {
+        if (row.level().isPresent() && row.height() >= high) {
+            return;
+        }
         for (int side = 0; side < 4; side++) {
             Rect front = CityBuilder.shifted(CityBuilder.edge(rect, side), side, row.out());
             int length = CityBuilder.length(front, side);
@@ -63,10 +75,36 @@ public final class CityGlow {
                 Point at = CityBuilder.part(front, side, along, along).middle();
                 if (isOpen(at) && hung.stream().noneMatch(other -> CityBuilder.reach(other, at) <= row.apart() / 2)) {
                     hung.add(at);
-                    dead(at, Math.max(level, ground.level(at.x(), at.z())) + row.height(), row.height());
+                    int y = Math.max(level, ground.level(at.x(), at.z())) + row.height();
+                    int most = row.level().map(bright -> toTheGround(at, y, bright)).orElse(row.height());
+                    int bright = Math.min(most, row.level().orElse(most) - faded(at));
+                    if (bright >= FAINTEST) {
+                        dead(at, y, bright);
+                    }
                 }
             }
         }
+    }
+
+    private int faded(Point at) {
+        return settings.fade().map(fade -> fade.at(burning.stream().mapToInt(lamp -> CityBuilder.walk(lamp, at)).min().orElse(Integer.MAX_VALUE))).orElse(0);
+    }
+
+    private int toTheGround(Point at, int y, int most) {
+        return toTheGround(ground, at, y, most);
+    }
+
+    static int toTheGround(KingdomGround ground, Point at, int y, int most) {
+        return around(at, most).filter(near -> ground.walkable(near.x(), near.z()) || YARDS.contains(ground.kind(near.x(), near.z())))
+                .mapToInt(near -> CityBuilder.walk(near, at) + Math.abs(ground.level(near.x(), near.z()) - y)).min().orElse(most);
+    }
+
+    static Stream<Point> beside(Point at) {
+        return IntStream.range(0, 4).mapToObj(side -> at.step(side, 1));
+    }
+
+    static Stream<Point> around(Point at, int reach) {
+        return Rect.between(at, at).inflate(reach).cells();
     }
 
     private void yards(Yard yard) {
@@ -97,10 +135,17 @@ public final class CityGlow {
 
     private void lampPools(LampPools pools) {
         for (Lamp lamp : layout.lamps()) {
-            IntStream.range(0, 4).filter(side -> IntStream.rangeClosed(1, 2).mapToObj(far -> lamp.at().step(side, far))
+            List<Point> sides = IntStream.range(0, 4).filter(side -> IntStream.rangeClosed(1, 2).mapToObj(far -> lamp.at().step(side, far))
                             .allMatch(at -> ground.walkable(at.x(), at.z()) && ground.level(at.x(), at.z()) == ground.level(lamp.at().x(), lamp.at().z())))
-                    .mapToObj(side -> lamp.at().step(side, 1)).min(Comparator.comparingDouble(at -> KingdomCavern.hash01(seed + POOL_SALT, at.x(), at.z())))
-                    .ifPresent(at -> glows.add(new Glow(new BlockPos(at.x(), ground.level(at.x(), at.z()) + 1, at.z()), pools.dead(), pools.revived(), pools.rebuilt())));
+                    .mapToObj(side -> lamp.at().step(side, 1)).sorted(Comparator.comparingDouble(at -> KingdomCavern.hash01(seed + POOL_SALT, at.x(), at.z()))).toList();
+            for (int i = 0; i < sides.size(); i++) {
+                Point at = sides.get(i);
+                boolean mended = i < pools.sides();
+                Glow glow = new Glow(new BlockPos(at.x(), ground.level(at.x(), at.z()) + 1, at.z()), lamp.lit() && i < pools.deadSides() ? pools.dead() : 0, mended ? pools.revived() : 0, mended ? pools.rebuilt() : 0);
+                if (glow.dead() + glow.revived() + glow.rebuilt() > 0) {
+                    glows.add(glow);
+                }
+            }
         }
     }
 

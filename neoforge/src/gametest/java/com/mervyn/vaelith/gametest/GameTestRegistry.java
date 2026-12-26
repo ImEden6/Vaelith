@@ -24,6 +24,7 @@ public final class GameTestRegistry {
             KingdomGameTests.class,
             KingdomWearGameTests.class,
             DressingGameTests.class,
+            LandingGameTests.class,
             RevivalGameTests.class,
             AltarGameTests.class,
             FolkGameTests.class,

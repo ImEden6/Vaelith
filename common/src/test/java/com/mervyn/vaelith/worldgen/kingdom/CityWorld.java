@@ -138,14 +138,17 @@ final class CityWorld {
     }
 
     static List<StructurePiece> pieces(KingdomLayout layout, String city) {
+        return pieces(layout, city, CityCodecTest.city(city));
+    }
+
+    static List<StructurePiece> pieces(KingdomLayout layout, String city, CitySettings settings) {
         JsonObject structure = json("worldgen/structure/" + city + "_kingdom.json").getAsJsonObject();
-        CitySettings settings = CityCodecTest.city(city);
         List<Part> lamp = Part.CODEC.listOf().parse(JsonOps.INSTANCE, structure.get("lamp")).getOrThrow();
         String palette = structure.get("palette").getAsString();
         List<StructurePiece> pieces = new ArrayList<>();
         pieces.add(new KingdomCavernPiece(CENTRE, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), palette, null));
         KingdomGroundPiece.Style style = new KingdomGroundPiece.Style(settings.roads(), settings.cavern().ground(), settings.layout().bed(), lamp);
-        KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, settings.roads());
+        KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, settings.roads(), settings.water().flatMap(water -> WaterLights.plan(layout, water).stars()));
         for (int district = KingdomGround.LANDMARK; district < layout.districts().size(); district++) {
             pieces.add(KingdomGroundPiece.of(CENTRE, layout, details, district, style, palette));
         }

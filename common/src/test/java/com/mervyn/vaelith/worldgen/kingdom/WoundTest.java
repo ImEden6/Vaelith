@@ -138,7 +138,7 @@ class WoundTest {
             for (String key : List.of("outfits", "wounds")) {
                 dressing(city, key).looks().forEach((template, looks) -> looks.forEach(look -> look.apply().forEach(id -> {
                     JsonObject list = FolkCity.json("/data/" + id.getNamespace() + "/worldgen/processor_list/" + id.getPath() + ".json").getAsJsonArray("processors").get(0).getAsJsonObject();
-                    assertTrue(Stream.of("parts", "dark", "cut", "glows").anyMatch(part -> list.has(part) && !list.getAsJsonArray(part).isEmpty()), id + " does nothing to " + template);
+                    assertTrue(Stream.of("parts", "dark", "lit", "cut", "glows").anyMatch(part -> list.has(part) && !list.getAsJsonArray(part).isEmpty()), id + " does nothing to " + template);
                 })));
             }
         }
@@ -473,8 +473,9 @@ class WoundTest {
         used.forEach(pos -> clear.addAll(List.of(pos.below(), pos, pos.above(), pos.above(2))));
         reached(site.door(), full).stream().filter(pos -> !UPSTAIRS_MAY_FALL.contains(city) || pos.getY() <= site.door().getY()).forEach(pos -> clear.addAll(List.of(pos.below(), pos, pos.above())));
         JsonObject structure = FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json");
-        List<List<OutfitProcessor>> outfits = !structure.has("outfits") ? List.of() : structure.getAsJsonObject("outfits").getAsJsonArray(id.toString()).asList().stream()
-                .map(layer -> Dressing.Layer.CODEC.parse(JsonOps.INSTANCE, layer).getOrThrow().options().stream().flatMap(List::stream).map(option -> processor(option.apply().getFirst(), OutfitProcessor.CODEC)).toList()).toList();
+        List<List<OutfitProcessor>> outfits = !structure.has("outfits") || !structure.getAsJsonObject("outfits").has(id.toString()) ? List.of() : structure.getAsJsonObject("outfits").getAsJsonArray(id.toString()).asList().stream()
+                .map(layer -> Dressing.Layer.CODEC.parse(JsonOps.INSTANCE, layer).getOrThrow())
+                .map(layer -> Stream.concat(layer.options().stream(), Stream.of(layer.first())).flatMap(List::stream).map(option -> option.apply().isEmpty() ? new OutfitProcessor(List.of(), List.of(), List.of(), List.of()) : processor(option.apply().getFirst(), OutfitProcessor.CODEC)).toList()).toList();
         return new Home(city, id, blocks, clear, outfits);
     }
 

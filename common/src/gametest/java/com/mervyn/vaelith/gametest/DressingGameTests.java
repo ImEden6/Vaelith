@@ -75,6 +75,8 @@ public class DressingGameTests {
             tests.add(test("dressed_home_" + rotation.getSerializedName(), ROOM_FOR_A_HOME, 200, helper -> dressedHome(helper, rotation)));
             tests.add(test("props_join_" + rotation.getSerializedName(), FLOOR, 20, helper -> propsJoin(helper, rotation)));
         }
+        tests.add(test("one_lamp_never_went_out", ROOM_FOR_A_HOME, 200, DressingGameTests::lastStar));
+        tests.add(test("light_under_water_leaves_water", FLOOR, 20, DressingGameTests::wetGlow));
         tests.add(test("glows_follow_the_city_in_a_late_chunk", FLOOR, 20, DressingGameTests::lateChunk));
         tests.add(test("rebuilding_a_quarter_turns_its_glows", ROOM_FOR_A_HOME, 200, DressingGameTests::rebuiltGlows));
         tests.add(test("sweeping_closes_gaps", FLOOR, 100, DressingGameTests::sweepClosesGaps));
@@ -88,15 +90,19 @@ public class DressingGameTests {
     }
 
     private static KingdomBuildingPiece home(GameTestHelper helper, Rotation rotation, List<ResourceLocation> wounds) {
+        return home(helper, rotation, List.of(list("outfit")), wounds);
+    }
+
+    private static KingdomBuildingPiece home(GameTestHelper helper, Rotation rotation, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
         ServerLevel level = helper.getLevel();
         ResourceLocation template = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/home_gabled");
         BlockPos corner = helper.absolutePos(new BlockPos(4, 1, 4));
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), template, rotation, corner.getX(), corner.getY(), corner.getZ());
-        return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, Constants.MOD_ID + ":palette/dominion", QUARTER, Set.of(), List.of(list("outfit")), wounds);
+        return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, Constants.MOD_ID + ":palette/dominion", QUARTER, Set.of(), outfits, wounds);
     }
 
     private static QuarterState quarter(KingdomBuildingPiece home, List<Glow> glows) {
-        return new QuarterState(QUARTER, "residential", home.getBoundingBox().getCenter(), List.of(home.getBoundingBox()), home.deadLights(), home.dryBasins(), Set.copyOf(home.staysDark()), glows);
+        return new QuarterState(QUARTER, "residential", home.getBoundingBox().getCenter(), List.of(home.getBoundingBox()), home.deadLights(), home.dryBasins(), Set.copyOf(home.staysDark()), glows, List.of());
     }
 
     private static void pass(ServerLevel level, QuarterState quarter) {
@@ -178,6 +184,44 @@ public class DressingGameTests {
         helper.succeed();
     }
 
+    private static void lastStar(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        KingdomBuildingPiece plain = home(helper, Rotation.NONE, List.of(), List.of());
+        clear(level, plain.getBoundingBox());
+        GameTestKit.draw(level, plain);
+        assertLit(helper, plain, WINDOW, false);
+        KingdomBuildingPiece home = home(helper, Rotation.NONE, List.of(list("star")), List.of());
+        clear(level, home.getBoundingBox());
+        GameTestKit.draw(level, home);
+        assertLit(helper, home, WINDOW, true);
+        assertLit(helper, home, DARK_WINDOW, false);
+        QuarterState quarter = quarter(home, List.of());
+        quarter.setRevivalStage(2);
+        pass(level, quarter);
+        mend(helper, home);
+        assertLit(helper, home, WINDOW, true);
+        assertLit(helper, home, DARK_WINDOW, true);
+        clear(level, home.getBoundingBox());
+        helper.succeed();
+    }
+
+    private static void wetGlow(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos under = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos dry = helper.absolutePos(new BlockPos(5, 2, 2));
+        level.setBlock(under, Blocks.WATER.defaultBlockState(), IN_PLACE);
+        KingdomGlowPiece glows = new KingdomGlowPiece(QUARTER, List.of(new Glow(under, 14, 9, 0, true), new Glow(dry, 14, 9, 0, true)));
+        GameTestKit.draw(level, glows);
+        assertLight(helper, under, 14);
+        helper.assertTrue(level.getFluidState(under).isSource() && level.isEmptyBlock(dry), "a wet light hangs in the air");
+        KingdomGlowPiece.turn(level, glows.glows().getFirst(), KingdomWearPiece.REVIVED);
+        assertLight(helper, under, 9);
+        KingdomGlowPiece.turn(level, glows.glows().getFirst(), KingdomWearPiece.REBUILT);
+        helper.assertTrue(level.getBlockState(under).is(Blocks.WATER) && level.getFluidState(under).isSource(), "left " + level.getBlockState(under));
+        level.setBlock(under, Blocks.AIR.defaultBlockState(), IN_PLACE);
+        helper.succeed();
+    }
+
     private static void assertLit(GameTestHelper helper, KingdomBuildingPiece home, BlockPos inTemplate, boolean lit) {
         BlockState state = helper.getLevel().getBlockState(home.toWorld(inTemplate));
         helper.assertTrue(state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT) == lit, state + " at " + inTemplate);
@@ -230,7 +274,7 @@ public class DressingGameTests {
         assertLight(helper, always, 5);
         assertLight(helper, hole, 4);
 
-        QuarterState quarter = new QuarterState(QUARTER, "residential", altar, List.of(new BoundingBox(darkInside)), List.of(dark, lit), List.of(), Set.of(dark, darkInside), glows.glows());
+        QuarterState quarter = new QuarterState(QUARTER, "residential", altar, List.of(new BoundingBox(darkInside)), List.of(dark, lit), List.of(), Set.of(dark, darkInside), glows.glows(), List.of());
         QuarterState palace = new QuarterState("landmark", "palace", altar, List.of());
         KingdomRecord record = KingdomRecord.load(new KingdomRecord("dominion:late_glow", "dominion", altar, new BoundingBox(altar), palace, Map.of(QUARTER, quarter)).save());
         KingdomRevivalData.get(level).put(record);

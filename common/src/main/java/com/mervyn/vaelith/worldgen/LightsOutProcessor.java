@@ -14,6 +14,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProc
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 public class LightsOutProcessor extends StructureProcessor {
 
@@ -29,6 +30,10 @@ public class LightsOutProcessor extends StructureProcessor {
 
     public List<BlockPos> staysLit() {
         return staysLit;
+    }
+
+    public LightsOutProcessor sparing(List<BlockPos> more) {
+        return more.isEmpty() ? this : new LightsOutProcessor(Stream.concat(staysLit.stream(), more.stream()).toList());
     }
 
     @Override

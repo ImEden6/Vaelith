@@ -3,8 +3,11 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.Util;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.entity.vehicle.Boat;
 
 import java.util.Comparator;
 import java.util.List;
@@ -154,11 +157,37 @@ public record KingdomLayout(
         }
     }
 
-    public record Fixture(int district, ResourceLocation template, Rect rect, int turns, int level, boolean lit) {
+    public record Fixture(int district, ResourceLocation template, Rect rect, int turns, int level, boolean lit, Optional<Landing> landing) {
+
+        public Fixture(int district, ResourceLocation template, Rect rect, int turns, int level, boolean lit) {
+            this(district, template, rect, turns, level, lit, Optional.empty());
+        }
 
         Fixture turned(int by) {
-            return new Fixture(district, template, rect.turned(by), turns + by & 3, level, lit);
+            return new Fixture(district, template, rect.turned(by), turns + by & 3, level, lit, landing);
         }
+
+        Rect mouth() {
+            return CityBuilder.shifted(CityBuilder.edge(rect, turns + 2 & 3), turns + 2, 1);
+        }
+    }
+
+    public record Landing(ResourceLocation whole, int deep, Optional<BoatSpot> boat) {
+
+        public static final Codec<Landing> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("whole").forGetter(Landing::whole),
+                Codec.INT.fieldOf("deep").forGetter(Landing::deep),
+                BoatSpot.CODEC.optionalFieldOf("boat").forGetter(Landing::boat)
+        ).apply(i, Landing::new));
+    }
+
+    public record BoatSpot(BlockPos at, Direction facing, Boat.Type wood) {
+
+        public static final Codec<BoatSpot> CODEC = RecordCodecBuilder.create(i -> i.group(
+                BlockPos.CODEC.fieldOf("at").forGetter(BoatSpot::at),
+                Direction.CODEC.optionalFieldOf("facing", Direction.SOUTH).forGetter(BoatSpot::facing),
+                Mooring.WOOD.fieldOf("wood").forGetter(BoatSpot::wood)
+        ).apply(i, BoatSpot::new));
     }
 
     public record Fire(Point at, int y, int side, boolean lit) {

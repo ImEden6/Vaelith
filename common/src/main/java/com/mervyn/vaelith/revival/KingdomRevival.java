@@ -163,7 +163,7 @@ public final class KingdomRevival {
         String districtType = stripDistrictIndex(quarterId);
         List<BoundingBox> boxes = buildings.stream().map(StructurePiece::getBoundingBox).toList();
         QuarterState qs = new QuarterState(quarterId, districtType, altar, boxes, gather(parts, Mendable::deadLights), gather(parts, Mendable::dryBasins),
-                new HashSet<>(gather(parts, Mendable::staysDark)), gather(parts, Mendable::glows));
+                new HashSet<>(gather(parts, Mendable::staysDark)), gather(parts, Mendable::glows), gather(parts, Mendable::moorings));
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(theme, districtType);
         if (mapping != null) {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
@@ -310,6 +310,9 @@ public final class KingdomRevival {
         }
         int stage = quarter.revivalStage() == KingdomRevivalData.REBUILT ? KingdomWearPiece.REBUILT : KingdomWearPiece.REVIVED;
         quarter.glows().stream().filter(glow -> new ChunkPos(glow.pos()).equals(cp)).forEach(glow -> KingdomGlowPiece.turn(level, glow, stage));
+        if (stage == KingdomWearPiece.REBUILT) {
+            quarter.moorings().removeIf(mooring -> new ChunkPos(mooring.pos()).equals(cp) && mooring.berth(level));
+        }
     }
 
     private static void relight(ServerLevel level, BlockPos pos, BlockState state) {

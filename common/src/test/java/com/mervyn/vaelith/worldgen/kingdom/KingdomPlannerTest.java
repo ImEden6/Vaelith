@@ -80,7 +80,14 @@ class KingdomPlannerTest {
         }
     }
 
-    private static Map<ResourceLocation, Template> templates(CitySettings city) {
+    private static void everyOldLampPlan(Check check) {
+        CitySettings settings = CityCodecTest.cityWithout("celestial", "lamps");
+        for (int seed = 0; seed < SEEDS; seed++) {
+            check.of(KingdomPlanner.plan(settings, TEMPLATES.get("celestial"), seed).orElseThrow(), "celestial seed " + seed);
+        }
+    }
+
+    static Map<ResourceLocation, Template> templates(CitySettings city) {
         Map<ResourceLocation, Template> templates = new HashMap<>();
         Set<ResourceLocation> walkedThrough = city.walkedThrough().collect(Collectors.toSet());
         city.templates().forEach(id -> {
@@ -374,7 +381,7 @@ class KingdomPlannerTest {
 
     @Test
     void deadLampsHaveNoDeadNeighbour() {
-        everyPlan("celestial", (city, ctx) -> {
+        everyOldLampPlan((city, ctx) -> {
             List<Point> dead = city.lamps().stream().filter(lamp -> !lamp.lit()).map(KingdomLayout.Lamp::at).toList();
             for (Point lamp : dead) {
                 Set<Point> near = near(city.ground(), lamp, DEAD_LAMPS_APART - 1);
@@ -494,7 +501,7 @@ class KingdomPlannerTest {
 
     @Test
     void lampsLeadUpToTheLandmark() {
-        everyPlan("celestial", (city, ctx) -> {
+        everyOldLampPlan((city, ctx) -> {
             KingdomLayout south = city.turned(-city.landmark().turns());
             Rect hall = south.landmark().rect();
             Map<Integer, Set<Integer>> pairs = south.lamps().stream().filter(lamp -> lamp.lit() && Math.abs(lamp.at().x()) <= 7 && lamp.at().z() > hall.maxZ() && lamp.at().z() <= hall.maxZ() + 12)

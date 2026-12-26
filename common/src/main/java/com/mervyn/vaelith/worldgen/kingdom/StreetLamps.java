@@ -15,19 +15,19 @@ final class StreetLamps {
     private static final int SAME_SIDE = 3;
     private static final long LAMP_SALT = 44;
 
-    private final CitySettings.Lamps spacing;
+    private final CitySettings.Spaced spacing;
     private final long seed;
     private final StreetSteps steps;
     private final Set<Lamp> burning = new HashSet<>();
 
-    private StreetLamps(KingdomGround ground, List<Point> lights, CitySettings.Lamps spacing, long seed) {
+    private StreetLamps(KingdomGround ground, List<Point> lights, CitySettings.Spaced spacing, long seed) {
         this.spacing = spacing;
         this.seed = seed;
         this.steps = new StreetSteps(ground);
         lights.forEach(steps::startAt);
     }
 
-    static List<Lamp> thinned(KingdomGround ground, List<Lamp> lamps, List<Point> lights, CitySettings.Lamps spacing, long seed) {
+    static List<Lamp> thinned(KingdomGround ground, List<Lamp> lamps, List<Point> lights, CitySettings.Spaced spacing, long seed) {
         return new StreetLamps(ground, lights, spacing, seed).thinned(lamps);
     }
 
