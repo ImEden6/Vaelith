@@ -1,0 +1,21 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "glows": [
+        {"pos": [9, 18, 3], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [9, 18, 9], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [9, 20, 21], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [9, 20, 27], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [15, 22, 3], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [15, 22, 9], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [3, 22, 15], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [9, 22, 15], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [21, 22, 15], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [15, 24, 15], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [15, 24, 21], "dead": 12, "revived": 12, "rebuilt": 12},
+        {"pos": [15, 24, 27], "dead": 12, "revived": 12, "rebuilt": 12}
+      ]
+    }
+  ]
+}

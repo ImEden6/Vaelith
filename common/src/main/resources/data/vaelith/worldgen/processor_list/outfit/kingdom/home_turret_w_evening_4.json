@@ -1,0 +1,52 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [6, 7, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [7, 7, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [7, 7, 12], "block": {"Name": "minecraft:potted_flowering_azalea_bush"}},
+        {"pos": [10, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 8, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [7, 8, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [10, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 9, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [10, 9, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [1, 13, 3], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [1, 13, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [7, 13, 12], "block": {"Name": "minecraft:potted_oxeye_daisy"}},
+        {"pos": [1, 14, 3], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [1, 14, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [1, 15, 3], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [1, 15, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
+      ],
+      "dark": [
+        [6, 7, 1], [7, 7, 1], [11, 7, 5], [11, 7, 6], [11, 7, 7], [1, 7, 10],
+        [6, 8, 1], [7, 8, 1], [11, 8, 5], [11, 8, 6], [11, 8, 7], [1, 8, 10],
+        [11, 9, 5], [11, 9, 6], [11, 9, 7], [1, 9, 10],
+        [2, 13, 3], [2, 13, 5], [2, 13, 11],
+        [2, 14, 3], [2, 14, 5], [2, 14, 11],
+        [2, 15, 3], [2, 15, 5], [2, 15, 11]
+      ],
+      "glows": [
+        {"pos": [4, 1, -2], "revived": 13, "rebuilt": 13},
+        {"pos": [10, 1, -2], "revived": 13, "rebuilt": 13},
+        {"pos": [-1, 1, 3], "revived": 13, "rebuilt": 13},
+        {"pos": [14, 1, 5], "revived": 13, "rebuilt": 13},
+        {"pos": [-1, 1, 8], "revived": 13, "rebuilt": 13},
+        {"pos": [4, 2, -1], "revived": 15, "rebuilt": 15},
+        {"pos": [10, 2, -1], "revived": 15, "rebuilt": 15},
+        {"pos": [0, 2, 3], "revived": 15, "rebuilt": 15},
+        {"pos": [13, 2, 5], "revived": 15, "rebuilt": 15},
+        {"pos": [0, 2, 8], "revived": 15, "rebuilt": 15},
+        {"pos": [-1, 7, 10], "revived": 10, "rebuilt": 10},
+        {"pos": [9, 7, 12], "revived": 14, "rebuilt": 14},
+        {"pos": [2, 7, 13], "revived": 14, "rebuilt": 14},
+        {"pos": [9, 13, 12], "revived": 14, "rebuilt": 14},
+        {"pos": [13, 14, 3], "revived": 14, "rebuilt": 14}
+      ]
+    }
+  ]
+}

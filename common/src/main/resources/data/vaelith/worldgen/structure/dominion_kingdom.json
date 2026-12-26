@@ -872,6 +872,196 @@
       }
     ]
   },
+  "outfits": {
+    "vaelith:crypt/tier1_burial_chamber": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/crypt/tier1_burial_chamber_roof"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/archive": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/archive_roof"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_eaves": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_stack_long"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_stack_long_cold"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_evening_1"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_evening_2"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_evening_3"]},
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_evening_4"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_eaves_ridge"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_gabled": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_stack_long"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_stack_long_cold"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_evening_1"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_evening_2"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_evening_3"]},
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_evening_4"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_gabled_ridge"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_tall": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_tall_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_stack_long"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_stack_long_cold"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_tall_evening_1"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_evening_2"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_evening_3"]},
+          {"apply": ["vaelith:outfit/kingdom/home_tall_evening_4"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_tall_ridge"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_turret": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_turret_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_stack_long"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_stack_long_cold"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_turret_evening_1"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_evening_2"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_evening_3"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_evening_4"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_turret_ridge"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_turret_w": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_stack_long"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_stack_square"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_stack_slim"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_stack_long_cold"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_evening_1"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_evening_2"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_evening_3"]},
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_evening_4"]}
+        ]
+      },
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/home_turret_w_ridge"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/mausoleum": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/mausoleum_roof"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/palace": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/palace_front"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/sanctuary": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/sanctuary_roof"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/scriptorium": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/kingdom/scriptorium_roof"]}
+        ]
+      }
+    ],
+    "vaelith:outpost/tier1_subterranean_outpost": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/outpost/tier1_subterranean_outpost_roof"]}
+        ]
+      }
+    ],
+    "vaelith:shrine/tier1_shrine": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/shrine/tier1_shrine_roof"]}
+        ]
+      }
+    ],
+    "vaelith:vault/tier1_sealed_vault": [
+      {
+        "options": [
+          {"apply": ["vaelith:outfit/vault/tier1_sealed_vault_roof"]}
+        ]
+      }
+    ]
+  },
   "wounds": {
     "roof_share": 0.25,
     "pane_share": 0.45,

@@ -1,0 +1,47 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [5, 7, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 7, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [2, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [5, 8, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 8, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [2, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [2, 9, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 9, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 13, 5], "block": {"Name": "minecraft:potted_orange_tulip"}},
+        {"pos": [5, 13, 12], "block": {"Name": "minecraft:potted_flowering_azalea_bush"}}
+      ],
+      "dark": [
+        [5, 7, 1], [6, 7, 1], [10, 7, 3], [10, 7, 5], [10, 7, 11],
+        [5, 8, 1], [6, 8, 1], [10, 8, 3], [10, 8, 5], [10, 8, 11],
+        [10, 9, 3], [10, 9, 5], [10, 9, 11],
+        [10, 13, 11],
+        [1, 14, 3], [1, 14, 5], [10, 14, 11],
+        [1, 15, 3], [1, 15, 5], [10, 15, 11]
+      ],
+      "glows": [
+        {"pos": [2, 1, -2], "revived": 13, "rebuilt": 13},
+        {"pos": [8, 1, -2], "revived": 13, "rebuilt": 13},
+        {"pos": [13, 1, 3], "revived": 13, "rebuilt": 13},
+        {"pos": [-2, 1, 5], "revived": 13, "rebuilt": 13},
+        {"pos": [13, 1, 8], "revived": 13, "rebuilt": 13},
+        {"pos": [2, 2, -1], "revived": 15, "rebuilt": 15},
+        {"pos": [8, 2, -1], "revived": 15, "rebuilt": 15},
+        {"pos": [12, 2, 3], "revived": 15, "rebuilt": 15},
+        {"pos": [-1, 2, 5], "revived": 15, "rebuilt": 15},
+        {"pos": [12, 2, 8], "revived": 15, "rebuilt": 15},
+        {"pos": [12, 7, 3], "revived": 10, "rebuilt": 10},
+        {"pos": [-1, 7, 6], "revived": 14, "rebuilt": 14},
+        {"pos": [12, 13, 3], "revived": 14, "rebuilt": 14},
+        {"pos": [3, 13, 12], "revived": 14, "rebuilt": 14},
+        {"pos": [3, 14, -1], "revived": 14, "rebuilt": 14},
+        {"pos": [-1, 14, 3], "revived": 10, "rebuilt": 10}
+      ]
+    }
+  ]
+}

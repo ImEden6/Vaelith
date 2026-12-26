@@ -1,0 +1,29 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [9, 18, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [9, 19, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [9, 20, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [9, 21, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [9, 22, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [9, 23, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [9, 24, 3], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [9, 25, 2], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [8, 25, 3], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [9, 25, 3], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [10, 25, 3], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [9, 25, 4], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [9, 26, 3], "block": {"Name": "minecraft:campfire", "Properties": {"facing": "north", "lit": "true", "signal_fire": "false", "waterlogged": "false"}}}
+      ],
+      "glows": [
+        {"pos": [9, 26, 1], "revived": 10, "rebuilt": 10},
+        {"pos": [7, 26, 3], "revived": 10, "rebuilt": 10},
+        {"pos": [11, 26, 3], "dead": 13, "revived": 10, "rebuilt": 10},
+        {"pos": [9, 26, 5], "revived": 10, "rebuilt": 10},
+        {"pos": [9, 27, 3], "revived": 15, "rebuilt": 15}
+      ]
+    }
+  ]
+}

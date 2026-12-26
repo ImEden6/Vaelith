@@ -1,0 +1,43 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [4, 2, 0], "block": {"Name": "minecraft:potted_oxeye_daisy"}},
+        {"pos": [7, 7, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [10, 7, 0], "block": {"Name": "minecraft:potted_red_tulip"}},
+        {"pos": [11, 7, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 7, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 7, 7], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [7, 8, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [11, 8, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 8, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 8, 7], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [7, 9, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [11, 9, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
+      ],
+      "dark": [
+        [2, 7, 1], [3, 7, 1], [4, 7, 1], [11, 7, 5], [11, 7, 7], [8, 7, 11], [10, 7, 11],
+        [2, 8, 1], [3, 8, 1], [4, 8, 1], [11, 8, 5], [11, 8, 7], [8, 8, 11], [10, 8, 11],
+        [2, 9, 1], [3, 9, 1], [4, 9, 1], [8, 9, 11], [10, 9, 11],
+        [8, 10, 11], [10, 10, 11]
+      ],
+      "glows": [
+        {"pos": [8, 1, -1], "revived": 13, "rebuilt": 13},
+        {"pos": [-2, 1, 5], "revived": 13, "rebuilt": 13},
+        {"pos": [14, 1, 6], "revived": 13, "rebuilt": 13},
+        {"pos": [3, 1, 13], "revived": 13, "rebuilt": 13},
+        {"pos": [8, 2, 0], "revived": 15, "rebuilt": 15},
+        {"pos": [-1, 2, 5], "revived": 15, "rebuilt": 15},
+        {"pos": [13, 2, 6], "revived": 15, "rebuilt": 15},
+        {"pos": [3, 2, 12], "revived": 15, "rebuilt": 15},
+        {"pos": [3, 7, -1], "revived": 10, "rebuilt": 10},
+        {"pos": [8, 7, 0], "revived": 14, "rebuilt": 14},
+        {"pos": [-1, 7, 6], "revived": 14, "rebuilt": 14},
+        {"pos": [2, 7, 13], "revived": 14, "rebuilt": 14},
+        {"pos": [-1, 12, 6], "revived": 14, "rebuilt": 14},
+        {"pos": [4, 14, 2], "revived": 15, "rebuilt": 15}
+      ]
+    }
+  ]
+}

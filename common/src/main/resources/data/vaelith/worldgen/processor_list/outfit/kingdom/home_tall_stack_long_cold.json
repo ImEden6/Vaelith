@@ -1,0 +1,70 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [1, 19, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 19, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 19, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 20, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 20, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 20, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 21, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 21, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 21, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 21, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 21, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 21, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 22, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 22, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 22, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 22, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 22, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 22, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 23, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 23, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 23, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 23, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 23, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 23, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [1, 24, 7], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [2, 24, 7], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [1, 24, 8], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [2, 24, 8], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [1, 24, 9], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [2, 24, 9], "block": {"Name": "vaelith:placeholder_trim"}},
+        {"pos": [1, 25, 6], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [2, 25, 6], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [0, 25, 7], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [1, 25, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 25, 7], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [3, 25, 7], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [0, 25, 8], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [1, 25, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 25, 8], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [3, 25, 8], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [0, 25, 9], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [1, 25, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [2, 25, 9], "block": {"Name": "vaelith:placeholder_wall"}},
+        {"pos": [3, 25, 9], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [1, 25, 10], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [2, 25, 10], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [1, 26, 7], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
+        {"pos": [2, 26, 7], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
+        {"pos": [1, 26, 8], "block": {"Name": "minecraft:campfire", "Properties": {"facing": "north", "lit": "true", "signal_fire": "false", "waterlogged": "false"}}},
+        {"pos": [2, 26, 8], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
+        {"pos": [1, 26, 9], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
+        {"pos": [2, 26, 9], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}}
+      ],
+      "dark": [
+        [1, 26, 8]
+      ],
+      "glows": [
+        {"pos": [2, 26, 5], "revived": 13, "rebuilt": 13},
+        {"pos": [-1, 26, 8], "dead": 13, "revived": 13, "rebuilt": 13},
+        {"pos": [4, 26, 8], "revived": 13, "rebuilt": 13},
+        {"pos": [2, 26, 11], "revived": 13, "rebuilt": 13}
+      ]
+    }
+  ]
+}

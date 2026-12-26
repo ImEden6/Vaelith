@@ -1,0 +1,48 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [0, 7, 10], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [10, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [0, 8, 10], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [10, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [0, 9, 10], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "east", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [6, 9, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [10, 9, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 14, 3], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 14, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 15, 3], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [12, 15, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
+      ],
+      "dark": [
+        [2, 7, 3], [2, 7, 5], [1, 7, 10], [2, 7, 11],
+        [2, 8, 3], [2, 8, 5], [1, 8, 10], [2, 8, 11],
+        [2, 9, 3], [2, 9, 5], [1, 9, 10], [2, 9, 11],
+        [7, 13, 10], [9, 13, 10],
+        [11, 14, 3], [11, 14, 5], [7, 14, 10], [9, 14, 10],
+        [11, 15, 3], [11, 15, 5], [7, 15, 10], [9, 15, 10]
+      ],
+      "glows": [
+        {"pos": [4, 1, -2], "revived": 13, "rebuilt": 13},
+        {"pos": [10, 1, -2], "revived": 13, "rebuilt": 13},
+        {"pos": [-1, 1, 3], "revived": 13, "rebuilt": 13},
+        {"pos": [14, 1, 5], "revived": 13, "rebuilt": 13},
+        {"pos": [-1, 1, 8], "revived": 13, "rebuilt": 13},
+        {"pos": [4, 2, -1], "revived": 15, "rebuilt": 15},
+        {"pos": [10, 2, -1], "revived": 15, "rebuilt": 15},
+        {"pos": [0, 2, 3], "revived": 15, "rebuilt": 15},
+        {"pos": [13, 2, 5], "revived": 15, "rebuilt": 15},
+        {"pos": [0, 2, 8], "revived": 15, "rebuilt": 15},
+        {"pos": [7, 7, -1], "revived": 14, "rebuilt": 14},
+        {"pos": [0, 7, 3], "revived": 10, "rebuilt": 10},
+        {"pos": [9, 7, 12], "revived": 14, "rebuilt": 14},
+        {"pos": [-1, 13, 10], "revived": 14, "rebuilt": 14},
+        {"pos": [2, 13, 13], "revived": 14, "rebuilt": 14},
+        {"pos": [9, 14, -1], "revived": 14, "rebuilt": 14}
+      ]
+    }
+  ]
+}

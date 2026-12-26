@@ -490,7 +490,6 @@
           {"pos": [5, 16, 5], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "south", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
           {"pos": [5, 16, 6], "block": {"Name": "vaelith:placeholder_wall_alt"}},
           {"pos": [5, 16, 7], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "north", "half": "bottom", "shape": "straight", "waterlogged": "false"}}},
-          {"pos": [6, 16, 7], "block": {"Name": "vaelith:placeholder_roof_stairs", "Properties": {"facing": "west", "half": "bottom", "shape": "outer_right", "waterlogged": "false"}}},
           {"pos": [6, 17, 6], "block": {"Name": "vaelith:placeholder_roof"}}
         ],
         "right": [
