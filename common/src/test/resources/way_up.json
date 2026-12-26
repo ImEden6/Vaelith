@@ -1,0 +1,342 @@
+{
+  "dominion": {
+    "ruin": {
+      "template": "vaelith:kingdom/fallen_gatehouse",
+      "shaft": [
+        4,
+        4
+      ],
+      "landings": [
+        "south_east"
+      ],
+      "entrance": [
+        9,
+        1,
+        17
+      ],
+      "level": [
+        8,
+        18,
+        11,
+        18
+      ],
+      "falls": "east"
+    },
+    "approach": {
+      "from": 8,
+      "to": 11,
+      "first": 18,
+      "height": -1,
+      "rows": 7,
+      "clear": 4,
+      "step": "vaelith:placeholder_stairs",
+      "fill": "vaelith:placeholder_wall_alt",
+      "turf": "minecraft:grass_block"
+    },
+    "footings": {
+      "deepest": 8,
+      "stone": "vaelith:placeholder_wall_alt",
+      "earth": "minecraft:dirt",
+      "earth_under": [
+        "vaelith:placeholder_floor",
+        "minecraft:moss_block",
+        "minecraft:grass_block",
+        "minecraft:dirt",
+        "minecraft:coarse_dirt"
+      ],
+      "piers": {
+        "at": [
+          [
+            18,
+            12
+          ],
+          [
+            18,
+            14
+          ],
+          [
+            18,
+            16
+          ]
+        ],
+        "top": -3,
+        "cap": {
+          "Name": "vaelith:placeholder_stairs",
+          "Properties": {
+            "facing": "west",
+            "half": "bottom"
+          }
+        }
+      }
+    },
+    "ground": {
+      "slope": 6,
+      "steepest": 12,
+      "above_sea": 2,
+      "deepest": 180,
+      "margin": 5,
+      "sample": 4,
+      "uphill": 3
+    },
+    "fallen": [
+      {
+        "over": [
+          14,
+          9,
+          18,
+          10
+        ],
+        "highest": 1,
+        "digs": true,
+        "parts": [
+          {
+            "pos": [
+              15,
+              2,
+              9
+            ],
+            "block": {
+              "Name": "vaelith:placeholder_roof"
+            }
+          },
+          {
+            "pos": [
+              16,
+              1,
+              9
+            ],
+            "block": {
+              "Name": "minecraft:air"
+            }
+          },
+          {
+            "pos": [
+              16,
+              0,
+              9
+            ],
+            "block": {
+              "Name": "vaelith:placeholder_lantern",
+              "Properties": {
+                "lit": "false"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "over": [
+          1,
+          16,
+          1,
+          16
+        ],
+        "parts": [
+          {
+            "pos": [
+              1,
+              1,
+              16
+            ],
+            "block": {
+              "Name": "minecraft:dirt"
+            }
+          },
+          {
+            "pos": [
+              1,
+              2,
+              16
+            ],
+            "block": {
+              "Name": "minecraft:grass_block"
+            }
+          },
+          {
+            "pos": [
+              1,
+              3,
+              16
+            ],
+            "block": {
+              "Name": "minecraft:short_grass"
+            }
+          }
+        ]
+      }
+    ],
+    "glows": [
+      {
+        "pos": [
+          4,
+          5,
+          17
+        ],
+        "revived": 15,
+        "rebuilt": 15
+      }
+    ],
+    "spiral": {
+      "core": 3,
+      "lane": 2,
+      "caged": true,
+      "blocks": {
+        "wall": "vaelith:placeholder_wall",
+        "band": "vaelith:placeholder_wall_alt",
+        "pier": "vaelith:placeholder_pillar",
+        "step": "vaelith:placeholder_stairs",
+        "landing": "vaelith:placeholder_floor",
+        "under": "vaelith:placeholder_slab",
+        "rail": "vaelith:placeholder_parapet"
+      }
+    },
+    "lamps": {
+      "block": "vaelith:placeholder_lantern",
+      "chain": "minecraft:chain",
+      "apart": 4,
+      "lit_every": 2,
+      "landing_glow": 3
+    },
+    "passage": {
+      "width": 3,
+      "height": 5
+    },
+    "shift": {
+      "from": 12,
+      "farthest": 116,
+      "step": 4
+    }
+  },
+  "celestial": {
+    "ruin": {
+      "template": "vaelith:kingdom/cracked_observatory",
+      "shaft": [
+        7,
+        7
+      ],
+      "landings": [
+        "south_east"
+      ],
+      "entrance": [
+        10,
+        1,
+        18
+      ],
+      "level": [
+        0,
+        0,
+        20,
+        20
+      ],
+      "falls": "east"
+    },
+    "approach": {
+      "from": 8,
+      "to": 12,
+      "first": 20,
+      "height": 0,
+      "rows": 8,
+      "clear": 4,
+      "step": "vaelith:placeholder_stairs",
+      "fill": "vaelith:placeholder_wall_alt",
+      "turf": "minecraft:grass_block"
+    },
+    "footings": {
+      "deepest": 8,
+      "stone": "vaelith:placeholder_wall_alt",
+      "earth": "minecraft:dirt",
+      "earth_under": [
+        "vaelith:placeholder_floor",
+        "minecraft:moss_block",
+        "minecraft:grass_block",
+        "minecraft:dirt",
+        "minecraft:coarse_dirt"
+      ]
+    },
+    "ground": {
+      "slope": 6,
+      "steepest": 12,
+      "above_sea": 2,
+      "deepest": 180,
+      "margin": 5,
+      "sample": 4,
+      "cuts": [
+        {
+          "over": [
+            2,
+            2,
+            5,
+            5
+          ],
+          "highest": 3
+        }
+      ]
+    },
+    "fallen": [
+      {
+        "over": [
+          17,
+          16,
+          17,
+          16
+        ],
+        "parts": [
+          {
+            "pos": [
+              17,
+              1,
+              16
+            ],
+            "block": {
+              "Name": "vaelith:placeholder_wall"
+            }
+          },
+          {
+            "pos": [
+              17,
+              2,
+              16
+            ],
+            "block": {
+              "Name": "vaelith:placeholder_slab",
+              "Properties": {
+                "type": "bottom"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "glows": [],
+    "spiral": {
+      "core": 3,
+      "lane": 2,
+      "caged": false,
+      "blocks": {
+        "wall": "vaelith:placeholder_wall",
+        "band": "vaelith:placeholder_wall_alt",
+        "pier": "vaelith:placeholder_pillar",
+        "step": "vaelith:placeholder_stairs",
+        "landing": "vaelith:placeholder_floor",
+        "under": "vaelith:placeholder_slab",
+        "rail": "vaelith:placeholder_parapet"
+      }
+    },
+    "lamps": {
+      "block": "vaelith:placeholder_lantern",
+      "chain": "minecraft:chain",
+      "apart": 4,
+      "lit_every": 2,
+      "landing_glow": 3
+    },
+    "passage": {
+      "width": 3,
+      "height": 5
+    },
+    "shift": {
+      "from": 12,
+      "farthest": 116,
+      "step": 4
+    }
+  }
+}

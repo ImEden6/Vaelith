@@ -8,6 +8,8 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGlowPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomRuinPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomStairPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWallPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
@@ -42,6 +44,12 @@ public class VaelithStructures {
 
     public static final Supplier<StructurePieceType> KINGDOM_BUILDING =
             Services.REGISTRY.registerStructurePiece("kingdom_building", () -> KingdomBuildingPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_STAIR =
+            Services.REGISTRY.registerStructurePiece("kingdom_stair", () -> (StructurePieceType.ContextlessType) KingdomStairPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_RUIN =
+            Services.REGISTRY.registerStructurePiece("kingdom_ruin", () -> KingdomRuinPiece::new);
 
     public static final Supplier<StructurePlacementType<UniquePlacement>> UNIQUE_PLACEMENT =
             Services.REGISTRY.registerStructurePlacement("unique", () -> () -> UniquePlacement.CODEC);

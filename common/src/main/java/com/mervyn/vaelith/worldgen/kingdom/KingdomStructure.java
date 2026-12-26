@@ -10,6 +10,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.mervyn.vaelith.worldgen.kingdom.StairPlanner.Land;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
 import com.mojang.serialization.DataResult;
@@ -73,8 +74,9 @@ public class KingdomStructure extends Structure {
             Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome),
             WearSet.CODEC.optionalFieldOf("wear").forGetter(s -> s.wear),
             Dressing.CODEC.optionalFieldOf("outfits", Dressing.NONE).forGetter(s -> s.outfits),
-            Dressing.CODEC.optionalFieldOf("wounds", Dressing.NONE).forGetter(s -> s.wounds)
-    ).apply(i, KingdomStructure::new)).validate(s -> Stream.concat(s.city.blocks(), s.wear.stream().flatMap(WearSet::blocks))
+            Dressing.CODEC.optionalFieldOf("wounds", Dressing.NONE).forGetter(s -> s.wounds),
+            WayUp.CODEC.optionalFieldOf("way_up").forGetter(s -> s.wayUp)
+    ).apply(i, KingdomStructure::new)).validate(s -> Stream.of(s.city.blocks(), s.wear.stream().flatMap(WearSet::blocks), s.wayUp.stream().flatMap(WayUp::blocks)).flatMap(ids -> ids)
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
             .<DataResult<KingdomStructure>>map(id -> DataResult.error(() -> "unknown block " + id))
@@ -89,6 +91,7 @@ public class KingdomStructure extends Structure {
     private final Optional<WearSet> wear;
     private final Dressing outfits;
     private final Dressing wounds;
+    private final Optional<WayUp> wayUp;
     private final Map<RandomState, Optional<ChunkPos>> chosen = Collections.synchronizedMap(new WeakHashMap<>());
 
     public KingdomStructure(
@@ -100,7 +103,8 @@ public class KingdomStructure extends Structure {
             Optional<Holder<Biome>> biome,
             Optional<WearSet> wear,
             Dressing outfits,
-            Dressing wounds
+            Dressing wounds,
+            Optional<WayUp> wayUp
     ) {
         super(settings);
         this.palette = palette;
@@ -111,6 +115,7 @@ public class KingdomStructure extends Structure {
         this.wear = wear;
         this.outfits = outfits;
         this.wounds = wounds;
+        this.wayUp = wayUp;
     }
 
     private static DataResult<KingdomStructure> rubbleIsListed(KingdomStructure s) {
@@ -151,6 +156,10 @@ public class KingdomStructure extends Structure {
 
     public Dressing wounds() {
         return wounds;
+    }
+
+    public Optional<WayUp> wayUp() {
+        return wayUp;
     }
 
     public ResourceLocation landmark() {
@@ -322,6 +331,35 @@ public class KingdomStructure extends Structure {
                 builder.addPiece(new KingdomGlowPiece(quarter, List.copyOf(brightest.values())));
             }
         });
+        wayUp.ifPresent(way -> manager.get(way.ruin().template()).ifPresentOrElse(
+                ruin -> StairPlanner.plan(way, ruin.getSize(), layout.cavern(), layout.portal(), c, land(context)).ifPresent(spot -> {
+                    builder.addPiece(new KingdomStairPiece(spot.stairs(), way, paletteId));
+                    builder.addPiece(new KingdomRuinPiece(manager, context.registryAccess(), way, spot, c, paletteId));
+                }),
+                () -> Constants.LOG.warn("kingdom template {} is missing", way.ruin().template())));
+    }
+
+    static Land land(GenerationContext context) {
+        return new Land() {
+            @Override
+            public int surface(int x, int z) {
+                return free(x, z, Heightmap.Types.WORLD_SURFACE_WG);
+            }
+
+            @Override
+            public int bed(int x, int z) {
+                return free(x, z, Heightmap.Types.OCEAN_FLOOR_WG);
+            }
+
+            private int free(int x, int z, Heightmap.Types type) {
+                return context.chunkGenerator().getFirstFreeHeight(x, z, type, context.heightAccessor(), context.randomState());
+            }
+
+            @Override
+            public int seaLevel() {
+                return context.chunkGenerator().getSeaLevel();
+            }
+        };
     }
 
     private static BlockPos anchor(StructureTemplateManager manager, ResourceLocation template, BlockPos c, Rect rect, int turns, int level) {
