@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.io.InputStreamReader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HazeTest {
@@ -21,7 +22,8 @@ class HazeTest {
 
     @Test
     void shippedFilesLoad() {
-        for (String biome : new String[]{"dominion_kingdom", "dominion_kingdom_restored"}) {
+        for (String biome : new String[]{"dominion_kingdom", "dominion_kingdom_restored", "celestial_kingdom", "celestial_kingdom_restored"}) {
+            assertNotNull(HazeTest.class.getResource("/data/vaelith/worldgen/biome/" + biome + ".json"), "no biome " + biome);
             var file = new InputStreamReader(HazeTest.class.getResourceAsStream("/assets/vaelith/biome_haze/" + biome + ".json"));
             Haze haze = Haze.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(file)).getOrThrow();
             assertTrue(haze.start() < haze.end() && haze.strength() == 1, biome);
