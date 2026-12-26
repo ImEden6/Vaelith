@@ -1,0 +1,44 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [3, 2, 0], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [4, 2, 0], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [3, 2, 11], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [4, 2, 11], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [3, 3, 0], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [4, 3, 0], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "false", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [3, 3, 11], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [4, 3, 11], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [1, 7, 3], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [0, 7, 9], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [1, 8, 3], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [0, 8, 9], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [1, 9, 3], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [0, 9, 9], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "true", "waterlogged": "false", "west": "false"}}},
+        {"pos": [6, 13, 9], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "false", "north": "true", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [3, 13, 12], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [6, 14, 9], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "false", "north": "true", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [3, 14, 12], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}},
+        {"pos": [6, 15, 9], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "false", "north": "true", "south": "true", "waterlogged": "false", "west": "true"}}},
+        {"pos": [3, 15, 12], "block": {"Name": "vaelith:celestial_warm_glass_pane", "Properties": {"east": "true", "north": "true", "south": "false", "waterlogged": "false", "west": "true"}}}
+      ],
+      "glows": [
+        {"pos": [4, 3, -1], "rebuilt": 14},
+        {"pos": [0, 3, 3], "rebuilt": 13},
+        {"pos": [13, 3, 5], "rebuilt": 13},
+        {"pos": [13, 3, 7], "rebuilt": 13},
+        {"pos": [0, 3, 8], "rebuilt": 13},
+        {"pos": [4, 3, 12], "rebuilt": 14},
+        {"pos": [0, 9, 3], "rebuilt": 14},
+        {"pos": [-1, 9, 9], "rebuilt": 14},
+        {"pos": [7, 9, 12], "rebuilt": 13},
+        {"pos": [3, 9, 13], "rebuilt": 13},
+        {"pos": [-1, 15, 9], "rebuilt": 13},
+        {"pos": [7, 15, 9], "rebuilt": 14},
+        {"pos": [3, 15, 13], "rebuilt": 14}
+      ]
+    }
+  ]
+}
