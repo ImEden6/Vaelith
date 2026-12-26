@@ -47,7 +47,7 @@ interface Brush {
         public void putLoose(int x, int y, int z, BlockState state) {
             BlockPos pos = origin.offset(x, y, z);
             if (box.isInside(pos)) {
-                colours.place(level, pos, state);
+                colours.place(level, pos, state, IN_PLACE);
             }
         }
     }
@@ -65,7 +65,7 @@ interface Brush {
         if (!(chunk instanceof LevelChunk)) {
             chunk.markPosForPostprocessing(pos);
         } else {
-            level.setBlock(pos, Block.updateFromNeighbourShapes(state, level, pos), IN_PLACE);
+            level.setBlock(pos, Block.updateFromNeighbourShapes(state, level, pos), Block.UPDATE_CLIENTS);
         }
     }
 

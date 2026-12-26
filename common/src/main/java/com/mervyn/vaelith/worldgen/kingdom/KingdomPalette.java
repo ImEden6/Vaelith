@@ -57,10 +57,10 @@ record KingdomPalette(List<StructureProcessor> processors) {
         return info.state();
     }
 
-    void place(WorldGenLevel level, BlockPos pos, BlockState placeholder) {
+    void place(WorldGenLevel level, BlockPos pos, BlockState placeholder, int flags) {
         BlockState state = paint(level, pos, placeholder);
         if (state != null) {
-            level.setBlock(pos, state, Brush.IN_PLACE);
+            level.setBlock(pos, state, flags);
         }
     }
 }

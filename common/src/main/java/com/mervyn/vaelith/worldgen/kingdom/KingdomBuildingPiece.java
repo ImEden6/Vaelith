@@ -342,15 +342,15 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         addedAndLeft().forEach((inTemplate, state) -> {
             BlockPos pos = toWorld(inTemplate);
             if (box.isInside(pos) && worn.contains(inTemplate)) {
-                level.setBlock(pos, processed(level, inTemplate, state).rotate(getRotation()), Brush.IN_PLACE);
+                level.setBlock(pos, processed(level, inTemplate, state).rotate(getRotation()), Block.UPDATE_CLIENTS);
             } else if (box.isInside(pos)) {
-                colours.place(level, pos, state.trySetValue(BlockStateProperties.LIT, false).rotate(getRotation()));
+                colours.place(level, pos, state.trySetValue(BlockStateProperties.LIT, false).rotate(getRotation()), Block.UPDATE_CLIENTS);
             }
         });
         left().forEach((inTemplate, state) -> {
             BlockPos pos = toWorld(inTemplate);
             if (box.isInside(pos) && !state.isAir()) {
-                level.setBlock(pos, state.rotate(getRotation()), Brush.IN_PLACE);
+                level.setBlock(pos, state.rotate(getRotation()), Block.UPDATE_CLIENTS);
             }
         });
         Brush.join(level, boundingBox, box);

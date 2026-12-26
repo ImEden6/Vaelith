@@ -87,7 +87,7 @@ public class AltarGameTests {
     private static final int FRONT = 9;
     private static final int ROSE = 3;
     private static final int TOWER_TOPS = 18;
-    private static final List<String> KEEP_A_LIGHT = List.of("palace", "landmark_citadel", "sanctuary", "archive", "portal", "gatehouse", "altar_court_dominion", "altar_court_celestial");
+    private static final List<String> KEEP_A_LIGHT = List.of("palace", "landmark_citadel", "sanctuary", "archive", "portal", "gatehouse", "altar_court_dominion", "altar_court_celestial", "fallen_gatehouse", "cracked_observatory");
 
     @GameTestGenerator
     public static Collection<TestFunction> tests() {

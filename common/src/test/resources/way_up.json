@@ -230,6 +230,8 @@
       "chain": "minecraft:chain",
       "apart": 4,
       "lit_every": 2,
+      "passage_apart": 5,
+      "way_lit_every": 3,
       "landing_glow": 3
     },
     "passage": {
@@ -398,6 +400,8 @@
       "chain": "minecraft:chain",
       "apart": 4,
       "lit_every": 2,
+      "passage_apart": 5,
+      "way_lit_every": 3,
       "landing_glow": 3
     },
     "passage": {

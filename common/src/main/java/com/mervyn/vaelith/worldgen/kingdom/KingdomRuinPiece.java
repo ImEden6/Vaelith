@@ -66,7 +66,6 @@ import java.util.stream.Stream;
 public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable {
 
     private static final TagKey<Block> CLEARED = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "cleared_for_ruins"));
-    private static final int IN_PLACE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final int SIZE = SectionPos.SECTION_SIZE;
     private static final int WIDEST_TREE = SIZE / 2;
     private static final int SIDES = 1;
@@ -257,7 +256,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
     private int dammed(WorldGenLevel level, BlockPos.MutableBlockPos at) {
         int top = at.getY();
         while (!level.getFluidState(at).isEmpty()) {
-            level.setBlock(at, Brush.block(footings.earth()), IN_PLACE);
+            level.setBlock(at, Brush.block(footings.earth()), Brush.IN_PLACE);
             at.move(Direction.DOWN);
         }
         return top;
@@ -447,7 +446,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
         }
 
         private void set(BlockPos pos, BlockState state) {
-            level.setBlock(pos, state, IN_PLACE);
+            level.setBlock(pos, state, Brush.IN_PLACE);
             changed.add(pos);
         }
 
