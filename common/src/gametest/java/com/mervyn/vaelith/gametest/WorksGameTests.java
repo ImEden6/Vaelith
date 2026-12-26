@@ -75,13 +75,14 @@ public class WorksGameTests {
             Stream.of(new Site("dominion", "kingdom/altar_court_dominion", 20), new Site("celestial", "kingdom/altar_court_celestial", 5))).flatMap(sites -> sites).toList();
     private static final int SHARES = 4;
     private static final int IN_PLACE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    private static final Map<String, List<String>> HOMES = Map.of("dominion", List.of("kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall"),
+    private static final Map<String, List<String>> HOMES = Map.of("dominion", List.of("kingdom/home_gabled", "kingdom/home_eaves", "kingdom/home_tall", "kingdom/home_turret", "kingdom/home_turret_w"),
             "celestial", List.of("kingdom/home_domed", "kingdom/home_loggia", "kingdom/home_observatory"));
     private static final Wall WALL = new Wall(new Rect(-6, 0, 6, 2), 0, 8, 0, List.of(), List.of());
     private static final int PLOT = 32;
+    private static final int PLOTS = 64;
     private static final int PATIENCE = 2000;
 
-    private record Torn(String city, ResourceLocation home, List<ResourceLocation> wounds) {
+    private record Torn(String city, ResourceLocation home, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
     }
 
     private interface Built {
@@ -122,8 +123,9 @@ public class WorksGameTests {
     private static void eachTorn(GameTestHelper helper, String city, BiConsumer<Torn, BlockPos> body) {
         Map<ResourceLocation, List<Look>> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds().looks();
         helper.assertTrue(wounds.keySet().equals(HOMES.get(city).stream().map(WorksGameTests::id).collect(Collectors.toSet())), "wounds for " + wounds.keySet());
-        List<Torn> all = wounds.entrySet().stream().flatMap(entry -> entry.getValue().stream().filter(look -> !look.apply().isEmpty()).map(look -> new Torn(city, entry.getKey(), look.apply()))).toList();
-        BlockPos start = helper.absolutePos(BlockPos.ZERO).atY(0).offset(4096, 0, GameTestKit.PALETTES.indexOf(city) * 16 * PLOT);
+        List<Torn> all = new ArrayList<>();
+        wounds.forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> all.add(new Torn(city, home, GameTestKit.outfit(helper.getLevel(), city, home, all.size()), look.apply()))));
+        BlockPos start = helper.absolutePos(BlockPos.ZERO).atY(0).offset(4096, 0, GameTestKit.PALETTES.indexOf(city) * PLOTS * PLOT);
         for (int i = 0; i < all.size(); i++) {
             body.accept(all.get(i), start.offset(0, 0, i * PLOT));
         }
@@ -133,7 +135,7 @@ public class WorksGameTests {
     private static KingdomBuildingPiece home(ServerLevel level, Torn torn, Rotation rotation, BlockPos corner, boolean whole) {
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), torn.home(), rotation, corner.getX(), corner.getY(), corner.getZ());
         return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), torn.home(), pos, rotation, Constants.MOD_ID + ":palette/" + torn.city(), "residential#0",
-                EnumSet.allOf(Side.class), List.of(), whole ? List.of() : torn.wounds());
+                EnumSet.allOf(Side.class), torn.outfits(), whole ? List.of() : torn.wounds());
     }
 
     private static Set<BlockPos> toClose(KingdomBuildingPiece piece) {
@@ -143,9 +145,10 @@ public class WorksGameTests {
     private static void drawLit(ServerLevel level, StructurePiece piece) {
         clear(level, piece.getBoundingBox());
         GameTestKit.draw(level, piece);
+        Set<BlockPos> dark = piece instanceof KingdomBuildingPiece home ? Set.copyOf(home.staysDark()) : Set.of();
         BlockPos.betweenClosedStream(piece.getBoundingBox()).forEach(spot -> {
             BlockState state = level.getBlockState(spot);
-            level.setBlock(spot, state.trySetValue(BlockStateProperties.LIT, true), IN_PLACE);
+            level.setBlock(spot, state.trySetValue(BlockStateProperties.LIT, !dark.contains(spot)), IN_PLACE);
         });
     }
 
@@ -273,7 +276,7 @@ public class WorksGameTests {
         ServerLevel level = helper.getLevel();
         ResourceLocation home = id(HOMES.get("dominion").getFirst());
         List<ResourceLocation> wounds = GameTestKit.kingdom(level, "dominion").wounds().looks().get(home).getFirst().apply();
-        KingdomBuildingPiece piece = home(level, new Torn("dominion", home, wounds), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
+        KingdomBuildingPiece piece = home(level, new Torn("dominion", home, List.of(), wounds), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
         drawLit(level, piece);
         List<BlockPos> open = toClose(piece).stream().filter(pos -> level.getBlockState(pos).isAir()).sorted().toList();
         BlockPos stand = open.get(open.size() / 2);

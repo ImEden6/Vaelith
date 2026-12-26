@@ -1083,13 +1083,92 @@
     ]
   },
   "wounds": {
-    "roof_share": 0.25,
-    "pane_share": 0.45,
-    "templates": {
-      "vaelith:kingdom/home_gabled": { "roof": ["vaelith:wound/kingdom/home_gabled_roof"], "panes": ["vaelith:wound/kingdom/home_gabled_panes"] },
-      "vaelith:kingdom/home_eaves": { "roof": ["vaelith:wound/kingdom/home_eaves_roof"], "panes": ["vaelith:wound/kingdom/home_eaves_panes"] },
-      "vaelith:kingdom/home_tall": { "roof": ["vaelith:wound/kingdom/home_tall_roof"], "panes": ["vaelith:wound/kingdom/home_tall_panes"] }
-    }
+    "vaelith:kingdom/home_eaves": [
+      {
+        "options": [
+          {"apply": ["vaelith:wound/kingdom/home_eaves_corner_roof"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_burnt_lamp"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_shop_roof"], "rubble": [{"at": [3, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_corner_left"], "open": "left", "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_corner_right_roof_lamp"], "open": "right", "rubble": [{"at": [12, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_burnt_roof"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_roof"]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_shop_lamp"], "rubble": [{"at": [3, 13], "prop": 3}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_corner"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_burnt"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_corner_roof_lamp"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_eaves_panes"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_gabled": [
+      {
+        "options": [
+          {"apply": ["vaelith:wound/kingdom/home_gabled_corner_roof"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_burnt_lamp"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_shop_roof"], "rubble": [{"at": [1, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_corner_left"], "open": "left", "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_corner_right_roof_lamp"], "open": "right", "rubble": [{"at": [8, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_burnt_roof"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_roof"]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_shop_lamp"], "rubble": [{"at": [1, 13], "prop": 3}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_corner"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_burnt"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_corner_roof_lamp"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_gabled_panes"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_tall": [
+      {
+        "options": [
+          {"apply": ["vaelith:wound/kingdom/home_tall_corner_roof"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_burnt_lamp"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_shop_roof"], "rubble": [{"at": [1, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_corner_left"], "open": "left", "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_corner_right_roof_lamp"], "open": "right", "rubble": [{"at": [8, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_burnt_roof"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_roof"]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_shop_lamp"], "rubble": [{"at": [1, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_corner"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_burnt"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_corner_roof_lamp"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_tall_panes"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_turret": [
+      {
+        "options": [
+          {"apply": ["vaelith:wound/kingdom/home_turret_corner_roof"], "rubble": [{"at": [12, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_burnt_lamp"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_shop_roof"], "rubble": [{"at": [8, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_burnt_roof"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_roof"]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_shop_lamp"], "rubble": [{"at": [8, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_corner"], "rubble": [{"at": [12, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_burnt"], "rubble": [{"at": [3, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_corner_roof_lamp"], "rubble": [{"at": [12, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_panes"]}
+        ]
+      }
+    ],
+    "vaelith:kingdom/home_turret_w": [
+      {
+        "options": [
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_corner_roof"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_burnt_lamp"], "rubble": [{"at": [9, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_shop_roof"], "rubble": [{"at": [4, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_burnt_roof"], "rubble": [{"at": [9, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_roof"]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_shop_lamp"], "rubble": [{"at": [4, 13], "prop": 0}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_corner"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_burnt"], "rubble": [{"at": [9, 13], "prop": 7}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_corner_roof_lamp"], "rubble": [{"at": [0, 13], "prop": 2}]},
+          {"apply": ["vaelith:wound/kingdom/home_turret_w_panes"]}
+        ]
+      }
+    ]
   },
   "landmark": "vaelith:kingdom/palace",
   "altar_court": "vaelith:kingdom/altar_court_dominion",

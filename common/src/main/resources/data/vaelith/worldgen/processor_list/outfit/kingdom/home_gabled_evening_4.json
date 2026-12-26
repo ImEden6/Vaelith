@@ -3,7 +3,6 @@
     {
       "processor_type": "vaelith:outfit",
       "parts": [
-        {"pos": [2, 2, 12], "block": {"Name": "minecraft:potted_flowering_azalea_bush"}},
         {"pos": [3, 7, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [5, 7, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [3, 8, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
@@ -19,9 +18,9 @@
         {"pos": [6, 15, 0], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
       ],
       "dark": [
-        [3, 7, 2], [5, 7, 2], [1, 7, 5], [1, 7, 6], [1, 7, 7], [3, 7, 11], [4, 7, 11], [5, 7, 11],
-        [3, 8, 2], [5, 8, 2], [1, 8, 5], [1, 8, 6], [1, 8, 7], [3, 8, 11], [4, 8, 11], [5, 8, 11],
-        [3, 9, 2], [5, 9, 2], [1, 9, 5], [1, 9, 6], [1, 9, 7], [3, 9, 11], [4, 9, 11], [5, 9, 11]
+        [3, 7, 2], [5, 7, 2], [3, 7, 11], [4, 7, 11], [5, 7, 11],
+        [3, 8, 2], [5, 8, 2], [3, 8, 11], [4, 8, 11], [5, 8, 11],
+        [3, 9, 2], [5, 9, 2], [3, 9, 11], [4, 9, 11], [5, 9, 11]
       ],
       "glows": [
         {"pos": [3, 1, -1], "revived": 13, "rebuilt": 13},
@@ -33,7 +32,7 @@
         {"pos": [9, 2, 5], "revived": 15, "rebuilt": 15},
         {"pos": [-1, 2, 10], "revived": 15, "rebuilt": 15},
         {"pos": [9, 7, 5], "revived": 14, "rebuilt": 14},
-        {"pos": [-1, 7, 6], "revived": 10, "rebuilt": 10},
+        {"pos": [-1, 7, 6], "revived": 14, "rebuilt": 14},
         {"pos": [-1, 12, 5], "revived": 14, "rebuilt": 14},
         {"pos": [3, 13, 0], "revived": 14, "rebuilt": 14},
         {"pos": [3, 13, 12], "revived": 14, "rebuilt": 14},

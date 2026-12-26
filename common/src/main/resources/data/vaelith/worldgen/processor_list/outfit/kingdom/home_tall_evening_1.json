@@ -3,7 +3,6 @@
     {
       "processor_type": "vaelith:outfit",
       "parts": [
-        {"pos": [2, 2, 12], "block": {"Name": "minecraft:potted_orange_tulip"}},
         {"pos": [2, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [6, 7, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [2, 8, 12], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},

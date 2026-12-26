@@ -51,7 +51,7 @@
         {"pos": [7, 20, 10], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
         {"pos": [6, 21, 7], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
         {"pos": [7, 21, 7], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
-        {"pos": [6, 21, 8], "block": {"Name": "minecraft:campfire", "Properties": {"facing": "north", "lit": "true", "signal_fire": "false", "waterlogged": "false"}}},
+        {"pos": [6, 21, 8], "block": {"Name": "minecraft:campfire", "Properties": {"facing": "north", "lit": "false", "signal_fire": "false", "waterlogged": "false"}}},
         {"pos": [7, 21, 8], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
         {"pos": [6, 21, 9], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}},
         {"pos": [7, 21, 9], "block": {"Name": "vaelith:placeholder_parapet", "Properties": {"east": "none", "north": "none", "south": "none", "up": "true", "waterlogged": "false", "west": "none"}}}

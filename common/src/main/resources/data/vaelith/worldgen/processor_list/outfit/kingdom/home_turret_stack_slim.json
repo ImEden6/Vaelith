@@ -15,7 +15,7 @@
         {"pos": [3, 25, 3], "block": {"Name": "vaelith:placeholder_wall"}},
         {"pos": [4, 25, 3], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
         {"pos": [3, 25, 4], "block": {"Name": "vaelith:placeholder_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
-        {"pos": [3, 26, 3], "block": {"Name": "minecraft:campfire", "Properties": {"facing": "north", "lit": "true", "signal_fire": "false", "waterlogged": "false"}}}
+        {"pos": [3, 26, 3], "block": {"Name": "minecraft:campfire", "Properties": {"facing": "north", "lit": "false", "signal_fire": "false", "waterlogged": "false"}}}
       ],
       "glows": [
         {"pos": [3, 26, 1], "revived": 10, "rebuilt": 10},

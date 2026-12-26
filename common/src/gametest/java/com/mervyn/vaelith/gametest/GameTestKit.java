@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.gametest;
 
+import com.mervyn.vaelith.worldgen.kingdom.Dressing;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
@@ -74,6 +75,11 @@ final class GameTestKit {
 
     static KingdomStructure kingdom(ServerLevel level, String city) {
         return (KingdomStructure) level.registryAccess().registryOrThrow(Registries.STRUCTURE).getOrThrow(ResourceKey.create(Registries.STRUCTURE, kingdomId(city)));
+    }
+
+    static List<ResourceLocation> outfit(ServerLevel level, String city, ResourceLocation home, int rank) {
+        return kingdom(level, city).outfits() instanceof Dressing.ByRank ranks
+                ? ranks.templates().getOrDefault(home, List.of()).stream().flatMap(layer -> layer.options().get(rank % layer.options().size()).apply().stream()).toList() : List.of();
     }
 
     private static ResourceLocation kingdomId(String city) {

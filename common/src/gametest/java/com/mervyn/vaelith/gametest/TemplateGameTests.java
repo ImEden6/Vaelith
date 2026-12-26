@@ -42,6 +42,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -214,9 +215,10 @@ public class TemplateGameTests {
     private static void eachTorn(GameTestHelper helper, String city, Rotation rotation, Consumer<KingdomBuildingPiece> body) {
         ServerLevel level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 1, 1));
+        AtomicInteger rank = new AtomicInteger();
         GameTestKit.kingdom(level, city).wounds().looks().forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> {
             BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), home, rotation, corner.getX(), corner.getY(), corner.getZ());
-            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), List.of(), look.apply());
+            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), GameTestKit.outfit(level, city, home, rank.getAndIncrement()), look.apply());
             body.accept(piece);
             clear(level, piece.getBoundingBox());
         }));

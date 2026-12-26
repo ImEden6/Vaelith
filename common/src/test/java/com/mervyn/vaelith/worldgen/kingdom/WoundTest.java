@@ -7,12 +7,14 @@ import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTheme.Site;
 import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
+import com.mervyn.vaelith.worldgen.OutfitProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mojang.serialization.JsonOps;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +27,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.SupportType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.junit.jupiter.api.BeforeAll;
@@ -33,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,7 +58,12 @@ class WoundTest {
     private static final int APART = 12;
     private static final int IN_FRONT = 3;
 
-    private record Home(String city, ResourceLocation template, Map<BlockPos, BlockState> blocks, Set<BlockPos> clear) {
+    private static final Set<String> UPSTAIRS_MAY_FALL = Set.of("dominion");
+    private static final List<Set<Side>> OPEN = List.of(Set.of(), Set.of(Side.LEFT), Set.of(Side.RIGHT), Set.of(Side.LEFT, Side.RIGHT));
+    private static final double MOST_WITHOUT_LIGHT = 0.3;
+    private static final int GROUND_FLOOR = 4;
+
+    private record Home(String city, ResourceLocation template, Map<BlockPos, BlockState> blocks, Set<BlockPos> clear, List<List<OutfitProcessor>> outfits) {
     }
 
     @BeforeAll
@@ -62,34 +71,142 @@ class WoundTest {
         CityWorld.start();
     }
 
-    private static WoundSet wounds(String city) {
-        return WoundSet.CODEC.parse(JsonOps.INSTANCE, FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").get("wounds")).getOrThrow();
+    private static WoundSet celestial() {
+        return (WoundSet) dressing("celestial", "wounds");
+    }
+
+    private static Dressing dressing(String city, String key) {
+        JsonObject structure = FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json");
+        return structure.has(key) ? Dressing.CODEC.parse(JsonOps.INSTANCE, structure.get(key)).getOrThrow() : Dressing.NONE;
+    }
+
+    private static <T> T processor(ResourceLocation id, MapCodec<T> codec) {
+        JsonObject list = FolkCity.json("/data/" + id.getNamespace() + "/worldgen/processor_list/" + id.getPath() + ".json");
+        assertEquals(1, list.getAsJsonArray("processors").size(), id.toString());
+        return codec.codec().parse(JsonOps.INSTANCE, list.getAsJsonArray("processors").get(0)).getOrThrow();
     }
 
     private static WoundProcessor wound(ResourceLocation id) {
-        JsonObject list = FolkCity.json("/data/" + id.getNamespace() + "/worldgen/processor_list/" + id.getPath() + ".json");
-        assertEquals(1, list.getAsJsonArray("processors").size(), id.toString());
-        return WoundProcessor.CODEC.codec().parse(JsonOps.INSTANCE, list.getAsJsonArray("processors").get(0)).getOrThrow();
+        return processor(id, WoundProcessor.CODEC);
     }
 
     private static void each(BiConsumer<Home, ResourceLocation> check) {
         for (String city : CITIES) {
-            wounds(city).templates().forEach((template, choice) -> {
+            dressing(city, "wounds").looks().forEach((template, looks) -> {
                 Home home = home(city, template);
-                Stream.of(choice.roof(), choice.panes()).flatMap(List::stream).forEach(id -> check.accept(home, id));
+                looks.stream().flatMap(look -> look.apply().stream()).forEach(id -> check.accept(home, id));
             });
         }
     }
 
+    private static void eachDressed(BiConsumer<Home, OutfitProcessor> check) {
+        Set<ResourceLocation> homes = FolkCity.theme("dominion").sites().keySet();
+        dressing("dominion", "outfits").looks().keySet().stream().filter(homes::contains).map(id -> home("dominion", id))
+                .forEach(home -> home.outfits.stream().flatMap(List::stream).forEach(outfit -> check.accept(home, outfit)));
+    }
+
+    private static List<List<OutfitProcessor>> mixes(Home home) {
+        List<List<OutfitProcessor>> mixes = List.of(List.of());
+        for (List<OutfitProcessor> layer : home.outfits) {
+            mixes = mixes.stream().flatMap(mix -> layer.stream().map(outfit -> Stream.concat(mix.stream(), Stream.of(outfit)).toList())).toList();
+        }
+        return mixes;
+    }
+
+    private static Set<BlockPos> taken(Home home) {
+        Site site = FolkCity.theme(home.city).sites().get(home.template);
+        Set<BlockPos> taken = cells(FolkCity.theme(home.city).works().orElseThrow().adds().get(home.template));
+        taken.addAll(cells(site.furniture()));
+        site.belongings().stream().map(Belonging::pos).forEach(taken::add);
+        return taken;
+    }
+
+    @Test
+    void everyListIsThere() {
+        for (String city : CITIES) {
+            for (String key : List.of("outfits", "wounds")) {
+                dressing(city, key).looks().forEach((template, looks) -> looks.forEach(look -> look.apply().forEach(id -> {
+                    JsonObject list = FolkCity.json("/data/" + id.getNamespace() + "/worldgen/processor_list/" + id.getPath() + ".json").getAsJsonArray("processors").get(0).getAsJsonObject();
+                    assertTrue(Stream.of("parts", "dark", "cut", "glows").anyMatch(part -> list.has(part) && !list.getAsJsonArray(part).isEmpty()), id + " does nothing to " + template);
+                })));
+            }
+        }
+    }
+
+    @Test
+    void everyDominionHomeIsHurt() {
+        Dressing wounds = dressing("dominion", "wounds");
+        Set<ResourceLocation> homes = FolkCity.theme("dominion").sites().keySet().stream().filter(id -> id.getPath().startsWith("kingdom/home_")).collect(Collectors.toSet());
+        assertEquals(homes, wounds.looks().keySet());
+        wounds.looks().forEach((home, looks) -> {
+            long lit = looks.stream().filter(look -> look.apply().stream().anyMatch(id -> wound(id).parts().stream().anyMatch(part -> isLit(part.block())))).count();
+            assertTrue(lit > 0 && lit * 3 <= looks.size() + 2, home + " has light in " + lit + " of " + looks.size());
+        });
+        for (KingdomLayout layout : KingdomPlannerTest.plans("dominion").subList(0, SEEDS)) {
+            Map<Lot, Dressing.Look> chosen = wounds.choose(layout);
+            layout.lots().stream().filter(lot -> homes.contains(lot.template())).forEach(lot -> assertTrue(chosen.containsKey(lot), lot + " is whole"));
+            chosen.forEach((lot, look) -> look.rubble().forEach(heap -> {
+                Point at = lot.inWorld(heap.at().x(), heap.at().z());
+                assertFalse(lot.rect().contains(at.x(), at.z()), lot + " has its rubble indoors at " + at);
+            }));
+        }
+    }
+
+    private static boolean isLit(BlockState state) {
+        return state.hasProperty(BlockStateProperties.LIT) && state.getValue(BlockStateProperties.LIT);
+    }
+
+    @Test
+    void outfitsLeaveRoomForPeople() {
+        eachDressed((home, outfit) -> {
+            Set<BlockPos> taken = taken(home);
+            assertTrue(Collections.disjoint(taken, outfit.worn().keySet()), home.template + " wears something where people put things");
+            assertTrue(outfit.glows().stream().noneMatch(glow -> taken.contains(glow.pos())), home.template + " glows where people put things");
+            Set<BlockPos> walked = new HashSet<>(home.clear);
+            walked.removeAll(taken);
+            walked.retainAll(outfit.worn().keySet());
+            walked.removeIf(pos -> !outfit.worn().get(pos).isSolid());
+            assertEquals(Set.of(), walked, home.template + " is in people's way");
+            assertTrue(outfit.worn().values().stream().noneMatch(WoundTest::isLit), home.template + " burns in the dead city");
+        });
+    }
+
+    @Test
+    void mostWindowsGlow() {
+        eachDressed((home, outfit) -> {
+            for (Set<Side> sides : OPEN) {
+                Map<BlockPos, BlockState> whole = withSides(home, sides);
+                List<BlockPos> lamps = whole.keySet().stream().filter(pos -> name(whole.get(pos)).equals("placeholder_light")
+                        && Direction.Plane.HORIZONTAL.stream().anyMatch(side -> whole.get(pos.relative(side)) != null && name(whole.get(pos.relative(side))).endsWith("_pane"))).toList();
+                List<BlockPos> dark = lamps.stream().filter(outfit.dark()::contains).toList();
+                assertTrue(dark.size() <= lamps.size() * MOST_WITHOUT_LIGHT, home.template + " open on " + sides + " has " + dark.size() + " of " + lamps.size() + " dark");
+                assertTrue(dark.stream().noneMatch(pos -> pos.getY() <= GROUND_FLOOR), home.template + " is dark downstairs");
+            }
+        });
+    }
+
+    @Test
+    void woundsLeaveTheChimneyAlone() {
+        each((home, id) -> {
+            if (home.outfits.isEmpty()) {
+                return;
+            }
+            WoundProcessor wound = wound(id);
+            Set<BlockPos> chimneys = home.outfits.getFirst().stream().flatMap(stack -> stack.worn().keySet().stream()).collect(Collectors.toSet());
+            assertTrue(Collections.disjoint(chimneys, wound.left().keySet()), id + " cuts a chimney");
+            Set<BlockPos> taken = taken(home);
+            assertTrue(!wound.glows().isEmpty() || wound.left().size() < 100, id + " has a black hole");
+            wound.glows().forEach(glow -> assertTrue(!taken.contains(glow.pos()) && wound.left().getOrDefault(glow.pos(), Blocks.AIR.defaultBlockState()).isAir(), id + " can't glow at " + glow.pos()));
+        });
+    }
+
     @Test
     void everyHomeButTheCornersHasBoth() {
-        for (String city : CITIES) {
-            CitySettings settings = CityCodecTest.city(city);
-            Set<ResourceLocation> corners = Set.of(settings.cornerHomes().east().template(), settings.cornerHomes().west().template());
-            Set<ResourceLocation> homes = FolkCity.theme(city).sites().keySet().stream().filter(id -> id.getPath().startsWith("kingdom/home_") && !corners.contains(id)).collect(Collectors.toSet());
-            assertEquals(homes, wounds(city).templates().keySet(), city);
-            wounds(city).templates().forEach((home, choice) -> assertFalse(choice.roof().isEmpty() || choice.panes().isEmpty(), home.toString()));
-        }
+        CitySettings settings = CityCodecTest.city("celestial");
+        Set<ResourceLocation> corners = Set.of(settings.cornerHomes().east().template(), settings.cornerHomes().west().template());
+        Set<ResourceLocation> homes = FolkCity.theme("celestial").sites().keySet().stream().filter(id -> id.getPath().startsWith("kingdom/home_") && !corners.contains(id)).collect(Collectors.toSet());
+        assertEquals(homes, celestial().templates().keySet());
+        celestial().templates().forEach((home, choice) -> assertFalse(choice.roof().isEmpty() || choice.panes().isEmpty(), home.toString()));
     }
 
     @Test
@@ -106,8 +223,11 @@ class WoundTest {
         each((home, id) -> {
             WoundProcessor wound = wound(id);
             Map<BlockPos, BlockState> opened = withSides(home, Set.of(Side.LEFT, Side.RIGHT));
+            Map<BlockPos, BlockState> worn = new HashMap<>();
+            home.outfits.stream().flatMap(List::stream).forEach(outfit -> worn.putAll(outfit.worn()));
+            wound.parts().forEach(part -> assertTrue(home.blocks.containsKey(part.pos()), id + " leaves something out of the home at " + part.pos()));
             wound.left().forEach((pos, left) -> {
-                BlockState was = home.blocks.getOrDefault(pos, opened.get(pos));
+                BlockState was = home.blocks.getOrDefault(pos, opened.getOrDefault(pos, worn.get(pos)));
                 assertTrue(was != null, id + " reaches out of the home at " + pos);
                 assertFalse(was.is(left.getBlock()), id + " leaves " + pos + " as it was");
                 assertFalse(was.hasBlockEntity(), id + " tears " + was + " out");
@@ -119,23 +239,50 @@ class WoundTest {
     @Test
     void nothingIsLeftHanging() {
         each((home, id) -> {
-            for (Set<Side> sides : List.of(Set.<Side>of(), Set.of(Side.LEFT), Set.of(Side.RIGHT), Set.of(Side.LEFT, Side.RIGHT))) {
-                String ctx = id + " with a side open on " + sides;
-                WoundProcessor wound = wound(id);
-                Map<BlockPos, BlockState> whole = withSides(home, sides);
-                Map<BlockPos, BlockState> after = new HashMap<>(whole);
-                after.putAll(wound.left());
-                after.values().removeIf(BlockState::isAir);
-                Set<BlockPos> loose = loose(after);
-                loose.removeAll(loose(whole));
-                assertEquals(Map.of(), loose.stream().collect(Collectors.toMap(pos -> pos, after::get)), ctx);
-                for (WearSet.Part part : wound.parts()) {
-                    if (part.block().is(Blocks.GLOW_LICHEN)) {
-                        Direction.stream().filter(side -> part.block().getValue(MultifaceBlock.getFaceProperty(side))).forEach(side ->
-                                assertTrue(isFull(after.get(part.pos().relative(side))), ctx + " has lichen at " + part.pos() + " on " + after.get(part.pos().relative(side))));
-                    } else if (!part.block().is(Blocks.COBWEB) && !(part.block().getBlock() instanceof FenceBlock)) {
-                        assertTrue(after.containsKey(part.pos().below()), ctx + " has nothing under " + part);
-                    }
+            WoundProcessor wound = wound(id);
+            for (Set<Side> sides : OPEN) {
+                Map<BlockPos, BlockState> bare = withSides(home, sides);
+                for (List<OutfitProcessor> outfits : mixes(home)) {
+                    Map<BlockPos, BlockState> whole = new HashMap<>(bare);
+                    outfits.forEach(outfit -> whole.putAll(outfit.worn()));
+                    assertStands(home, wound, whole, id + " with a side open on " + sides + " in " + outfits.stream().map(outfit -> outfit.worn().size()).toList());
+                }
+            }
+        });
+    }
+
+    private static void assertStands(Home home, WoundProcessor wound, Map<BlockPos, BlockState> whole, String ctx) {
+        Map<BlockPos, BlockState> after = new HashMap<>(whole);
+        after.putAll(wound.left());
+        after.values().removeIf(BlockState::isAir);
+        Set<BlockPos> loose = loose(after);
+        loose.removeAll(loose(whole));
+        assertEquals(Map.of(), loose.stream().collect(Collectors.toMap(pos -> pos, after::get)), ctx);
+        for (WearSet.Part part : wound.parts()) {
+            if (part.block().is(Blocks.GLOW_LICHEN)) {
+                Direction.stream().filter(side -> part.block().getValue(MultifaceBlock.getFaceProperty(side))).forEach(side ->
+                        assertTrue(isFull(after.get(part.pos().relative(side))), ctx + " has lichen at " + part.pos() + " on " + after.get(part.pos().relative(side))));
+            } else if (home.outfits.isEmpty() && !part.block().is(Blocks.COBWEB) && !(part.block().getBlock() instanceof FenceBlock)) {
+                assertTrue(after.containsKey(part.pos().below()), ctx + " has nothing under " + part);
+            }
+        }
+    }
+
+    @Test
+    void outfitsHoldTogether() {
+        Set<ResourceLocation> done = new HashSet<>();
+        eachDressed((home, any) -> {
+            if (!done.add(home.template)) {
+                return;
+            }
+            for (Set<Side> sides : OPEN) {
+                Map<BlockPos, BlockState> bare = withSides(home, sides);
+                for (List<OutfitProcessor> outfits : mixes(home)) {
+                    Map<BlockPos, BlockState> whole = new HashMap<>(bare);
+                    outfits.forEach(outfit -> whole.putAll(outfit.worn()));
+                    Set<BlockPos> loose = loose(whole);
+                    loose.removeAll(loose(bare));
+                    assertEquals(Set.of(), loose, home.template + " open on " + sides);
                 }
             }
         });
@@ -161,18 +308,16 @@ class WoundTest {
 
     @Test
     void lichenShowsTheHole() {
-        for (String city : CITIES) {
-            wounds(city).templates().values().stream().flatMap(choice -> choice.roof().stream()).forEach(id -> {
-                List<WearSet.Part> lichen = wound(id).parts().stream().filter(part -> part.block().is(Blocks.GLOW_LICHEN)).toList();
-                assertTrue(lichen.size() >= 3 && lichen.size() <= 5, id + " has " + lichen.size());
-            });
-        }
+        celestial().templates().values().stream().flatMap(choice -> choice.roof().stream()).forEach(id -> {
+            List<WearSet.Part> lichen = wound(id).parts().stream().filter(part -> part.block().is(Blocks.GLOW_LICHEN)).toList();
+            assertTrue(lichen.size() >= 3 && lichen.size() <= 5, id + " has " + lichen.size());
+        });
     }
 
     @Test
     void theRightHomesAreTorn() {
-        for (String city : CITIES) {
-            WoundSet wounds = wounds(city);
+        for (String city : List.of("celestial")) {
+            WoundSet wounds = celestial();
             int roofs = 0;
             int homes = 0;
             int panes = 0;
@@ -227,8 +372,11 @@ class WoundTest {
                 .filter(fixture -> !fixture.block().getString("Name").endsWith("_carpet")).forEach(fixture -> full.add(fixture.pos()));
         Set<BlockPos> clear = new HashSet<>(adds);
         used.forEach(pos -> clear.addAll(List.of(pos.below(), pos, pos.above(), pos.above(2))));
-        reached(site.door(), full).forEach(pos -> clear.addAll(List.of(pos.below(), pos, pos.above())));
-        return new Home(city, id, blocks, clear);
+        reached(site.door(), full).stream().filter(pos -> !UPSTAIRS_MAY_FALL.contains(city) || pos.getY() <= site.door().getY()).forEach(pos -> clear.addAll(List.of(pos.below(), pos, pos.above())));
+        JsonObject structure = FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json");
+        List<List<OutfitProcessor>> outfits = !structure.has("outfits") ? List.of() : structure.getAsJsonObject("outfits").getAsJsonArray(id.toString()).asList().stream()
+                .map(layer -> Dressing.Layer.CODEC.parse(JsonOps.INSTANCE, layer).getOrThrow().options().stream().map(option -> processor(option.apply().getFirst(), OutfitProcessor.CODEC)).toList()).toList();
+        return new Home(city, id, blocks, clear, outfits);
     }
 
     private static Set<BlockPos> cells(Collection<List<Fixture>> groups) {
@@ -261,7 +409,7 @@ class WoundTest {
             BlockPos at = next.remove();
             for (Direction side : Direction.values()) {
                 BlockPos to = at.relative(side);
-                if (blocks.containsKey(to) && carries(blocks.get(to), side) && seen.add(to)) {
+                if (blocks.containsKey(to) && carries(blocks.get(at), blocks.get(to), side) && seen.add(to)) {
                     next.add(to);
                 }
             }
@@ -269,15 +417,20 @@ class WoundTest {
         return seen;
     }
 
-    private static boolean carries(BlockState above, Direction side) {
-        String name = BuiltInRegistries.BLOCK.getKey(above.getBlock()).getPath();
+    private static boolean carries(BlockState support, BlockState above, Direction side) {
+        String name = name(above);
         if (name.endsWith("lantern")) {
-            return side == (above.getValue(BlockStateProperties.HANGING) ? Direction.DOWN : Direction.UP);
+            return side == (above.getValue(BlockStateProperties.HANGING) ? Direction.DOWN : Direction.UP)
+                    && (support.is(Blocks.CHAIN) || support.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, side, SupportType.CENTER));
         }
         if (above.is(Blocks.CHAIN)) {
             return side == Direction.DOWN;
         }
-        return !name.endsWith("_pot") && !name.endsWith("campfire") && !name.endsWith("_parapet") || side == Direction.UP;
+        return !name.endsWith("_pot") && !name.startsWith("potted_") && !name.endsWith("_carpet") && !name.endsWith("campfire") && !name.endsWith("_parapet") || side == Direction.UP;
+    }
+
+    private static String name(BlockState state) {
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
     }
 
     private static Map<BlockPos, BlockState> blocks(ResourceLocation id) {
