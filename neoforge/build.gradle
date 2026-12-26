@@ -79,3 +79,10 @@ neoForge {
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+def pickedTests = providers.environmentVariable('VAELITH_TESTS').orElse(providers.environmentVariable('VAELITH_TEST_NAME'))
+tasks.register('deleteGametestWorld', Delete) {
+    delete 'runs/gametest/world'
+    onlyIf { !pickedTests.present }
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'deleteGametestWorld' }
