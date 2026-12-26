@@ -24,7 +24,7 @@
           "from": "vaelith:placeholder_wall_alt",
           "to": [
             {
-              "block": "vaelith:ancient_metal_tiles",
+              "block": "vaelith:dark_marble_tiles",
               "weight": 1
             }
           ]

@@ -885,13 +885,13 @@
   "altar_court": "vaelith:kingdom/altar_court_dominion",
   "hut_plot": [11, 8],
   "homes": [
-    { "template": "vaelith:kingdom/home_gabled", "weight": 3, "door": 5 },
-    { "template": "vaelith:kingdom/home_eaves", "weight": 3, "door": 9 },
-    { "template": "vaelith:kingdom/home_tall", "weight": 2, "door": 5 }
+    { "template": "vaelith:kingdom/home_gabled", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_homes" },
+    { "template": "vaelith:kingdom/home_eaves", "weight": 3, "door": 9, "palette": "vaelith:palette/dominion_homes" },
+    { "template": "vaelith:kingdom/home_tall", "weight": 2, "door": 5, "palette": "vaelith:palette/dominion_homes" }
   ],
   "corner_homes": {
-    "east": { "template": "vaelith:kingdom/home_turret", "door": 4 },
-    "west": { "template": "vaelith:kingdom/home_turret_w", "door": 8 }
+    "east": { "template": "vaelith:kingdom/home_turret", "door": 4, "palette": "vaelith:palette/dominion_homes" },
+    "west": { "template": "vaelith:kingdom/home_turret_w", "door": 8, "palette": "vaelith:palette/dominion_homes" }
   },
   "districts": [
     {
@@ -905,9 +905,9 @@
       ],
       "homes": [
         { "template": "vaelith:kingdom/mausoleum", "weight": 4 },
-        { "template": "vaelith:kingdom/home_gabled", "weight": 2, "door": 5 },
-        { "template": "vaelith:kingdom/home_tall", "weight": 2, "door": 5 },
-        { "template": "vaelith:kingdom/home_eaves", "weight": 1, "door": 9 }
+        { "template": "vaelith:kingdom/home_gabled", "weight": 2, "door": 5, "palette": "vaelith:palette/dominion_homes" },
+        { "template": "vaelith:kingdom/home_tall", "weight": 2, "door": 5, "palette": "vaelith:palette/dominion_homes" },
+        { "template": "vaelith:kingdom/home_eaves", "weight": 1, "door": 9, "palette": "vaelith:palette/dominion_homes" }
       ]
     },
     {
@@ -917,9 +917,9 @@
       "anchors": ["vaelith:kingdom/scriptorium"],
       "homes": [
         { "template": "vaelith:kingdom/scriptorium", "weight": 2 },
-        { "template": "vaelith:kingdom/home_gabled", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_scholars" },
-        { "template": "vaelith:kingdom/home_eaves", "weight": 3, "door": 9, "palette": "vaelith:palette/dominion_scholars" },
-        { "template": "vaelith:kingdom/home_tall", "weight": 2, "door": 5, "palette": "vaelith:palette/dominion_scholars" }
+        { "template": "vaelith:kingdom/home_gabled", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_scholars_homes" },
+        { "template": "vaelith:kingdom/home_eaves", "weight": 3, "door": 9, "palette": "vaelith:palette/dominion_scholars_homes" },
+        { "template": "vaelith:kingdom/home_tall", "weight": 2, "door": 5, "palette": "vaelith:palette/dominion_scholars_homes" }
       ]
     },
     {
@@ -930,9 +930,9 @@
         { "template": "vaelith:outpost/tier1_subterranean_outpost", "door": 14 }
       ],
       "homes": [
-        { "template": "vaelith:kingdom/home_gabled", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_garrison" },
-        { "template": "vaelith:kingdom/home_eaves", "weight": 4, "door": 9, "palette": "vaelith:palette/dominion_garrison" },
-        { "template": "vaelith:kingdom/home_tall", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_garrison" }
+        { "template": "vaelith:kingdom/home_gabled", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_garrison_homes" },
+        { "template": "vaelith:kingdom/home_eaves", "weight": 4, "door": 9, "palette": "vaelith:palette/dominion_garrison_homes" },
+        { "template": "vaelith:kingdom/home_tall", "weight": 3, "door": 5, "palette": "vaelith:palette/dominion_garrison_homes" }
       ]
     },
     {

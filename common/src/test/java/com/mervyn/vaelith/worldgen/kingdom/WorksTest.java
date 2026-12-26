@@ -226,7 +226,7 @@ class WorksTest {
         THEMES.forEach((city, theme) -> {
             Map<ResourceLocation, ResourceLocation> clean = theme.works().orElseThrow().clean();
             clean.keySet().stream().filter(from -> from.getNamespace().equals("minecraft")).forEach(from -> assertTrue(worn.contains(from.toString()), from + " never gets cleaned"));
-            for (String palette : city.equals("dominion") ? List.of("dominion", "dominion_scholars", "dominion_garrison") : List.of("celestial", "celestial_pale_roof")) {
+            for (String palette : city.equals("dominion") ? List.of("dominion", "dominion_scholars", "dominion_garrison", "dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes") : List.of("celestial", "celestial_pale_roof")) {
                 for (JsonElement rule : FolkCity.json("/data/vaelith/worldgen/processor_list/palette/" + palette + ".json").getAsJsonArray("processors").get(0).getAsJsonObject().getAsJsonArray("rules")) {
                     ResourceLocation from = ResourceLocation.parse(rule.getAsJsonObject().get("from").getAsString());
                     for (JsonElement to : rule.getAsJsonObject().getAsJsonArray("to")) {
