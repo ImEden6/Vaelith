@@ -190,7 +190,7 @@ abstract class CityBuilder {
                 cavern, draft.build(), waterLevel(), built.getFirst(),
                 IntStream.range(0, quarters.size()).mapToObj(index -> new District(index, quarters.get(index).name())).toList(),
                 built.subList(1, built.size()), Stream.concat(fixtures.stream(), arches.stream()).toList(), List.copyOf(walls), List.copyOf(brackets),
-                List.copyOf(lamps), List.copyOf(trees), List.copyOf(statues), List.copyOf(crowns), market, hut, portal, List.copyOf(doors)
+                burning, List.copyOf(trees), List.copyOf(statues), List.copyOf(crowns), market, hut, portal, List.copyOf(doors)
         ));
     }
 

@@ -30,6 +30,7 @@ public final class GameTestRegistry {
             FolkLifeGameTests.class,
             WorksGameTests.class,
             BelongingsGameTests.class,
+            GroundGameTests.class,
             BeastwrightGameTests.class
     );
 

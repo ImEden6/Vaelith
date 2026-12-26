@@ -35,6 +35,7 @@ public final class YardPlanner {
 
     private static final int FROM_THE_GATE = 4;
     private static final int FROM_THE_TREE = 3;
+    private static final int CROWN = 2;
     private static final int CLUMPS = 2;
     private static final int CLUMP_REACH = 2;
     private static final double THICK = 0.75;
@@ -180,8 +181,10 @@ public final class YardPlanner {
 
     private Optional<Placed> tree(Yard yard, Set<Point> free) {
         List<Placed> fits = new ArrayList<>();
-        Point spot = free.stream().filter(at -> isInside(at) && sides(at).allMatch(yard.cells::contains))
-                .max(Comparator.<Point>comparingLong(at -> new Rect(at.x(), at.z(), at.x(), at.z()).inflate(FROM_THE_TREE).cells().filter(yard.cells::contains).count())
+        List<Point> openings = yard.cells.stream().filter(at -> sides(at).anyMatch(next -> isAWay(ground.kind(next.x(), next.z())))).toList();
+        Point spot = free.stream().filter(at -> isInside(at) && openings.stream().allMatch(way -> CityBuilder.reach(at, way) >= FROM_THE_GATE) && sides(at).allMatch(yard.cells::contains))
+                .max(Comparator.<Point, Boolean>comparing(at -> Math.min(Math.abs(at.x() - yard.gate.x()), Math.abs(at.z() - yard.gate.z())) > 1).thenComparingLong(at -> new Rect(at.x(), at.z(), at.x(), at.z()).inflate(CROWN).cells().filter(yard.cells::contains).count())
+                        .thenComparingInt(at -> -gap(at, yard.home.rect()))
                         .thenComparingDouble(at -> roll(TREE_SALT, at))).orElse(null);
         if (spot == null) {
             return Optional.empty();

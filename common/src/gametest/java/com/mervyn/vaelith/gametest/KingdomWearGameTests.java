@@ -340,6 +340,10 @@ public class KingdomWearGameTests {
         KingdomWearPiece piece = new KingdomWearPiece(saved);
         helper.assertTrue(piece.createTag(context).equals(saved) && piece.quarter().equals("garrison#0") && piece.at().equals(at), "didn't survive a save, " + saved);
         BoundingBox box = piece.getBoundingBox();
+        if (box.getXSpan() == 1) {
+            paint(level, piece, box, at);
+            return piece;
+        }
         BoundingBox west = new BoundingBox(box.minX(), box.minY(), box.minZ(), box.minX(), box.maxY(), box.maxZ());
         BoundingBox east = new BoundingBox(box.minX() + 1, box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
         paint(level, piece, west, at);

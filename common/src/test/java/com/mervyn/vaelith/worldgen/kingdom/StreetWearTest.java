@@ -42,7 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StreetWearTest {
 
+    private static final List<Function<Prop, List<Part>>> STAGES = List.of(Prop::dead, Prop::revived, Prop::rebuilt);
     private static final int BEFORE_A_HOME = 13;
+
     private static WearSet wear;
     private static Map<ResourceLocation, Template> templates;
     private static Map<KingdomLayout, List<Placed>> furnished;
@@ -91,9 +93,13 @@ class StreetWearTest {
             Set<Point> before = SpotPlanner.beforeDoors(city);
             assertTrue(before.size() >= city.doors().size() * 9);
             before.forEach(at -> assertFalse(closed.contains(at), "something stands before a door at " + at));
-            Set<Point> reached = reached(city, closed);
             Set<Point> inAnEmptyCity = reached(city, Set.of());
-            city.doors().stream().filter(inAnEmptyCity::contains).forEach(door -> assertTrue(reached.contains(door), () -> "nobody gets to the door at " + door + plan(ground, closed, reached, door)));
+            STAGES.forEach(stage -> {
+                Set<Point> standing = standing(placed, stage);
+                Set<Point> reached = reached(city, standing);
+                city.doors().stream().filter(inAnEmptyCity::contains).forEach(door -> assertTrue(reached.contains(door), () -> "nobody gets to the door at " + door + plan(ground, standing, reached, door)
+                        + placed.stream().filter(one -> below(one, stage).anyMatch(at -> CityBuilder.reach(at, door) < 6)).map(one -> name(one) + below(one, stage).toList()).toList()));
+            });
         });
     }
 
@@ -119,11 +125,11 @@ class StreetWearTest {
         Set<List<Part>> looks = sites().map(StreetWearTest::look).collect(Collectors.toSet());
         furnished.forEach((city, placed) -> {
             KingdomGround ground = city.ground();
-            for (Function<Prop, List<Part>> stage : List.<Function<Prop, List<Part>>>of(Prop::dead, Prop::revived, Prop::rebuilt)) {
-                Set<Point> closed = placed.stream().flatMap(one -> below(one, stage)).collect(Collectors.toSet());
-                placed.stream().filter(one -> one.prop().paving().isEmpty() && looks.contains(look(one.prop()))).forEach(one -> {
+            for (Function<Prop, List<Part>> stage : STAGES) {
+                Set<Point> closed = standing(placed, stage);
+                placed.stream().filter(one -> ground.kind(one.at().getX(), one.at().getZ()) == KingdomGround.Kind.STREET && looks.contains(look(one.prop()))).forEach(one -> {
                     Set<Point> own = below(one, stage).collect(Collectors.toSet());
-                    own.forEach(at -> IntStream.rangeClosed(1, 2).mapToObj(far -> at.step(one.turns(), far)).filter(front -> !own.contains(front) && ground.kind(front.x(), front.z()) != KingdomGround.Kind.GARDEN)
+                    own.forEach(at -> IntStream.rangeClosed(1, 2).mapToObj(far -> at.step(one.turns(), far)).filter(front -> !own.contains(front))
                             .forEach(front -> assertTrue(!closed.contains(front) && !ground.kind(front.x(), front.z()).is(KingdomGround.Trait.SOLID), name(one) + " leaves no way at " + front + ", " + placed.stream().filter(other -> below(other, stage).anyMatch(front::equals)).map(StreetWearTest::name).toList() + ground.kind(front.x(), front.z()))));
                 });
             }
@@ -136,6 +142,10 @@ class StreetWearTest {
 
     private static List<Part> look(Prop prop) {
         return prop.rebuilt().isEmpty() ? prop.dead() : prop.rebuilt();
+    }
+
+    private static Set<Point> standing(List<Placed> placed, Function<Prop, List<Part>> stage) {
+        return placed.stream().flatMap(one -> below(one, stage)).collect(Collectors.toSet());
     }
 
     private static Stream<Point> below(Placed one, Function<Prop, List<Part>> stage) {

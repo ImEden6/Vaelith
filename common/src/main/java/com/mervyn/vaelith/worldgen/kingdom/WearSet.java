@@ -81,7 +81,7 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     }
 
     public enum Where implements StringRepresentable {
-        DOORSTEP, WALL, YARD;
+        DOORSTEP, WALL, SQUARE, YARD;
 
         public static final Codec<Where> CODEC = StringRepresentable.fromEnum(Where::values);
 

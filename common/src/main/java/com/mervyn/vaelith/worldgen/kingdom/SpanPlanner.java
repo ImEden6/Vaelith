@@ -123,13 +123,18 @@ public final class SpanPlanner {
             broken.put(part.pos(), part);
         });
         List<Part> dead = new ArrayList<>(broken.values());
-        span.fallen().stream().filter(part -> part.pos().getZ() <= last - LEFT_BESIDE_FALLEN).forEach(dead::add);
+        dead.addAll(span.fallen());
         return new Prop(dead, List.copyOf(broken.values()), List.copyOf(whole.values()), Optional.empty());
     }
 
     private Prop cleared(Gap gap, Prop prop) {
-        List<Part> dead = prop.dead().stream().filter(part -> part.pos().getY() > 1 || !taken.contains(gap.at.step(gap.turns + 3, part.pos().getX()).step(gap.turns, part.pos().getZ()))).toList();
+        List<Part> dead = prop.dead().stream().filter(part -> part.pos().getY() > 1 || leavesAWay(gap.at.step(gap.turns + 3, part.pos().getX()).step(gap.turns, part.pos().getZ()), gap.turns)).toList();
         return new Prop(dead, prop.revived(), prop.rebuilt(), Optional.empty());
+    }
+
+    private boolean leavesAWay(Point fallen, int turns) {
+        return IntStream.rangeClosed(-1, 1).mapToObj(along -> fallen.step(turns + 3, along)).flatMap(at -> IntStream.rangeClosed(0, LEFT_BESIDE_FALLEN).mapToObj(far -> at.step(turns, far)))
+                .allMatch(at -> layout.ground().walkable(at.x(), at.z()) && !taken.contains(at));
     }
 
     private double roll(long salt, Point at, int turns) {

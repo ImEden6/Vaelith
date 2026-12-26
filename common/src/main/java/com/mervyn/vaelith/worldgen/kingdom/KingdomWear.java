@@ -43,6 +43,7 @@ public record KingdomWear(List<Site> sites) {
     private static final long TREE_SALT = 27;
     private static final long SMALL_BED_SALT = 29;
     private static final int LEFT_BESIDE = 2;
+    private static final int TREE_REACH = 4;
 
     private static final Set<KingdomGround.Kind> STREET = EnumSet.of(KingdomGround.Kind.STREET);
     private static final Set<KingdomGround.Kind> LAWN = EnumSet.of(KingdomGround.Kind.GARDEN);
@@ -109,7 +110,7 @@ public record KingdomWear(List<Site> sites) {
             scatter(Kind.BED, WIDE, BED_DEEP, BEDS_APART, BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             scatter(Kind.SMALL_BED, SMALL_BED, SMALL_BED, BEDS_APART, SMALL_BED_SALT, (rect, turns) -> isFree(rect, LAWN) && !hasAKerb(rect));
             if (choices.get(Kind.TREE) > 0) {
-                layout.trees().stream().filter(tree -> !built.contains(tree)).forEach(this::plant);
+                layout.trees().stream().filter(tree -> built.stream().noneMatch(at -> CityBuilder.reach(at, tree) < TREE_REACH)).forEach(this::plant);
             }
             return new KingdomWear(List.copyOf(sites));
         }
@@ -140,7 +141,7 @@ public record KingdomWear(List<Site> sites) {
                 for (int x = area.minX(); x + sizeX - 1 <= area.maxX(); x++) {
                     for (int z = area.minZ(); z + sizeZ - 1 <= area.maxZ(); z++) {
                         Rect rect = new Rect(x, z, x + sizeX - 1, z + sizeZ - 1);
-                        if (fits.at(rect, turns) && leavesAWay(rect, turns)) {
+                        if (fits.at(rect, turns) && leavesAWay(rect)) {
                             open.add(new Open(kind, rect, turns));
                         }
                     }
@@ -197,8 +198,8 @@ public record KingdomWear(List<Site> sites) {
             return rect.cells().map(at -> at.step(side, 1)).filter(at -> !rect.contains(at.x(), at.z()));
         }
 
-        private boolean leavesAWay(Rect rect, int turns) {
-            return rect.cells().flatMap(at -> IntStream.rangeClosed(1, LEFT_BESIDE).mapToObj(far -> at.step(turns, far))).noneMatch(built::contains);
+        private boolean leavesAWay(Rect rect) {
+            return rect.inflate(LEFT_BESIDE).cells().noneMatch(built::contains);
         }
 
         private boolean isFree(Rect rect, Set<KingdomGround.Kind> kinds) {

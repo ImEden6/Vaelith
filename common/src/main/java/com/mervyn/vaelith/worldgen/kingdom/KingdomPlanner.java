@@ -130,8 +130,10 @@ public final class KingdomPlanner {
         Predicate<Part> stays = part -> {
             BlockPos at = heap.at().offset(part.pos().rotate(KingdomStructure.rotation(heap.turns())));
             Point here = new Point(at.getX(), at.getZ());
-            return !doors.contains(here) && !under.contains(here) && (lot.rect().contains(here.x(), here.z()) || IntStream.rangeClosed(0, LEFT_BESIDE_RUBBLE).mapToObj(far -> here.step(heap.turns(), far))
-                    .allMatch(next -> !under.contains(next) && ground.walkable(next.x(), next.z()) && ground.level(next.x(), next.z()) == lot.level()));
+            List<Point> around = Stream.concat(Stream.of(here), IntStream.rangeClosed(1, LEFT_BESIDE_RUBBLE).boxed()
+                    .flatMap(far -> IntStream.rangeClosed(-1, 1).mapToObj(along -> here.step(heap.turns(), far).step(heap.turns() + 1, along)))).toList();
+            return !doors.contains(here) && around.stream().noneMatch(under::contains) && (lot.rect().contains(here.x(), here.z())
+                    || around.stream().allMatch(next -> ground.walkable(next.x(), next.z()) && ground.level(next.x(), next.z()) == lot.level()));
         };
         List<Part> dead = prop.dead().stream().filter(stays).toList();
         return dead.isEmpty() ? Optional.empty() : Optional.of(new Placed(heap.at(), heap.turns(), heap.district(),
