@@ -13,10 +13,10 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> court, ResourceLocation stair, ResourceLocation parapet, ResourceLocation beam,
-                      Optional<ResourceLocation> railing, Optional<ResourceLocation> nicheLight, Optional<Growth> growth, Optional<Quay> quay, List<List<Stone>> headstones) {
+                      Optional<ResourceLocation> railing, Optional<ResourceLocation> nicheLight, Optional<Growth> growth, Optional<Quay> quay, List<List<Stone>> headstones,
+                      Optional<Worn> worn, Optional<GardenWall> gardenWall) {
 
     private static final int WIDEST = 15;
-
     public record Avenue(List<ResourceLocation> profile) {
         public static final Codec<Avenue> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.listOf().validate(Avenue::check).fieldOf("profile").forGetter(Avenue::profile)
@@ -77,6 +77,31 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
         ).apply(i, Stone::new));
     }
 
+    public record Worn(ResourceLocation from, ResourceLocation to, List<Double> shares) {
+        public static final Codec<Worn> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("from").forGetter(Worn::from),
+                ResourceLocation.CODEC.fieldOf("to").forGetter(Worn::to),
+                Codec.doubleRange(0, 1).listOf(1, KingdomGroundPiece.MARGIN).fieldOf("shares").forGetter(Worn::shares)
+        ).apply(i, Worn::new));
+    }
+
+    public record Hedge(CompoundTag block, double share) {
+        public static final Codec<Hedge> CODEC = RecordCodecBuilder.create(i -> i.group(
+                CompoundTag.CODEC.fieldOf("block").forGetter(Hedge::block),
+                Codec.doubleRange(0, 1).fieldOf("share").forGetter(Hedge::share)
+        ).apply(i, Hedge::new));
+    }
+
+    public record GardenWall(ResourceLocation rail, ResourceLocation post, int every, double broken, Optional<Hedge> hedge) {
+        public static final Codec<GardenWall> CODEC = RecordCodecBuilder.create(i -> i.group(
+                ResourceLocation.CODEC.fieldOf("rail").forGetter(GardenWall::rail),
+                ResourceLocation.CODEC.fieldOf("post").forGetter(GardenWall::post),
+                Codec.intRange(1, 32).fieldOf("every").forGetter(GardenWall::every),
+                Codec.doubleRange(0, 1).optionalFieldOf("broken", 0.0).forGetter(GardenWall::broken),
+                Hedge.CODEC.optionalFieldOf("hedge").forGetter(GardenWall::hedge)
+        ).apply(i, GardenWall::new));
+    }
+
     public static final Codec<RoadSet> CODEC = RecordCodecBuilder.create(i -> i.group(
             Avenue.CODEC.fieldOf("avenue").forGetter(RoadSet::avenue),
             Plaza.CODEC.fieldOf("plaza").forGetter(RoadSet::plaza),
@@ -89,7 +114,9 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
             ResourceLocation.CODEC.optionalFieldOf("niche_light").forGetter(RoadSet::nicheLight),
             Growth.CODEC.optionalFieldOf("growth").forGetter(RoadSet::growth),
             Quay.CODEC.optionalFieldOf("quay").forGetter(RoadSet::quay),
-            Stone.CODEC.listOf().listOf().optionalFieldOf("headstones", List.of()).forGetter(RoadSet::headstones)
+            Stone.CODEC.listOf().listOf().optionalFieldOf("headstones", List.of()).forGetter(RoadSet::headstones),
+            Worn.CODEC.optionalFieldOf("worn").forGetter(RoadSet::worn),
+            GardenWall.CODEC.optionalFieldOf("garden_wall").forGetter(RoadSet::gardenWall)
     ).apply(i, RoadSet::new));
 
     public static ResourceLocation pick(List<Slab> mix, double roll) {
@@ -110,7 +137,9 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
     public Stream<ResourceLocation> blocks() {
         return Stream.of(avenue.profile.stream(), street.stream().map(Slab::block), court.stream().map(Slab::block), Stream.of(plaza.floor, plaza.line, stair, parapet, beam),
                         railing.stream(), nicheLight.stream(), growth.stream().map(Growth::block), quay.stream().flatMap(edge -> Stream.of(edge.kerb, edge.post, named(edge.light))),
-                        headstones.stream().flatMap(List::stream).map(stone -> named(stone.block)))
+                        headstones.stream().flatMap(List::stream).map(stone -> named(stone.block)),
+                        worn.stream().flatMap(paving -> Stream.of(paving.from, paving.to)),
+                        gardenWall.stream().flatMap(wall -> Stream.concat(Stream.of(wall.rail, wall.post), wall.hedge.stream().map(hedge -> named(hedge.block)))))
                 .flatMap(ids -> ids);
     }
 }

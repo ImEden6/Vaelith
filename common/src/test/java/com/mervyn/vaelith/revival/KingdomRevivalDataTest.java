@@ -11,6 +11,7 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import com.mervyn.vaelith.revival.KingdomRevivalData.WorkOrder;
 import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
+import com.mervyn.vaelith.worldgen.kingdom.Glow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -272,5 +273,23 @@ class KingdomRevivalDataTest {
             assertEquals("theirs", registry.get("dominion", "necropolis").engines().getFirst().id());
             assertEquals("theirs", registry.get("celestial", "necropolis").engines().getFirst().id());
         }
+    }
+
+    @Test
+    void glowsAndDarkLightsSurviveASave() {
+        BlockPos far = new BlockPos(200, 70, 200);
+        List<Glow> glows = List.of(new Glow(far, 5, 0, 14), new Glow(new BlockPos(1, 2, 3), 0, 9, 0));
+        QuarterState quarter = new QuarterState("residential#0", "residential", BlockPos.ZERO, List.of(new BoundingBox(BlockPos.ZERO)), List.of(), List.of(), Set.of(new BlockPos(4, 5, 6)), glows);
+        CompoundTag saved = quarter.save();
+        QuarterState loaded = QuarterState.load(saved);
+        assertEquals(glows, loaded.glows());
+        assertEquals(Set.of(new BlockPos(4, 5, 6)), loaded.staysDark());
+        assertTrue(loaded.intersectsChunk(new ChunkPos(far)) && loaded.chunks().contains(new ChunkPos(far)));
+
+        saved.remove("Glows");
+        saved.remove("StaysDark");
+        QuarterState old = QuarterState.load(saved);
+        assertTrue(old.glows().isEmpty() && old.staysDark().isEmpty());
+        assertFalse(old.intersectsChunk(new ChunkPos(far)));
     }
 }

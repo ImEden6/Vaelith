@@ -54,7 +54,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
 
     private static final int HEADROOM = 8;
     private static final int SAFE_FROM_LAVA = 3;
-    private static final int MARGIN = SAFE_FROM_LAVA;
+    static final int MARGIN = SAFE_FROM_LAVA;
     private static final Set<Kind> ROADWAY = EnumSet.of(Kind.AVENUE, Kind.BRIDGE, Kind.GATE, Kind.STEPS);
     private static final Set<Kind> KERBED = EnumSet.of(Kind.STREET, Kind.QUAY, Kind.PATH, Kind.AVENUE);
     private static final Set<Kind> SPANNED = EnumSet.of(Kind.CHASM, Kind.WATER);

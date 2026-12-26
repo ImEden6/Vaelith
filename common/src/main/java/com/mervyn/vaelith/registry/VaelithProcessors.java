@@ -2,6 +2,7 @@ package com.mervyn.vaelith.registry;
 
 import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
+import com.mervyn.vaelith.worldgen.OutfitProcessor;
 import com.mervyn.vaelith.worldgen.PaletteSwapProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
@@ -24,6 +25,11 @@ public class VaelithProcessors {
             Services.REGISTRY.registerStructureProcessor(
                     "wound",
                     () -> () -> WoundProcessor.CODEC
+            );
+    public static final Supplier<StructureProcessorType<OutfitProcessor>> OUTFIT =
+            Services.REGISTRY.registerStructureProcessor(
+                    "outfit",
+                    () -> () -> OutfitProcessor.CODEC
             );
 
     public static void init() {

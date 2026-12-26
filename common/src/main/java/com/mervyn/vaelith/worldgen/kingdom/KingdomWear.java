@@ -4,6 +4,8 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Spots;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -73,7 +75,15 @@ public record KingdomWear(List<Site> sites) {
     }
 
     public static KingdomWear plan(KingdomLayout layout, Choices choices) {
-        return new Planner(layout, choices).plan();
+        return plan(layout, choices, Set.of());
+    }
+
+    public static KingdomWear plan(KingdomLayout layout, Choices choices, Set<Point> built) {
+        return new Planner(layout, choices, built).plan();
+    }
+
+    public static List<Placed> planSpots(KingdomLayout layout, List<Spots> spots, Set<Point> built) {
+        return List.of();
     }
 
     private static final class Planner {
@@ -82,15 +92,17 @@ public record KingdomWear(List<Site> sites) {
         private final KingdomGround ground;
         private final Map<Kind, Integer> choices;
         private final List<Set<Point>> trees;
+        private final Set<Point> built;
         private final List<Rect> fronts;
         private final List<Rect> taken = new ArrayList<>();
         private final List<Site> sites = new ArrayList<>();
 
-        private Planner(KingdomLayout layout, Choices choices) {
+        private Planner(KingdomLayout layout, Choices choices, Set<Point> built) {
             this.layout = layout;
             this.ground = layout.ground();
             this.choices = choices.counts;
             this.trees = choices.trees;
+            this.built = built;
             this.fronts = Stream.of(Stream.of(layout.landmark().rect(), layout.hutPlot().rect()), layout.lots().stream().map(Lot::rect), layout.fixtures().stream().map(KingdomLayout.Fixture::rect))
                     .flatMap(rects -> rects).toList();
         }
@@ -194,7 +206,7 @@ public record KingdomWear(List<Site> sites) {
             int level = ground.level(rect.minX(), rect.minZ());
             for (int x = rect.minX(); x <= rect.maxX(); x++) {
                 for (int z = rect.minZ(); z <= rect.maxZ(); z++) {
-                    if (!kinds.contains(ground.kind(x, z)) || ground.blocked(x, z) || ground.level(x, z) != level) {
+                    if (!kinds.contains(ground.kind(x, z)) || ground.blocked(x, z) || ground.level(x, z) != level || built.contains(new Point(x, z))) {
                         return false;
                     }
                 }

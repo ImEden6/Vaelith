@@ -214,9 +214,9 @@ public class TemplateGameTests {
     private static void eachTorn(GameTestHelper helper, String city, Rotation rotation, Consumer<KingdomBuildingPiece> body) {
         ServerLevel level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 1, 1));
-        GameTestKit.kingdom(level, city).wounds().templates().forEach((home, choice) -> Stream.of(choice.roof(), choice.panes()).flatMap(List::stream).forEach(wound -> {
+        GameTestKit.kingdom(level, city).wounds().looks().forEach((home, looks) -> looks.stream().filter(look -> !look.apply().isEmpty()).forEach(look -> {
             BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), home, rotation, corner.getX(), corner.getY(), corner.getZ());
-            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), wound.toString());
+            KingdomBuildingPiece piece = new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), home, pos, rotation, Constants.MOD_ID + ":palette/" + city, "test#0", EnumSet.allOf(Side.class), List.of(), look.apply());
             body.accept(piece);
             clear(level, piece.getBoundingBox());
         }));
@@ -240,10 +240,10 @@ public class TemplateGameTests {
         for (List<BoundingBox> order : List.of(List.of(southEast, southWest, northEast, northWest), List.of(southWest, northEast, northWest, southEast))) {
             Map<BlockPos, BlockState> other = drawn(helper.getLevel(), piece, order);
             BlockPos.betweenClosedStream(box).forEach(pos -> helper.assertTrue(first.get(pos) == other.get(pos),
-                    piece.wound() + " " + piece.getRotation() + " has " + first.get(pos) + " or " + other.get(pos) + " at " + pos.subtract(piece.templatePosition())));
+                    piece.wounds() + " " + piece.getRotation() + " has " + first.get(pos) + " or " + other.get(pos) + " at " + pos.subtract(piece.templatePosition())));
         }
         piece.gaps().forEach((pos, gap) -> helper.assertTrue(first.getOrDefault(pos, Blocks.AIR.defaultBlockState()).is(gap.left().getBlock()),
-                piece.wound() + " " + piece.getRotation() + " has " + first.get(pos) + ", wanted " + gap.left()));
+                piece.wounds() + " " + piece.getRotation() + " has " + first.get(pos) + ", wanted " + gap.left()));
     }
 
     private static void tornSurvivesASave(GameTestHelper helper, KingdomBuildingPiece piece) {
@@ -252,15 +252,19 @@ public class TemplateGameTests {
         CompoundTag saved = piece.createTag(context);
         KingdomBuildingPiece loaded = (KingdomBuildingPiece) piece.getType().load(context, saved);
         List<BoundingBox> whole = List.of(piece.getBoundingBox());
-        helper.assertTrue(loaded.createTag(context).equals(saved) && loaded.gaps().equals(piece.gaps()), piece.wound() + " changed in a save");
-        helper.assertTrue(drawn(level, piece, whole).equals(drawn(level, loaded, whole)), piece.wound() + " looks different after a save");
+        helper.assertTrue(loaded.createTag(context).equals(saved) && loaded.gaps().equals(piece.gaps()), piece.wounds() + " changed in a save");
+        helper.assertTrue(drawn(level, piece, whole).equals(drawn(level, loaded, whole)), piece.wounds() + " looks different after a save");
 
         CompoundTag old = saved.copy();
-        old.remove("Wound");
+        old.remove("Wounds");
         KingdomBuildingPiece unhurt = (KingdomBuildingPiece) piece.getType().load(context, old);
-        helper.assertTrue(unhurt.wound().isEmpty() && unhurt.gaps().isEmpty(), "an old save came back with " + unhurt.wound());
+        helper.assertTrue(unhurt.wounds().isEmpty() && unhurt.gaps().isEmpty(), "an old save came back with " + unhurt.wounds());
         Map<BlockPos, BlockState> before = drawn(level, unhurt, whole);
         piece.gaps().forEach((pos, gap) -> helper.assertTrue(!gap.left().isAir() || gap.placeholder().isAir() || before.containsKey(pos), "an old save is torn at " + pos.subtract(piece.templatePosition())));
+
+        old.putString("Wound", piece.wounds().getFirst().toString());
+        KingdomBuildingPiece hurt = (KingdomBuildingPiece) piece.getType().load(context, old);
+        helper.assertTrue(hurt.wounds().equals(piece.wounds().subList(0, 1)) && !hurt.gaps().isEmpty(), "an old save lost its wound, " + hurt.wounds());
     }
 
     private static void fixtureLights(GameTestHelper helper, Placed placed, Rotation rotation) {

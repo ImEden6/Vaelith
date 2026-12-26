@@ -82,8 +82,8 @@ public final class Town {
                 cavern = whole;
             } else if (piece instanceof KingdomGroundPiece ground && ground.square().isPresent()) {
                 centre = ground;
-            } else if (piece instanceof KingdomWearPiece) {
-                inTheWay.add(piece.getBoundingBox());
+            } else if (piece instanceof KingdomWearPiece wear) {
+                wear.footprint().forEach(cell -> inTheWay.add(new BoundingBox(cell)));
             } else if (piece instanceof KingdomBuildingPiece building) {
                 FolkTheme.Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
                 if (site != null) {

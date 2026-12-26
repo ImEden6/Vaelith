@@ -23,7 +23,9 @@ public record CitySettings(
         List<BuildingEntry> homes,
         CornerHomes cornerHomes,
         ResourceLocation altarCourt,
-        PlotSize hutPlot
+        PlotSize hutPlot,
+        Optional<Lamps> lamps,
+        GlowSet glow
 ) {
 
     public record BuildingEntry(ResourceLocation template, int weight, Optional<Integer> door, Optional<ResourceLocation> palette) {
@@ -69,6 +71,14 @@ public record CitySettings(
         public static final Codec<PlotSize> CODEC = SIDE.listOf(2, 2).xmap(size -> new PlotSize(size.get(0), size.get(1)), size -> List.of(size.width, size.depth));
     }
 
+    public record Lamps(int apart, int least, int avenueReach) {
+        public static final Codec<Lamps> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(1, 64).fieldOf("apart").forGetter(Lamps::apart),
+                Codec.intRange(1, 64).fieldOf("least").forGetter(Lamps::least),
+                Codec.intRange(0, 64).fieldOf("avenue_reach").forGetter(Lamps::avenueReach)
+        ).apply(i, Lamps::new));
+    }
+
     public static final MapCodec<CitySettings> CODEC = RecordCodecBuilder.<CitySettings>mapCodec(i -> i.group(
             CavernSet.CODEC.fieldOf("cavern").forGetter(CitySettings::cavern),
             LayoutConfig.CODEC.fieldOf("layout").forGetter(CitySettings::layout),
@@ -78,7 +88,9 @@ public record CitySettings(
             ExtraCodecs.nonEmptyList(BuildingEntry.CODEC.listOf()).fieldOf("homes").forGetter(CitySettings::homes),
             CornerHomes.CODEC.fieldOf("corner_homes").forGetter(CitySettings::cornerHomes),
             ResourceLocation.CODEC.fieldOf("altar_court").forGetter(CitySettings::altarCourt),
-            PlotSize.CODEC.fieldOf("hut_plot").forGetter(CitySettings::hutPlot)
+            PlotSize.CODEC.fieldOf("hut_plot").forGetter(CitySettings::hutPlot),
+            Lamps.CODEC.optionalFieldOf("lamps").forGetter(CitySettings::lamps),
+            GlowSet.CODEC.optionalFieldOf("glow", GlowSet.NONE).forGetter(CitySettings::glow)
     ).apply(i, CitySettings::new)).validate(CitySettings::ordersNameTheDistricts);
 
     private static DataResult<CitySettings> ordersNameTheDistricts(CitySettings city) {

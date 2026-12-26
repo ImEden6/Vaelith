@@ -12,6 +12,7 @@ import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
+import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
@@ -19,7 +20,6 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWallPiece;
 import com.mervyn.vaelith.worldgen.kingdom.Mendable;
-import com.mervyn.vaelith.worldgen.kingdom.WoundSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -81,7 +81,7 @@ public class WorksGameTests {
     private static final int PLOT = 32;
     private static final int PATIENCE = 2000;
 
-    private record Torn(String city, ResourceLocation home, ResourceLocation wound) {
+    private record Torn(String city, ResourceLocation home, List<ResourceLocation> wounds) {
     }
 
     private interface Built {
@@ -120,9 +120,9 @@ public class WorksGameTests {
     }
 
     private static void eachTorn(GameTestHelper helper, String city, BiConsumer<Torn, BlockPos> body) {
-        Map<ResourceLocation, WoundSet.Choice> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds().templates();
+        Map<ResourceLocation, List<Look>> wounds = GameTestKit.kingdom(helper.getLevel(), city).wounds().looks();
         helper.assertTrue(wounds.keySet().equals(HOMES.get(city).stream().map(WorksGameTests::id).collect(Collectors.toSet())), "wounds for " + wounds.keySet());
-        List<Torn> all = wounds.entrySet().stream().flatMap(entry -> Stream.of(entry.getValue().roof(), entry.getValue().panes()).flatMap(List::stream).map(wound -> new Torn(city, entry.getKey(), wound))).toList();
+        List<Torn> all = wounds.entrySet().stream().flatMap(entry -> entry.getValue().stream().filter(look -> !look.apply().isEmpty()).map(look -> new Torn(city, entry.getKey(), look.apply()))).toList();
         BlockPos start = helper.absolutePos(BlockPos.ZERO).atY(0).offset(4096, 0, GameTestKit.PALETTES.indexOf(city) * 16 * PLOT);
         for (int i = 0; i < all.size(); i++) {
             body.accept(all.get(i), start.offset(0, 0, i * PLOT));
@@ -133,7 +133,7 @@ public class WorksGameTests {
     private static KingdomBuildingPiece home(ServerLevel level, Torn torn, Rotation rotation, BlockPos corner, boolean whole) {
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), torn.home(), rotation, corner.getX(), corner.getY(), corner.getZ());
         return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), torn.home(), pos, rotation, Constants.MOD_ID + ":palette/" + torn.city(), "residential#0",
-                EnumSet.allOf(Side.class), whole ? "" : torn.wound().toString());
+                EnumSet.allOf(Side.class), List.of(), whole ? List.of() : torn.wounds());
     }
 
     private static Set<BlockPos> toClose(KingdomBuildingPiece piece) {
@@ -272,8 +272,8 @@ public class WorksGameTests {
     private static void waitForThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ResourceLocation home = id(HOMES.get("dominion").getFirst());
-        ResourceLocation wound = GameTestKit.kingdom(level, "dominion").wounds().templates().get(home).roof().getFirst();
-        KingdomBuildingPiece piece = home(level, new Torn("dominion", home, wound), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
+        List<ResourceLocation> wounds = GameTestKit.kingdom(level, "dominion").wounds().looks().get(home).getFirst().apply();
+        KingdomBuildingPiece piece = home(level, new Torn("dominion", home, wounds), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
         drawLit(level, piece);
         List<BlockPos> open = toClose(piece).stream().filter(pos -> level.getBlockState(pos).isAir()).sorted().toList();
         BlockPos stand = open.get(open.size() / 2);

@@ -4,11 +4,14 @@ import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings.DistrictEntry;
+import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Fixture;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
+import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -35,11 +38,15 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,12 +72,14 @@ public class KingdomStructure extends Structure {
             ExtraCodecs.nonEmptyList(Part.CODEC.listOf()).fieldOf("lamp").forGetter(s -> s.lamp),
             Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome),
             WearSet.CODEC.optionalFieldOf("wear").forGetter(s -> s.wear),
-            WoundSet.CODEC.optionalFieldOf("wounds", WoundSet.NONE).forGetter(s -> s.wounds)
-    ).apply(i, KingdomStructure::new)).validate(s -> s.city.blocks()
+            Dressing.CODEC.optionalFieldOf("outfits", Dressing.NONE).forGetter(s -> s.outfits),
+            Dressing.CODEC.optionalFieldOf("wounds", Dressing.NONE).forGetter(s -> s.wounds)
+    ).apply(i, KingdomStructure::new)).validate(s -> Stream.concat(s.city.blocks(), s.wear.stream().flatMap(WearSet::blocks))
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
             .<DataResult<KingdomStructure>>map(id -> DataResult.error(() -> "unknown block " + id))
-            .orElseGet(() -> DataResult.success(s)));
+            .orElseGet(() -> DataResult.success(s)))
+            .validate(KingdomStructure::rubbleIsListed);
 
     private final Holder<StructureProcessorList> palette;
     private final HeightProvider floorHeight;
@@ -78,7 +87,8 @@ public class KingdomStructure extends Structure {
     private final List<Part> lamp;
     private final Optional<Holder<Biome>> biome;
     private final Optional<WearSet> wear;
-    private final WoundSet wounds;
+    private final Dressing outfits;
+    private final Dressing wounds;
     private final Map<RandomState, Optional<ChunkPos>> chosen = Collections.synchronizedMap(new WeakHashMap<>());
 
     public KingdomStructure(
@@ -89,7 +99,8 @@ public class KingdomStructure extends Structure {
             List<Part> lamp,
             Optional<Holder<Biome>> biome,
             Optional<WearSet> wear,
-            WoundSet wounds
+            Dressing outfits,
+            Dressing wounds
     ) {
         super(settings);
         this.palette = palette;
@@ -98,7 +109,16 @@ public class KingdomStructure extends Structure {
         this.lamp = lamp;
         this.biome = biome;
         this.wear = wear;
+        this.outfits = outfits;
         this.wounds = wounds;
+    }
+
+    private static DataResult<KingdomStructure> rubbleIsListed(KingdomStructure s) {
+        int heaps = s.wear.map(set -> set.rubble().size()).orElse(0);
+        return Stream.of(s.outfits, s.wounds).flatMap(dressing -> dressing.looks().values().stream()).flatMap(List::stream).flatMap(look -> look.rubble().stream())
+                .filter(heap -> heap.prop() >= heaps).findFirst()
+                .<DataResult<KingdomStructure>>map(heap -> DataResult.error(() -> "rubble " + heap.prop() + " of " + heaps))
+                .orElseGet(() -> DataResult.success(s));
     }
 
     public CitySettings city() {
@@ -117,11 +137,19 @@ public class KingdomStructure extends Structure {
         return wear;
     }
 
-    public KingdomWear wear(KingdomLayout layout) {
-        return wear.map(set -> KingdomWear.plan(layout, set.choices())).orElseGet(() -> new KingdomWear(List.of()));
+    public List<Placed> furnish(KingdomLayout layout, StructureTemplateManager manager) {
+        return furnish(layout, manager, outfits.choose(layout), wounds.choose(layout));
     }
 
-    public WoundSet wounds() {
+    private List<Placed> furnish(KingdomLayout layout, StructureTemplateManager manager, Map<Lot, Look> worn, Map<Lot, Look> torn) {
+        return wear.map(set -> KingdomPlanner.furnish(layout, set.spans().isEmpty() ? Map.of() : templates(manager), set, List.of(worn, torn))).orElse(List.of());
+    }
+
+    public Dressing outfits() {
+        return outfits;
+    }
+
+    public Dressing wounds() {
         return wounds;
     }
 
@@ -232,11 +260,17 @@ public class KingdomStructure extends Structure {
 
     private Map<ResourceLocation, Template> templates(StructureTemplateManager manager) {
         Set<ResourceLocation> walkedThrough = city.walkedThrough().collect(Collectors.toSet());
+        Set<Integer> heights = wear.stream().flatMap(set -> set.spans().stream()).map(WearSet.Span::height).collect(Collectors.toSet());
         Map<ResourceLocation, Template> templates = new HashMap<>();
         city.templates().forEach(id -> manager.get(id).ifPresentOrElse(
-                template -> templates.put(id, walkedThrough.contains(id) ? Template.of(template.save(new CompoundTag())) : Template.of(template.getSize())),
+                template -> templates.put(id, heights.isEmpty() && !walkedThrough.contains(id) ? Template.of(template.getSize()) : read(template, walkedThrough.contains(id), heights)),
                 () -> Constants.LOG.warn("kingdom template {} is missing", id)));
         return templates;
+    }
+
+    private static Template read(StructureTemplate template, boolean walkedThrough, Set<Integer> heights) {
+        Template read = Template.of(template.save(new CompoundTag()), heights);
+        return walkedThrough ? read : new Template(read.sizeX(), read.sizeY(), read.sizeZ(), List.of(), read.solid());
     }
 
     private void addPieces(StructurePiecesBuilder builder, GenerationContext context, Plan plan) {
@@ -253,20 +287,40 @@ public class KingdomStructure extends Structure {
             builder.addPiece(KingdomGroundPiece.of(c, layout, details, district, style, paletteId));
         }
         layout.walls().forEach(wall -> builder.addPiece(new KingdomWallPiece(c, wall, paletteId)));
-        Map<Lot, ResourceLocation> torn = wounds.choose(layout);
-        Stream.concat(Stream.of(layout.landmark()), layout.lots().stream()).forEach(lot -> builder.addPiece(new KingdomBuildingPiece(
-                manager, context.registryAccess(), lot.template(), anchor(manager, lot.template(), c, lot.rect(), lot.turns(), lot.level()), rotation(lot.turns()),
-                lot.palette().map(ResourceLocation::toString).orElse(paletteId), layout.quarter(lot.district()), lot.flanks(),
-                Optional.ofNullable(torn.get(lot)).map(ResourceLocation::toString).orElse(""))));
+        Map<Lot, Look> worn = outfits.choose(layout);
+        Map<Lot, Look> torn = wounds.choose(layout);
+        Map<String, List<Glow>> glows = new LinkedHashMap<>();
+        Set<BlockPos> used = new HashSet<>();
+        Stream.concat(Stream.of(layout.landmark()), layout.lots().stream()).forEach(lot -> {
+            KingdomBuildingPiece building = new KingdomBuildingPiece(
+                    manager, context.registryAccess(), lot.template(), anchor(manager, lot.template(), c, lot.rect(), lot.turns(), lot.level()), rotation(lot.turns()),
+                    lot.palette().map(ResourceLocation::toString).orElse(paletteId), layout.quarter(lot.district()), lot.flanks(),
+                    worn.getOrDefault(lot, Look.PLAIN).apply(), torn.getOrDefault(lot, Look.PLAIN).apply());
+            builder.addPiece(building);
+            glows.computeIfAbsent(building.quarter(), quarter -> new ArrayList<>()).addAll(building.ownGlows());
+        });
         for (Fixture fixture : layout.fixtures()) {
             builder.addPiece(new KingdomFixturePiece(manager, context.registryAccess(), fixture.template(),
                     anchor(manager, fixture.template(), c, fixture.rect(), fixture.turns(), fixture.level()), rotation(fixture.turns()),
                     paletteId, layout.quarter(fixture.district()), fixture.lit()));
         }
-        for (KingdomWear.Site site : wear(layout).sites()) {
-            builder.addPiece(new KingdomWearPiece(c.offset(site.at().x(), site.level(), site.at().z()), rotation(site.turns()),
-                    layout.quarter(site.district()), wear.orElseThrow().prop(site)));
+        for (Placed placed : furnish(layout, manager, worn, torn)) {
+            KingdomWearPiece piece = new KingdomWearPiece(c.offset(placed.at()), rotation(placed.turns()), layout.quarter(placed.district()), placed.prop());
+            builder.addPiece(piece);
+            used.addAll(piece.cells());
+            glows.computeIfAbsent(piece.quarter(), quarter -> new ArrayList<>()).addAll(piece.ownGlows());
         }
+        CityGlow.plan(layout, city.glow()).forEach(glow -> glows.computeIfAbsent(layout.quarter(layout.ground().quarter(glow.pos().getX(), glow.pos().getZ())), quarter -> new ArrayList<>())
+                .add(glow.moved(c.offset(glow.pos()))));
+        List<Rect> builtLater = Stream.concat(Stream.of(layout.hutPlot().rect()), layout.market().stalls().stream().map(Stall::rect)).toList();
+        glows.forEach((quarter, all) -> {
+            Map<BlockPos, Glow> brightest = new LinkedHashMap<>();
+            all.stream().filter(glow -> !used.contains(glow.pos()) && builtLater.stream().noneMatch(rect -> rect.contains(glow.pos().getX() - c.getX(), glow.pos().getZ() - c.getZ())))
+                    .forEach(glow -> brightest.merge(glow.pos(), glow, Glow::brightest));
+            if (!brightest.isEmpty()) {
+                builder.addPiece(new KingdomGlowPiece(quarter, List.copyOf(brightest.values())));
+            }
+        });
     }
 
     private static BlockPos anchor(StructureTemplateManager manager, ResourceLocation template, BlockPos c, Rect rect, int turns, int level) {

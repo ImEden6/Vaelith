@@ -4,10 +4,12 @@ import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Hut;
 import com.mervyn.vaelith.folk.Resident;
+import com.mervyn.vaelith.worldgen.kingdom.Glow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -30,6 +32,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class KingdomRevivalData extends SavedData {
@@ -104,6 +107,8 @@ public class KingdomRevivalData extends SavedData {
         private final List<BoundingBox> pieceBounds;
         private final List<BlockPos> deadLights;
         private final List<BlockPos> dryBasins;
+        private final Set<BlockPos> staysDark;
+        private final List<Glow> glows;
         private int revivalStage;
         private Resolution resolution;
         private final Map<String, EngineProgress> engines;
@@ -117,17 +122,24 @@ public class KingdomRevivalData extends SavedData {
         }
 
         public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> deadLights, List<BlockPos> dryBasins) {
-            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), deadLights, dryBasins, 0, Resolution.NONE, new LinkedHashMap<>());
+            this(quarterId, districtType, anchorPos, pieceBounds, deadLights, dryBasins, Set.of(), List.of());
+        }
+
+        public QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> deadLights, List<BlockPos> dryBasins,
+                            Set<BlockPos> staysDark, List<Glow> glows) {
+            this(quarterId, districtType, anchorPos, new ArrayList<>(pieceBounds), deadLights, dryBasins, staysDark, glows, 0, Resolution.NONE, new LinkedHashMap<>());
         }
 
         private QuarterState(String quarterId, String districtType, BlockPos anchorPos, List<BoundingBox> pieceBounds, List<BlockPos> deadLights, List<BlockPos> dryBasins,
-                             int revivalStage, Resolution resolution, Map<String, EngineProgress> engines) {
+                             Set<BlockPos> staysDark, List<Glow> glows, int revivalStage, Resolution resolution, Map<String, EngineProgress> engines) {
             this.quarterId = quarterId;
             this.districtType = districtType;
             this.anchorPos = anchorPos;
             this.pieceBounds = pieceBounds;
             this.deadLights = deadLights;
             this.dryBasins = dryBasins;
+            this.staysDark = staysDark;
+            this.glows = glows;
             this.revivalStage = revivalStage;
             this.resolution = resolution;
             this.engines = engines;
@@ -155,6 +167,18 @@ public class KingdomRevivalData extends SavedData {
 
         public List<BlockPos> dryBasins() {
             return dryBasins;
+        }
+
+        public Set<BlockPos> staysDark() {
+            return staysDark;
+        }
+
+        public List<Glow> glows() {
+            return glows;
+        }
+
+        private Stream<BlockPos> loose() {
+            return Stream.of(deadLights.stream(), dryBasins.stream(), glows.stream().map(Glow::pos)).flatMap(cells -> cells);
         }
 
         public int revivalStage() {
@@ -200,12 +224,12 @@ public class KingdomRevivalData extends SavedData {
                     return true;
                 }
             }
-            return Stream.concat(deadLights.stream(), dryBasins.stream()).anyMatch(pos -> new ChunkPos(pos).equals(chunk));
+            return loose().anyMatch(pos -> new ChunkPos(pos).equals(chunk));
         }
 
         public Set<ChunkPos> chunks() {
             Set<ChunkPos> chunks = new HashSet<>();
-            Stream.concat(deadLights.stream(), dryBasins.stream()).forEach(pos -> chunks.add(new ChunkPos(pos)));
+            loose().forEach(pos -> chunks.add(new ChunkPos(pos)));
             pieceBounds.forEach(box -> ChunkPos.rangeClosed(new ChunkPos(new BlockPos(box.minX(), 0, box.minZ())), new ChunkPos(new BlockPos(box.maxX(), 0, box.maxZ())))
                     .forEach(chunks::add));
             return chunks;
@@ -225,6 +249,8 @@ public class KingdomRevivalData extends SavedData {
             tag.put("PieceBounds", boxes);
             tag.putLongArray("DeadLights", deadLights.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putLongArray("DryBasins", dryBasins.stream().mapToLong(BlockPos::asLong).toArray());
+            tag.putLongArray("StaysDark", staysDark.stream().mapToLong(BlockPos::asLong).toArray());
+            tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow());
             tag.putInt("RevivalStage", revivalStage);
             tag.putString("Resolution", resolution.name());
             CompoundTag engTag = new CompoundTag();
@@ -246,6 +272,8 @@ public class KingdomRevivalData extends SavedData {
             }
             List<BlockPos> deadLights = Arrays.stream(tag.getLongArray("DeadLights")).mapToObj(BlockPos::of).toList();
             List<BlockPos> dryBasins = Arrays.stream(tag.getLongArray("DryBasins")).mapToObj(BlockPos::of).toList();
+            Set<BlockPos> staysDark = Arrays.stream(tag.getLongArray("StaysDark")).mapToObj(BlockPos::of).collect(Collectors.toSet());
+            List<Glow> glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList("Glows", Tag.TAG_COMPOUND)).getOrThrow();
             int stage = tag.getInt("RevivalStage");
             Resolution res = Resolution.valueOf(tag.getString("Resolution"));
             Map<String, EngineProgress> engines = new LinkedHashMap<>();
@@ -253,7 +281,7 @@ public class KingdomRevivalData extends SavedData {
             for (String key : engTag.getAllKeys()) {
                 engines.put(key, EngineProgress.load(engTag.getCompound(key)));
             }
-            return new QuarterState(quarterId, districtType, anchor, boxes, deadLights, dryBasins, stage, res, engines);
+            return new QuarterState(quarterId, districtType, anchor, boxes, deadLights, dryBasins, staysDark, glows, stage, res, engines);
         }
     }
 

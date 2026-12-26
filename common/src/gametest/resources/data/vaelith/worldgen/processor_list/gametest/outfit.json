@@ -1,0 +1,14 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:outfit",
+      "parts": [
+        {"pos": [0, 1, 12], "block": {"Name": "minecraft:campfire", "Properties": {"lit": "false"}}},
+        {"pos": [1, 1, 12], "block": {"Name": "minecraft:campfire", "Properties": {"lit": "false"}}},
+        {"pos": [4, 12, 7], "block": {"Name": "vaelith:placeholder_wall"}}
+      ],
+      "dark": [[0, 1, 12], [1, 2, 5]],
+      "glows": [{"pos": [4, 2, 6], "revived": 15, "rebuilt": 9}]
+    }
+  ]
+}

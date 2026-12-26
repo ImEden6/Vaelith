@@ -454,6 +454,8 @@ public final class Works {
         record.finish(order);
         QuarterState state = record.quarter(quarter.id());
         state.setRevivalStage(KingdomRevivalData.REBUILT);
+        record.incrementRevision();
+        KingdomRevival.refreshLoaded(level, record);
         for (ServerPlayer player : level.players()) {
             if (!record.cavernBounds().isInside(player.blockPosition())) {
                 continue;

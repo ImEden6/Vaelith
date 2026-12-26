@@ -6,6 +6,7 @@ import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGlowPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWallPiece;
@@ -35,6 +36,9 @@ public class VaelithStructures {
 
     public static final Supplier<StructurePieceType> KINGDOM_WEAR =
             Services.REGISTRY.registerStructurePiece("kingdom_wear", () -> (StructurePieceType.ContextlessType) KingdomWearPiece::new);
+
+    public static final Supplier<StructurePieceType> KINGDOM_GLOW =
+            Services.REGISTRY.registerStructurePiece("kingdom_glow", () -> (StructurePieceType.ContextlessType) KingdomGlowPiece::new);
 
     public static final Supplier<StructurePieceType> KINGDOM_BUILDING =
             Services.REGISTRY.registerStructurePiece("kingdom_building", () -> KingdomBuildingPiece::new);

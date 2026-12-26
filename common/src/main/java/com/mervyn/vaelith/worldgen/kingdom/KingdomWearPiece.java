@@ -81,6 +81,18 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         return quarter;
     }
 
+    public Set<BlockPos> cells() {
+        return prop.cells().stream().map(this::toWorld).collect(Collectors.toSet());
+    }
+
+    public Set<BlockPos> footprint() {
+        return prop.footprint().stream().map(this::toWorld).collect(Collectors.toSet());
+    }
+
+    public List<Glow> ownGlows() {
+        return prop.glows().stream().map(glow -> glow.moved(toWorld(glow.pos()))).toList();
+    }
+
     @Override
     public Map<BlockPos, Block> placeholders(Set<Block> wanted) {
         return Map.of();
@@ -124,6 +136,9 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
                 level.setBlock(pos, part.block().rotate(rotation), Block.UPDATE_CLIENTS);
             }
         }
+        if (prop.joins()) {
+            prop.dead().stream().map(this::toWorld).filter(box::isInside).forEach(pos -> Brush.join(level, pos));
+        }
     }
 
     private Stream<BlockPos> slabs() {
@@ -133,7 +148,11 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     }
 
     private BlockPos toWorld(Part part) {
-        return at.offset(part.pos().rotate(rotation));
+        return toWorld(part.pos());
+    }
+
+    private BlockPos toWorld(BlockPos inProp) {
+        return at.offset(inProp.rotate(rotation));
     }
 
     public int dress(ServerLevel level, int from, int to) {
@@ -143,12 +162,19 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
             if (next.equals(old)) {
                 continue;
             }
+            if (next.isEmpty()) {
+                clear(level, stage);
+                continue;
+            }
             Set<BlockPos> standing = standing(level, stage);
             if (standing.size() * 2 < old.size() || !next.stream().map(this::toWorld).allMatch(pos -> standing.contains(pos) || level.isEmptyBlock(pos))) {
                 return GONE;
             }
             clear(level, stage);
             next.forEach(part -> level.setBlockAndUpdate(toWorld(part), part.block().rotate(rotation)));
+            if (prop.joins()) {
+                next.forEach(part -> Brush.join(level, toWorld(part)));
+            }
         }
         if (to == REBUILT) {
             prop.paving().ifPresent(paving -> slabs().filter(slab -> level.getBlockState(slab).is(paving.worn()))

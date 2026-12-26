@@ -17,7 +17,9 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.Resolution;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavern;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomGlowPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
+import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
 import com.mervyn.vaelith.worldgen.kingdom.Mendable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -61,7 +63,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,6 +71,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 public final class KingdomRevival {
@@ -132,21 +135,14 @@ public final class KingdomRevival {
             }
         }
         List<KingdomBuildingPiece> landmark = grouped.remove(KingdomLayout.LANDMARK);
-        Map<String, List<BlockPos>> lights = new HashMap<>();
-        Map<String, List<BlockPos>> basins = new HashMap<>();
-        for (StructurePiece piece : start.getPieces()) {
-            if (piece instanceof Mendable part) {
-                lights.computeIfAbsent(part.quarter(), k -> new ArrayList<>()).addAll(part.deadLights());
-                basins.computeIfAbsent(part.quarter(), k -> new ArrayList<>()).addAll(part.dryBasins());
-            }
-        }
-        QuarterState palace = buildQuarterState(KingdomLayout.LANDMARK, theme, landmark, lights, basins);
+        Map<String, List<Mendable>> parts = start.getPieces().stream().filter(Mendable.class::isInstance).map(Mendable.class::cast).collect(Collectors.groupingBy(Mendable::quarter));
+        QuarterState palace = buildQuarterState(KingdomLayout.LANDMARK, theme, landmark, parts.getOrDefault(KingdomLayout.LANDMARK, List.of()));
         if (palace == null) {
             return null;
         }
         Map<String, QuarterState> quarters = new LinkedHashMap<>();
         grouped.forEach((quarterId, buildings) -> {
-            QuarterState quarter = buildQuarterState(quarterId, theme, buildings, lights, basins);
+            QuarterState quarter = buildQuarterState(quarterId, theme, buildings, parts.getOrDefault(quarterId, List.of()));
             if (quarter != null) {
                 quarters.put(quarterId, quarter);
             }
@@ -158,7 +154,7 @@ public final class KingdomRevival {
     }
 
     @Nullable
-    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, Map<String, List<BlockPos>> lights, Map<String, List<BlockPos>> basins) {
+    private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, List<Mendable> parts) {
         BlockPos altar = buildings.stream().map(KingdomBuildingPiece::altarPos).filter(Objects::nonNull).findFirst().orElse(null);
         if (altar == null) {
             Constants.LOG.error("No building in {} at {} has an altar", quarterId, buildings.getFirst().getBoundingBox().getCenter());
@@ -166,7 +162,8 @@ public final class KingdomRevival {
         }
         String districtType = stripDistrictIndex(quarterId);
         List<BoundingBox> boxes = buildings.stream().map(StructurePiece::getBoundingBox).toList();
-        QuarterState qs = new QuarterState(quarterId, districtType, altar, boxes, lights.getOrDefault(quarterId, List.of()), basins.getOrDefault(quarterId, List.of()));
+        QuarterState qs = new QuarterState(quarterId, districtType, altar, boxes, gather(parts, Mendable::deadLights), gather(parts, Mendable::dryBasins),
+                new HashSet<>(gather(parts, Mendable::staysDark)), gather(parts, Mendable::glows));
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(theme, districtType);
         if (mapping != null) {
             for (EngineRegistry.EngineEntry entry : mapping.engines()) {
@@ -174,6 +171,10 @@ public final class KingdomRevival {
             }
         }
         return qs;
+    }
+
+    private static <T> List<T> gather(List<Mendable> parts, Function<Mendable, List<T>> each) {
+        return parts.stream().flatMap(part -> each.apply(part).stream()).toList();
     }
 
     public static void queueChunk(ServerLevel level, LevelChunk chunk) {
@@ -290,7 +291,9 @@ public final class KingdomRevival {
                     for (int y = box.minY(); y <= box.maxY(); y++) {
                         pos.set(x, y, z);
                         BlockState state = level.getBlockState(pos);
-                        relight(level, pos, state);
+                        if (!quarter.staysDark().contains(pos)) {
+                            relight(level, pos, state);
+                        }
                         if (state.getBlock() instanceof VaultSealBlock && !state.getValue(VaultSealBlock.UNLOCKED)) {
                             VaultSealBlock.unlock(level, pos.immutable());
                         } else if (restored && state.is(Blocks.SPAWNER)) {
@@ -301,7 +304,7 @@ public final class KingdomRevival {
             }
         }
         for (BlockPos light : quarter.deadLights()) {
-            if (new ChunkPos(light).equals(cp)) {
+            if (new ChunkPos(light).equals(cp) && !quarter.staysDark().contains(light)) {
                 relight(level, light, level.getBlockState(light));
             }
         }
@@ -310,6 +313,8 @@ public final class KingdomRevival {
                 level.setBlock(basin, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
             }
         }
+        int stage = quarter.revivalStage() == KingdomRevivalData.REBUILT ? KingdomWearPiece.REBUILT : KingdomWearPiece.REVIVED;
+        quarter.glows().stream().filter(glow -> new ChunkPos(glow.pos()).equals(cp)).forEach(glow -> KingdomGlowPiece.turn(level, glow, stage));
     }
 
     private static void relight(ServerLevel level, BlockPos pos, BlockState state) {

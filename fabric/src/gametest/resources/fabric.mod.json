@@ -10,6 +10,7 @@
             "com.mervyn.vaelith.gametest.ArtefactGameTests",
             "com.mervyn.vaelith.gametest.KingdomGameTests",
             "com.mervyn.vaelith.gametest.KingdomWearGameTests",
+            "com.mervyn.vaelith.gametest.DressingGameTests",
             "com.mervyn.vaelith.gametest.RevivalGameTests",
             "com.mervyn.vaelith.gametest.AltarGameTests",
             "com.mervyn.vaelith.gametest.FolkGameTests",

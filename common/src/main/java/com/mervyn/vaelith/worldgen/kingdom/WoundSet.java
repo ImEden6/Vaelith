@@ -15,8 +15,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
-public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation, Choice> templates) {
+public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation, Choice> templates) implements Dressing {
 
     public record Choice(List<ResourceLocation> roof, List<ResourceLocation> panes) {
         public static final Codec<Choice> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -26,7 +27,6 @@ public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation,
         private static final Choice NONE = new Choice(List.of(), List.of());
     }
 
-    public static final WoundSet NONE = new WoundSet(0, 0, Map.of());
     public static final Codec<WoundSet> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.doubleRange(0, 1).optionalFieldOf("roof_share", 0.25).forGetter(WoundSet::roofShare),
             Codec.doubleRange(0, 1).optionalFieldOf("pane_share", 0.45).forGetter(WoundSet::paneShare),
@@ -39,7 +39,8 @@ public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation,
     private static final int ROOF_SALT = 9176;
     private static final int PANE_SALT = 9177;
 
-    public Map<Lot, ResourceLocation> choose(KingdomLayout layout) {
+    @Override
+    public Map<Lot, Look> choose(KingdomLayout layout) {
         List<Lot> homes = layout.lots().stream().filter(lot -> !of(lot).roof.isEmpty()).toList();
         List<Lot> open = homes.stream().filter(lot -> !facesAShowpiece(layout.ground(), lot))
                 .sorted(Comparator.comparingInt((Lot lot) -> toALamp(layout.lamps(), lot)).thenComparingDouble(lot -> roll(lot, ROOF_SALT))).toList();
@@ -50,7 +51,7 @@ public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation,
                 torn.add(lot);
             }
         }
-        Map<Lot, ResourceLocation> wounds = new HashMap<>();
+        Map<Lot, Look> wounds = new HashMap<>();
         for (Lot lot : layout.lots()) {
             if (torn.contains(lot)) {
                 wounds.put(lot, pick(of(lot).roof, lot, ROOF_SALT));
@@ -61,6 +62,17 @@ public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation,
         return wounds;
     }
 
+    @Override
+    public Map<ResourceLocation, List<Look>> looks() {
+        Map<ResourceLocation, List<Look>> looks = new HashMap<>();
+        templates.forEach((template, choice) -> looks.put(template, Stream.concat(choice.roof.stream(), choice.panes.stream()).map(WoundSet::look).toList()));
+        return looks;
+    }
+
+    private static Look look(ResourceLocation wound) {
+        return new Look(List.of(wound), List.of());
+    }
+
     private Choice of(Lot lot) {
         return templates.getOrDefault(lot.template(), Choice.NONE);
     }
@@ -69,8 +81,8 @@ public record WoundSet(double roofShare, double paneShare, Map<ResourceLocation,
         return KingdomCavern.hash01(salt, lot.rect().minX(), lot.rect().minZ());
     }
 
-    private static ResourceLocation pick(List<ResourceLocation> wounds, Lot lot, int salt) {
-        return wounds.get((int) (KingdomCavern.hash01(salt, lot.rect().maxX(), lot.rect().maxZ()) * wounds.size()));
+    private static Look pick(List<ResourceLocation> wounds, Lot lot, int salt) {
+        return look(wounds.get((int) (KingdomCavern.hash01(salt, lot.rect().maxX(), lot.rect().maxZ()) * wounds.size())));
     }
 
     private static Point door(Lot lot) {

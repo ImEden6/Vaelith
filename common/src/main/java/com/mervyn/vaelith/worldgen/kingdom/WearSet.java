@@ -1,21 +1,28 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
+import com.mervyn.vaelith.worldgen.kingdom.RoadSet.Slab;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Prop fallenLamp, List<List<Part>> litter,
-                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees) {
+                      List<Prop> beds, List<Prop> smallBeds, List<Prop> trees, List<Prop> rubble, List<Spots> sites, List<Span> spans, Optional<Yards> yards) {
 
     public record Part(BlockPos pos, BlockState block) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -31,17 +38,101 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
         ).apply(i, Paving::new));
     }
 
-    public record Prop(List<Part> dead, List<Part> revived, List<Part> rebuilt, Optional<Paving> paving) {
+    public record Prop(List<Part> dead, List<Part> revived, List<Part> rebuilt, Optional<Paving> paving, List<Glow> glows, boolean joins) {
         public static final Codec<Prop> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Part.CODEC.listOf().fieldOf("dead").forGetter(Prop::dead),
                 Part.CODEC.listOf().optionalFieldOf("revived", List.of()).forGetter(Prop::revived),
                 Part.CODEC.listOf().optionalFieldOf("rebuilt", List.of()).forGetter(Prop::rebuilt),
-                Paving.CODEC.optionalFieldOf("paving").forGetter(Prop::paving)
+                Paving.CODEC.optionalFieldOf("paving").forGetter(Prop::paving),
+                Glow.CODEC.listOf().optionalFieldOf("glows", List.of()).forGetter(Prop::glows),
+                Codec.BOOL.optionalFieldOf("joins", false).forGetter(Prop::joins)
         ).apply(i, Prop::new));
+
+        public Prop(List<Part> dead, List<Part> revived, List<Part> rebuilt, Optional<Paving> paving) {
+            this(dead, revived, rebuilt, paving, List.of(), false);
+        }
 
         List<Part> at(int stage) {
             return stage == 0 ? dead : stage == 1 ? revived : rebuilt;
         }
+
+        public Set<BlockPos> cells() {
+            return Stream.of(dead, revived, rebuilt).flatMap(List::stream).map(Part::pos).collect(Collectors.toSet());
+        }
+
+        public Set<BlockPos> footprint() {
+            return cells().stream().filter(cell -> cell.getY() == 0 || cell.getY() == 1).collect(Collectors.toSet());
+        }
+    }
+
+    public record Placed(BlockPos at, int turns, int district, Prop prop) {
+
+        Set<Point> ground() {
+            return prop.cells().stream().filter(cell -> cell.getY() <= 1).map(cell -> cell.rotate(KingdomStructure.rotation(turns)))
+                    .map(cell -> new Point(at.getX() + cell.getX(), at.getZ() + cell.getZ())).collect(Collectors.toSet());
+        }
+    }
+
+    public enum Where implements StringRepresentable {
+        DOORSTEP, WALL, YARD;
+
+        public static final Codec<Where> CODEC = StringRepresentable.fromEnum(Where::values);
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record Size(int wide, int deep) {
+        public static final Codec<Size> CODEC = Codec.intRange(1, 16).listOf(2, 2).xmap(size -> new Size(size.get(0), size.get(1)), size -> List.of(size.wide, size.deep));
+    }
+
+    public record Spots(Where where, Size size, int apart, double share, int clear, List<Prop> props) {
+        public static final Codec<Spots> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Where.CODEC.fieldOf("where").forGetter(Spots::where),
+                Size.CODEC.fieldOf("size").forGetter(Spots::size),
+                Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Spots::apart),
+                Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Spots::share),
+                Codec.intRange(0, 8).optionalFieldOf("clear", 2).forGetter(Spots::clear),
+                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Spots::props)
+        ).apply(i, Spots::new));
+    }
+
+    public record Span(int from, int to, int height, int wide, int apart, double share, int deadEnds, List<Part> end, List<List<Part>> middle, List<Part> fallen) {
+        public static final Codec<Span> CODEC = RecordCodecBuilder.<Span>create(i -> i.group(
+                Codec.intRange(1, 32).fieldOf("from").forGetter(Span::from),
+                Codec.intRange(1, 32).fieldOf("to").forGetter(Span::to),
+                Codec.intRange(2, 48).fieldOf("height").forGetter(Span::height),
+                Codec.intRange(1, 16).fieldOf("wide").forGetter(Span::wide),
+                Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Span::apart),
+                Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Span::share),
+                Codec.intRange(0, 16).optionalFieldOf("dead_ends", 0).forGetter(Span::deadEnds),
+                Part.CODEC.listOf().optionalFieldOf("end", List.of()).forGetter(Span::end),
+                ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("middle").forGetter(Span::middle),
+                Part.CODEC.listOf().optionalFieldOf("fallen", List.of()).forGetter(Span::fallen)
+        ).apply(i, Span::new)).validate(span -> span.from <= span.to ? DataResult.success(span) : DataResult.error(() -> "span from " + span.from + " to " + span.to));
+    }
+
+    public record Cover(List<Slab> dead, List<Slab> revived, List<Slab> rebuilt) {
+        public static final Codec<Cover> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Slab.MIX.fieldOf("dead").forGetter(Cover::dead),
+                Slab.MIX.fieldOf("revived").forGetter(Cover::revived),
+                Slab.MIX.fieldOf("rebuilt").forGetter(Cover::rebuilt)
+        ).apply(i, Cover::new));
+    }
+
+    public record Yards(int least, int reach, double bedRadius, Cover path, Cover bed, Cover rest, List<Prop> tufts, List<List<Prop>> purposes) {
+        public static final Codec<Yards> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(1, 1000).fieldOf("least").forGetter(Yards::least),
+                Codec.intRange(0, 16).fieldOf("reach").forGetter(Yards::reach),
+                Codec.doubleRange(0, 16).fieldOf("bed_radius").forGetter(Yards::bedRadius),
+                Cover.CODEC.fieldOf("path").forGetter(Yards::path),
+                Cover.CODEC.fieldOf("bed").forGetter(Yards::bed),
+                Cover.CODEC.fieldOf("rest").forGetter(Yards::rest),
+                Prop.CODEC.listOf().optionalFieldOf("tufts", List.of()).forGetter(Yards::tufts),
+                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf().optionalFieldOf("purposes", List.of()).forGetter(Yards::purposes)
+        ).apply(i, Yards::new));
     }
 
     public static final Codec<WearSet> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -52,14 +143,18 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
             ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("litter").forGetter(WearSet::litter),
             Prop.CODEC.listOf().optionalFieldOf("beds", List.of()).forGetter(WearSet::beds),
             Prop.CODEC.listOf().optionalFieldOf("small_beds", List.of()).forGetter(WearSet::smallBeds),
-            Prop.CODEC.listOf().optionalFieldOf("trees", List.of()).forGetter(WearSet::trees)
+            Prop.CODEC.listOf().optionalFieldOf("trees", List.of()).forGetter(WearSet::trees),
+            Prop.CODEC.listOf().optionalFieldOf("rubble", List.of()).forGetter(WearSet::rubble),
+            Spots.CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(WearSet::sites),
+            Span.CODEC.listOf().optionalFieldOf("spans", List.of()).forGetter(WearSet::spans),
+            Yards.CODEC.optionalFieldOf("yards").forGetter(WearSet::yards)
     ).apply(i, WearSet::new));
 
     Prop prop(KingdomWear.Site site) {
         return switch (site.kind()) {
             case ROADSIDE -> {
                 Prop prop = roadsides.get(site.pick());
-                yield new Prop(prop.dead, prop.revived, prop.rebuilt, Optional.of(new Paving(paving, mendedPaving)));
+                yield new Prop(prop.dead, prop.revived, prop.rebuilt, Optional.of(new Paving(paving, mendedPaving)), prop.glows, prop.joins);
             }
             case FALLEN_LAMP -> fallenLamp;
             case LITTER -> new Prop(litter.get(site.pick()), List.of(), List.of(), Optional.empty());
@@ -72,7 +167,10 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     KingdomWear.Choices choices() {
         return new KingdomWear.Choices(Map.of(KingdomWear.Kind.ROADSIDE, roadsides.size(), KingdomWear.Kind.FALLEN_LAMP, 1, KingdomWear.Kind.LITTER, litter.size(),
                 KingdomWear.Kind.BED, beds.size(), KingdomWear.Kind.SMALL_BED, smallBeds.size(), KingdomWear.Kind.TREE, trees.size()),
-                trees.stream().map(tree -> Stream.of(tree.dead, tree.revived, tree.rebuilt).flatMap(List::stream)
-                        .map(part -> new KingdomLayout.Point(part.pos().getX(), part.pos().getZ())).collect(Collectors.toSet())).toList());
+                trees.stream().map(tree -> tree.cells().stream().map(cell -> new Point(cell.getX(), cell.getZ())).collect(Collectors.toSet())).toList());
+    }
+
+    Stream<ResourceLocation> blocks() {
+        return yards.stream().flatMap(yard -> Stream.of(yard.path, yard.bed, yard.rest)).flatMap(cover -> Stream.of(cover.dead, cover.revived, cover.rebuilt)).flatMap(List::stream).map(Slab::block);
     }
 }

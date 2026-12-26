@@ -1,0 +1,9 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:wound",
+      "cut": [[4, 12, 6], [5, 12, 7]],
+      "parts": [{"pos": [4, 12, 7], "block": {"Name": "minecraft:cobweb"}}]
+    }
+  ]
+}

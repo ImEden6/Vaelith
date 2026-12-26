@@ -5,6 +5,7 @@ import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
+import com.mervyn.vaelith.worldgen.OutfitProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -49,10 +51,8 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     private final String palette;
     private final String district;
     private final Set<Side> flanks;
-    private final String wound;
-
-    public record Gap(BlockState left, BlockState placeholder) {
-    }
+    private final List<ResourceLocation> outfits;
+    private final List<ResourceLocation> wounds;
 
     public KingdomBuildingPiece(
             StructureTemplateManager templates,
@@ -76,7 +76,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
             String district,
             Set<Side> flanks
     ) {
-        this(templates, access, template, pos, rotation, palette, district, flanks, "");
+        this(templates, access, template, pos, rotation, palette, district, flanks, List.of(), List.of());
     }
 
     public KingdomBuildingPiece(
@@ -88,37 +88,62 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
             String palette,
             String district,
             Set<Side> flanks,
-            String wound
+            List<ResourceLocation> outfits,
+            List<ResourceLocation> wounds
     ) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), 2, templates, template, template.toString(),
-                wounded(access, template, rotation, palette, wound), pos);
+                dressed(access, template, rotation, palette, outfits, wounds), pos);
         this.palette = palette;
         this.district = district;
         this.flanks = flanks;
-        this.wound = wound;
+        this.outfits = outfits;
+        this.wounds = wounds;
     }
 
     public KingdomBuildingPiece(StructurePieceSerializationContext context, CompoundTag tag) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), tag, context.structureTemplateManager(),
-                id -> wounded(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette"), tag.getString("Wound")));
+                id -> dressed(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette"), lists(tag, "Outfits"), wounds(tag)));
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
         this.flanks = Set.copyOf(Side.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Flanks")).getOrThrow());
-        this.wound = tag.getString("Wound");
+        this.outfits = lists(tag, "Outfits");
+        this.wounds = wounds(tag);
+    }
+
+    private static List<ResourceLocation> lists(CompoundTag tag, String name) {
+        return ResourceLocation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList(name, Tag.TAG_STRING)).getOrThrow();
+    }
+
+    private static List<ResourceLocation> wounds(CompoundTag tag) {
+        String only = tag.getString("Wound");
+        return only.isEmpty() ? lists(tag, "Wounds") : List.of(ResourceLocation.parse(only));
     }
 
     static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, String palette) {
+        return settings(access, rotation, palette, List.of());
+    }
+
+    private static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, String palette, List<ResourceLocation> outfits) {
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setRotation(rotation)
                 .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK);
+        addAll(settings, access, outfits);
         for (var p : KingdomPalette.resolve(access, palette).processors()) {
             settings.addProcessor(p);
         }
         return settings;
     }
 
+    private static void addAll(StructurePlaceSettings settings, RegistryAccess access, List<ResourceLocation> lists) {
+        lists.forEach(list -> KingdomPalette.resolve(access, list.toString()).processors().forEach(settings::addProcessor));
+    }
+
     static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette) {
-        StructurePlaceSettings settings = settings(access, rotation, palette);
+        return dead(access, template, rotation, palette, List.of());
+    }
+
+    private static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, List<ResourceLocation> outfits) {
+        StructurePlaceSettings settings = settings(access, rotation, palette, outfits);
         access.registryOrThrow(Registries.PROCESSOR_LIST)
                 .getOptional(template.withPrefix("lights_out/"))
                 .map(StructureProcessorList::list)
@@ -127,11 +152,9 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         return settings;
     }
 
-    private static StructurePlaceSettings wounded(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, String wound) {
-        StructurePlaceSettings settings = dead(access, template, rotation, palette);
-        if (!wound.isEmpty()) {
-            KingdomPalette.resolve(access, wound).processors().forEach(settings::addProcessor);
-        }
+    private static StructurePlaceSettings dressed(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
+        StructurePlaceSettings settings = dead(access, template, rotation, palette, outfits);
+        addAll(settings, access, wounds);
         return settings;
     }
 
@@ -175,22 +198,54 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         return palette;
     }
 
-    public String wound() {
-        return wound;
+    public List<ResourceLocation> outfits() {
+        return outfits;
     }
 
-    private Stream<WoundProcessor> wounds() {
-        return placeSettings.getProcessors().stream().filter(WoundProcessor.class::isInstance).map(WoundProcessor.class::cast);
+    public List<ResourceLocation> wounds() {
+        return wounds;
     }
 
-    public Map<BlockPos, Gap> gaps() {
+    private <T> Stream<T> processors(Class<T> type) {
+        return placeSettings.getProcessors().stream().filter(type::isInstance).map(type::cast);
+    }
+
+    private Map<BlockPos, BlockState> worn() {
+        Map<BlockPos, BlockState> worn = new HashMap<>();
+        processors(OutfitProcessor.class).forEach(outfit -> worn.putAll(outfit.worn()));
+        return worn;
+    }
+
+    private Map<BlockPos, BlockState> left() {
         Map<BlockPos, BlockState> left = new HashMap<>();
-        wounds().forEach(processor -> left.putAll(processor.left()));
+        processors(WoundProcessor.class).forEach(wound -> left.putAll(wound.left()));
+        return left;
+    }
+
+    private Map<BlockPos, BlockState> added() {
+        Map<BlockPos, BlockState> added = new HashMap<>();
+        for (Side side : flanks) {
+            for (Fixture fixture : FolkTheme.Loader.INSTANCE.flank(ResourceLocation.parse(templateName), side)) {
+                added.put(fixture.pos(), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()));
+            }
+        }
+        added.putAll(worn());
+        return added;
+    }
+
+    private Map<BlockPos, BlockState> addedAndLeft() {
+        Map<BlockPos, BlockState> added = added();
+        left().keySet().forEach(added::remove);
+        return added;
+    }
+
+    @Override
+    public Map<BlockPos, Gap> gaps() {
+        Map<BlockPos, BlockState> left = left();
         if (left.isEmpty()) {
             return Map.of();
         }
-        Map<BlockPos, BlockState> flank = flankBlocks();
-        Map<BlockPos, Gap> gaps = new HashMap<>();
+        Map<BlockPos, BlockState> whole = new HashMap<>();
         CompoundTag saved = template.save(new CompoundTag());
         ListTag states = saved.getList("palette", Tag.TAG_COMPOUND);
         for (Tag entry : saved.getList("blocks", Tag.TAG_COMPOUND)) {
@@ -198,49 +253,32 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
             ListTag at = block.getList("pos", Tag.TAG_INT);
             BlockPos inTemplate = new BlockPos(at.getInt(0), at.getInt(1), at.getInt(2));
             if (left.containsKey(inTemplate)) {
-                BlockPos pos = toWorld(inTemplate);
-                BlockState placeholder = flank.containsKey(pos) ? flank.get(pos).trySetValue(BlockStateProperties.LIT, true)
-                        : NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), states.getCompound(block.getInt("state")));
-                gaps.put(pos, new Gap(left.remove(inTemplate).rotate(getRotation()), placeholder.rotate(getRotation())));
+                whole.put(inTemplate, NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), states.getCompound(block.getInt("state"))));
             }
         }
-        left.forEach((inTemplate, state) -> {
-            BlockPos pos = toWorld(inTemplate);
-            if (flank.containsKey(pos)) {
-                gaps.put(pos, new Gap(state.rotate(getRotation()), flank.get(pos).trySetValue(BlockStateProperties.LIT, true).rotate(getRotation())));
-            }
-        });
+        added().forEach((inTemplate, state) -> whole.put(inTemplate, state.trySetValue(BlockStateProperties.LIT, true)));
+        whole.keySet().retainAll(left.keySet());
+        processors(OutfitProcessor.class).flatMap(outfit -> outfit.dark().stream()).forEach(dark -> whole.computeIfPresent(dark, (at, state) -> state.trySetValue(BlockStateProperties.LIT, false)));
+        Map<BlockPos, Gap> gaps = new HashMap<>();
+        whole.forEach((inTemplate, state) -> gaps.put(toWorld(inTemplate), new Gap(left.get(inTemplate).rotate(getRotation()), state.rotate(getRotation()))));
         return gaps;
-    }
-
-    public BlockState whole(ServerLevel level, BlockPos pos, Gap gap) {
-        return KingdomPalette.resolve(level.registryAccess(), palette).paint(level, pos, gap.placeholder());
     }
 
     @Override
     public List<BlockPos> deadLights() {
-        return flanksLeft().entrySet().stream().filter(entry -> entry.getValue().hasProperty(BlockStateProperties.LIT)).map(Map.Entry::getKey).toList();
+        List<BlockPos> dark = staysDark();
+        return addedAndLeft().entrySet().stream().filter(entry -> entry.getValue().hasProperty(BlockStateProperties.LIT)).map(entry -> toWorld(entry.getKey()))
+                .filter(light -> !dark.contains(light)).toList();
     }
 
-    private Map<BlockPos, BlockState> flankBlocks() {
-        Map<BlockPos, BlockState> blocks = new HashMap<>();
-        for (Side side : flanks) {
-            for (Fixture fixture : FolkTheme.Loader.INSTANCE.flank(ResourceLocation.parse(templateName), side)) {
-                BlockState state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block());
-                blocks.put(toWorld(fixture.pos()), state.trySetValue(BlockStateProperties.LIT, false));
-            }
-        }
-        return blocks;
+    @Override
+    public List<BlockPos> staysDark() {
+        return processors(OutfitProcessor.class).flatMap(outfit -> outfit.dark().stream()).map(this::toWorld).distinct().toList();
     }
 
-    private Map<BlockPos, BlockState> flanksLeft() {
-        Map<BlockPos, BlockState> blocks = flankBlocks();
-        torn().forEach(blocks::remove);
-        return blocks;
-    }
-
-    private Stream<BlockPos> torn() {
-        return wounds().flatMap(processor -> processor.left().keySet().stream()).map(this::toWorld);
+    public List<Glow> ownGlows() {
+        return Stream.concat(processors(OutfitProcessor.class).map(OutfitProcessor::glows), processors(WoundProcessor.class).map(WoundProcessor::glows))
+                .flatMap(List::stream).map(glow -> glow.moved(toWorld(glow.pos()))).toList();
     }
 
     public BlockPos toWorld(BlockPos inTemplate) {
@@ -258,13 +296,13 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         StructurePlaceSettings turned = new StructurePlaceSettings().setRotation(getRotation());
         Map<BlockPos, Block> found = new HashMap<>();
         wanted.forEach(block -> template.filterBlocks(templatePosition, turned, block).forEach(info -> found.put(info.pos(), block)));
-        flanksLeft().forEach((pos, state) -> {
-            found.remove(pos);
+        addedAndLeft().forEach((inTemplate, state) -> {
+            found.remove(toWorld(inTemplate));
             if (wanted.contains(state.getBlock())) {
-                found.put(pos, state.getBlock());
+                found.put(toWorld(inTemplate), state.getBlock());
             }
         });
-        torn().forEach(found::remove);
+        left().keySet().forEach(inTemplate -> found.remove(toWorld(inTemplate)));
         return found;
     }
 
@@ -280,18 +318,31 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     ) {
         super.postProcess(level, structureManager, generator, random, box, chunkPos, pivot);
         KingdomPalette colours = KingdomPalette.resolve(level.registryAccess(), palette);
-        flanksLeft().forEach((pos, state) -> {
-            if (box.isInside(pos)) {
-                colours.place(level, pos, state.rotate(getRotation()));
+        Set<BlockPos> worn = worn().keySet();
+        addedAndLeft().forEach((inTemplate, state) -> {
+            BlockPos pos = toWorld(inTemplate);
+            if (box.isInside(pos) && worn.contains(inTemplate)) {
+                level.setBlock(pos, processed(level, inTemplate, state).rotate(getRotation()), Block.UPDATE_CLIENTS);
+            } else if (box.isInside(pos)) {
+                colours.place(level, pos, state.trySetValue(BlockStateProperties.LIT, false).rotate(getRotation()));
             }
         });
-        wounds().flatMap(processor -> processor.parts().stream()).forEach(part -> {
-            BlockPos pos = toWorld(part.pos());
-            if (box.isInside(pos)) {
-                level.setBlock(pos, part.block().rotate(getRotation()), Block.UPDATE_CLIENTS);
+        left().forEach((inTemplate, state) -> {
+            BlockPos pos = toWorld(inTemplate);
+            if (box.isInside(pos) && !state.isAir()) {
+                level.setBlock(pos, state.rotate(getRotation()), Block.UPDATE_CLIENTS);
             }
         });
         Brush.join(level, boundingBox, box);
+    }
+
+    private BlockState processed(WorldGenLevel level, BlockPos inTemplate, BlockState state) {
+        StructureTemplate.StructureBlockInfo original = new StructureTemplate.StructureBlockInfo(inTemplate, state, null);
+        StructureTemplate.StructureBlockInfo current = new StructureTemplate.StructureBlockInfo(toWorld(inTemplate), state, null);
+        for (StructureProcessor processor : placeSettings.getProcessors()) {
+            current = processor.processBlock(level, templatePosition, templatePosition, original, current, placeSettings);
+        }
+        return current.state();
     }
 
     @Override
@@ -301,7 +352,8 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         tag.putString("Palette", palette);
         tag.putString("District", district);
         tag.put("Flanks", Side.CODEC.listOf().encodeStart(NbtOps.INSTANCE, flanks.stream().sorted().toList()).getOrThrow());
-        tag.putString("Wound", wound);
+        tag.put("Outfits", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, outfits).getOrThrow());
+        tag.put("Wounds", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, wounds).getOrThrow());
     }
 
     @Override

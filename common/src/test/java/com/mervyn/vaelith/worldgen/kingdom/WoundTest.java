@@ -178,9 +178,9 @@ class WoundTest {
             int panes = 0;
             for (long seed = 1; seed <= SEEDS; seed++) {
                 KingdomLayout layout = CityWorld.planned(city, seed).orElseThrow();
-                Map<Lot, ResourceLocation> chosen = wounds.choose(layout);
+                Map<Lot, ResourceLocation> chosen = wounds.choose(layout).entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, look -> look.getValue().apply().getFirst()));
                 String ctx = city + " " + seed;
-                assertEquals(chosen, wounds.choose(CityWorld.planned(city, seed).orElseThrow()), ctx);
+                assertEquals(wounds.choose(layout), wounds.choose(CityWorld.planned(city, seed).orElseThrow()), ctx);
                 List<Lot> torn = new ArrayList<>();
                 chosen.forEach((lot, id) -> {
                     assertTrue(wounds.templates().containsKey(lot.template()) && id.getPath().startsWith("wound/" + lot.template().getPath() + "_"), ctx + " " + lot + " " + id);
