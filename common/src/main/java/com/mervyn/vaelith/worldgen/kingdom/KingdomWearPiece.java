@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.ChunkPos;
@@ -198,6 +199,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     private boolean stands(ServerLevel level, Part part) {
         BlockPos pos = toWorld(part);
         BlockState there = level.getBlockState(pos);
-        return (there.is(part.block().getBlock()) || part.from().filter(there::is).isPresent()) && !(level.getBlockEntity(pos) instanceof Container container && !container.isEmpty());
+        boolean soil = part.block().is(BlockTags.DIRT) && there.is(BlockTags.DIRT);
+        return (soil || there.is(part.block().getBlock()) || part.from().filter(there::is).isPresent()) && !(level.getBlockEntity(pos) instanceof Container container && !container.isEmpty());
     }
 }

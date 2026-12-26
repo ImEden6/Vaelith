@@ -2,6 +2,7 @@ package com.mervyn.vaelith.gametest;
 
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.LampBlock;
+import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.Mending;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.revival.EngineRegistry;
@@ -33,6 +34,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -83,6 +85,7 @@ public class KingdomWearGameTests {
         tests.add(test("street_groups_change_with_the_city", FLOOR, 20, helper -> eachStage(helper, sites(helper.getLevel()))));
         tests.add(test("yard_corners_change_with_the_city", FLOOR, 20, helper -> eachStage(helper, yards(helper.getLevel()).purposes().stream().flatMap(List::stream).toList())));
         tests.add(test("beds_bloom_in_every_turn", FLOOR, 20, KingdomWearGameTests::bedsBloom));
+        tests.add(test("beds_bloom_on_mended_soil", FLOOR, 20, KingdomWearGameTests::mendedSoilBlooms));
         tests.add(test("rubble_is_carted_off", FLOOR, 20, KingdomWearGameTests::rubbleGoes));
         tests.add(test("yards_turn_green", FLOOR, 20, KingdomWearGameTests::yardsTurnGreen));
         tests.add(test("spans_are_mended", FLOOR, 20, KingdomWearGameTests::spansAreMended));
@@ -258,11 +261,14 @@ public class KingdomWearGameTests {
                 .forEach(pos -> helper.assertTrue(level.getBlockState(pos).canSurvive(level, pos), rotation + " has " + level.getBlockState(pos) + " about to fall"));
     }
 
+    private static List<Prop> beds(ServerLevel level) {
+        WearSet wear = kingdom(level, "celestial").wear().orElseThrow();
+        return Stream.of(wear.beds(), wear.smallBeds(), wear.sites().stream().filter(spots -> spots.where() == WearSet.Where.BED).flatMap(spots -> spots.props().stream()).toList()).flatMap(List::stream).toList();
+    }
+
     private static void bedsBloom(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        WearSet wear = kingdom(level, "celestial").wear().orElseThrow();
-        List<Prop> beds = Stream.of(wear.beds(), wear.smallBeds(), wear.sites().stream().filter(spots -> spots.where() == WearSet.Where.BED).flatMap(spots -> spots.props().stream()).toList()).flatMap(List::stream).toList();
-        for (Prop bed : beds) {
+        for (Prop bed : beds(level)) {
             CORNERS.forEach((rotation, corner) -> {
                 clear(helper);
                 BlockPos at = helper.absolutePos(corner);
@@ -350,6 +356,29 @@ public class KingdomWearGameTests {
                     piece.standing(level, KingdomWearPiece.REBUILT).forEach(pos -> helper.assertTrue(level.getBlockState(pos).canSurvive(level, pos), rotation + " has " + level.getBlockState(pos) + " about to fall"));
                     piece.clear(level, KingdomWearPiece.REBUILT);
                 });
+            }
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void mendedSoilBlooms(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(CORNERS.get(Rotation.NONE));
+        Map<ResourceLocation, ResourceLocation> clean = FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().clean();
+        List<Block> soils = clean.keySet().stream().map(BuiltInRegistries.BLOCK::get).filter(soil -> soil.defaultBlockState().is(BlockTags.DIRT)).toList();
+        helper.assertTrue(soils.size() > 1, "only " + soils + " gets mended");
+        for (Prop bed : beds(level)) {
+            for (Block soil : soils) {
+                clear(helper);
+                List<Part> dead = bed.dead().stream().map(part -> part.block().is(BlockTags.DIRT) ? new Part(part.pos(), soil.defaultBlockState()) : part).toList();
+                KingdomWearPiece piece = new KingdomWearPiece(at, Rotation.NONE, "garrison#0", new Prop(dead, bed.revived(), bed.rebuilt(), Optional.empty()));
+                paint(level, piece, piece.getBoundingBox(), at);
+                Block mended = BuiltInRegistries.BLOCK.get(clean.get(BuiltInRegistries.BLOCK.getKey(soil)));
+                dead.stream().filter(part -> part.block().is(soil)).forEach(part -> level.setBlockAndUpdate(at.offset(part.pos()), mended.defaultBlockState()));
+                helper.assertTrue(piece.dress(level, KingdomWearPiece.DEAD, KingdomWearPiece.REBUILT) == KingdomWearPiece.REBUILT, "a bed on " + mended + " stays dead, " + bed.dead());
+                bed.rebuilt().forEach(part -> helper.assertTrue(level.getBlockState(at.offset(part.pos())).is(part.block().getBlock()), "no " + part + " on " + mended));
+                piece.clear(level, KingdomWearPiece.REBUILT);
             }
         }
         clear(helper);
