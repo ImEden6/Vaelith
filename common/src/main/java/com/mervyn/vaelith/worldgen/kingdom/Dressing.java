@@ -48,13 +48,13 @@ public sealed interface Dressing permits Dressing.ByRank, WoundSet {
         }
     }
 
-    record Layer(List<Option> options) {
+    record Layer(List<List<Option>> options) {
         public static final Codec<Layer> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ExtraCodecs.nonEmptyList(Option.CODEC.listOf()).fieldOf("options").forGetter(Layer::options)
+                ExtraCodecs.nonEmptyList(Codec.withAlternative(Option.CODEC.listOf(), Option.CODEC, List::of).listOf()).fieldOf("options").forGetter(Layer::options)
         ).apply(i, Layer::new));
 
         private Stream<Option> pick(int rank, Set<Side> flanks) {
-            return IntStream.range(0, options.size()).mapToObj(next -> options.get((rank + next) % options.size())).filter(option -> option.fits(flanks)).limit(1);
+            return IntStream.range(0, options.size()).mapToObj(next -> options.get((rank + next) % options.size())).flatMap(List::stream).filter(option -> option.fits(flanks)).limit(1);
         }
     }
 
@@ -78,7 +78,7 @@ public sealed interface Dressing permits Dressing.ByRank, WoundSet {
         @Override
         public Map<ResourceLocation, List<Look>> looks() {
             Map<ResourceLocation, List<Look>> looks = new HashMap<>();
-            templates.forEach((template, layers) -> looks.put(template, layers.stream().flatMap(layer -> layer.options.stream()).map(option -> new Look(option.apply, option.rubble)).toList()));
+            templates.forEach((template, layers) -> looks.put(template, layers.stream().flatMap(layer -> layer.options.stream()).flatMap(List::stream).map(option -> new Look(option.apply, option.rubble)).toList()));
             return looks;
         }
     }

@@ -79,7 +79,7 @@ final class GameTestKit {
 
     static List<ResourceLocation> outfit(ServerLevel level, String city, ResourceLocation home, int rank) {
         return kingdom(level, city).outfits() instanceof Dressing.ByRank ranks
-                ? ranks.templates().getOrDefault(home, List.of()).stream().flatMap(layer -> layer.options().get(rank % layer.options().size()).apply().stream()).toList() : List.of();
+                ? ranks.templates().getOrDefault(home, List.of()).stream().flatMap(layer -> layer.options().get(rank % layer.options().size()).getFirst().apply().stream()).toList() : List.of();
     }
 
     private static ResourceLocation kingdomId(String city) {

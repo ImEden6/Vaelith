@@ -4,12 +4,13 @@
       "processor_type": "vaelith:wound",
       "cut": [
         [1, 1, 11], [2, 1, 11],
-        [8, 2, 5], [1, 2, 10], [2, 2, 10], [1, 2, 11], [2, 2, 11], [3, 2, 11], [3, 2, 12],
+        [5, 2, 0], [8, 2, 5], [1, 2, 10], [2, 2, 10], [1, 2, 11], [2, 2, 11], [3, 2, 11], [3, 2, 12],
         [3, 3, 1], [5, 3, 1], [0, 3, 5], [8, 3, 7], [2, 3, 10], [3, 3, 11], [3, 3, 12],
-        [3, 7, 1], [5, 7, 1], [0, 7, 5], [8, 7, 5], [0, 7, 7],
-        [3, 8, 1], [5, 8, 1], [0, 8, 5], [8, 8, 5], [0, 8, 7], [8, 8, 7],
-        [3, 9, 1], [5, 9, 1], [8, 9, 5], [8, 9, 7],
-        [4, 12, 1], [2, 12, 11], [4, 12, 11], [6, 12, 11],
+        [3, 6, 10], [4, 6, 10], [4, 6, 11], [3, 6, 12], [4, 6, 12],
+        [5, 7, 0], [3, 7, 1], [5, 7, 1], [0, 7, 5], [8, 7, 5], [0, 7, 7], [0, 7, 10], [1, 7, 10], [2, 7, 10], [3, 7, 10], [5, 7, 10], [0, 7, 11], [1, 7, 11], [2, 7, 11], [3, 7, 11], [4, 7, 11], [5, 7, 11], [2, 7, 12], [5, 7, 12],
+        [3, 8, 1], [5, 8, 1], [0, 8, 5], [8, 8, 5], [0, 8, 7], [8, 8, 7], [3, 8, 10], [5, 8, 10], [3, 8, 11], [4, 8, 11], [5, 8, 11],
+        [3, 9, 1], [5, 9, 1], [8, 9, 5], [8, 9, 7], [3, 9, 11], [5, 9, 11],
+        [2, 12, 0], [6, 12, 0], [4, 12, 1], [6, 12, 11], [2, 12, 12], [6, 12, 12],
         [2, 13, 1], [0, 13, 5], [0, 13, 7], [2, 13, 11], [4, 13, 11], [6, 13, 11],
         [0, 14, 5], [0, 14, 7],
         [4, 20, 2], [4, 20, 10],
@@ -26,14 +27,23 @@
         {"pos": [2, 4, 10], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
         {"pos": [1, 4, 11], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "north", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [2, 4, 11], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "bottom", "waterlogged": "false"}}},
-        {"pos": [3, 7, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
-        {"pos": [5, 7, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
-        {"pos": [3, 8, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
-        {"pos": [5, 8, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
-        {"pos": [3, 9, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
-        {"pos": [5, 9, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
+        {"pos": [3, 5, 9], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [4, 5, 9], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [5, 5, 9], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [2, 5, 10], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [3, 5, 10], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [4, 5, 10], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [2, 5, 11], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [3, 5, 11], "block": {"Name": "minecraft:dark_oak_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [4, 5, 11], "block": {"Name": "minecraft:spruce_slab", "Properties": {"type": "top", "waterlogged": "false"}}},
+        {"pos": [3, 6, 9], "block": {"Name": "minecraft:bookshelf"}},
+        {"pos": [2, 6, 10], "block": {"Name": "minecraft:crafting_table"}},
+        {"pos": [2, 6, 11], "block": {"Name": "minecraft:bookshelf"}},
+        {"pos": [3, 6, 11], "block": {"Name": "minecraft:soul_lantern", "Properties": {"hanging": "false", "waterlogged": "false"}}},
         {"pos": [2, 12, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [6, 12, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
+        {"pos": [2, 12, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
+        {"pos": [4, 12, 10], "block": {"Name": "vaelith:ancient_metal_lamp", "Properties": {"lit": "true"}}},
         {"pos": [4, 13, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [6, 13, 1], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "south", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
         {"pos": [8, 13, 5], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}},
@@ -42,7 +52,8 @@
         {"pos": [8, 14, 7], "block": {"Name": "minecraft:spruce_trapdoor", "Properties": {"facing": "west", "half": "bottom", "open": "true", "powered": "false", "waterlogged": "false"}}}
       ],
       "glows": [
-        {"pos": [1, 2, 10], "dead": 9}
+        {"pos": [1, 2, 10], "dead": 9},
+        {"pos": [3, 8, 10], "dead": 14}
       ]
     }
   ]

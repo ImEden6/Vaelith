@@ -153,6 +153,22 @@ class DressingTest {
     }
 
     @Test
+    void aTurnFallsBackWithinItself() {
+        Dressing ranks = survives(Dressing.CODEC, """
+                {"vaelith:kingdom/home_tall": [{"options": [
+                  [{"apply": ["vaelith:wound/right"], "open": "right"}, {"apply": ["vaelith:wound/left"], "open": "left"}, {"apply": ["vaelith:wound/closed"]}]]}]}""");
+        Set<String> seen = new HashSet<>();
+        for (KingdomLayout layout : KingdomPlannerTest.plans("dominion").subList(0, 8)) {
+            ranks.choose(layout).forEach((lot, look) -> {
+                String wanted = lot.flanks().contains(Side.RIGHT) ? "right" : lot.flanks().contains(Side.LEFT) ? "left" : "closed";
+                assertEquals(List.of("vaelith:wound/" + wanted), look.apply().stream().map(ResourceLocation::toString).toList(), lot.toString());
+                seen.add(wanted);
+            });
+        }
+        assertTrue(seen.size() >= 2, "only " + seen);
+    }
+
+    @Test
     void rubbleStaysOnTheStreetAndOutOfOtherProps() {
         WearSet bare = wear();
         Prop heap = new Prop(Stream.of(-1, 0, 1, 2, 3).flatMap(x -> Stream.of(0, 1, 2, 3).map(z -> new Part(new BlockPos(x, 0, z), Blocks.COBBLESTONE.defaultBlockState()))).toList(), List.of(), List.of(), Optional.empty());
