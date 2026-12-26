@@ -1452,7 +1452,10 @@ public class FolkLifeGameTests {
         village.force(0, 8, false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertFalse(village.level.hasChunkAt(middle), "the plot is still loaded"))
-                .thenExecute(village::restore)
+                .thenExecute(() -> {
+                    village.restore();
+                    helper.assertFalse(village.level.hasChunkAt(middle), "restoring loaded the plot");
+                })
                 .thenExecuteAfter(60, () -> {
                     helper.assertTrue(village.record.hut() == null, "didn't wait for the plot, " + village.record.hut());
                     helper.assertFalse(village.level.hasChunkAt(middle), "loaded the plot");

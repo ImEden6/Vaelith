@@ -74,13 +74,17 @@ public class BrazierBlock extends Block {
         if (!(state.getBlock() instanceof BrazierBlock) || state.getValue(LIT)) {
             return false;
         }
-        level.setBlock(pos, state.setValue(LIT, true), Block.UPDATE_ALL_IMMEDIATE);
-        level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.8f, 0.8f + level.getRandom().nextFloat() * 0.3f);
+        flare(level, pos, state, Block.UPDATE_ALL_IMMEDIATE);
         level.gameEvent(cause, GameEvent.BLOCK_CHANGE, pos);
         if (level instanceof ServerLevel server) {
             VaultSealBlock.answerOath(server, pos);
         }
         return true;
+    }
+
+    public static void flare(Level level, BlockPos pos, BlockState cold, int flags) {
+        level.setBlock(pos, cold.setValue(LIT, true), flags);
+        level.playSound(null, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.8f, 0.8f + level.getRandom().nextFloat() * 0.3f);
     }
 
     public static boolean douse(Level level, BlockPos pos, @Nullable Entity cause) {

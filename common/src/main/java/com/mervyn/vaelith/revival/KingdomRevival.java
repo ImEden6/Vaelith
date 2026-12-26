@@ -243,14 +243,9 @@ public final class KingdomRevival {
 
     public static void refreshLoaded(ServerLevel level, KingdomRecord record) {
         BoundingBox cb = biomeBounds(record);
-        for (int cx = cb.minX() >> 4; cx <= cb.maxX() >> 4; cx++) {
-            for (int cz = cb.minZ() >> 4; cz <= cb.maxZ() >> 4; cz++) {
-                LevelChunk loaded = level.getChunkSource().getChunkNow(cx, cz);
-                if (loaded != null) {
-                    refresh(level, loaded, record);
-                }
-            }
-        }
+        List<LevelChunk> loaded = ChunkPos.rangeClosed(new ChunkPos(cb.minX() >> 4, cb.minZ() >> 4), new ChunkPos(cb.maxX() >> 4, cb.maxZ() >> 4))
+                .map(at -> level.getChunkSource().getChunkNow(at.x, at.z)).filter(Objects::nonNull).toList();
+        loaded.forEach(chunk -> refresh(level, chunk, record));
     }
 
     public static void ensureAltar(ServerLevel level, KingdomRecord record, QuarterState quarter) {
@@ -319,10 +314,12 @@ public final class KingdomRevival {
 
     private static void relight(ServerLevel level, BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof BrazierBlock) {
-            BrazierBlock.light(level, pos.immutable(), null);
+            if (!state.getValue(BrazierBlock.LIT)) {
+                BrazierBlock.flare(level, pos.immutable(), state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
         } else if ((state.getBlock() instanceof CandleBlock || state.getBlock() instanceof CampfireBlock) && !state.getValue(BlockStateProperties.LIT)
                 || LampBlock.canLight(state)) {
-            level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_ALL);
+            level.setBlock(pos, state.setValue(BlockStateProperties.LIT, true), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 
