@@ -354,15 +354,15 @@ public class WorksGameTests {
 
     private static void livedIn(GameTestHelper helper, Torn torn, Rotation rotation, BlockPos corner) {
         ServerLevel level = helper.getLevel();
-        FolkTheme theme = FolkTheme.Loader.INSTANCE.get(torn.city());
-        FolkTheme.Site site = theme.sites().get(torn.home());
+        FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get(torn.city()).sites().get(torn.home());
         KingdomBuildingPiece piece = home(level, torn, rotation, corner, false);
         BoundingBox box = withGarden(piece);
         drawLit(level, piece);
         KingdomRecord record = new KingdomRecord(torn.city() + ":torn", torn.city(), box.getCenter(), new BoundingBox(box.getCenter()), new QuarterState("landmark", "palace", box.getCenter(), List.of()),
                 Map.of("residential#0", new QuarterState("residential#0", "residential", box.getCenter(), List.of(box))));
-        Works works = new Works(level, record, theme, List.of(piece), Commission.Loader.INSTANCE);
-        site.homes().forEach(bed -> works.furnish(level, theme, piece.toWorld(bed.pos())));
+        FolkTheme bare = BelongingsGameTests.bare(helper, torn.city());
+        Works works = new Works(level, record, bare, List.of(piece), Commission.Loader.INSTANCE);
+        site.homes().forEach(bed -> works.furnish(level, bare, piece.toWorld(bed.pos())));
         Belongings.put(level, site.belongings().stream().map(spot -> new Belongings.Choice(spot, Blocks.STONE)).toList(), piece::toWorld, rotation);
         Runnable check = () -> {
             site.furniture().stream().flatMap(List::stream).forEach(fixture -> {

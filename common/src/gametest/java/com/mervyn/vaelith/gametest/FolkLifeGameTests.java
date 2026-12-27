@@ -1172,14 +1172,14 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecute(() -> {
                     helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut() + " and not at " + plot);
-                    helper.assertTrue(village.blocksIn(plot.box()) == 126, "the hut has " + village.blocksIn(plot.box()) + " blocks");
+                    helper.assertTrue(village.hutBlocks() == 126, "the hut has " + village.hutBlocks() + " blocks");
                     long lanterns = BlockPos.betweenClosedStream(plot.box()).filter(pos -> village.level.getBlockState(pos).is(VaelithBlocks.ANCIENT_METAL_LANTERN.get())).count();
                     helper.assertTrue(lanterns == 2, lanterns + " lanterns");
                     village.level.removeBlock(bench, false);
                     data.closeLife(village.record);
                     data.life(village.level, village.record);
                 })
-                .thenExecuteAfter(40, () -> helper.assertTrue(village.blocksIn(plot.box()) == 125 && village.record.hut().equals(Optional.of(plot)), "the hut now has " + village.blocksIn(plot.box()) + " blocks"))
+                .thenExecuteAfter(40, () -> helper.assertTrue(village.hutBlocks() == 125 && village.record.hut().equals(Optional.of(plot)), "the hut now has " + village.hutBlocks() + " blocks"))
                 .thenSucceed();
     }
 
@@ -1197,7 +1197,7 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecute(() -> {
                     helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut());
-                    helper.assertTrue(village.blocksIn(plot.box()) == 126, "the hut has " + village.blocksIn(plot.box()) + " blocks");
+                    helper.assertTrue(village.hutBlocks() == 126, "the hut has " + village.hutBlocks() + " blocks");
                 })
                 .thenSucceed();
     }
@@ -1211,7 +1211,7 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecuteAfter(40, () -> {
                     helper.assertTrue(village.record.hut().equals(Optional.of(plot)), "the hut is at " + village.record.hut());
-                    helper.assertTrue(village.blocksIn(plot.box()) == 126, "the hut has " + village.blocksIn(plot.box()) + " blocks");
+                    helper.assertTrue(village.hutBlocks() == 126, "the hut has " + village.hutBlocks() + " blocks");
                     helper.assertTrue(Objects.equals(village.record.wear().get(rubble.at()), KingdomWearPiece.GONE), "the rubble comes back, " + village.record.wear());
                 })
                 .thenSucceed();
@@ -1480,7 +1480,7 @@ public class FolkLifeGameTests {
                 .thenExecute(() -> {
                     helper.assertTrue(village.record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "gone before the houses were done");
                     helper.assertTrue(village.left(stacks.get(0)) == 0 && village.left(stacks.get(1)) == 0, "planks or deepslate left");
-                    helper.assertTrue(village.blocksIn(village.record.hut().orElseThrow().box()) == 119, "more than two piles went, " + village.blocksIn(village.record.hut().orElseThrow().box()) + " blocks");
+                    helper.assertTrue(village.hutBlocks() == 119, "more than two piles went, " + village.hutBlocks() + " blocks");
                     stacks.getFirst().reversed().forEach(village::putBack);
                     data.closeLife(village.record);
                     data.life(village.level, village.record);
@@ -1492,7 +1492,7 @@ public class FolkLifeGameTests {
                 .thenExecuteAfter(40, () -> {
                     BoundingBox box = village.record.hut().orElseThrow().box();
                     helper.assertTrue(village.left(stacks.getFirst()) == 3, "took a pile that was put back when the city was done");
-                    helper.assertTrue(stacks.stream().skip(1).allMatch(stack -> village.left(stack) == 0) && village.blocksIn(box) == 114, village.blocksIn(box) + " blocks in a finished city");
+                    helper.assertTrue(stacks.stream().skip(1).allMatch(stack -> village.left(stack) == 0) && village.hutBlocks() == 114, village.hutBlocks() + " blocks in a finished city");
                     helper.assertTrue(BlockPos.betweenClosedStream(box).filter(pos -> village.level.getBlockState(pos).is(Blocks.SCAFFOLDING)).count() == 5, "the scaffolding went too");
                     village.nothingFell(box);
                 })
@@ -1534,7 +1534,7 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(village.record.hut() != null, "no hut yet"))
                 .thenExecuteAfter(10, () -> {
                     BoundingBox box = village.record.hut().orElseThrow().box();
-                    helper.assertTrue(life.works().lodge().stacks().stream().allMatch(stack -> village.left(stack) == 0) && village.blocksIn(box) == 111, village.blocksIn(box) + " blocks in a finished city");
+                    helper.assertTrue(life.works().lodge().stacks().stream().allMatch(stack -> village.left(stack) == 0) && village.hutBlocks() == 111, village.hutBlocks() + " blocks in a finished city");
                     village.nothingFell(box);
                 })
                 .thenSucceed();
@@ -1769,6 +1769,12 @@ public class FolkLifeGameTests {
 
         private long blocksIn(BoundingBox box) {
             return BlockPos.betweenClosedStream(box).filter(pos -> !level.getBlockState(pos).isAir()).count();
+        }
+
+        private long hutBlocks() {
+            Hut hut = record.hut().orElseThrow();
+            long brought = life().works().lodge().belongings().stream().filter(spot -> spot.replaces().isEmpty() && level.getBlockState(hut.toWorld(spot.pos())).is(spot.from())).count();
+            return blocksIn(hut.box()) - brought;
         }
 
         private boolean opensTrades(KingdomFolk body) {
