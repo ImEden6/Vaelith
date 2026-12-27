@@ -75,6 +75,18 @@ tasks.withType(JavaExec).configureEach {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 
+publishMods {
+    file = remapJar.archiveFile
+    modrinth {
+        requires 'fabric-api'
+        optional 'create-fabric', 'farmers-delight-refabricated', 'reactive-music'
+    }
+    curseforge {
+        requires 'fabric-api'
+        optional 'crate-delight-fabric', 'create-fabric', 'farmers-delight-refabricated', 'reactive-music'
+    }
+}
+
 tasks.register('deleteGametestWorld', Delete) {
     delete 'runs/gametest/world'
 }
