@@ -7,7 +7,9 @@ import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.client.KingdomMusic;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.Town;
+import com.mervyn.vaelith.gametest.mixin.ChunkGeneratorInvoker;
 import com.mervyn.vaelith.registry.VaelithParticles;
+import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
@@ -54,13 +56,17 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 import java.io.IOException;
@@ -102,6 +108,7 @@ public class KingdomGameTests {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("kingdom_roads_keep_their_look", FLOOR, 20, KingdomGameTests::kingdomRoadData));
         tests.add(test("one_kingdom_per_type", FLOOR, 20, KingdomGameTests::oneKingdomPerType));
+        tests.add(test("locate_only_plans_cities_where_one_can_be", FLOOR, 20, KingdomGameTests::locateSkipsEmptyCells));
         tests.add(test("kingdom_biomes_are_tagged_and_bare", FLOOR, 20, KingdomGameTests::kingdomBiomes));
         tests.add(test("kingdom_music_is_bundled", FLOOR, 20, KingdomGameTests::kingdomMusic));
         tests.add(test("cavern_stamps_its_biome", FLOOR, 20, KingdomGameTests::cavernStampsBiome));
@@ -292,6 +299,38 @@ public class KingdomGameTests {
         StructurePiece loaded = piece.getType().load(context, saved);
         helper.assertTrue(loaded.createTag(context).equals(saved), piece.getType() + " didn't survive a save");
         loaded.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(), area, new ChunkPos(min), min);
+    }
+
+    private static void locateSkipsEmptyCells(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<UniquePlacement> placements = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).stream()
+                .map(StructureSet::placement).filter(UniquePlacement.class::isInstance).map(UniquePlacement.class::cast).toList();
+        helper.assertTrue(placements.size() == CITIES.size(), placements.size() + " cities are placed once per world");
+        for (UniquePlacement placement : placements) {
+            List<ChunkPos> planned = new ArrayList<>();
+            Structure counts = new Structure(new Structure.StructureSettings(HolderSet.direct(), Map.of(), GenerationStep.Decoration.UNDERGROUND_STRUCTURES, TerrainAdjustment.NONE)) {
+                @Override
+                protected Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+                    planned.add(context.chunkPos());
+                    return Optional.empty();
+                }
+
+                @Override
+                public StructureType<?> type() {
+                    return VaelithStructures.KINGDOM.get();
+                }
+            };
+            List<ChunkPos> candidates = placement.chunks(level.getSeed());
+            int furthest = candidates.stream().mapToInt(chunk -> chunk.getChessboardDistance(ChunkPos.ZERO)).max().orElseThrow() + placement.spacing();
+            for (int x = -furthest; x <= furthest; x += placement.spacing()) {
+                for (int z = -furthest; z <= furthest; z += placement.spacing()) {
+                    ChunkGeneratorInvoker.vaelith$lookAt(Set.of(Holder.direct(counts)), level, level.structureManager(), false, placement, placement.getPotentialStructureChunk(level.getSeed(), x, z));
+                }
+            }
+            helper.assertFalse(planned.isEmpty(), "never looked at a place a city can be");
+            helper.assertTrue(candidates.containsAll(planned), "planned " + planned.size() + " cities for " + candidates.size() + " places one can be");
+        }
+        helper.succeed();
     }
 
     private static void kingdomBiomes(GameTestHelper helper) {

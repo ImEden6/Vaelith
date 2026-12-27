@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.mervyn.vaelith.gametest.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["GameTestBatchRunnerMixin", "GameTestHelperAccessor", "GameTestInfoAccessor", "GameTestInfoMixin", "GameTestServerMixin", "StructureUtilsMixin"],
+  "mixins": ["ChunkGeneratorInvoker", "GameTestBatchRunnerMixin", "GameTestHelperAccessor", "GameTestInfoAccessor", "GameTestInfoMixin", "GameTestServerMixin", "StructureUtilsMixin"],
   "injectors": {
     "defaultRequire": 1
   }

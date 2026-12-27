@@ -4,7 +4,7 @@
   "package": "com.mervyn.vaelith.mixin",
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["BeardifierMixin", "MapItemSavedDataMixin", "PlayerMixin"],
+  "mixins": ["BeardifierMixin", "ChunkGeneratorMixin", "MapItemSavedDataMixin", "PlayerMixin"],
   "client": ["FogRendererMixin", "LevelRendererMixin", "MapInstanceMixin", "ReactiveMusicMixin"],
   "server": [],
   "injectors": {
