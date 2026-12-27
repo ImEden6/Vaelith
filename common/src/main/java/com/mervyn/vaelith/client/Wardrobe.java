@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.client;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.RandomSource;
@@ -25,8 +26,8 @@ public record Wardrobe(List<String> skin, List<String> hair, List<String> trim, 
     public record Outfit(List<String> cloth, Map<String, Map<String, Integer>> options, List<String> extras) {
         public static final Codec<Outfit> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.listOf().fieldOf("cloth").forGetter(Outfit::cloth),
-                OPTIONS.optionalFieldOf("options", Map.of()).forGetter(Outfit::options),
-                Codec.STRING.listOf().optionalFieldOf("extras", List.of()).forGetter(Outfit::extras)
+                StrictCodecs.optional(OPTIONS, "options", Map.of()).forGetter(Outfit::options),
+                StrictCodecs.optional(Codec.STRING.listOf(), "extras", List.of()).forGetter(Outfit::extras)
         ).apply(i, Outfit::new));
     }
 

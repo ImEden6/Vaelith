@@ -5,7 +5,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +22,7 @@ public class VisitedSites extends SavedData {
     private final Map<UUID, LongSet> visited = new HashMap<>();
 
     public static VisitedSites get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(new Factory<>(VisitedSites::new, VisitedSites::load, null), DATA_NAME);
+        return level.getDataStorage().computeIfAbsent(VisitedSites::load, VisitedSites::new, DATA_NAME);
     }
 
     public static void onLevelTick(ServerLevel level) {
@@ -40,7 +39,7 @@ public class VisitedSites extends SavedData {
     }
 
     private static boolean isInside(StructureStart site, BlockPos pos) {
-        return !(site.getPieces().getFirst() instanceof KingdomCavernPiece cavern)
+        return !(site.getPieces().get(0) instanceof KingdomCavernPiece cavern)
                 || cavern.getBoundingBox().isInside(pos) && cavern.cavern().inside(pos.getX() - cavern.centerX(), pos.getZ() - cavern.centerZ());
     }
 
@@ -48,7 +47,7 @@ public class VisitedSites extends SavedData {
         return new LongOpenHashSet(visited.getOrDefault(player.getUUID(), LongSets.EMPTY_SET));
     }
 
-    public static VisitedSites load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static VisitedSites load(CompoundTag tag) {
         VisitedSites data = new VisitedSites();
         CompoundTag players = tag.getCompound("Players");
         for (String id : players.getAllKeys()) {
@@ -58,7 +57,7 @@ public class VisitedSites extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         CompoundTag players = new CompoundTag();
         visited.forEach((id, chunks) -> players.putLongArray(id.toString(), chunks.toLongArray()));
         tag.put("Players", players);

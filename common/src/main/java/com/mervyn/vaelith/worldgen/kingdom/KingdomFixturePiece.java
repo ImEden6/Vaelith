@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
@@ -78,7 +80,7 @@ public class KingdomFixturePiece extends TemplateStructurePiece implements Menda
         this.palette = tag.getString("Palette");
         this.quarter = tag.getString("Quarter");
         this.lit = tag.getBoolean("Lit");
-        this.landing = Landing.CODEC.optionalFieldOf("Landing").codec().parse(NbtOps.INSTANCE, tag).getOrThrow();
+        this.landing = StrictCodecs.optional(Landing.CODEC, "Landing").codec().parse(NbtOps.INSTANCE, tag).getOrThrow(false, Constants.LOG::error);
         this.templates = context.structureTemplateManager();
     }
 
@@ -163,7 +165,7 @@ public class KingdomFixturePiece extends TemplateStructurePiece implements Menda
         tag.putString("Palette", palette);
         tag.putString("Quarter", quarter);
         tag.putBoolean("Lit", lit);
-        landing.ifPresent(spot -> tag.put("Landing", Landing.CODEC.encodeStart(NbtOps.INSTANCE, spot).getOrThrow()));
+        landing.ifPresent(spot -> tag.put("Landing", Landing.CODEC.encodeStart(NbtOps.INSTANCE, spot).getOrThrow(false, Constants.LOG::error)));
     }
 
     @Override

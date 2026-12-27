@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.RoadSet.Slab;
 import com.mojang.serialization.Codec;
@@ -34,8 +35,8 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     public record Part(BlockPos pos, BlockState block, Optional<TagKey<Block>> from) {
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Part::pos),
-                BlockState.CODEC.fieldOf("block").forGetter(Part::block),
-                TagKey.codec(Registries.BLOCK).optionalFieldOf("from").forGetter(Part::from)
+                StrictCodecs.BLOCK_STATE.fieldOf("block").forGetter(Part::block),
+                StrictCodecs.optional(TagKey.codec(Registries.BLOCK), "from").forGetter(Part::from)
         ).apply(i, Part::new));
 
         public Part(BlockPos pos, BlockState block) {
@@ -45,19 +46,19 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
 
     public record Paving(Block worn, Block mended) {
         public static final Codec<Paving> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BuiltInRegistries.BLOCK.byNameCodec().fieldOf("worn").forGetter(Paving::worn),
-                BuiltInRegistries.BLOCK.byNameCodec().fieldOf("mended").forGetter(Paving::mended)
+                StrictCodecs.BLOCK.fieldOf("worn").forGetter(Paving::worn),
+                StrictCodecs.BLOCK.fieldOf("mended").forGetter(Paving::mended)
         ).apply(i, Paving::new));
     }
 
     public record Prop(List<Part> dead, List<Part> revived, List<Part> rebuilt, Optional<Paving> paving, List<Glow> glows, boolean joins) {
         public static final Codec<Prop> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Part.CODEC.listOf().fieldOf("dead").forGetter(Prop::dead),
-                Part.CODEC.listOf().optionalFieldOf("revived", List.of()).forGetter(Prop::revived),
-                Part.CODEC.listOf().optionalFieldOf("rebuilt", List.of()).forGetter(Prop::rebuilt),
-                Paving.CODEC.optionalFieldOf("paving").forGetter(Prop::paving),
-                Glow.CODEC.listOf().optionalFieldOf("glows", List.of()).forGetter(Prop::glows),
-                Codec.BOOL.optionalFieldOf("joins", false).forGetter(Prop::joins)
+                StrictCodecs.optional(Part.CODEC.listOf(), "revived", List.of()).forGetter(Prop::revived),
+                StrictCodecs.optional(Part.CODEC.listOf(), "rebuilt", List.of()).forGetter(Prop::rebuilt),
+                StrictCodecs.optional(Paving.CODEC, "paving").forGetter(Prop::paving),
+                StrictCodecs.optional(Glow.CODEC.listOf(), "glows", List.of()).forGetter(Prop::glows),
+                StrictCodecs.optional(Codec.BOOL, "joins", false).forGetter(Prop::joins)
         ).apply(i, Prop::new));
 
         public Prop(List<Part> dead, List<Part> revived, List<Part> rebuilt, Optional<Paving> paving) {
@@ -104,12 +105,12 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
     }
 
     public record Size(int wide, int deep) {
-        public static final Codec<Size> CODEC = Codec.intRange(1, 16).listOf(2, 2).xmap(size -> new Size(size.get(0), size.get(1)), size -> List.of(size.wide, size.deep));
+        public static final Codec<Size> CODEC = StrictCodecs.sized(Codec.intRange(1, 16), 2, 2).xmap(size -> new Size(size.get(0), size.get(1)), size -> List.of(size.wide, size.deep));
     }
 
     public record Mixed(int looks, int apart) {
         public static final Codec<Mixed> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.intRange(1, 16).optionalFieldOf("looks", 1).forGetter(Mixed::looks),
+                StrictCodecs.optional(Codec.intRange(1, 16), "looks", 1).forGetter(Mixed::looks),
                 Codec.intRange(1, 64).fieldOf("apart").forGetter(Mixed::apart)
         ).apply(i, Mixed::new));
 
@@ -127,26 +128,26 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
 
     public record Growth(double trimmed, int fromWindows, Map<ResourceLocation, List<Point>> windows, Optional<Near> near) {
         public static final Codec<Growth> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.doubleRange(0, 1).optionalFieldOf("trimmed", 0.0).forGetter(Growth::trimmed),
-                Codec.intRange(0, 16).optionalFieldOf("from_windows", 0).forGetter(Growth::fromWindows),
-                TreeRoom.COLUMNS.optionalFieldOf("windows", Map.of()).forGetter(Growth::windows),
-                Near.CODEC.optionalFieldOf("near").forGetter(Growth::near)
+                StrictCodecs.optional(Codec.doubleRange(0, 1), "trimmed", 0.0).forGetter(Growth::trimmed),
+                StrictCodecs.optional(Codec.intRange(0, 16), "from_windows", 0).forGetter(Growth::fromWindows),
+                StrictCodecs.optional(TreeRoom.COLUMNS, "windows", Map.of()).forGetter(Growth::windows),
+                StrictCodecs.optional(Near.CODEC, "near").forGetter(Growth::near)
         ).apply(i, Growth::new));
     }
 
     public record Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props, int fromAltars, Optional<Mixed> mixed, Optional<Growth> growth) {
-        public static final Codec<Spots> CODEC = RecordCodecBuilder.<Spots>create(i -> i.group(
+        public static final Codec<Spots> CODEC = ExtraCodecs.validate(RecordCodecBuilder.create(i -> i.group(
                 Where.CODEC.fieldOf("where").forGetter(Spots::where),
                 Size.CODEC.fieldOf("size").forGetter(Spots::size),
-                Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Spots::apart),
-                Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Spots::share),
-                Codec.intRange(0, 8).optionalFieldOf("clear", 2).forGetter(Spots::clear),
-                Codec.intRange(1, 64).optionalFieldOf("most").forGetter(Spots::most),
+                StrictCodecs.optional(Codec.intRange(0, 64), "apart", 0).forGetter(Spots::apart),
+                StrictCodecs.optional(Codec.doubleRange(0, 1), "share", 1.0).forGetter(Spots::share),
+                StrictCodecs.optional(Codec.intRange(0, 8), "clear", 2).forGetter(Spots::clear),
+                StrictCodecs.optional(Codec.intRange(1, 64), "most").forGetter(Spots::most),
                 ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("props").forGetter(Spots::props),
-                Codec.intRange(0, 16).optionalFieldOf("from_altars", 0).forGetter(Spots::fromAltars),
-                Mixed.CODEC.optionalFieldOf("mixed").forGetter(Spots::mixed),
-                Growth.CODEC.optionalFieldOf("growth").forGetter(Spots::growth)
-        ).apply(i, Spots::new)).validate(spots -> (spots.where == Where.GARDEN) == spots.growth.isPresent() ? DataResult.success(spots) : DataResult.error(() -> "growth goes with garden, not with " + spots.where));
+                StrictCodecs.optional(Codec.intRange(0, 16), "from_altars", 0).forGetter(Spots::fromAltars),
+                StrictCodecs.optional(Mixed.CODEC, "mixed").forGetter(Spots::mixed),
+                StrictCodecs.optional(Growth.CODEC, "growth").forGetter(Spots::growth)
+        ).apply(i, Spots::new)), spots -> (spots.where == Where.GARDEN) == spots.growth.isPresent() ? DataResult.success(spots) : DataResult.error(() -> "growth goes with garden, not with " + spots.where));
 
         public Spots(Where where, Size size, int apart, double share, int clear, Optional<Integer> most, List<Prop> props) {
             this(where, size, apart, share, clear, most, props, 0, Optional.empty(), Optional.empty());
@@ -162,23 +163,23 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
 
     public record Span(int from, int to, int height, int wide, int apart, double share, int deadEnds, double ragged, List<Part> end, List<List<Part>> middle, List<Part> fallen,
                        List<Part> centre, Optional<Stubs> stubs, boolean overGardens, Map<ResourceLocation, List<Point>> rests) {
-        public static final Codec<Span> CODEC = RecordCodecBuilder.<Span>create(i -> i.group(
+        public static final Codec<Span> CODEC = ExtraCodecs.validate(RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(1, 32).fieldOf("from").forGetter(Span::from),
                 Codec.intRange(1, 32).fieldOf("to").forGetter(Span::to),
                 Codec.intRange(2, 48).fieldOf("height").forGetter(Span::height),
                 Codec.intRange(1, 16).fieldOf("wide").forGetter(Span::wide),
-                Codec.intRange(0, 64).optionalFieldOf("apart", 0).forGetter(Span::apart),
-                Codec.doubleRange(0, 1).optionalFieldOf("share", 1.0).forGetter(Span::share),
-                Codec.intRange(0, 16).optionalFieldOf("dead_ends", 0).forGetter(Span::deadEnds),
-                Codec.doubleRange(0, 1).optionalFieldOf("ragged", 0.0).forGetter(Span::ragged),
-                Part.CODEC.listOf().optionalFieldOf("end", List.of()).forGetter(Span::end),
+                StrictCodecs.optional(Codec.intRange(0, 64), "apart", 0).forGetter(Span::apart),
+                StrictCodecs.optional(Codec.doubleRange(0, 1), "share", 1.0).forGetter(Span::share),
+                StrictCodecs.optional(Codec.intRange(0, 16), "dead_ends", 0).forGetter(Span::deadEnds),
+                StrictCodecs.optional(Codec.doubleRange(0, 1), "ragged", 0.0).forGetter(Span::ragged),
+                StrictCodecs.optional(Part.CODEC.listOf(), "end", List.of()).forGetter(Span::end),
                 ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("middle").forGetter(Span::middle),
-                Part.CODEC.listOf().optionalFieldOf("fallen", List.of()).forGetter(Span::fallen),
-                Part.CODEC.listOf().optionalFieldOf("centre", List.of()).forGetter(Span::centre),
-                Stubs.CODEC.optionalFieldOf("stubs").forGetter(Span::stubs),
-                Codec.BOOL.optionalFieldOf("over_gardens", false).forGetter(Span::overGardens),
-                TreeRoom.COLUMNS.optionalFieldOf("rests", Map.of()).forGetter(Span::rests)
-        ).apply(i, Span::new)).validate(span -> span.from <= span.to ? DataResult.success(span) : DataResult.error(() -> "span from " + span.from + " to " + span.to));
+                StrictCodecs.optional(Part.CODEC.listOf(), "fallen", List.of()).forGetter(Span::fallen),
+                StrictCodecs.optional(Part.CODEC.listOf(), "centre", List.of()).forGetter(Span::centre),
+                StrictCodecs.optional(Stubs.CODEC, "stubs").forGetter(Span::stubs),
+                StrictCodecs.optional(Codec.BOOL, "over_gardens", false).forGetter(Span::overGardens),
+                StrictCodecs.optional(TreeRoom.COLUMNS, "rests", Map.of()).forGetter(Span::rests)
+        ).apply(i, Span::new)), span -> span.from <= span.to ? DataResult.success(span) : DataResult.error(() -> "span from " + span.from + " to " + span.to));
     }
 
     public record TreeRoom(int apart, int most, int fromWindows, Map<ResourceLocation, List<Point>> windows) {
@@ -226,32 +227,32 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
                 Codec.intRange(1, 1000).fieldOf("least").forGetter(Yards::least),
                 Codec.intRange(0, 16).fieldOf("reach").forGetter(Yards::reach),
                 Codec.doubleRange(0, 16).fieldOf("bed_radius").forGetter(Yards::bedRadius),
-                Codec.doubleRange(0, 16).optionalFieldOf("ragged", 0.0).forGetter(Yards::ragged),
+                StrictCodecs.optional(Codec.doubleRange(0, 16), "ragged", 0.0).forGetter(Yards::ragged),
                 Cover.CODEC.fieldOf("path").forGetter(Yards::path),
                 Cover.CODEC.fieldOf("bed").forGetter(Yards::bed),
                 Cover.CODEC.fieldOf("rest").forGetter(Yards::rest),
-                Tufts.CODEC.optionalFieldOf("tufts").forGetter(Yards::tufts),
-                Hedges.CODEC.optionalFieldOf("hedges").forGetter(Yards::hedges),
-                Codec.doubleRange(0, 1).optionalFieldOf("filled", 0.0).forGetter(Yards::filled),
-                ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf().optionalFieldOf("purposes", List.of()).forGetter(Yards::purposes)
+                StrictCodecs.optional(Tufts.CODEC, "tufts").forGetter(Yards::tufts),
+                StrictCodecs.optional(Hedges.CODEC, "hedges").forGetter(Yards::hedges),
+                StrictCodecs.optional(Codec.doubleRange(0, 1), "filled", 0.0).forGetter(Yards::filled),
+                StrictCodecs.optional(ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf(), "purposes", List.of()).forGetter(Yards::purposes)
         ).apply(i, Yards::new));
     }
 
     public static final Codec<WearSet> CODEC = RecordCodecBuilder.create(i -> i.group(
-            BuiltInRegistries.BLOCK.byNameCodec().fieldOf("paving").forGetter(WearSet::paving),
-            BuiltInRegistries.BLOCK.byNameCodec().fieldOf("mended_paving").forGetter(WearSet::mendedPaving),
+            StrictCodecs.BLOCK.fieldOf("paving").forGetter(WearSet::paving),
+            StrictCodecs.BLOCK.fieldOf("mended_paving").forGetter(WearSet::mendedPaving),
             ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).fieldOf("roadsides").forGetter(WearSet::roadsides),
             Prop.CODEC.fieldOf("fallen_lamp").forGetter(WearSet::fallenLamp),
             ExtraCodecs.nonEmptyList(Part.CODEC.listOf().listOf()).fieldOf("litter").forGetter(WearSet::litter),
-            Prop.CODEC.listOf().optionalFieldOf("beds", List.of()).forGetter(WearSet::beds),
-            Prop.CODEC.listOf().optionalFieldOf("small_beds", List.of()).forGetter(WearSet::smallBeds),
-            Prop.CODEC.listOf().optionalFieldOf("trees", List.of()).forGetter(WearSet::trees),
-            ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf().optionalFieldOf("rubble", List.of()).forGetter(WearSet::rubble),
-            Spots.CODEC.listOf().optionalFieldOf("sites", List.of()).forGetter(WearSet::sites),
-            Span.CODEC.listOf().optionalFieldOf("spans", List.of()).forGetter(WearSet::spans),
-            Yards.CODEC.optionalFieldOf("yards").forGetter(WearSet::yards),
-            TreeRoom.CODEC.optionalFieldOf("tree_room").forGetter(WearSet::treeRoom),
-            Codec.intRange(0, 4).optionalFieldOf("past_rubble", 0).forGetter(WearSet::pastRubble)
+            StrictCodecs.optional(Prop.CODEC.listOf(), "beds", List.of()).forGetter(WearSet::beds),
+            StrictCodecs.optional(Prop.CODEC.listOf(), "small_beds", List.of()).forGetter(WearSet::smallBeds),
+            StrictCodecs.optional(Prop.CODEC.listOf(), "trees", List.of()).forGetter(WearSet::trees),
+            StrictCodecs.optional(ExtraCodecs.nonEmptyList(Prop.CODEC.listOf()).listOf(), "rubble", List.of()).forGetter(WearSet::rubble),
+            StrictCodecs.optional(Spots.CODEC.listOf(), "sites", List.of()).forGetter(WearSet::sites),
+            StrictCodecs.optional(Span.CODEC.listOf(), "spans", List.of()).forGetter(WearSet::spans),
+            StrictCodecs.optional(Yards.CODEC, "yards").forGetter(WearSet::yards),
+            StrictCodecs.optional(TreeRoom.CODEC, "tree_room").forGetter(WearSet::treeRoom),
+            StrictCodecs.optional(Codec.intRange(0, 4), "past_rubble", 0).forGetter(WearSet::pastRubble)
     ).apply(i, WearSet::new));
 
     Prop prop(KingdomWear.Site site) {

@@ -10,6 +10,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
+import net.minecraft.util.Mth;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -64,7 +65,7 @@ public final class KingdomLayoutRenderer {
         KingdomGround ground = layout.ground();
         for (int x = -HALF; x <= HALF; x++) {
             for (int z = -HALF; z <= HALF; z++) {
-                float bright = Math.clamp(1 + ground.level(x, z) * DARKER_EACH_LEVEL, DARKEST, 1);
+                float bright = Mth.clamp(1 + ground.level(x, z) * DARKER_EACH_LEVEL, DARKEST, 1);
                 float[] rgb = colour(ground.kind(x, z)).getRGBColorComponents(null);
                 dot(g, new Point(x, z), new Color(rgb[0] * bright, rgb[1] * bright, rgb[2] * bright));
                 if (ground.blocked(x, z)) {

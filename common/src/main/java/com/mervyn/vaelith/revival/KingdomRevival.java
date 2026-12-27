@@ -55,7 +55,7 @@ import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -112,7 +112,7 @@ public final class KingdomRevival {
         if (start == null || !start.isValid() || start.getPieces().isEmpty()) {
             return null;
         }
-        if (!(start.getPieces().getFirst() instanceof KingdomCavernPiece cavern)) {
+        if (!(start.getPieces().get(0) instanceof KingdomCavernPiece cavern)) {
             return null;
         }
         String theme = FolkTheme.Loader.INSTANCE.themeOf(cavern.biome());
@@ -158,7 +158,7 @@ public final class KingdomRevival {
     private static QuarterState buildQuarterState(String quarterId, String theme, List<KingdomBuildingPiece> buildings, List<Mendable> parts) {
         BlockPos altar = buildings.stream().map(KingdomBuildingPiece::altarPos).filter(Objects::nonNull).findFirst().orElse(null);
         if (altar == null) {
-            Constants.LOG.error("No building in {} at {} has an altar", quarterId, buildings.getFirst().getBoundingBox().getCenter());
+            Constants.LOG.error("No building in {} at {} has an altar", quarterId, buildings.get(0).getBoundingBox().getCenter());
             return null;
         }
         String districtType = stripDistrictIndex(quarterId);
@@ -332,10 +332,10 @@ public final class KingdomRevival {
     }
 
     public static void applyBiomeSwap(ServerLevel level, LevelChunk chunk, KingdomRecord record) {
-        ResourceLocation targetId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, record.theme() + "_kingdom_restored");
+        ResourceLocation targetId = new ResourceLocation(Constants.MOD_ID, record.theme() + "_kingdom_restored");
         Holder<Biome> restored = level.registryAccess().registryOrThrow(Registries.BIOME)
                 .getHolderOrThrow(ResourceKey.create(Registries.BIOME, targetId));
-        ResourceLocation deadId = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, record.theme() + "_kingdom");
+        ResourceLocation deadId = new ResourceLocation(Constants.MOD_ID, record.theme() + "_kingdom");
         chunk.fillBiomesFromNoise((x, y, z, sampler) -> {
             Holder<Biome> current = chunk.getNoiseBiome(x, y, z);
             return current.is(deadId) ? restored : current;
@@ -449,7 +449,7 @@ public final class KingdomRevival {
     public static Entity spawnFallbackGuardian(ServerLevel level, KingdomRecord record, QuarterState quarter, EngineRegistry.EngineEntry entry) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(entry.entityType());
         BlockPos pos = quarter.anchorPos().above();
-        Entity entity = type.create(level, null, pos, MobSpawnType.EVENT, true, false);
+        Entity entity = type.create(level, null, null, pos, MobSpawnType.EVENT, true, false);
         if (entity == null) {
             return null;
         }
@@ -510,7 +510,7 @@ public final class KingdomRevival {
                                 List<Monster> hostiles = level.getEntitiesOfClass(Monster.class, new AABB(anchor).inflate(16),
                                         m -> m != mob && m.isAlive() && !m.getTags().contains(TAG_TAMED));
                                 if (!hostiles.isEmpty()) {
-                                    mob.setTarget(hostiles.getFirst());
+                                    mob.setTarget(hostiles.get(0));
                                 }
                             }
                         }

@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Buttress;
@@ -47,7 +48,7 @@ public class KingdomWallPiece extends StructurePiece implements Mendable {
     public KingdomWallPiece(CompoundTag tag) {
         super(VaelithStructures.KINGDOM_WALL.get(), tag);
         this.origin = BlockPos.of(tag.getLong("Origin"));
-        this.wall = Wall.CODEC.parse(NbtOps.INSTANCE, tag.get("Wall")).getOrThrow();
+        this.wall = Wall.CODEC.parse(NbtOps.INSTANCE, tag.get("Wall")).getOrThrow(false, Constants.LOG::error);
         this.palette = tag.getString("Palette");
     }
 
@@ -86,7 +87,7 @@ public class KingdomWallPiece extends StructurePiece implements Mendable {
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.putLong("Origin", origin.asLong());
-        tag.put("Wall", Wall.CODEC.encodeStart(NbtOps.INSTANCE, wall).getOrThrow());
+        tag.put("Wall", Wall.CODEC.encodeStart(NbtOps.INSTANCE, wall).getOrThrow(false, Constants.LOG::error));
         tag.putString("Palette", palette);
     }
 

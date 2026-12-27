@@ -16,7 +16,7 @@ import net.minecraft.util.Mth;
 
 public class BronzeSentinelModel extends HierarchicalModel<BronzeSentinel> {
 
-    public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "bronze_sentinel"), "main");
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(new ResourceLocation(Constants.MOD_ID, "bronze_sentinel"), "main");
     private static final float RAISE_END = 0.7f;
     private static final float FALL_START = 0.875f;
     private static final float STRIKE_END = 0.3f;

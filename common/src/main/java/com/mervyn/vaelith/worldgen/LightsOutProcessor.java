@@ -1,10 +1,11 @@
 package com.mervyn.vaelith.worldgen;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.block.KingdomLanternBlock;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.registry.VaelithProcessors;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
@@ -18,9 +19,8 @@ import java.util.stream.Stream;
 
 public class LightsOutProcessor extends StructureProcessor {
 
-    public static final MapCodec<LightsOutProcessor> CODEC = BlockPos.CODEC.listOf()
-            .optionalFieldOf("stays_lit", List.of())
-            .xmap(LightsOutProcessor::new, LightsOutProcessor::staysLit);
+    public static final Codec<LightsOutProcessor> CODEC = StrictCodecs.optional(BlockPos.CODEC.listOf(), "stays_lit", List.of())
+            .xmap(LightsOutProcessor::new, LightsOutProcessor::staysLit).codec();
 
     private final List<BlockPos> staysLit;
 

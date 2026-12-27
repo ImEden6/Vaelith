@@ -1,7 +1,6 @@
 package com.mervyn.vaelith.block;
 
 import com.mervyn.vaelith.registry.VaelithItems;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -14,7 +13,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -51,7 +49,6 @@ public class VaultSealBlock extends HorizontalDirectionalBlock {
         }
     }
 
-    public static final MapCodec<VaultSealBlock> CODEC = simpleCodec(VaultSealBlock::new);
     public static final EnumProperty<Mode> MODE = EnumProperty.create("mode", Mode.class);
     public static final BooleanProperty UNLOCKED = BooleanProperty.create("unlocked");
     public static final int OATH_REACH = 4;
@@ -66,34 +63,35 @@ public class VaultSealBlock extends HorizontalDirectionalBlock {
     }
 
     @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     @Override
-    protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         return state.getValue(UNLOCKED) ? super.getDestroyProgress(state, player, level, pos) : 0;
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (state.getValue(UNLOCKED) || state.getValue(MODE) != Mode.KEY || !stack.is(VaelithItems.DOMINION_SEAL_KEY.get())) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
-        if (level instanceof ServerLevel server) {
-            stack.consume(1, player);
-            unlock(server, pos);
-        }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        InteractionResult used = useItem(player.getItemInHand(hand), state, level, pos, player);
+        return used == InteractionResult.PASS && hand == InteractionHand.MAIN_HAND ? useWithoutItem(state, level, pos, player) : used;
     }
 
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    private InteractionResult useItem(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player) {
+        if (state.getValue(UNLOCKED) || state.getValue(MODE) != Mode.KEY || !stack.is(VaelithItems.DOMINION_SEAL_KEY.get())) {
+            return InteractionResult.PASS;
+        }
+        if (level instanceof ServerLevel server) {
+            if (!player.getAbilities().instabuild) {
+                stack.shrink(1);
+            }
+            unlock(server, pos);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player) {
         if (state.getValue(UNLOCKED)) {
             return InteractionResult.PASS;
         }

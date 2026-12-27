@@ -67,7 +67,7 @@ public class VaelithCommands {
             sb.append(" | folk=").append(record.folk().stream().filter(r -> !r.isAway()).count()).append("/").append(record.folk().size());
         }
         StructureStart start = findKingdom(level, BlockPos.containing(source.getPosition()));
-        if (start != null && start.getPieces().getFirst() instanceof KingdomCavernPiece cavern) {
+        if (start != null && start.getPieces().get(0) instanceof KingdomCavernPiece cavern) {
             sb.append(" | portal=").append(cavern.portalPos().toShortString());
         }
         source.sendSuccess(() -> Component.literal(sb.toString()), false);
@@ -149,7 +149,7 @@ public class VaelithCommands {
                 level.structureManager().fillStartsForStructure(structure, refs, found::add);
             }
         });
-        return found.isEmpty() ? null : found.getFirst();
+        return found.isEmpty() ? null : found.get(0);
     }
 
     public record Dump(String summary, Path text, Path image, boolean matches) {
@@ -170,12 +170,12 @@ public class VaelithCommands {
         List<StructurePiece> pieces = start.getPieces();
         int expected = 2 + plan.layout().districts().size() + plan.layout().walls().size() + plan.layout().fixtures().size() + plan.layout().buildingCount() + structure.furnish(plan.layout(), level.getStructureManager()).size()
                 + (int) pieces.stream().filter(piece -> piece instanceof KingdomGlowPiece || piece instanceof KingdomStairPiece || piece instanceof KingdomRuinPiece).count();
-        KingdomCavernPiece cavern = (KingdomCavernPiece) pieces.getFirst();
+        KingdomCavernPiece cavern = (KingdomCavernPiece) pieces.get(0);
         boolean matches = expected == pieces.size() && cavern.floorY() == plan.center().getY();
 
         BlockPos c = plan.center();
         String stem = "kingdom_" + c.getX() + "_" + c.getZ();
-        Path dir = level.getServer().getServerDirectory().resolve("vaelith_debug");
+        Path dir = level.getServer().getServerDirectory().toPath().resolve("vaelith_debug");
         Files.createDirectories(dir);
         Path text = dir.resolve(stem + ".txt");
         Path image = level.getServer().isDedicatedServer() ? null : dir.resolve(stem + ".png");

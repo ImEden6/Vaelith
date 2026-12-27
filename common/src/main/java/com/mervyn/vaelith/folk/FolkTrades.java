@@ -3,10 +3,12 @@ package com.mervyn.vaelith.folk;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.platform.Services;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -24,8 +26,8 @@ import java.util.TreeMap;
 public class FolkTrades extends SimpleJsonResourceReloadListener {
 
     public static final FolkTrades INSTANCE = new FolkTrades();
-    private static final Codec<List<MerchantOffer>> CODEC = MerchantOffer.CODEC.listOf().fieldOf("offers").codec();
-    private static final Codec<Optional<Chart>> CHART = Chart.CODEC.optionalFieldOf("chart").codec();
+    private static final Codec<List<MerchantOffer>> CODEC = TradeCodecs.OFFER.listOf().fieldOf("offers").codec();
+    private static final Codec<Optional<Chart>> CHART = StrictCodecs.optional(Chart.CODEC, "chart").codec();
     private SortedMap<String, JsonElement> files = new TreeMap<>();
 
     private FolkTrades() {
@@ -63,14 +65,14 @@ public class FolkTrades extends SimpleJsonResourceReloadListener {
 
     public Optional<Chart> chart(String theme, String job, HolderLookup.Provider registries) {
         JsonElement file = files.get(theme + "/" + job);
-        return file == null ? Optional.empty() : CHART.parse(registries.createSerializationContext(JsonOps.INSTANCE), file)
+        return file == null ? Optional.empty() : CHART.parse(RegistryOps.create(JsonOps.INSTANCE, registries), file)
                 .resultOrPartial(error -> Constants.LOG.warn("bad chart for {}: {}", job, error)).flatMap(chart -> chart);
     }
 
     public List<MerchantOffer> get(String theme, String job, HolderLookup.Provider registries) {
         List<MerchantOffer> offers = new ArrayList<>();
         for (String name : filesFor(theme, job)) {
-            CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE), files.get(name))
+            CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, registries), files.get(name))
                     .resultOrPartial(error -> Constants.LOG.warn("bad folk trades {}: {}", name, error))
                     .ifPresent(offers::addAll);
         }

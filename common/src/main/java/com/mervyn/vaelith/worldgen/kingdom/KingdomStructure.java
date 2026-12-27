@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings.DistrictEntry;
@@ -13,8 +14,8 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mervyn.vaelith.worldgen.kingdom.StairPlanner.Land;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Placed;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -65,23 +66,22 @@ public class KingdomStructure extends Structure {
     private static final int BIOME_HEIGHT = 8;
     private static final int COVER_STEP = 16;
 
-    public static final MapCodec<KingdomStructure> CODEC = RecordCodecBuilder.<KingdomStructure>mapCodec(i -> i.group(
+    public static final Codec<KingdomStructure> CODEC = ExtraCodecs.validate(ExtraCodecs.validate(RecordCodecBuilder.<KingdomStructure>mapCodec(i -> i.group(
             settingsCodec(i),
             StructureProcessorType.LIST_CODEC.fieldOf("palette").forGetter(s -> s.palette),
             HeightProvider.CODEC.fieldOf("floor_height").forGetter(s -> s.floorHeight),
             CitySettings.CODEC.forGetter(s -> s.city),
             ExtraCodecs.nonEmptyList(Part.CODEC.listOf()).fieldOf("lamp").forGetter(s -> s.lamp),
-            Biome.CODEC.optionalFieldOf("biome").forGetter(s -> s.biome),
-            WearSet.CODEC.optionalFieldOf("wear").forGetter(s -> s.wear),
-            Dressing.CODEC.optionalFieldOf("outfits", Dressing.NONE).forGetter(s -> s.outfits),
-            Dressing.CODEC.optionalFieldOf("wounds", Dressing.NONE).forGetter(s -> s.wounds),
-            WayUp.CODEC.optionalFieldOf("way_up").forGetter(s -> s.wayUp)
-    ).apply(i, KingdomStructure::new)).validate(s -> Stream.of(s.city.blocks(), s.wear.stream().flatMap(WearSet::blocks), s.wayUp.stream().flatMap(WayUp::blocks)).flatMap(ids -> ids)
+            StrictCodecs.optional(Biome.CODEC, "biome").forGetter(s -> s.biome),
+            StrictCodecs.optional(WearSet.CODEC, "wear").forGetter(s -> s.wear),
+            StrictCodecs.optional(Dressing.CODEC, "outfits", Dressing.NONE).forGetter(s -> s.outfits),
+            StrictCodecs.optional(Dressing.CODEC, "wounds", Dressing.NONE).forGetter(s -> s.wounds),
+            StrictCodecs.optional(WayUp.CODEC, "way_up").forGetter(s -> s.wayUp)
+    ).apply(i, KingdomStructure::new)), s -> Stream.of(s.city.blocks(), s.wear.stream().flatMap(WearSet::blocks), s.wayUp.stream().flatMap(WayUp::blocks)).flatMap(ids -> ids)
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
             .<DataResult<KingdomStructure>>map(id -> DataResult.error(() -> "unknown block " + id))
-            .orElseGet(() -> DataResult.success(s)))
-            .validate(KingdomStructure::rubbleIsListed);
+            .orElseGet(() -> DataResult.success(s))), KingdomStructure::rubbleIsListed).codec();
 
     private final Holder<StructureProcessorList> palette;
     private final HeightProvider floorHeight;

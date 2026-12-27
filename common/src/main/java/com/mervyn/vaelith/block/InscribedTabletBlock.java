@@ -2,7 +2,6 @@ package com.mervyn.vaelith.block;
 
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,6 +10,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -32,7 +32,6 @@ import java.util.Map;
 
 public class InscribedTabletBlock extends ReliefBlock {
 
-    public static final MapCodec<InscribedTabletBlock> CODEC = simpleCodec(InscribedTabletBlock::new);
     public static final int INSCRIPTIONS = 8;
     public static final IntegerProperty INSCRIPTION = IntegerProperty.create("inscription", 0, INSCRIPTIONS - 1);
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
@@ -48,17 +47,12 @@ public class InscribedTabletBlock extends ReliefBlock {
     }
 
     @Override
-    protected MapCodec<? extends HorizontalDirectionalBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPES.get(state.getValue(FACING));
     }
 
     @Override
-    protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         Direction facing = state.getValue(FACING);
         BlockPos behind = pos.relative(facing.getOpposite());
         return level.getBlockState(behind).isFaceSturdy(level, behind, facing);
@@ -78,12 +72,15 @@ public class InscribedTabletBlock extends ReliefBlock {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+    public BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return state.canSurvive(level, pos) ? state : Blocks.AIR.defaultBlockState();
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
+        }
         if (level instanceof ServerLevel server) {
             var match = KingdomRevivalData.get(server).findQuarterAt(pos);
             if (match != null) {

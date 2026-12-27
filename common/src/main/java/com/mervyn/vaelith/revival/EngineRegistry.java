@@ -31,7 +31,7 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
     public static final String FOLDER = "vaelith/kingdom_engines";
     public static final TagKey<EntityType<?>> KINGDOM_ENGINES = TagKey.create(
             Registries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_engines")
+            new ResourceLocation(Constants.MOD_ID, "kingdom_engines")
     );
     public static final EngineRegistry INSTANCE = new EngineRegistry();
 
@@ -108,7 +108,7 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
     public static DistrictEngines parse(JsonObject obj) {
         String district = obj.get("district").getAsString();
         String theme = obj.has("theme") ? obj.get("theme").getAsString() : "dominion";
-        ResourceLocation focusId = ResourceLocation.parse(obj.get("focus_item_tag").getAsString());
+        ResourceLocation focusId = new ResourceLocation(obj.get("focus_item_tag").getAsString());
         TagKey<Item> focusTag = TagKey.create(Registries.ITEM, focusId);
         JsonArray arr = obj.getAsJsonArray("engines");
         if (arr == null || arr.isEmpty()) {
@@ -118,12 +118,12 @@ public class EngineRegistry extends SimpleJsonResourceReloadListener {
         for (JsonElement el : arr) {
             JsonObject e = el.getAsJsonObject();
             String id = e.get("id").getAsString();
-            ResourceLocation entityType = ResourceLocation.parse(e.get("entity_type").getAsString());
+            ResourceLocation entityType = new ResourceLocation(e.get("entity_type").getAsString());
             String displayName = e.get("display_name").getAsString();
             TagKey<Structure> siteTag = e.has("site_structure_tag") && !e.get("site_structure_tag").isJsonNull()
-                    ? TagKey.create(Registries.STRUCTURE, ResourceLocation.parse(e.get("site_structure_tag").getAsString()))
+                    ? TagKey.create(Registries.STRUCTURE, new ResourceLocation(e.get("site_structure_tag").getAsString()))
                     : null;
-            ResourceLocation relicItem = ResourceLocation.parse(e.get("relic_item").getAsString());
+            ResourceLocation relicItem = new ResourceLocation(e.get("relic_item").getAsString());
             boolean tameable = !e.has("tameable") || e.get("tameable").getAsBoolean();
             engines.add(new EngineEntry(id, entityType, displayName, siteTag, relicItem, tameable));
         }

@@ -16,9 +16,10 @@ import net.minecraft.world.phys.Vec3;
 
 public class KingdomFolkRenderer extends MobRenderer<KingdomFolk, KingdomFolkModel> {
 
-    private static final RenderType GLOW = RenderType.eyes(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/entity/kingdom_folk/glow/lantern.png"));
+    private static final RenderType GLOW = RenderType.eyes(new ResourceLocation(Constants.MOD_ID, "textures/entity/kingdom_folk/glow/lantern.png"));
 
     private final FolkTextures textures;
+    private float partialTick;
 
     public KingdomFolkRenderer(EntityRendererProvider.Context context) {
         super(context, new KingdomFolkModel(context.bakeLayer(KingdomFolkModel.LAYER)), 0.4f);
@@ -50,6 +51,7 @@ public class KingdomFolkRenderer extends MobRenderer<KingdomFolk, KingdomFolkMod
     @Override
     public void render(KingdomFolk entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         model.look = look(entity);
+        this.partialTick = partialTick;
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }
 
@@ -60,12 +62,12 @@ public class KingdomFolkRenderer extends MobRenderer<KingdomFolk, KingdomFolkMod
     }
 
     @Override
-    protected void renderNameTag(KingdomFolk entity, Component name, PoseStack poseStack, MultiBufferSource buffer, int packedLight, float partialTick) {
+    protected void renderNameTag(KingdomFolk entity, Component name, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         float seat = entity.seat(partialTick);
         Vec3 back = Vec3.directionFromRotation(0, entity.yBodyRot).scale(-0.55 * seat);
         poseStack.pushPose();
         poseStack.translate(back.x, -0.15 * seat, back.z);
-        super.renderNameTag(entity, name, poseStack, buffer, packedLight, partialTick);
+        super.renderNameTag(entity, name, poseStack, buffer, packedLight);
         poseStack.popPose();
     }
 

@@ -1,10 +1,12 @@
 package com.mervyn.vaelith.revival;
 
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonSerializationContext;
 import com.mervyn.vaelith.registry.VaelithLootConditions;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterMatch;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.GsonHelper;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -16,8 +18,18 @@ import java.util.Set;
 
 public record InQuarterCondition(String quarter) implements LootItemCondition {
 
-    public static final MapCodec<InQuarterCondition> CODEC =
-            Codec.STRING.fieldOf("quarter").xmap(InQuarterCondition::new, InQuarterCondition::quarter);
+    public static class Serializer implements net.minecraft.world.level.storage.loot.Serializer<InQuarterCondition> {
+
+        @Override
+        public void serialize(JsonObject json, InQuarterCondition condition, JsonSerializationContext context) {
+            json.addProperty("quarter", condition.quarter);
+        }
+
+        @Override
+        public InQuarterCondition deserialize(JsonObject json, JsonDeserializationContext context) {
+            return new InQuarterCondition(GsonHelper.getAsString(json, "quarter"));
+        }
+    }
 
     @Override
     public LootItemConditionType getType() {

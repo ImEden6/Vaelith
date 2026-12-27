@@ -3,31 +3,27 @@ package com.mervyn.vaelith.registry;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.item.DominionHalberdItem;
+import com.mervyn.vaelith.item.FocusItem;
 import com.mervyn.vaelith.item.OathSealKeyItem;
 import com.mervyn.vaelith.item.WardensLanternItem;
 import com.mervyn.vaelith.platform.Services;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SmithingTemplateItem;
-import net.minecraft.world.item.component.ItemLore;
 
-import java.util.List;
 import java.util.function.Supplier;
 
 public class VaelithItems {
 
     public static final Supplier<Item> DOMINION_ARMOR_TRIM_SMITHING_TEMPLATE = Services.REGISTRY.registerItem(
             "dominion_armor_trim_smithing_template",
-            () -> SmithingTemplateItem.createArmorTrimTemplate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion"))
+            () -> SmithingTemplateItem.createArmorTrimTemplate(new ResourceLocation(Constants.MOD_ID, "dominion"))
     );
 
     public static final Supplier<Item> CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE = Services.REGISTRY.registerItem(
             "celestial_armor_trim_smithing_template",
-            () -> SmithingTemplateItem.createArmorTrimTemplate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "celestial"))
+            () -> SmithingTemplateItem.createArmorTrimTemplate(new ResourceLocation(Constants.MOD_ID, "celestial"))
     );
 
     public static final Supplier<Item> DOMINION_SEAL_KEY = Services.REGISTRY.registerItem(
@@ -72,8 +68,7 @@ public class VaelithItems {
     public static final Supplier<Item> WARDEN_CREST = Services.REGISTRY.registerItem("warden_crest", VaelithItems::focus);
 
     private static Item focus() {
-        return new Item(new Item.Properties().rarity(Rarity.UNCOMMON).component(DataComponents.LORE, new ItemLore(List.of(
-                Component.translatable("item.vaelith.quarter_focus.hint").withStyle(s -> s.withColor(ChatFormatting.GRAY).withItalic(false))))));
+        return new FocusItem(new Item.Properties().rarity(Rarity.UNCOMMON));
     }
 
     public static void init() {

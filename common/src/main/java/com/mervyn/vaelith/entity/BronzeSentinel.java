@@ -18,10 +18,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -50,6 +52,8 @@ public class BronzeSentinel extends Monster {
     public static final double SLAM_RADIUS = 4.0;
     public static final float SLAM_DAMAGE = 10.0f;
     public static final int SWING_TICKS = 10;
+    private static final float EYE_HEIGHT = 2.35f;
+    private static final double SWING_REACH = Math.sqrt(2.04f) - 0.6f;
     private static final EntityDataAccessor<Integer> DATA_SLAM = SynchedEntityData.defineId(BronzeSentinel.class, EntityDataSerializers.INT);
     private static final DustParticleOptions AMBER = new DustParticleOptions(new Vector3f(0.97f, 0.62f, 0.2f), 1.6f);
 
@@ -61,6 +65,7 @@ public class BronzeSentinel extends Monster {
     public BronzeSentinel(EntityType<? extends BronzeSentinel> type, Level level) {
         super(type, level);
         xpReward = 25;
+        setMaxUpStep(1.0f);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -71,20 +76,24 @@ public class BronzeSentinel extends Monster {
                 .add(Attributes.MOVEMENT_SPEED, 0.2)
                 .add(Attributes.ATTACK_DAMAGE, 9.0)
                 .add(Attributes.ATTACK_KNOCKBACK, 1.0)
-                .add(Attributes.FOLLOW_RANGE, 24.0)
-                .add(Attributes.STEP_HEIGHT, 1.0);
+                .add(Attributes.FOLLOW_RANGE, 24.0);
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(DATA_SLAM, 0);
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions size) {
+        return EYE_HEIGHT;
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(DATA_SLAM, 0);
     }
 
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(1, new SlamGoal());
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, true));
+        goalSelector.addGoal(2, new SwingGoal());
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.6));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 10.0f));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
@@ -163,7 +172,7 @@ public class BronzeSentinel extends Monster {
         slamCooldown = SLAM_COOLDOWN;
         swingTicks = SWING_TICKS;
         level.broadcastEntityEvent(this, EntityEvent.START_ATTACKING);
-        level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0f, 0.6f);
+        level.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 1.0f, 0.6f);
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.0f, 0.5f);
         BlockState ground = level.getBlockState(getOnPos());
         if (!ground.isAir()) {
@@ -210,11 +219,11 @@ public class BronzeSentinel extends Monster {
     }
 
     @Override
-    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType type, @Nullable SpawnGroupData data) {
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType type, @Nullable SpawnGroupData data, @Nullable CompoundTag tag) {
         if (type == MobSpawnType.STRUCTURE) {
             setPersistenceRequired();
         }
-        return super.finalizeSpawn(level, difficulty, type, data);
+        return super.finalizeSpawn(level, difficulty, type, data, tag);
     }
 
     @Override
@@ -252,6 +261,26 @@ public class BronzeSentinel extends Monster {
     @Override
     public int getMaxHeadYRot() {
         return 50;
+    }
+
+    // Swings like a 1.21.1 mob, 1.20.1's measures from the feet and goes through walls
+    class SwingGoal extends MeleeAttackGoal {
+
+        SwingGoal() {
+            super(BronzeSentinel.this, 1.0, true);
+        }
+
+        @Override
+        protected double getAttackReachSqr(LivingEntity target) {
+            return getBoundingBox().inflate(SWING_REACH, 0, SWING_REACH).intersects(target.getBoundingBox()) ? Double.MAX_VALUE : -1;
+        }
+
+        @Override
+        protected void checkAndPerformAttack(LivingEntity target, double distance) {
+            if (getSensing().hasLineOfSight(target)) {
+                super.checkAndPerformAttack(target, distance);
+            }
+        }
     }
 
     class SlamGoal extends Goal {

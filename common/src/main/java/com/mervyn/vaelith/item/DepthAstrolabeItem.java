@@ -39,8 +39,8 @@ import java.util.concurrent.CompletableFuture;
 
 public class DepthAstrolabeItem extends Item {
 
-    public static final TagKey<Structure> MAJOR_SITES = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "major_sites"));
-    public static final TagKey<Item> FUEL = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "astrolabe_fuel"));
+    public static final TagKey<Structure> MAJOR_SITES = TagKey.create(Registries.STRUCTURE, new ResourceLocation(Constants.MOD_ID, "major_sites"));
+    public static final TagKey<Item> FUEL = TagKey.create(Registries.ITEM, new ResourceLocation(Constants.MOD_ID, "astrolabe_fuel"));
     public static final int COOLDOWN = 100;
     private static final Set<ServerPlayer> SEARCHING = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     private static final int[] BANDS = {96, 320, 1000};
@@ -98,7 +98,9 @@ public class DepthAstrolabeItem extends Item {
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 0.5f);
             return;
         }
-        spent.consume(1, player);
+        if (!player.getAbilities().instabuild) {
+            spent.shrink(1);
+        }
         double dx = target.getX() + 0.5 - player.getX();
         double dz = target.getZ() + 0.5 - player.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);

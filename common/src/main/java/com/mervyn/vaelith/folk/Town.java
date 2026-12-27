@@ -6,6 +6,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
+import com.google.common.collect.Iterables;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -85,13 +86,13 @@ public final class Town {
             } else if (piece instanceof KingdomWearPiece wear) {
                 wear.footprint().forEach(cell -> inTheWay.add(new BoundingBox(cell)));
             } else if (piece instanceof KingdomBuildingPiece building) {
-                FolkTheme.Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
+                FolkTheme.Site site = theme.sites().get(new ResourceLocation(building.templateName()));
                 if (site != null) {
                     places.add(place(building, site));
                     BlockPos door = building.toWorld(site.door());
                     site.benches().forEach((job, bench) -> planned.add(new Stall(job, bench.template(),
                             BoundingBox.fromCorners(building.toWorld(bench.from()), building.toWorld(bench.to())), building.getRotation(),
-                            stops(building, door, List.of(bench.stand())).getFirst(), true)));
+                            stops(building, door, List.of(bench.stand())).get(0), true)));
                 }
             }
         }
@@ -193,10 +194,10 @@ public final class Town {
     }
 
     private static List<Stop> nearestNext(List<List<Stop>> buildings) {
-        List<Stop> round = new ArrayList<>(buildings.removeFirst());
+        List<Stop> round = new ArrayList<>(buildings.remove(0));
         while (!buildings.isEmpty()) {
-            BlockPos from = round.getLast().spot();
-            List<Stop> next = buildings.stream().min(Comparator.comparingDouble(b -> b.getFirst().spot().distSqr(from))).orElseThrow();
+            BlockPos from = Iterables.getLast(round).spot();
+            List<Stop> next = buildings.stream().min(Comparator.comparingDouble(b -> b.get(0).spot().distSqr(from))).orElseThrow();
             buildings.remove(next);
             round.addAll(next);
         }

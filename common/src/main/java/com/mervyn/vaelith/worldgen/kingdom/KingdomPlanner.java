@@ -79,10 +79,8 @@ public final class KingdomPlanner {
     public static Optional<KingdomLayout> plan(CitySettings city, Map<ResourceLocation, Template> templates, long seed) {
         RandomSource random = new XoroshiroRandomSource(seed);
         for (int i = 0; i < DRAWN_PLANS; i++) {
-            CityBuilder builder = switch (city.layout()) {
-                case BastionConfig bastion -> new BastionPlanner(city, bastion, templates, random);
-                case TerracesConfig terraces -> new TerracesPlanner(city, terraces, templates, random);
-            };
+            CityBuilder builder = city.layout() instanceof BastionConfig bastion ? new BastionPlanner(city, bastion, templates, random)
+                    : new TerracesPlanner(city, (TerracesConfig) city.layout(), templates, random);
             Optional<KingdomLayout> layout = builder.layout();
             if (layout.isPresent()) {
                 return layout.map(plan -> plan.turned(random.nextInt(4))).map(plan -> plan.withLots(HouseStyles.paint(plan.lots(), city)));

@@ -11,7 +11,7 @@ public class VaelithLootConditions {
     public static final Supplier<LootItemConditionType> IN_QUARTER =
             Services.REGISTRY.registerLootCondition(
                     "in_quarter",
-                    () -> new LootItemConditionType(InQuarterCondition.CODEC)
+                    () -> new LootItemConditionType(new InQuarterCondition.Serializer())
             );
 
     public static void init() {

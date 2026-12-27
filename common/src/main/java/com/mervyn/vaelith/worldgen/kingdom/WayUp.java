@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
@@ -20,7 +21,7 @@ import java.util.stream.Stream;
 
 public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, Ground ground, List<Fallen> fallen, List<Glow> glows, Spiral spiral, Lamps lamps, Passage passage, Shift shift) {
 
-    private static final Codec<Direction> SIDE = Direction.CODEC.validate(side -> side.getAxis().isHorizontal() ? DataResult.success(side) : DataResult.error(() -> side + " is no side of a ruin"));
+    private static final Codec<Direction> SIDE = ExtraCodecs.validate(Direction.CODEC, side -> side.getAxis().isHorizontal() ? DataResult.success(side) : DataResult.error(() -> side + " is no side of a ruin"));
     private static final Codec<Integer> CELL = Codec.intRange(-16, 63);
     private static final Codec<Integer> HEIGHT = Codec.intRange(-16, 47);
 
@@ -62,7 +63,7 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
                 HEIGHT.fieldOf("height").forGetter(Approach::height),
                 Codec.intRange(1, 16).fieldOf("rows").forGetter(Approach::rows),
                 Codec.intRange(2, 16).fieldOf("clear").forGetter(Approach::clear),
-                Codec.intRange(0, 16).optionalFieldOf("under_water", 0).forGetter(Approach::underWater),
+                StrictCodecs.optional(Codec.intRange(0, 16), "under_water", 0).forGetter(Approach::underWater),
                 ResourceLocation.CODEC.fieldOf("step").forGetter(Approach::step),
                 ResourceLocation.CODEC.fieldOf("fill").forGetter(Approach::fill),
                 ResourceLocation.CODEC.fieldOf("turf").forGetter(Approach::turf)
@@ -73,19 +74,19 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
         public static final Codec<Piers> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Point.CODEC.listOf().fieldOf("at").forGetter(Piers::at),
                 HEIGHT.fieldOf("top").forGetter(Piers::top),
-                BlockState.CODEC.fieldOf("cap").forGetter(Piers::cap)
+                StrictCodecs.BLOCK_STATE.fieldOf("cap").forGetter(Piers::cap)
         ).apply(i, Piers::new));
     }
 
     public record Footings(int deepest, int deepestInWater, ResourceLocation stone, ResourceLocation earth, List<ResourceLocation> earthUnder, Optional<Piers> piers, List<Piers> inWater) {
         public static final Codec<Footings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(0, 64).fieldOf("deepest").forGetter(Footings::deepest),
-                Codec.intRange(0, 64).optionalFieldOf("deepest_in_water", 0).forGetter(Footings::deepestInWater),
+                StrictCodecs.optional(Codec.intRange(0, 64), "deepest_in_water", 0).forGetter(Footings::deepestInWater),
                 ResourceLocation.CODEC.fieldOf("stone").forGetter(Footings::stone),
                 ResourceLocation.CODEC.fieldOf("earth").forGetter(Footings::earth),
-                ResourceLocation.CODEC.listOf().optionalFieldOf("earth_under", List.of()).forGetter(Footings::earthUnder),
-                Piers.CODEC.optionalFieldOf("piers").forGetter(Footings::piers),
-                Piers.CODEC.listOf().optionalFieldOf("in_water", List.of()).forGetter(Footings::inWater)
+                StrictCodecs.optional(ResourceLocation.CODEC.listOf(), "earth_under", List.of()).forGetter(Footings::earthUnder),
+                StrictCodecs.optional(Piers.CODEC, "piers").forGetter(Footings::piers),
+                StrictCodecs.optional(Piers.CODEC.listOf(), "in_water", List.of()).forGetter(Footings::inWater)
         ).apply(i, Footings::new));
     }
 
@@ -99,8 +100,8 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
     public record Fallen(Rect over, Optional<Integer> highest, boolean digs, List<Part> parts) {
         public static final Codec<Fallen> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Rect.CODEC.fieldOf("over").forGetter(Fallen::over),
-                HEIGHT.optionalFieldOf("highest").forGetter(Fallen::highest),
-                Codec.BOOL.optionalFieldOf("digs", false).forGetter(Fallen::digs),
+                StrictCodecs.optional(HEIGHT, "highest").forGetter(Fallen::highest),
+                StrictCodecs.optional(Codec.BOOL, "digs", false).forGetter(Fallen::digs),
                 ExtraCodecs.nonEmptyList(Part.CODEC.listOf()).fieldOf("parts").forGetter(Fallen::parts)
         ).apply(i, Fallen::new));
     }
@@ -109,7 +110,7 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
         public static final Codec<Spiral> CODEC = RecordCodecBuilder.create(i -> i.group(
                 odd(1, 7).fieldOf("core").forGetter(Spiral::core),
                 Codec.intRange(1, 5).fieldOf("lane").forGetter(Spiral::lane),
-                Codec.BOOL.optionalFieldOf("caged", false).forGetter(Spiral::caged),
+                StrictCodecs.optional(Codec.BOOL, "caged", false).forGetter(Spiral::caged),
                 Masonry.CODEC.fieldOf("blocks").forGetter(Spiral::blocks)
         ).apply(i, Spiral::new));
 
@@ -162,7 +163,7 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
 
         public static final Codec<Shift> CODEC = RecordCodecBuilder.create(i -> i.group(
                 FAR.fieldOf("from").forGetter(Shift::from),
-                FAR.optionalFieldOf("near").forGetter(Shift::near),
+                StrictCodecs.optional(FAR, "near").forGetter(Shift::near),
                 FAR.fieldOf("farthest").forGetter(Shift::farthest),
                 Codec.intRange(1, 16).fieldOf("step").forGetter(Shift::step)
         ).apply(i, Shift::new));
@@ -178,26 +179,26 @@ public record WayUp(Ruin ruin, Optional<Approach> approach, Footings footings, G
                 Codec.intRange(16, 320).fieldOf("deepest").forGetter(Ground::deepest),
                 Codec.intRange(0, 16).fieldOf("margin").forGetter(Ground::margin),
                 Codec.intRange(1, 16).fieldOf("sample").forGetter(Ground::sample),
-                HEIGHT.optionalFieldOf("uphill").forGetter(Ground::uphill),
-                Cut.CODEC.listOf().optionalFieldOf("cuts", List.of()).forGetter(Ground::cuts)
+                StrictCodecs.optional(HEIGHT, "uphill").forGetter(Ground::uphill),
+                StrictCodecs.optional(Cut.CODEC.listOf(), "cuts", List.of()).forGetter(Ground::cuts)
         ).apply(i, Ground::new));
     }
 
-    public static final Codec<WayUp> CODEC = RecordCodecBuilder.<WayUp>create(i -> i.group(
+    public static final Codec<WayUp> CODEC = ExtraCodecs.validate(RecordCodecBuilder.create(i -> i.group(
             Ruin.CODEC.fieldOf("ruin").forGetter(WayUp::ruin),
-            Approach.CODEC.optionalFieldOf("approach").forGetter(WayUp::approach),
+            StrictCodecs.optional(Approach.CODEC, "approach").forGetter(WayUp::approach),
             Footings.CODEC.fieldOf("footings").forGetter(WayUp::footings),
             Ground.CODEC.fieldOf("ground").forGetter(WayUp::ground),
-            Fallen.CODEC.listOf().optionalFieldOf("fallen", List.of()).forGetter(WayUp::fallen),
-            Glow.CODEC.listOf().optionalFieldOf("glows", List.of()).forGetter(WayUp::glows),
+            StrictCodecs.optional(Fallen.CODEC.listOf(), "fallen", List.of()).forGetter(WayUp::fallen),
+            StrictCodecs.optional(Glow.CODEC.listOf(), "glows", List.of()).forGetter(WayUp::glows),
             Spiral.CODEC.fieldOf("spiral").forGetter(WayUp::spiral),
             Lamps.CODEC.fieldOf("lamps").forGetter(WayUp::lamps),
             Passage.CODEC.fieldOf("passage").forGetter(WayUp::passage),
             Shift.CODEC.fieldOf("shift").forGetter(WayUp::shift)
-    ).apply(i, WayUp::new)).validate(WayUp::passageMeetsTheShaft);
+    ).apply(i, WayUp::new)), WayUp::passageMeetsTheShaft);
 
     private static Codec<Integer> odd(int least, int most) {
-        return Codec.intRange(least, most).validate(size -> size % 2 == 1 ? DataResult.success(size) : DataResult.error(() -> size + " has no middle, it has to be odd"));
+        return ExtraCodecs.validate(Codec.intRange(least, most), size -> size % 2 == 1 ? DataResult.success(size) : DataResult.error(() -> size + " has no middle, it has to be odd"));
     }
 
     private static DataResult<WayUp> passageMeetsTheShaft(WayUp way) {

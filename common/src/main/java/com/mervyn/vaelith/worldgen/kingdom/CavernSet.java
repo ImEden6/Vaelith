@@ -1,7 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
@@ -45,16 +45,16 @@ public record CavernSet(
     public record Vault(List<Layer> layers, int facet, int step, double swell, int swellSize, int drop, double dropChance) {
         public static final Codec<Vault> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(Layer.CODEC.listOf()).fieldOf("layers").forGetter(Vault::layers),
-                Codec.intRange(1, 32).optionalFieldOf("facet", 1).forGetter(Vault::facet),
-                Codec.intRange(1, 16).optionalFieldOf("step", 1).forGetter(Vault::step),
-                Codec.doubleRange(0, 16).optionalFieldOf("swell", 0.0).forGetter(Vault::swell),
-                Codec.intRange(1, 128).optionalFieldOf("swell_size", 26).forGetter(Vault::swellSize),
-                Codec.intRange(0, 16).optionalFieldOf("drop", 0).forGetter(Vault::drop),
-                SHARE.optionalFieldOf("drop_chance", 0.0).forGetter(Vault::dropChance)
+                StrictCodecs.optional(Codec.intRange(1, 32), "facet", 1).forGetter(Vault::facet),
+                StrictCodecs.optional(Codec.intRange(1, 16), "step", 1).forGetter(Vault::step),
+                StrictCodecs.optional(Codec.doubleRange(0, 16), "swell", 0.0).forGetter(Vault::swell),
+                StrictCodecs.optional(Codec.intRange(1, 128), "swell_size", 26).forGetter(Vault::swellSize),
+                StrictCodecs.optional(Codec.intRange(0, 16), "drop", 0).forGetter(Vault::drop),
+                StrictCodecs.optional(SHARE, "drop_chance", 0.0).forGetter(Vault::dropChance)
         ).apply(i, Vault::new));
 
         public ResourceLocation block(int y) {
-            Layer best = layers.getFirst();
+            Layer best = layers.get(0);
             for (Layer layer : layers) {
                 if (layer.from <= y && (best.from > y || layer.from > best.from)) {
                     best = layer;
@@ -71,9 +71,9 @@ public record CavernSet(
         static final Codec<RimType> CODEC = StringRepresentable.fromEnum(RimType::values);
 
         private final String id;
-        private final Supplier<MapCodec<? extends Rim>> codec;
+        private final Supplier<Codec<? extends Rim>> codec;
 
-        RimType(String id, Supplier<MapCodec<? extends Rim>> codec) {
+        RimType(String id, Supplier<Codec<? extends Rim>> codec) {
             this.id = id;
             this.codec = codec;
         }
@@ -95,7 +95,7 @@ public record CavernSet(
     }
 
     public record Columns(double start, int size, int height, ResourceLocation body, ResourceLocation top) implements Rim {
-        public static final MapCodec<Columns> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        public static final Codec<Columns> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.doubleRange(0.5, 0.999).fieldOf("start").forGetter(Columns::start),
                 Codec.intRange(2, 16).fieldOf("size").forGetter(Columns::size),
                 Codec.intRange(1, 48).fieldOf("height").forGetter(Columns::height),
@@ -115,12 +115,12 @@ public record CavernSet(
     }
 
     public record Tiers(double start, List<Integer> tiers, ResourceLocation body, ResourceLocation lip, double lipShare) implements Rim {
-        public static final MapCodec<Tiers> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+        public static final Codec<Tiers> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.doubleRange(0.5, 0.999).fieldOf("start").forGetter(Tiers::start),
                 ExtraCodecs.nonEmptyList(Codec.intRange(1, 24).listOf()).fieldOf("tiers").forGetter(Tiers::tiers),
                 ResourceLocation.CODEC.fieldOf("body").forGetter(Tiers::body),
                 ResourceLocation.CODEC.fieldOf("lip").forGetter(Tiers::lip),
-                SHARE.optionalFieldOf("lip_share", 1.0).forGetter(Tiers::lipShare)
+                StrictCodecs.optional(SHARE, "lip_share", 1.0).forGetter(Tiers::lipShare)
         ).apply(i, Tiers::new));
 
         @Override
@@ -140,11 +140,11 @@ public record CavernSet(
                 Codec.intRange(-20, 60).fieldOf("from").forGetter(Relief::from),
                 Codec.intRange(-20, 60).fieldOf("to").forGetter(Relief::to),
                 InclusiveRange.codec(Codec.INT, 2, 20).fieldOf("tall").forGetter(Relief::tall),
-                InclusiveRange.codec(Codec.INT, 1, 6).optionalFieldOf("wide", new InclusiveRange<>(2, 3)).forGetter(Relief::wide),
+                StrictCodecs.optional(InclusiveRange.codec(Codec.INT, 1, 6), "wide", new InclusiveRange<>(2, 3)).forGetter(Relief::wide),
                 ResourceLocation.CODEC.fieldOf("core").forGetter(Relief::core),
                 Codec.intRange(1, 12).fieldOf("cores").forGetter(Relief::cores),
                 ExtraCodecs.nonEmptyList(ResourceLocation.CODEC.listOf()).fieldOf("rim").forGetter(Relief::rim),
-                Buttress.CODEC.optionalFieldOf("buttress").forGetter(Relief::buttress)
+                StrictCodecs.optional(Buttress.CODEC, "buttress").forGetter(Relief::buttress)
         ).apply(i, Relief::new));
 
         Stream<ResourceLocation> blocks() {
@@ -183,11 +183,11 @@ public record CavernSet(
         public static final Codec<Stars> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(4, 64).fieldOf("cell").forGetter(Stars::cell),
                 SHARE.fieldOf("chance").forGetter(Stars::chance),
-                Codec.doubleRange(-1, 1).optionalFieldOf("field", -1.0).forGetter(Stars::field),
-                Codec.intRange(0, 64).optionalFieldOf("band", 0).forGetter(Stars::band),
+                StrictCodecs.optional(Codec.doubleRange(-1, 1), "field", -1.0).forGetter(Stars::field),
+                StrictCodecs.optional(Codec.intRange(0, 64), "band", 0).forGetter(Stars::band),
                 SHARE.fieldOf("dead").forGetter(Stars::dead),
                 SHARE.fieldOf("cross").forGetter(Stars::cross),
-                SHARE.optionalFieldOf("pair", 0.0).forGetter(Stars::pair),
+                StrictCodecs.optional(SHARE, "pair", 0.0).forGetter(Stars::pair),
                 ResourceLocation.CODEC.fieldOf("block").forGetter(Stars::block)
         ).apply(i, Stars::new));
     }
@@ -200,17 +200,17 @@ public record CavernSet(
 
     public static final Codec<CavernSet> CODEC = RecordCodecBuilder.create(i -> i.group(
             InclusiveRange.codec(Codec.INT, MIN_RADIUS, MAX_RADIUS).fieldOf("radius").forGetter(CavernSet::radius),
-            InclusiveRange.codec(Codec.DOUBLE, 0.7, 1.0).optionalFieldOf("squash", new InclusiveRange<>(1.0)).forGetter(CavernSet::squash),
-            Codec.doubleRange(2, 8).optionalFieldOf("corners", 2.0).forGetter(CavernSet::corners),
+            StrictCodecs.optional(InclusiveRange.codec(Codec.DOUBLE, 0.7, 1.0), "squash", new InclusiveRange<>(1.0, 1.0)).forGetter(CavernSet::squash),
+            StrictCodecs.optional(Codec.doubleRange(2, 8), "corners", 2.0).forGetter(CavernSet::corners),
             Codec.intRange(24, HIGHEST).fieldOf("dome").forGetter(CavernSet::dome),
-            InclusiveRange.codec(Codec.INT, 4, 24).optionalFieldOf("rim_height", RIM_HEIGHT).forGetter(CavernSet::rimHeight),
+            StrictCodecs.optional(InclusiveRange.codec(Codec.INT, 4, 24), "rim_height", RIM_HEIGHT).forGetter(CavernSet::rimHeight),
             Vault.CODEC.fieldOf("vault").forGetter(CavernSet::vault),
             Rim.CODEC.fieldOf("rim").forGetter(CavernSet::rim),
-            Relief.CODEC.optionalFieldOf("relief").forGetter(CavernSet::relief),
+            StrictCodecs.optional(Relief.CODEC, "relief").forGetter(CavernSet::relief),
             Ground.CODEC.fieldOf("ground").forGetter(CavernSet::ground),
             Glow.CODEC.fieldOf("glow").forGetter(CavernSet::glow),
-            Stars.CODEC.optionalFieldOf("stars").forGetter(CavernSet::stars),
-            Crowns.CODEC.optionalFieldOf("crowns").forGetter(CavernSet::crowns)
+            StrictCodecs.optional(Stars.CODEC, "stars").forGetter(CavernSet::stars),
+            StrictCodecs.optional(Crowns.CODEC, "crowns").forGetter(CavernSet::crowns)
     ).apply(i, CavernSet::new));
 
     public Stream<ResourceLocation> blocks() {

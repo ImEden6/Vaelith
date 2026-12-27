@@ -86,7 +86,7 @@ public final class Works {
             }
             if (piece instanceof KingdomBuildingPiece building) {
                 BoundingBox box = piece.getBoundingBox();
-                ResourceLocation template = ResourceLocation.parse(building.templateName());
+                ResourceLocation template = new ResourceLocation(building.templateName());
                 int place = record.quarter(part.quarter()).pieceBounds().indexOf(box);
                 Building one = new Building(template, box, place, upkeep.loads().getOrDefault(template, 1));
                 grouped.computeIfAbsent(part.quarter(), id -> new ArrayList<>()).add(one);
@@ -195,7 +195,7 @@ public final class Works {
 
     public List<MerchantOffer> wares() {
         return record.commissions().stream().filter(WorkOrder::isFinished).map(WorkOrder::file).distinct().filter(commissions::containsKey)
-                .flatMap(file -> commissions.get(file).wares().stream()).map(MerchantOffer::copy).toList();
+                .flatMap(file -> commissions.get(file).wares().stream()).map(offer -> new MerchantOffer(offer.createTag())).toList();
     }
 
     private Component name(String file) {
@@ -222,8 +222,8 @@ public final class Works {
         if (rows.isEmpty()) {
             return null;
         }
-        var first = rows.getFirst().getCostA();
-        var second = rows.getFirst().getCostB();
+        var first = rows.get(0).getCostA();
+        var second = rows.get(0).getCostB();
         Component name = name(open.file(record.theme()));
         int left = open.loads() - handedIn(open);
         return second.isEmpty() ? Component.translatable("folk.vaelith.works.one", name, left, first.getCount(), first.getHoverName())
@@ -427,7 +427,7 @@ public final class Works {
     public void furnish(ServerLevel level, FolkTheme theme, BlockPos bed) {
         for (KingdomBuildingPiece building : pieces.values()) {
             if (building.getBoundingBox().isInside(bed)) {
-                Site site = theme.sites().get(ResourceLocation.parse(building.templateName()));
+                Site site = theme.sites().get(new ResourceLocation(building.templateName()));
                 for (int i = 0; i < site.furniture().size(); i++) {
                     if (building.toWorld(site.homes().get(i).pos()).equals(bed)) {
                         new Mending(building, upkeep).hang(level, List.of(site.furniture().get(i)));

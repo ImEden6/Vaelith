@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -36,7 +37,7 @@ public class KingdomGlowPiece extends StructurePiece implements Mendable {
     public KingdomGlowPiece(CompoundTag tag) {
         super(VaelithStructures.KINGDOM_GLOW.get(), tag);
         this.quarter = tag.getString("Quarter");
-        this.glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Glows")).getOrThrow();
+        this.glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Glows")).getOrThrow(false, Constants.LOG::error);
     }
 
     @Override
@@ -62,7 +63,7 @@ public class KingdomGlowPiece extends StructurePiece implements Mendable {
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.putString("Quarter", quarter);
-        tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow());
+        tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow(false, Constants.LOG::error));
     }
 
     @Override

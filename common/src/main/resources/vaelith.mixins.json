@@ -3,9 +3,9 @@
   "minVersion": "0.8",
   "package": "com.mervyn.vaelith.mixin",
   "refmap": "${mod_id}.refmap.json",
-  "compatibilityLevel": "JAVA_21",
-  "mixins": ["PlayerMixin"],
-  "client": ["FogRendererMixin", "LevelRendererMixin", "ReactiveMusicMixin"],
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["BeardifierMixin", "MapItemSavedDataMixin", "PlayerMixin"],
+  "client": ["FogRendererMixin", "LevelRendererMixin", "MapInstanceMixin", "ReactiveMusicMixin"],
   "server": [],
   "injectors": {
     "defaultRequire": 1

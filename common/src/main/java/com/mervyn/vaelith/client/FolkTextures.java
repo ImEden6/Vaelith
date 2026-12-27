@@ -33,7 +33,7 @@ public final class FolkTextures {
         this.resources = resources;
         resources.listResources("kingdom_folk", id -> id.getNamespace().equals(Constants.MOD_ID) && id.getPath().endsWith(".json")).forEach((id, file) -> {
             try (Reader reader = file.openAsReader()) {
-                Wardrobe wardrobe = Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
+                Wardrobe wardrobe = Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow(false, Constants.LOG::error);
                 wardrobe.jobs().keySet().forEach(job -> wardrobes.put(job, wardrobe));
             } catch (IOException e) {
                 throw new IllegalStateException("kingdom folk have nothing to wear", e);
@@ -51,7 +51,7 @@ public final class FolkTextures {
         int key = key(job, house, seed);
         ResourceLocation uploaded = UPLOADED.get(key);
         if (uploaded == null) {
-            uploaded = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk/" + Integer.toHexString(key));
+            uploaded = new ResourceLocation(Constants.MOD_ID, "kingdom_folk/" + Integer.toHexString(key));
             Minecraft.getInstance().getTextureManager().register(uploaded, new DynamicTexture(merge(look(job, house, seed))));
             UPLOADED.put(key, uploaded);
         }
@@ -86,7 +86,7 @@ public final class FolkTextures {
 
     private int[] image(String name, int size) {
         return images.computeIfAbsent(name, n -> {
-            ResourceLocation file = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/entity/kingdom_folk/" + n + ".png");
+            ResourceLocation file = new ResourceLocation(Constants.MOD_ID, "textures/entity/kingdom_folk/" + n + ".png");
             try (InputStream in = resources.open(file); NativeImage image = NativeImage.read(in)) {
                 return Arrays.copyOf(image.getPixelsRGBA(), size);
             } catch (IOException e) {

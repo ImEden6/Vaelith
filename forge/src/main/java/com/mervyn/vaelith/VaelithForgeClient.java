@@ -11,12 +11,12 @@ import com.mervyn.vaelith.client.OathAltarRenderer;
 import com.mervyn.vaelith.registry.VaelithBlockEntities;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithParticles;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 
-public class VaelithNeoForgeClient {
+public class VaelithForgeClient {
 
     public static void register(IEventBus eventBus) {
         eventBus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {

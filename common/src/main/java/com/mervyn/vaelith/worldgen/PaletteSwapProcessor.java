@@ -1,8 +1,9 @@
 package com.mervyn.vaelith.worldgen;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithProcessors;
+import com.google.common.collect.Iterables;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,19 +26,19 @@ public class PaletteSwapProcessor extends StructureProcessor {
 
     public record Entry(Block block, int weight) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                BuiltInRegistries.BLOCK.byNameCodec().fieldOf("block").forGetter(Entry::block),
-                Codec.INT.optionalFieldOf("weight", 1).forGetter(Entry::weight)
+                StrictCodecs.BLOCK.fieldOf("block").forGetter(Entry::block),
+                StrictCodecs.optional(Codec.INT, "weight", 1).forGetter(Entry::weight)
         ).apply(instance, Entry::new));
     }
 
     public record Rule(Block from, List<Entry> to) {
         public static final Codec<Rule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                BuiltInRegistries.BLOCK.byNameCodec().fieldOf("from").forGetter(Rule::from),
+                StrictCodecs.BLOCK.fieldOf("from").forGetter(Rule::from),
                 Entry.CODEC.listOf().fieldOf("to").forGetter(Rule::to)
         ).apply(instance, Rule::new));
     }
 
-    public static final MapCodec<PaletteSwapProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final Codec<PaletteSwapProcessor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Rule.CODEC.listOf().fieldOf("rules").forGetter(p -> p.rules)
     ).apply(instance, PaletteSwapProcessor::new));
 
@@ -89,7 +90,7 @@ public class PaletteSwapProcessor extends StructureProcessor {
     private record WeightedPool(List<Entry> entries, int totalWeight) {
         Block pick(RandomSource random) {
             if (entries.size() == 1) {
-                return entries.getFirst().block();
+                return entries.get(0).block();
             }
             int roll = random.nextInt(totalWeight);
             int acc = 0;
@@ -99,7 +100,7 @@ public class PaletteSwapProcessor extends StructureProcessor {
                     return entry.block();
                 }
             }
-            return entries.getLast().block();
+            return Iterables.getLast(entries).block();
         }
     }
 }

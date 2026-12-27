@@ -22,6 +22,7 @@ import com.mervyn.vaelith.worldgen.kingdom.Crates;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGroundPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomWearPiece;
+import com.google.common.collect.Iterables;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,7 +40,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -60,7 +61,7 @@ import java.util.stream.Stream;
 
 public final class FolkLife {
 
-    public static final TagKey<Block> PRODUCE = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "market_produce"));
+    public static final TagKey<Block> PRODUCE = TagKey.create(Registries.BLOCK, new ResourceLocation(Constants.MOD_ID, "market_produce"));
     private static final int HOUSEHOLD = 2;
     private static final int APPEARS_WITHIN = 64;
     private static final int LEAVES_BEYOND = 80;
@@ -162,7 +163,7 @@ public final class FolkLife {
         List<String> names = Util.toShuffledList(theme.givenNames().stream(), random);
         List<Town.Place> dwellings = town.places().stream().filter(p -> p.homes().size() >= HOUSEHOLD)
                 .limit(Math.min(theme.households(), houses.size())).toList();
-        String spare = theme.jobs().getLast().id();
+        String spare = Iterables.getLast(theme.jobs()).id();
         List<Resident> folk = new ArrayList<>();
         for (int adult = 0; adult < HOUSEHOLD; adult++) {
             for (int i = 0; i < dwellings.size(); i++) {
@@ -179,10 +180,10 @@ public final class FolkLife {
             }
             for (Town.Place place : town.places()) {
                 if (count(folk, job.id()) >= job.count() || place.homes().isEmpty() || !place.work().containsKey(job.id())
-                        || folk.stream().anyMatch(r -> r.home().equals(place.homes().getFirst()))) {
+                        || folk.stream().anyMatch(r -> r.home().equals(place.homes().get(0)))) {
                     continue;
                 }
-                Stop home = place.homes().getFirst();
+                Stop home = place.homes().get(0);
                 RandomSource random = RandomSource.create(kingdomId.hashCode() * 31L + home.spot().asLong());
                 folk.add(new Resident("", home, freeName(folk, theme, random), job.id(), random.nextInt()));
             }
@@ -206,7 +207,7 @@ public final class FolkLife {
     }
 
     public static void staff(List<Resident> folk, FolkTheme theme, int rounds) {
-        String spare = theme.jobs().getLast().id();
+        String spare = Iterables.getLast(theme.jobs()).id();
         for (Job job : theme.jobs()) {
             while (!job.liveIn() && count(folk, job.id()) < job.count() && (hire(folk, spare, job.id()) || hireExtra(folk, theme, job.id()))) {
             }
@@ -410,7 +411,7 @@ public final class FolkLife {
 
     private static boolean canStand(ServerLevel level, BlockPos pos) {
         return level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
-                && level.noCollision(VaelithEntities.KINGDOM_FOLK.get().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
+                && level.noCollision(VaelithEntities.KINGDOM_FOLK.get().getAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
     }
 
     private void leave() {
@@ -525,7 +526,7 @@ public final class FolkLife {
             if (!level.isPositionEntityTicking(pos)) {
                 return null;
             }
-            if (level.noCollision(VaelithEntities.KINGDOM_FOLK.get().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))) {
+            if (level.noCollision(VaelithEntities.KINGDOM_FOLK.get().getAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))) {
                 KingdomFolk body = VaelithEntities.KINGDOM_FOLK.get().create(level);
                 Resident resident = record.folk().get(who);
                 body.embody(this, who, resident, theme.houseNames().indexOf(resident.house()));

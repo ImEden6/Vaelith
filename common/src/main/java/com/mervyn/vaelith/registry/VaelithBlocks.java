@@ -20,6 +20,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
@@ -90,6 +91,16 @@ public class VaelithBlocks {
                     .noOcclusion()
                     .pushReaction(PushReaction.DESTROY))
     );
+
+    public static final Supplier<Block> POLISHED_TUFF = register("polished_tuff", () -> new Block(tuffProps()));
+    public static final Supplier<Block> TUFF_SLAB = register("tuff_slab", () -> new SlabBlock(tuffProps()));
+    public static final Supplier<Block> TUFF_BRICKS = register("tuff_bricks", () -> new Block(tuffProps()));
+    public static final Supplier<Block> TUFF_BRICK_STAIRS = register(
+            "tuff_brick_stairs",
+            () -> new VaelithStairBlock(TUFF_BRICKS.get().defaultBlockState(), tuffProps())
+    );
+    public static final Supplier<Block> TUFF_BRICK_SLAB = register("tuff_brick_slab", () -> new SlabBlock(tuffProps()));
+    public static final Supplier<Block> TUFF_BRICK_WALL = register("tuff_brick_wall", () -> new WallBlock(tuffProps().forceSolidOn()));
 
     public static final Supplier<Block> PALE_STONE = register("pale_stone", () -> new Block(paleStoneProps()));
     public static final Supplier<Block> PALE_STONE_BRICKS = register("pale_stone_bricks", () -> new Block(paleStoneProps()));
@@ -261,6 +272,10 @@ public class VaelithBlocks {
 
     private static BlockBehaviour.Properties ancientMetalProps() {
         return BlockBehaviour.Properties.of().requiresCorrectToolForDrops().strength(3.5f, 8.0f).sound(SoundType.METAL);
+    }
+
+    private static BlockBehaviour.Properties tuffProps() {
+        return BlockBehaviour.Properties.copy(Blocks.TUFF);
     }
 
     private static BlockBehaviour.Properties paleStoneProps() {

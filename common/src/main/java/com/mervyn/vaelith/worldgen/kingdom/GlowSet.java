@@ -1,7 +1,9 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.LightBlock;
 
 import java.util.List;
@@ -16,7 +18,7 @@ public record GlowSet(List<UpperWalls> upperWalls, List<Yard> yards, Optional<St
     public record UpperWalls(int height, Optional<Integer> level, int out, int apart) {
         public static final Codec<UpperWalls> CODEC = RecordCodecBuilder.create(i -> i.group(
                 WALL_HEIGHT.fieldOf("height").forGetter(UpperWalls::height),
-                HEIGHT.optionalFieldOf("level").forGetter(UpperWalls::level),
+                StrictCodecs.optional(HEIGHT, "level").forGetter(UpperWalls::level),
                 Codec.intRange(1, 8).fieldOf("out").forGetter(UpperWalls::out),
                 APART.fieldOf("apart").forGetter(UpperWalls::apart)
         ).apply(i, UpperWalls::new));
@@ -30,7 +32,7 @@ public record GlowSet(List<UpperWalls> upperWalls, List<Yard> yards, Optional<St
         ).apply(i, Fade::new));
 
         int at(int far) {
-            return Math.clamp((far - near) / per, 0, most);
+            return Mth.clamp((far - near) / per, 0, most);
         }
     }
 
@@ -54,20 +56,20 @@ public record GlowSet(List<UpperWalls> upperWalls, List<Yard> yards, Optional<St
         private static final Codec<Integer> SIDES = Codec.intRange(1, 4);
 
         public static final Codec<LampPools> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Glow.LEVEL.optionalFieldOf("dead", 0).forGetter(LampPools::dead),
-                Glow.LEVEL.optionalFieldOf("revived", 0).forGetter(LampPools::revived),
-                Glow.LEVEL.optionalFieldOf("rebuilt", 0).forGetter(LampPools::rebuilt),
-                SIDES.optionalFieldOf("sides", 1).forGetter(LampPools::sides),
-                SIDES.optionalFieldOf("dead_sides", 1).forGetter(LampPools::deadSides)
+                StrictCodecs.optional(Glow.LEVEL, "dead", 0).forGetter(LampPools::dead),
+                StrictCodecs.optional(Glow.LEVEL, "revived", 0).forGetter(LampPools::revived),
+                StrictCodecs.optional(Glow.LEVEL, "rebuilt", 0).forGetter(LampPools::rebuilt),
+                StrictCodecs.optional(SIDES, "sides", 1).forGetter(LampPools::sides),
+                StrictCodecs.optional(SIDES, "dead_sides", 1).forGetter(LampPools::deadSides)
         ).apply(i, LampPools::new));
     }
 
     public static final GlowSet NONE = new GlowSet(List.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
     public static final Codec<GlowSet> CODEC = RecordCodecBuilder.create(i -> i.group(
-            UpperWalls.CODEC.listOf().optionalFieldOf("upper_walls", List.of()).forGetter(GlowSet::upperWalls),
-            Yard.CODEC.listOf().optionalFieldOf("yards", List.of()).forGetter(GlowSet::yards),
-            StreetFill.CODEC.optionalFieldOf("street_fill").forGetter(GlowSet::streetFill),
-            LampPools.CODEC.optionalFieldOf("lamp_pools").forGetter(GlowSet::lampPools),
-            Fade.CODEC.optionalFieldOf("fade").forGetter(GlowSet::fade)
+            StrictCodecs.optional(UpperWalls.CODEC.listOf(), "upper_walls", List.of()).forGetter(GlowSet::upperWalls),
+            StrictCodecs.optional(Yard.CODEC.listOf(), "yards", List.of()).forGetter(GlowSet::yards),
+            StrictCodecs.optional(StreetFill.CODEC, "street_fill").forGetter(GlowSet::streetFill),
+            StrictCodecs.optional(LampPools.CODEC, "lamp_pools").forGetter(GlowSet::lampPools),
+            StrictCodecs.optional(Fade.CODEC, "fade").forGetter(GlowSet::fade)
     ).apply(i, GlowSet::new));
 }

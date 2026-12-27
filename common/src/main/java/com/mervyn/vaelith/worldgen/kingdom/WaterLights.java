@@ -113,7 +113,7 @@ public record WaterLights(Optional<BedStars> stars, List<Glow> glows) {
 
         private void add(List<Point> group, int overTheBed, boolean lit, int bright) {
             group.forEach(at -> stars.add(new Star(at, lit)));
-            glows.add(new Glow(new BlockPos(group.getFirst().x(), overTheBed, group.getFirst().z()), lit ? bright : 0, bright, bright, true));
+            glows.add(new Glow(new BlockPos(group.get(0).x(), overTheBed, group.get(0).z()), lit ? bright : 0, bright, bright, true));
         }
 
         private void lakeGlow(WaterSet.LakeGlow set) {

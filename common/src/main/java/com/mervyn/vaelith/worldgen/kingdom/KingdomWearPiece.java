@@ -1,8 +1,10 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
+import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -57,7 +59,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         this.at = BlockPos.of(tag.getLong("At"));
         this.rotation = Rotation.valueOf(tag.getString("Rot"));
         this.quarter = tag.getString("Quarter");
-        this.prop = Prop.CODEC.parse(NbtOps.INSTANCE, tag.get("Prop")).getOrThrow();
+        this.prop = Prop.CODEC.parse(NbtOps.INSTANCE, tag.get("Prop")).getOrThrow(false, Constants.LOG::error);
     }
 
     private static BoundingBox around(BlockPos at, Rotation rotation, Prop prop) {
@@ -110,7 +112,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         tag.putLong("At", at.asLong());
         tag.putString("Rot", rotation.name());
         tag.putString("Quarter", quarter);
-        tag.put("Prop", Prop.CODEC.encodeStart(NbtOps.INSTANCE, prop).getOrThrow());
+        tag.put("Prop", Prop.CODEC.encodeStart(NbtOps.INSTANCE, prop).getOrThrow(false, Constants.LOG::error));
     }
 
     @Override
@@ -192,7 +194,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     }
 
     public void clear(ServerLevel level, int stage) {
-        prop.at(stage).reversed().stream().filter(part -> stands(level, part))
+        Lists.reverse(prop.at(stage)).stream().filter(part -> stands(level, part))
                 .forEach(part -> level.setBlock(toWorld(part), Blocks.AIR.defaultBlockState(), Brush.IN_PLACE));
     }
 

@@ -1,7 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
@@ -67,7 +67,7 @@ public record BastionConfig(
         ).apply(i, Arches::new));
     }
 
-    public static final MapCodec<BastionConfig> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<BastionConfig> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(-24, 0).fieldOf("town_level").forGetter(BastionConfig::townLevel),
             Codec.intRange(3, 18).fieldOf("rise").forGetter(BastionConfig::rise),
             Moat.CODEC.fieldOf("moat").forGetter(BastionConfig::moat),
@@ -76,7 +76,7 @@ public record BastionConfig(
             Market.CODEC.fieldOf("market").forGetter(BastionConfig::market),
             Arches.CODEC.fieldOf("arches").forGetter(BastionConfig::arches),
             ResourceLocation.CODEC.fieldOf("portal").forGetter(BastionConfig::portal),
-            Codec.STRING.listOf().listOf().optionalFieldOf("orders", List.of()).forGetter(BastionConfig::orders)
+            StrictCodecs.optional(Codec.STRING.listOf().listOf(), "orders", List.of()).forGetter(BastionConfig::orders)
     ).apply(i, BastionConfig::new));
 
     @Override

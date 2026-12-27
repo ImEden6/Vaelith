@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.folk;
 
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
+import com.google.common.collect.Iterables;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -122,7 +123,7 @@ public final class Streets {
         if (from.door() != null) {
             points.add(from.door());
         }
-        List<BlockPos> route = route(points.getLast(), to.door() != null ? to.door() : to.spot());
+        List<BlockPos> route = route(Iterables.getLast(points), to.door() != null ? to.door() : to.spot());
         if (route.isEmpty()) {
             return null;
         }

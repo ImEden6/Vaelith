@@ -28,7 +28,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -55,9 +57,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathFinder;
-import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -82,7 +84,9 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     private static final int SETTLE_TICKS = 40;
     private static final int RISE_TICKS = 8;
     private static final float TURN = 20;
-    public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"));
+    private static final float EYE_HEIGHT = 1.62f;
+    public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation(Constants.MOD_ID, "kingdom_folk"));
+    public static final TagKey<DamageType> PANIC_CAUSES = TagKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(Constants.MOD_ID, "panic_causes"));
     private static final EntityDataAccessor<String> DATA_JOB = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> DATA_LOOK = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_HOUSE = SynchedEntityData.defineId(KingdomFolk.class, EntityDataSerializers.INT);
@@ -137,7 +141,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     public KingdomFolk(EntityType<? extends KingdomFolk> type, Level level) {
         super(type, level);
-        setPathfindingMalus(PathType.TRAPDOOR, -1);
+        setPathfindingMalus(BlockPathTypes.TRAPDOOR, -1);
         lookControl = new LookControl(this) {
             @Override
             protected Optional<Float> getYRotD() {
@@ -197,21 +201,31 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(DATA_JOB, "householder");
-        builder.define(DATA_LOOK, 0);
-        builder.define(DATA_HOUSE, 0);
-        builder.define(DATA_TALKING, false);
-        builder.define(DATA_HAMMER, false);
-        builder.define(DATA_HAMMERING, false);
-        builder.define(DATA_SHARPENING, false);
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions size) {
+        return EYE_HEIGHT;
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(DATA_JOB, "householder");
+        entityData.define(DATA_LOOK, 0);
+        entityData.define(DATA_HOUSE, 0);
+        entityData.define(DATA_TALKING, false);
+        entityData.define(DATA_HAMMER, false);
+        entityData.define(DATA_HAMMERING, false);
+        entityData.define(DATA_SHARPENING, false);
     }
 
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new PanicGoal(this, 1.5));
+        goalSelector.addGoal(1, new PanicGoal(this, 1.5) {
+            @Override
+            protected boolean shouldPanic() {
+                return getLastDamageSource() != null && getLastDamageSource().is(PANIC_CAUSES);
+            }
+        });
         goalSelector.addGoal(2, new WalkGoal());
         goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 6.0f));
         goalSelector.addGoal(4, new RandomLookAroundGoal(this));
@@ -341,10 +355,10 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             getUp();
             Trip there = at == null ? null : streets.trip(at, leg.to());
             walk(there == null ? new Trip(List.of(leg.to().spot())) : there, leg.to());
-        } else if (distanceToSqr(at.spot().getBottomCenter()) > 2.25) {
+        } else if (distanceToSqr(Vec3.atBottomCenterOf(at.spot())) > 2.25) {
             getUp();
             walk(new Trip(List.of(at.spot())), at);
-        } else if (at.equals(home) && level().noCollision(this, getDimensions(Pose.STANDING).makeBoundingBox(at.spot().getBottomCenter()))) {
+        } else if (at.equals(home) && level().noCollision(this, getDimensions(Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.spot())))) {
             lieDown(at);
         } else if (at.facing() != null && (hut == null || !isFurnished())) {
             face(at.facing().toYRot());
@@ -403,7 +417,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
             settledAt = null;
             return false;
         }
-        Vec3 stand = wall.spot().getBottomCenter().relative(wall.facing(), -FROM_WALL);
+        Vec3 stand = Vec3.atBottomCenterOf(wall.spot()).relative(wall.facing(), -FROM_WALL);
         if (settledAt != null && position().distanceToSqr(settledAt) > 0.04) {
             settledAt = null;
             settling = 0;
@@ -425,7 +439,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
         if (!isAtHutSpot() || !onGround() || isBusy() && !isSitting() || isLyingDown() || alarm > 0 || !isFurnished()) {
             return false;
         }
-        Vec3 stand = hut.spot().getBottomCenter();
+        Vec3 stand = Vec3.atBottomCenterOf(hut.spot());
         if (!isSitting() && position().distanceToSqr(stand) > 0.04) {
             getMoveControl().setWantedPosition(stand.x, stand.y, stand.z, 0.6);
             return false;
@@ -612,7 +626,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     @Override
     public SoundEvent getNotifyTradeSound() {
-        return SoundEvents.ARMOR_EQUIP_GOLD.value();
+        return SoundEvents.ARMOR_EQUIP_GOLD;
     }
 
     @Override
@@ -723,7 +737,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     }
 
     @Override
-    public boolean canBeLeashed() {
+    public boolean canBeLeashed(Player player) {
         return false;
     }
 
@@ -765,7 +779,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     }
 
     @Override
-    public boolean canUsePortal(boolean allowPassengers) {
+    public boolean canChangeDimensions() {
         return false;
     }
 

@@ -210,19 +210,16 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
     }
 
     private int baseRim(Point at) {
-        return switch (shape.rim()) {
-            case Columns columns -> {
-                Cell column = column(at, columns.size());
-                double q = Mth.clamp((drawnDepth(column.x, column.z) - columns.start()) / (1 - columns.start()), 0, 1);
-                double rough = COLUMN_ROUGH * roughness(column) * Math.min(1, COLUMN_ROUGH_RISE * q);
-                yield (int) Math.round(columns.height() * Math.pow(q, COLUMN_CURVE) + rough);
-            }
-            case Tiers tiers -> {
-                double t = drawnDepth(at.x(), at.z()) + TIER_WOBBLE * noise(seed + TIER_SALT, at.x(), at.z(), TIER_CELL);
-                int steps = tiers.tiers().size();
-                yield t < tiers.start() ? 0 : tiers.tiers().get(Math.min(steps - 1, (int) ((t - tiers.start()) / (1 - tiers.start()) * steps)));
-            }
-        };
+        if (shape.rim() instanceof Columns columns) {
+            Cell column = column(at, columns.size());
+            double q = Mth.clamp((drawnDepth(column.x, column.z) - columns.start()) / (1 - columns.start()), 0, 1);
+            double rough = COLUMN_ROUGH * roughness(column) * Math.min(1, COLUMN_ROUGH_RISE * q);
+            return (int) Math.round(columns.height() * Math.pow(q, COLUMN_CURVE) + rough);
+        }
+        Tiers tiers = (Tiers) shape.rim();
+        double t = drawnDepth(at.x(), at.z()) + TIER_WOBBLE * noise(seed + TIER_SALT, at.x(), at.z(), TIER_CELL);
+        int steps = tiers.tiers().size();
+        return t < tiers.start() ? 0 : tiers.tiers().get(Math.min(steps - 1, (int) ((t - tiers.start()) / (1 - tiers.start()) * steps)));
     }
 
     public boolean hasLip(int dx, int dz, double share) {
@@ -388,10 +385,8 @@ public record KingdomCavern(CavernSet shape, int radiusX, int radiusZ, int rimHe
     }
 
     private int tallestRim() {
-        int base = switch (shape.rim()) {
-            case Columns columns -> columns.height() + COLUMN_ROUGH;
-            case Tiers tiers -> tiers.tiers().stream().mapToInt(Integer::intValue).max().orElse(0);
-        };
+        int base = shape.rim() instanceof Columns columns ? columns.height() + COLUMN_ROUGH
+                : ((Tiers) shape.rim()).tiers().stream().mapToInt(Integer::intValue).max().orElse(0);
         return Math.max(base, buttresses().map(rock -> rock.height().maxInclusive()).orElse(0));
     }
 

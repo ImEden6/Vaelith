@@ -7,6 +7,8 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.google.common.collect.Iterables;
+import com.google.common.collect.Lists;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 
@@ -318,7 +320,7 @@ final class TerracesPlanner extends CityBuilder {
 
     private Optional<House> nextBig(int quarter) {
         Collections.rotate(big.get(quarter), -1);
-        return big.get(quarter).isEmpty() ? Optional.empty() : Optional.of(big.get(quarter).getLast());
+        return big.get(quarter).isEmpty() ? Optional.empty() : Optional.of(Iterables.getLast(big.get(quarter)));
     }
 
     private void fillPads() {
@@ -422,7 +424,7 @@ final class TerracesPlanner extends CityBuilder {
         ends.forEach((side, end) -> southRows.put(side, rect(side * (AVENUE_HALF + 3), street + STREET, side * end, southEdge)));
         List<Integer> widest = southRows.keySet().stream().sorted(Comparator.<Integer>comparingInt(side -> -southRows.get(side).sizeX()).thenComparing(Comparator.naturalOrder())).toList();
         Stream.of(true, false).anyMatch(endsMatter -> widest.stream().anyMatch(side -> placeCourt(southRows.get(side), NORTH, LOWER_TOWN, GARDEN, COURT_STREET, endsMatter)));
-        Stream.of(true, false).anyMatch(endsMatter -> widest.reversed().stream().anyMatch(side -> placeHut(southRows.get(side), NORTH, LOWER_TOWN, GARDEN, COURT_STREET, endsMatter)));
+        Stream.of(true, false).anyMatch(endsMatter -> Lists.reverse(widest).stream().anyMatch(side -> placeHut(southRows.get(side), NORTH, LOWER_TOWN, GARDEN, COURT_STREET, endsMatter)));
         for (int side : List.of(-southPad, southPad)) {
             Rect northRow = rect(side * (AVENUE_HALF + 3), street - deep, side * ends.get(side), street - 1);
             fillRow(northRow, row(SOUTH, LOWER_TOWN, pool(LOWER_TOWN), config.setback().elsewhere()), false, false);
@@ -493,7 +495,7 @@ final class TerracesPlanner extends CityBuilder {
                 .mapToObj(from -> IntStream.range(0, STALLS).map(i -> from + i * STALL_STEP)
                         .mapToObj(z -> new Stall(rect(side * (COLUMN_ROW - STALL), z, side * (COLUMN_ROW - 1), z + STALL - 1), side > 0 ? WEST : EAST)).toList())
                 .filter(row -> row.stream().allMatch(stall -> IntStream.of(stall.rect().minZ(), stall.rect().maxZ()).allMatch(z -> ground.blocked(side * COLUMN_ROW, z))))
-                .min(Comparator.comparingInt(row -> Math.abs(row.getFirst().rect().minZ() - forum.minZ() - forum.maxZ() + row.getLast().rect().maxZ()))).orElse(List.of());
+                .min(Comparator.comparingInt(row -> Math.abs(row.get(0).rect().minZ() - forum.minZ() - forum.maxZ() + Iterables.getLast(row).rect().maxZ()))).orElse(List.of());
     }
 
     private void layPool(int middle) {

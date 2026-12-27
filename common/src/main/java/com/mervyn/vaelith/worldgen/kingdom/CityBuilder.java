@@ -18,7 +18,9 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Statue;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.google.common.collect.Iterables;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 import java.util.ArrayDeque;
@@ -190,7 +192,7 @@ abstract class CityBuilder {
         List<Lot> built = lots.stream().map(this::withFlanks).toList();
         List<Lamp> burning = city.lamps().map(this::thinned).orElseGet(() -> List.copyOf(lamps));
         return Optional.of(new KingdomLayout(
-                cavern, draft.build(), waterLevel(), built.getFirst(),
+                cavern, draft.build(), waterLevel(), built.get(0),
                 IntStream.range(0, quarters.size()).mapToObj(index -> new District(index, quarters.get(index).name())).toList(),
                 built.subList(1, built.size()), Stream.of(fixtures, arches, landings).flatMap(List::stream).toList(), List.copyOf(walls), List.copyOf(brackets),
                 burning, List.copyOf(trees), List.copyOf(statues), List.copyOf(crowns), market, hut, portal, List.copyOf(doors)
@@ -198,10 +200,8 @@ abstract class CityBuilder {
     }
 
     private List<Lamp> thinned(CitySettings.Lamps settings) {
-        return switch (settings) {
-            case CitySettings.Spaced spacing -> thinned(spacing);
-            case CitySettings.Places places -> LampTrail.lit(ground, lamps, lots.stream().filter(lot -> city.houses().contains(lot.template())).toList(), places.places(), seed);
-        };
+        return settings instanceof CitySettings.Spaced spacing ? thinned(spacing)
+                : LampTrail.lit(ground, lamps, lots.stream().filter(lot -> city.houses().contains(lot.template())).toList(), ((CitySettings.Places) settings).places(), seed);
     }
 
     private List<Lamp> thinned(CitySettings.Spaced spacing) {
@@ -557,7 +557,7 @@ abstract class CityBuilder {
                     continue;
                 }
             }
-            ResourceLocation neighbour = run > 0 ? drawn.getLast().house.id : null;
+            ResourceLocation neighbour = run > 0 ? Iterables.getLast(drawn).house.id : null;
             List<House> can = row.pool.stream().filter(house -> house.width() <= left && !house.id.equals(neighbour)).toList();
             if (can.isEmpty()) {
                 break;
@@ -748,7 +748,7 @@ abstract class CityBuilder {
         return isFree(new Rect(at.x(), at.z(), at.x(), at.z()).inflate(LEFT_OF_A_PATH)) && IntStream.of(SOUTH, WEST).allMatch(side -> {
             int one = open(at, side);
             int other = open(at, side + 2);
-            return Math.max(one, other) >= Math.clamp(one + other, LEFT_OF_A_PATH, LEFT_OF_A_WAY);
+            return Math.max(one, other) >= Mth.clamp(one + other, LEFT_OF_A_PATH, LEFT_OF_A_WAY);
         });
     }
 
@@ -796,7 +796,7 @@ abstract class CityBuilder {
 
     private boolean allIsInReach() {
         Mask reached = new Mask();
-        Deque<Point> open = new ArrayDeque<>(List.of(doors.getFirst()));
+        Deque<Point> open = new ArrayDeque<>(List.of(doors.get(0)));
         while (!open.isEmpty()) {
             Point here = open.poll();
             for (int side = 0; side < 4; side++) {
@@ -956,7 +956,7 @@ abstract class CityBuilder {
                     }
                 }
             }
-            return (x, z) -> far[cell(Math.clamp(x, -EDGE, EDGE), Math.clamp(z, -EDGE, EDGE))];
+            return (x, z) -> far[cell(Mth.clamp(x, -EDGE, EDGE), Mth.clamp(z, -EDGE, EDGE))];
         }
 
         interface Distance {

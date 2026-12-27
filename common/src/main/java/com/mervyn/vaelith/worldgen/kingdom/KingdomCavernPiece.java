@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunkSection;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
@@ -54,7 +54,7 @@ import java.util.stream.Stream;
 
 public class KingdomCavernPiece extends StructurePiece implements Mendable {
 
-    public static final TagKey<Block> SWEPT = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "swept_from_cities"));
+    public static final TagKey<Block> SWEPT = TagKey.create(Registries.BLOCK, new ResourceLocation(Constants.MOD_ID, "swept_from_cities"));
 
     private static final BlockState STONE = Blocks.STONE.defaultBlockState();
     private static final BlockState DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState();
@@ -96,12 +96,12 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     public KingdomCavernPiece(CompoundTag tag) {
         super(VaelithStructures.KINGDOM_CAVERN.get(), tag);
         this.origin = BlockPos.of(tag.getLong("Origin"));
-        this.cavern = KingdomCavern.CODEC.parse(NbtOps.INSTANCE, tag.get("Cavern")).getOrThrow();
+        this.cavern = KingdomCavern.CODEC.parse(NbtOps.INSTANCE, tag.get("Cavern")).getOrThrow(false, Constants.LOG::error);
         this.ground = KingdomGround.load(tag.getCompound("Ground"));
-        this.portal = Portal.CODEC.parse(NbtOps.INSTANCE, tag.get("Portal")).getOrThrow();
-        this.crowns = Point.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Crowns")).getOrThrow();
+        this.portal = Portal.CODEC.parse(NbtOps.INSTANCE, tag.get("Portal")).getOrThrow(false, Constants.LOG::error);
+        this.crowns = Point.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Crowns")).getOrThrow(false, Constants.LOG::error);
         this.palette = tag.getString("Palette");
-        this.biome = tag.contains("Biome") ? ResourceLocation.parse(tag.getString("Biome")) : null;
+        this.biome = tag.contains("Biome") ? new ResourceLocation(tag.getString("Biome")) : null;
         this.flat = flat(ground);
         this.landmarkBack = landmarkBack(ground, cavern.turns());
         this.veins = cavern.veins();
@@ -191,10 +191,10 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.putLong("Origin", origin.asLong());
-        tag.put("Cavern", KingdomCavern.CODEC.encodeStart(NbtOps.INSTANCE, cavern).getOrThrow());
+        tag.put("Cavern", KingdomCavern.CODEC.encodeStart(NbtOps.INSTANCE, cavern).getOrThrow(false, Constants.LOG::error));
         tag.put("Ground", ground.save());
-        tag.put("Portal", Portal.CODEC.encodeStart(NbtOps.INSTANCE, portal).getOrThrow());
-        tag.put("Crowns", Point.CODEC.listOf().encodeStart(NbtOps.INSTANCE, crowns).getOrThrow());
+        tag.put("Portal", Portal.CODEC.encodeStart(NbtOps.INSTANCE, portal).getOrThrow(false, Constants.LOG::error));
+        tag.put("Crowns", Point.CODEC.listOf().encodeStart(NbtOps.INSTANCE, crowns).getOrThrow(false, Constants.LOG::error));
         tag.putString("Palette", palette);
         if (biome != null) {
             tag.putString("Biome", biome.toString());
@@ -232,7 +232,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
         sweepSpill(level, chunkPos);
         if (biome != null) {
             ChunkPos.rangeClosed(chunkPos, 1).map(at -> level.getChunk(at.x, at.z))
-                    .filter(chunk -> chunk.getPos().equals(chunkPos) || chunk.getPersistedStatus().isBefore(ChunkStatus.FEATURES))
+                    .filter(chunk -> chunk.getPos().equals(chunkPos) || !chunk.getStatus().isOrAfter(ChunkStatus.FEATURES))
                     .forEach(chunk -> stampBiome(level, chunk));
         }
     }
@@ -377,10 +377,7 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
     }
 
     private void cover(WorldGenLevel level, BlockPos.MutableBlockPos pos, Face face, int lowest, int floor, int dx, int dz) {
-        BlockState body = Brush.block(switch (cavern.shape().rim()) {
-            case Columns columns -> columns.body();
-            case Tiers tiers -> tiers.body();
-        });
+        BlockState body = Brush.block(cavern.shape().rim() instanceof Columns columns ? columns.body() : ((Tiers) cavern.shape().rim()).body());
         for (int y = lowest; y < floor - 1; y++) {
             level.setBlock(pos.setY(floorY() + y), face.block(y, body), Brush.IN_PLACE);
         }
@@ -389,11 +386,12 @@ public class KingdomCavernPiece extends StructurePiece implements Mendable {
 
     private ResourceLocation rimTop(int floor, int dx, int dz) {
         CavernSet.Ground bare = cavern.shape().ground();
-        return switch (cavern.shape().rim()) {
-            case Columns columns -> floor > flat ? columns.top() : around(dx, dz).anyMatch(at -> ground.kind(at.x(), at.z()).is(Trait.PAVED)) ? bare.border() : bare.block();
-            case Tiers tiers -> floor == flat && around(dx, dz).anyMatch(at -> cavern.inside(at.x(), at.z()) && ground.level(at.x(), at.z()) < floor) && cavern.hasLip(dx, dz, tiers.lipShare()) ? tiers.lip()
-                    : cavern.buttressTop(dx, dz).orElse(tiers.body());
-        };
+        if (cavern.shape().rim() instanceof Columns columns) {
+            return floor > flat ? columns.top() : around(dx, dz).anyMatch(at -> ground.kind(at.x(), at.z()).is(Trait.PAVED)) ? bare.border() : bare.block();
+        }
+        Tiers tiers = (Tiers) cavern.shape().rim();
+        return floor == flat && around(dx, dz).anyMatch(at -> cavern.inside(at.x(), at.z()) && ground.level(at.x(), at.z()) < floor) && cavern.hasLip(dx, dz, tiers.lipShare()) ? tiers.lip()
+                : cavern.buttressTop(dx, dz).orElse(tiers.body());
     }
 
     private static Stream<Point> around(int dx, int dz) {

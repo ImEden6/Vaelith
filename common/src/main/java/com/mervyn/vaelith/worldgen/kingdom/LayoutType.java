@@ -1,7 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.util.StringRepresentable;
 
 import java.util.function.Supplier;
@@ -13,14 +12,14 @@ public enum LayoutType implements StringRepresentable {
     public static final Codec<LayoutType> CODEC = StringRepresentable.fromEnum(LayoutType::values);
 
     private final String id;
-    private final Supplier<MapCodec<? extends LayoutConfig>> codec;
+    private final Supplier<Codec<? extends LayoutConfig>> codec;
 
-    LayoutType(String id, Supplier<MapCodec<? extends LayoutConfig>> codec) {
+    LayoutType(String id, Supplier<Codec<? extends LayoutConfig>> codec) {
         this.id = id;
         this.codec = codec;
     }
 
-    public MapCodec<? extends LayoutConfig> codec() {
+    public Codec<? extends LayoutConfig> codec() {
         return codec.get();
     }
 

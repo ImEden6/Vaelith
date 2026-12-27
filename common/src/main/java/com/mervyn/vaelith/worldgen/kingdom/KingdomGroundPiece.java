@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.block.StatueBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
@@ -138,12 +140,12 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
                 Lamp.CODEC.listOf().fieldOf("lamps").forGetter(Contents::lamps),
                 Statue.CODEC.listOf().fieldOf("statues").forGetter(Contents::statues),
                 Fire.CODEC.listOf().fieldOf("brackets").forGetter(Contents::brackets),
-                Codec.INT.optionalFieldOf("water_level").forGetter(Contents::waterLevel),
-                Market.CODEC.optionalFieldOf("market").forGetter(Contents::market),
-                HutPlot.CODEC.optionalFieldOf("hut_plot").forGetter(Contents::hutPlot),
-                Niche.CODEC.listOf().optionalFieldOf("niches", List.of()).forGetter(Contents::niches),
-                Point.CODEC.listOf().optionalFieldOf("growth", List.of()).forGetter(Contents::growth),
-                BedStars.CODEC.optionalFieldOf("stars").forGetter(Contents::stars)
+                StrictCodecs.optional(Codec.INT, "water_level").forGetter(Contents::waterLevel),
+                StrictCodecs.optional(Market.CODEC, "market").forGetter(Contents::market),
+                StrictCodecs.optional(HutPlot.CODEC, "hut_plot").forGetter(Contents::hutPlot),
+                StrictCodecs.optional(Niche.CODEC.listOf(), "niches", List.of()).forGetter(Contents::niches),
+                StrictCodecs.optional(Point.CODEC.listOf(), "growth", List.of()).forGetter(Contents::growth),
+                StrictCodecs.optional(BedStars.CODEC, "stars").forGetter(Contents::stars)
         ).apply(i, Contents::new));
 
         public Contents(List<Lamp> lamps, List<Statue> statues, List<Fire> brackets, Optional<Integer> waterLevel, Optional<Market> market, Optional<HutPlot> hutPlot) {
@@ -195,8 +197,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         this.district = tag.getInt("District");
         this.quarter = tag.getString("Quarter");
         this.ground = KingdomGround.load(tag.getCompound("Ground"));
-        this.contents = Contents.CODEC.parse(NbtOps.INSTANCE, tag.get("Contents")).getOrThrow();
-        this.style = Style.CODEC.parse(NbtOps.INSTANCE, tag.get("Style")).getOrThrow();
+        this.contents = Contents.CODEC.parse(NbtOps.INSTANCE, tag.get("Contents")).getOrThrow(false, Constants.LOG::error);
+        this.style = Style.CODEC.parse(NbtOps.INSTANCE, tag.get("Style")).getOrThrow(false, Constants.LOG::error);
         this.palette = tag.getString("Palette");
     }
 
@@ -293,8 +295,8 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         tag.putInt("District", district);
         tag.putString("Quarter", quarter);
         tag.put("Ground", ground.save());
-        tag.put("Contents", Contents.CODEC.encodeStart(NbtOps.INSTANCE, contents).getOrThrow());
-        tag.put("Style", Style.CODEC.encodeStart(NbtOps.INSTANCE, style).getOrThrow());
+        tag.put("Contents", Contents.CODEC.encodeStart(NbtOps.INSTANCE, contents).getOrThrow(false, Constants.LOG::error));
+        tag.put("Style", Style.CODEC.encodeStart(NbtOps.INSTANCE, style).getOrThrow(false, Constants.LOG::error));
         tag.putString("Palette", palette);
     }
 
@@ -339,7 +341,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
             case ROCK, BARE -> {
             }
             case CHASM -> {
-                brush.put(x, y - 2, z, Brush.block(style.bed.getFirst()));
+                brush.put(x, y - 2, z, Brush.block(style.bed.get(0)));
                 brush.put(x, y - 1, z, ember(x, z));
             }
             case WATER -> {
@@ -478,7 +480,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     }
 
     private void stars(Brush brush, BedStars stars) {
-        BlockState dark = Brush.block(style.bed.getFirst());
+        BlockState dark = Brush.block(style.bed.get(0));
         int disc = stars.darkens() * stars.darkens() + 1;
         stars.all().stream().map(Star::at).flatMap(star -> CityGlow.around(star, stars.darkens()).filter(at -> Mth.square(at.x() - star.x()) + Mth.square(at.z() - star.z()) <= disc))
                 .filter(at -> ground.kind(at.x(), at.z()) == Kind.WATER).forEach(at -> brush.put(at.x(), ground.level(at.x(), at.z()) - 1, at.z(), dark));
@@ -560,7 +562,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private void retain(Brush brush, int x, int z, int y, boolean plain) {
         int lowest = sides(x, z).filter(at -> ground.kind(at.x(), at.z()) != Kind.ROCK).mapToInt(at -> floor(ground, at.x(), at.z())).min().orElse(y);
         for (int down = 1; y - 1 - down >= lowest; down++) {
-            BlockState face = down > FOOTED ? Brush.block(style.bed.getFirst())
+            BlockState face = down > FOOTED ? Brush.block(style.bed.get(0))
                     : plain || down > FACED ? Brush.block(style.roads.beam())
                     : down == 1 ? VaelithBlocks.PLACEHOLDER_TRIM.get().defaultBlockState()
                     : (x + z) % PILLAR_EVERY == 0 ? VaelithBlocks.PLACEHOLDER_PILLAR.get().defaultBlockState()

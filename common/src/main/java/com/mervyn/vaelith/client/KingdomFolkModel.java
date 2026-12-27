@@ -22,7 +22,7 @@ import java.util.List;
 
 public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
 
-    public static final ModelLayerLocation LAYER = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom_folk"), "main");
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(new ResourceLocation(Constants.MOD_ID, "kingdom_folk"), "main");
     private static final float FLOOR = 24.016f;
     private static final int UPPER_CAPE = 8;
     private static final int LOWER_CAPE = 9;

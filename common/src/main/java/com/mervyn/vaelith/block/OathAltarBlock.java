@@ -10,7 +10,6 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.EngineProgress;
 import com.mervyn.vaelith.revival.KingdomRevivalData.EngineStatus;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
-import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,7 +20,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -42,7 +40,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class OathAltarBlock extends BaseEntityBlock {
 
-    public static final MapCodec<OathAltarBlock> CODEC = simpleCodec(OathAltarBlock::new);
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final BooleanProperty SEALED = BooleanProperty.create("sealed");
     private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 14, 15);
@@ -53,17 +50,12 @@ public class OathAltarBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
-    }
-
-    @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
@@ -74,32 +66,37 @@ public class OathAltarBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        InteractionResult used = useItem(player.getItemInHand(hand), state, level, pos, player);
+        return used == InteractionResult.PASS && hand == InteractionHand.MAIN_HAND ? useWithoutItem(state, level, pos, player) : used;
+    }
+
+    private InteractionResult useItem(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player) {
         if (!(level instanceof ServerLevel server)) {
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (state.getValue(SEALED)) {
             player.displayClientMessage(Component.translatable("message.vaelith.altar.sealed").withStyle(ChatFormatting.GOLD), true);
             level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.6f, 0.6f);
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
         if (!(level.getBlockEntity(pos) instanceof OathAltarBlockEntity altar)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         KingdomRecord record = KingdomRevivalData.get(server).findById(altar.kingdomId());
         if (record == null) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
         QuarterState quarter = record.quarter(altar.quarterId());
         if (quarter == null) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            return InteractionResult.PASS;
         }
 
         if (stack.is(VaelithItems.OATH_SEAL_KEY.get()) && !OathSealKeyItem.isAttuned(stack)) {
             OathSealKeyItem.attune(stack, record.kingdomId(), quarter.quarterId(), quarter.districtType(), pos);
             player.displayClientMessage(Component.translatable("message.vaelith.altar.attuned", quarter.districtType()).withStyle(ChatFormatting.GOLD), true);
             level.playSound(null, pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 0.8f, 1.1f);
-            return ItemInteractionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
         EngineRegistry.DistrictEngines mapping = EngineRegistry.INSTANCE.get(record.theme(), quarter.districtType());
@@ -109,19 +106,20 @@ public class OathAltarBlock extends BaseEntityBlock {
                 EngineProgress prog = quarter.engines().get(entry.id());
                 if ((prog == null || !prog.isResolved()) && entry.relicItem().equals(heldId)) {
                     altar.addRelic(stack);
-                    stack.consume(1, player);
+                    if (!player.getAbilities().instabuild) {
+                        stack.shrink(1);
+                    }
                     KingdomRevival.resolveEngine(server, record, quarter, entry.id(), EngineStatus.KILLED, null);
                     level.playSound(null, pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 1.0f, 1.0f);
                     player.displayClientMessage(Component.translatable("message.vaelith.altar.relic_placed").withStyle(ChatFormatting.GOLD), true);
-                    return ItemInteractionResult.SUCCESS;
+                    return InteractionResult.SUCCESS;
                 }
             }
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return InteractionResult.PASS;
     }
 
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    private InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player) {
         if (!(level instanceof ServerLevel server)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
@@ -174,7 +172,7 @@ public class OathAltarBlock extends BaseEntityBlock {
     }
 
     @Override
-    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+    public boolean isPathfindable(BlockState state, BlockGetter level, BlockPos pos, PathComputationType type) {
         return false;
     }
 }

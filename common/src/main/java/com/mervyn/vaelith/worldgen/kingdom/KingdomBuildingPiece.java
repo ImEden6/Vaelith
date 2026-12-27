@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.registry.VaelithBlocks;
@@ -106,18 +107,18 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
                 id -> dressed(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette"), lists(tag, "Outfits"), wounds(tag)));
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
-        this.flanks = Set.copyOf(Side.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Flanks")).getOrThrow());
+        this.flanks = Set.copyOf(Side.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Flanks")).getOrThrow(false, Constants.LOG::error));
         this.outfits = lists(tag, "Outfits");
         this.wounds = wounds(tag);
     }
 
     private static List<ResourceLocation> lists(CompoundTag tag, String name) {
-        return ResourceLocation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList(name, Tag.TAG_STRING)).getOrThrow();
+        return ResourceLocation.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList(name, Tag.TAG_STRING)).getOrThrow(false, Constants.LOG::error);
     }
 
     private static List<ResourceLocation> wounds(CompoundTag tag) {
         String only = tag.getString("Wound");
-        return only.isEmpty() ? lists(tag, "Wounds") : List.of(ResourceLocation.parse(only));
+        return only.isEmpty() ? lists(tag, "Wounds") : List.of(new ResourceLocation(only));
     }
 
     static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, String palette) {
@@ -254,7 +255,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     private Map<BlockPos, BlockState> added() {
         Map<BlockPos, BlockState> added = new HashMap<>();
         for (Side side : flanks) {
-            for (Fixture fixture : FolkTheme.Loader.INSTANCE.flank(ResourceLocation.parse(templateName), side)) {
+            for (Fixture fixture : FolkTheme.Loader.INSTANCE.flank(new ResourceLocation(templateName), side)) {
                 added.put(fixture.pos(), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()));
             }
         }
@@ -308,7 +309,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     @Nullable
     public BlockPos altarPos() {
         var altars = template.filterBlocks(templatePosition, new StructurePlaceSettings().setRotation(getRotation()), VaelithBlocks.OATH_ALTAR.get());
-        return altars.isEmpty() ? null : altars.getFirst().pos();
+        return altars.isEmpty() ? null : altars.get(0).pos();
     }
 
     @Override
@@ -371,9 +372,9 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         tag.putString("Rot", placeSettings.getRotation().name());
         tag.putString("Palette", palette);
         tag.putString("District", district);
-        tag.put("Flanks", Side.CODEC.listOf().encodeStart(NbtOps.INSTANCE, flanks.stream().sorted().toList()).getOrThrow());
-        tag.put("Outfits", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, outfits).getOrThrow());
-        tag.put("Wounds", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, wounds).getOrThrow());
+        tag.put("Flanks", Side.CODEC.listOf().encodeStart(NbtOps.INSTANCE, flanks.stream().sorted().toList()).getOrThrow(false, Constants.LOG::error));
+        tag.put("Outfits", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, outfits).getOrThrow(false, Constants.LOG::error));
+        tag.put("Wounds", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, wounds).getOrThrow(false, Constants.LOG::error));
     }
 
     @Override

@@ -46,7 +46,7 @@ public class FogRendererMixin {
     @Shadow
     private static float fogBlue;
 
-    // the night vision maths reads the three fog colours twice each, so the seventh read is the first one after it. on NeoForge that's right before ComputeFogColor, so other mods still get the last word.
+    // the night vision maths reads the three fog colours twice each, so the seventh read is the first one after it. on Forge that's right before ComputeFogColor, so other mods still get the last word.
     // matched by type because the Fabric refmap only keeps the first match of a named field
     @Inject(method = "setupColor", at = @At(value = "FIELD", target = ":F", opcode = Opcodes.GETSTATIC, ordinal = 6, remap = false),
             slice = @Slice(from = @At(value = "INVOKE", target = "Ljava/lang/Math;min(FF)F")))

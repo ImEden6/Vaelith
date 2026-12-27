@@ -2,7 +2,6 @@ package com.mervyn.vaelith.block;
 
 import com.mervyn.vaelith.registry.VaelithBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -60,32 +59,35 @@ public class OathAltarBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putString("KingdomId", kingdomId);
         tag.putString("QuarterId", quarterId);
         ListTag list = new ListTag();
         for (ItemStack s : placedRelics) {
-            list.add(s.save(registries));
+            list.add(s.save(new CompoundTag()));
         }
         tag.put("Relics", list);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         kingdomId = tag.getString("KingdomId");
         quarterId = tag.getString("QuarterId");
         placedRelics.clear();
         ListTag list = tag.getList("Relics", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
-            ItemStack.parse(registries, list.getCompound(i)).ifPresent(placedRelics::add);
+            ItemStack relic = ItemStack.of(list.getCompound(i));
+            if (!relic.isEmpty()) {
+                placedRelics.add(relic);
+            }
         }
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Nullable

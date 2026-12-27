@@ -25,7 +25,7 @@ record KingdomPalette(List<StructureProcessor> processors) {
     private static final StructurePlaceSettings SETTINGS = new StructurePlaceSettings();
 
     static ResourceKey<StructureProcessorList> key(String id) {
-        return ResourceKey.create(Registries.PROCESSOR_LIST, ResourceLocation.parse(id));
+        return ResourceKey.create(Registries.PROCESSOR_LIST, new ResourceLocation(id));
     }
 
     static KingdomPalette resolve(RegistryAccess access, String id) {

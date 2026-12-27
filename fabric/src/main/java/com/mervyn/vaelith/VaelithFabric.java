@@ -43,7 +43,7 @@ public class VaelithFabric implements ModInitializer {
         reload(PackType.SERVER_DATA, "folk_trades", FolkTrades.INSTANCE);
         reload(PackType.SERVER_DATA, "commissions", Commission.Loader.INSTANCE);
         if (Services.PLATFORM.isModLoaded(RoofPack.MOD)) {
-            ResourceManagerHelper.registerBuiltinResourcePack(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, RoofPack.NAME),
+            ResourceManagerHelper.registerBuiltinResourcePack(new ResourceLocation(Constants.MOD_ID, RoofPack.NAME),
                     FabricLoader.getInstance().getModContainer(Constants.MOD_ID).orElseThrow(), RoofPack.TITLE, ResourcePackActivationType.NORMAL);
         }
         ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
@@ -56,7 +56,7 @@ public class VaelithFabric implements ModInitializer {
         ResourceManagerHelper.get(type).registerReloadListener(new IdentifiableResourceReloadListener() {
             @Override
             public ResourceLocation getFabricId() {
-                return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name);
+                return new ResourceLocation(Constants.MOD_ID, name);
             }
 
             @Override

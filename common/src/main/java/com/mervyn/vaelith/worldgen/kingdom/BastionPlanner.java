@@ -10,6 +10,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
+import com.google.common.collect.Lists;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 
@@ -196,8 +197,8 @@ final class BastionPlanner extends CityBuilder {
         layGate(gates.get(0), SOUTH, 0, true);
         layGate(gates.get(1), WEST, westZ, false);
         layGate(gates.get(2), EAST, eastZ, false);
-        paint(new Rect(-PORTAL_FRONT, gates.getFirst().maxZ() + 1, PORTAL_FRONT, rock - 1), Kind.BARE, town, EnumSet.of(Kind.BARE, Kind.ROCK));
-        paint(new Rect(-SIDE_AVENUE_HALF, gates.getFirst().maxZ() + 1, SIDE_AVENUE_HALF, rock - config.rise() - 1), Kind.AVENUE, town);
+        paint(new Rect(-PORTAL_FRONT, gates.get(0).maxZ() + 1, PORTAL_FRONT, rock - 1), Kind.BARE, town, EnumSet.of(Kind.BARE, Kind.ROCK));
+        paint(new Rect(-SIDE_AVENUE_HALF, gates.get(0).maxZ() + 1, SIDE_AVENUE_HALF, rock - config.rise() - 1), Kind.AVENUE, town);
         growRock();
         openPortal(config.portal(), rock, town, config.rise());
 
@@ -253,7 +254,7 @@ final class BastionPlanner extends CityBuilder {
                     outer = inner;
                 }
                 int next = edge;
-                for (int[] piece : row.reversed()) {
+                for (int[] piece : Lists.reverse(row)) {
                     int far = signZ < 0 ? Math.min(piece[2], next) : piece[2];
                     piece[2] = Math.abs(far - next) >= step ? far : next <= far ? next : next - step;
                     next = piece[2];
@@ -706,8 +707,8 @@ final class BastionPlanner extends CityBuilder {
         });
         avenueLamps(hall.maxZ() + 2, terrace.maxZ(), FORECOURT_LAMPS_FROM_AXIS);
         avenueLamps(square.minZ() - 2, square.minZ(), AVENUE_HALF);
-        avenueLamps(square.maxZ() + 3, gates.getFirst().minZ() - 3, AVENUE_HALF);
-        avenueLamps(gates.getFirst().maxZ() + 3, rock - config.rise() - 1, SIDE_AVENUE_HALF);
+        avenueLamps(square.maxZ() + 3, gates.get(0).minZ() - 3, AVENUE_HALF);
+        avenueLamps(gates.get(0).maxZ() + 3, rock - config.rise() - 1, SIDE_AVENUE_HALF);
         for (Rect gate : gates.subList(1, gates.size())) {
             int way = gate.minX() > 0 ? 1 : -1;
             int z = Math.floorDiv(gate.minZ() + gate.maxZ(), 2);

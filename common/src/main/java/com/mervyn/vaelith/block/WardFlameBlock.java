@@ -1,6 +1,5 @@
 package com.mervyn.vaelith.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +14,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class WardFlameBlock extends Block {
 
-    public static final MapCodec<WardFlameBlock> CODEC = simpleCodec(WardFlameBlock::new);
     public static final int BURN_TICKS = 2400;
     private static final VoxelShape SHAPE = Block.box(5, 0, 5, 11, 9, 11);
 
@@ -24,22 +22,17 @@ public class WardFlameBlock extends Block {
     }
 
     @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
-    }
-
-    @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
     @Override
-    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
         level.scheduleTick(pos, this, BURN_TICKS);
     }
 
     @Override
-    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         level.removeBlock(pos, false);
         level.levelEvent(LevelEvent.SOUND_EXTINGUISH_FIRE, pos, 0);
     }

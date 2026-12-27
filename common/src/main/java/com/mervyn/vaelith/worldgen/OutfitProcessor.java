@@ -1,9 +1,10 @@
 package com.mervyn.vaelith.worldgen;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithProcessors;
 import com.mervyn.vaelith.worldgen.kingdom.Glow;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
@@ -19,11 +20,11 @@ import java.util.Map;
 
 public class OutfitProcessor extends StructureProcessor {
 
-    public static final MapCodec<OutfitProcessor> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            Part.CODEC.listOf().optionalFieldOf("parts", List.of()).forGetter(p -> p.parts),
-            BlockPos.CODEC.listOf().optionalFieldOf("dark", List.of()).forGetter(p -> p.dark),
-            BlockPos.CODEC.listOf().optionalFieldOf("lit", List.of()).forGetter(p -> p.lit),
-            Glow.CODEC.listOf().optionalFieldOf("glows", List.of()).forGetter(p -> p.glows)
+    public static final Codec<OutfitProcessor> CODEC = RecordCodecBuilder.create(i -> i.group(
+            StrictCodecs.optional(Part.CODEC.listOf(), "parts", List.of()).forGetter(p -> p.parts),
+            StrictCodecs.optional(BlockPos.CODEC.listOf(), "dark", List.of()).forGetter(p -> p.dark),
+            StrictCodecs.optional(BlockPos.CODEC.listOf(), "lit", List.of()).forGetter(p -> p.lit),
+            StrictCodecs.optional(Glow.CODEC.listOf(), "glows", List.of()).forGetter(p -> p.glows)
     ).apply(i, OutfitProcessor::new));
 
     private final List<Part> parts;

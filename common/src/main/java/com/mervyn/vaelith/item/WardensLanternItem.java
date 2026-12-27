@@ -14,7 +14,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -31,7 +30,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 public class WardensLanternItem extends Item {
 
-    public static final TagKey<Item> REPAIR = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "lantern_repair"));
+    public static final TagKey<Item> REPAIR = TagKey.create(Registries.ITEM, new ResourceLocation(Constants.MOD_ID, "lantern_repair"));
     public static final int SIGHT_TICKS = 260;
     public static final int SIGHT_REFRESH = 220;
 
@@ -70,7 +69,7 @@ public class WardensLanternItem extends Item {
         }
         level.playSound(player, pos, SoundEvents.FIRECHARGE_USE, SoundSource.BLOCKS, 0.7f, 1.2f + level.getRandom().nextFloat() * 0.2f);
         if (player != null) {
-            context.getItemInHand().hurtAndBreak(cost, player, LivingEntity.getSlotForHand(context.getHand()));
+            context.getItemInHand().hurtAndBreak(cost, player, user -> user.broadcastBreakEvent(context.getHand()));
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

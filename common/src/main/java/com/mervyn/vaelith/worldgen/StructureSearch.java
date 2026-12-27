@@ -14,7 +14,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
@@ -148,6 +148,6 @@ public class StructureSearch {
 
     public static BlockPos wayIn(StructureStart start, BlockPos located) {
         return start.getPieces().stream().filter(KingdomRuinPiece.class::isInstance).map(ruin -> ((KingdomRuinPiece) ruin).entrance()).findFirst()
-                .orElseGet(() -> start.getPieces().getFirst() instanceof KingdomCavernPiece cavern ? cavern.portalPos() : located);
+                .orElseGet(() -> start.getPieces().get(0) instanceof KingdomCavernPiece cavern ? cavern.portalPos() : located);
     }
 }

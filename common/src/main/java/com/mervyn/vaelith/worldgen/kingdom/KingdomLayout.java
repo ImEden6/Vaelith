@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.Util;
@@ -177,7 +178,7 @@ public record KingdomLayout(
         public static final Codec<Landing> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("whole").forGetter(Landing::whole),
                 Codec.INT.fieldOf("deep").forGetter(Landing::deep),
-                BoatSpot.CODEC.optionalFieldOf("boat").forGetter(Landing::boat)
+                StrictCodecs.optional(BoatSpot.CODEC, "boat").forGetter(Landing::boat)
         ).apply(i, Landing::new));
     }
 
@@ -185,7 +186,7 @@ public record KingdomLayout(
 
         public static final Codec<BoatSpot> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("at").forGetter(BoatSpot::at),
-                Direction.CODEC.optionalFieldOf("facing", Direction.SOUTH).forGetter(BoatSpot::facing),
+                StrictCodecs.optional(Direction.CODEC, "facing", Direction.SOUTH).forGetter(BoatSpot::facing),
                 Mooring.WOOD.fieldOf("wood").forGetter(BoatSpot::wood)
         ).apply(i, BoatSpot::new));
     }

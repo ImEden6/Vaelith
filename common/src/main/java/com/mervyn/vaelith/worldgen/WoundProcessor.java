@@ -1,9 +1,10 @@
 package com.mervyn.vaelith.worldgen;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithProcessors;
 import com.mervyn.vaelith.worldgen.kingdom.Glow;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
@@ -20,10 +21,10 @@ import java.util.Map;
 
 public class WoundProcessor extends StructureProcessor {
 
-    public static final MapCodec<WoundProcessor> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<WoundProcessor> CODEC = RecordCodecBuilder.create(i -> i.group(
             BlockPos.CODEC.listOf().fieldOf("cut").forGetter(p -> p.cut),
             Part.CODEC.listOf().fieldOf("parts").forGetter(p -> p.parts),
-            Glow.CODEC.listOf().optionalFieldOf("glows", List.of()).forGetter(p -> p.glows)
+            StrictCodecs.optional(Glow.CODEC.listOf(), "glows", List.of()).forGetter(p -> p.glows)
     ).apply(i, WoundProcessor::new));
 
     private final List<BlockPos> cut;

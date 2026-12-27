@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -36,12 +37,12 @@ public record CitySettings(
     public record BuildingEntry(ResourceLocation template, int weight, Optional<Integer> door, Optional<ResourceLocation> palette) {
         private static final Codec<BuildingEntry> FULL = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("template").forGetter(BuildingEntry::template),
-                Codec.intRange(1, 1000).optionalFieldOf("weight", 1).forGetter(BuildingEntry::weight),
-                Codec.intRange(0, 47).optionalFieldOf("door").forGetter(BuildingEntry::door),
-                ResourceLocation.CODEC.optionalFieldOf("palette").forGetter(BuildingEntry::palette)
+                StrictCodecs.optional(Codec.intRange(1, 1000), "weight", 1).forGetter(BuildingEntry::weight),
+                StrictCodecs.optional(Codec.intRange(0, 47), "door").forGetter(BuildingEntry::door),
+                StrictCodecs.optional(ResourceLocation.CODEC, "palette").forGetter(BuildingEntry::palette)
         ).apply(i, BuildingEntry::new));
-        public static final Codec<BuildingEntry> CODEC = Codec.withAlternative(FULL, ResourceLocation.CODEC,
-                template -> new BuildingEntry(template, 1, Optional.empty(), Optional.empty()));
+        public static final Codec<BuildingEntry> CODEC = Codec.either(FULL, ResourceLocation.CODEC).xmap(
+                either -> either.map(full -> full, template -> new BuildingEntry(template, 1, Optional.empty(), Optional.empty())), Either::left);
 
         public int doorAt(KingdomPlanner.Template size) {
             return door.orElse(size.sizeX() / 2);
@@ -52,11 +53,11 @@ public record CitySettings(
                                 KingdomGround.Kind yard) {
         public static final Codec<DistrictEntry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("name").forGetter(DistrictEntry::name),
-                Codec.BOOL.optionalFieldOf("required", false).forGetter(DistrictEntry::required),
-                BuildingEntry.CODEC.optionalFieldOf("hero").forGetter(DistrictEntry::hero),
-                BuildingEntry.CODEC.listOf().optionalFieldOf("anchors", List.of()).forGetter(DistrictEntry::anchors),
-                BuildingEntry.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(DistrictEntry::homes),
-                KingdomGround.Kind.CODEC.optionalFieldOf("yard", KingdomGround.Kind.GARDEN).forGetter(DistrictEntry::yard)
+                StrictCodecs.optional(Codec.BOOL, "required", false).forGetter(DistrictEntry::required),
+                StrictCodecs.optional(BuildingEntry.CODEC, "hero").forGetter(DistrictEntry::hero),
+                StrictCodecs.optional(BuildingEntry.CODEC.listOf(), "anchors", List.of()).forGetter(DistrictEntry::anchors),
+                StrictCodecs.optional(BuildingEntry.CODEC.listOf(), "homes", List.of()).forGetter(DistrictEntry::homes),
+                StrictCodecs.optional(KingdomGround.Kind.CODEC, "yard", KingdomGround.Kind.GARDEN).forGetter(DistrictEntry::yard)
         ).apply(i, DistrictEntry::new));
 
         public Stream<BuildingEntry> buildings() {
@@ -73,14 +74,12 @@ public record CitySettings(
 
     public record PlotSize(int width, int depth) {
         private static final Codec<Integer> SIDE = Codec.intRange(5, 32);
-        public static final Codec<PlotSize> CODEC = SIDE.listOf(2, 2).xmap(size -> new PlotSize(size.get(0), size.get(1)), size -> List.of(size.width, size.depth));
+        public static final Codec<PlotSize> CODEC = StrictCodecs.sized(SIDE, 2, 2).xmap(size -> new PlotSize(size.get(0), size.get(1)), size -> List.of(size.width, size.depth));
     }
 
     public sealed interface Lamps permits Spaced, Places {
-        Codec<Lamps> CODEC = Codec.either(Spaced.CODEC, Places.CODEC).xmap(Either::unwrap, lamps -> switch (lamps) {
-            case Spaced spaced -> Either.left(spaced);
-            case Places places -> Either.right(places);
-        });
+        Codec<Lamps> CODEC = Codec.either(Spaced.CODEC, Places.CODEC).xmap(either -> either.map(spaced -> spaced, places -> places),
+                lamps -> lamps instanceof Spaced spaced ? Either.left(spaced) : Either.right((Places) lamps));
     }
 
     public record Spaced(int apart, int least, int avenueReach) implements Lamps {
@@ -99,8 +98,8 @@ public record CitySettings(
 
     public record LampPlace(Near near, int reach, int apart) {
         public static final Codec<LampPlace> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Near.CODEC.optionalFieldOf("near", Near.ANYWHERE).forGetter(LampPlace::near),
-                Codec.intRange(0, 64).optionalFieldOf("reach", 0).forGetter(LampPlace::reach),
+                StrictCodecs.optional(Near.CODEC, "near", Near.ANYWHERE).forGetter(LampPlace::near),
+                StrictCodecs.optional(Codec.intRange(0, 64), "reach", 0).forGetter(LampPlace::reach),
                 Codec.intRange(1, 64).fieldOf("apart").forGetter(LampPlace::apart)
         ).apply(i, LampPlace::new));
     }
@@ -116,7 +115,7 @@ public record CitySettings(
         }
     }
 
-    public static final MapCodec<CitySettings> CODEC = RecordCodecBuilder.<CitySettings>mapCodec(i -> i.group(
+    public static final MapCodec<CitySettings> CODEC = ExtraCodecs.validate(RecordCodecBuilder.<CitySettings>mapCodec(i -> i.group(
             CavernSet.CODEC.fieldOf("cavern").forGetter(CitySettings::cavern),
             LayoutConfig.CODEC.fieldOf("layout").forGetter(CitySettings::layout),
             RoadSet.CODEC.fieldOf("roads").forGetter(CitySettings::roads),
@@ -124,13 +123,13 @@ public record CitySettings(
             ExtraCodecs.nonEmptyList(DistrictEntry.CODEC.listOf()).fieldOf("districts").forGetter(CitySettings::districts),
             ExtraCodecs.nonEmptyList(BuildingEntry.CODEC.listOf()).fieldOf("homes").forGetter(CitySettings::homes),
             CornerHomes.CODEC.fieldOf("corner_homes").forGetter(CitySettings::cornerHomes),
-            ResourceLocation.CODEC.listOf().optionalFieldOf("house_styles", List.of()).forGetter(CitySettings::houseStyles),
+            StrictCodecs.optional(ResourceLocation.CODEC.listOf(), "house_styles", List.of()).forGetter(CitySettings::houseStyles),
             ResourceLocation.CODEC.fieldOf("altar_court").forGetter(CitySettings::altarCourt),
             PlotSize.CODEC.fieldOf("hut_plot").forGetter(CitySettings::hutPlot),
-            Lamps.CODEC.optionalFieldOf("lamps").forGetter(CitySettings::lamps),
-            GlowSet.CODEC.optionalFieldOf("glow", GlowSet.NONE).forGetter(CitySettings::glow),
-            WaterSet.CODEC.optionalFieldOf("water").forGetter(CitySettings::water)
-    ).apply(i, CitySettings::new)).validate(CitySettings::ordersNameTheDistricts);
+            StrictCodecs.optional(Lamps.CODEC, "lamps").forGetter(CitySettings::lamps),
+            StrictCodecs.optional(GlowSet.CODEC, "glow", GlowSet.NONE).forGetter(CitySettings::glow),
+            StrictCodecs.optional(WaterSet.CODEC, "water").forGetter(CitySettings::water)
+    ).apply(i, CitySettings::new)), CitySettings::ordersNameTheDistricts);
 
     private static DataResult<CitySettings> ordersNameTheDistricts(CitySettings city) {
         Set<String> names = city.districts.stream().map(DistrictEntry::name).collect(Collectors.toSet());

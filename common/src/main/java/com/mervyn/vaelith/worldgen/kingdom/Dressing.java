@@ -1,8 +1,10 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
@@ -20,9 +22,7 @@ import java.util.stream.Stream;
 public sealed interface Dressing {
 
     Dressing NONE = new ByRank(Map.of());
-    Codec<Dressing> CODEC = ByRank.CODEC.xmap(ranks -> ranks, dressing -> switch (dressing) {
-        case ByRank ranks -> ranks;
-    });
+    Codec<Dressing> CODEC = ByRank.CODEC.xmap(ranks -> ranks, dressing -> (ByRank) dressing);
 
     record Rubble(Point at, int prop) {
         public static final Codec<Rubble> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -38,8 +38,8 @@ public sealed interface Dressing {
     record Option(List<ResourceLocation> apply, Optional<Side> open, List<Rubble> rubble) {
         public static final Codec<Option> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.listOf().fieldOf("apply").forGetter(Option::apply),
-                Side.CODEC.optionalFieldOf("open").forGetter(Option::open),
-                Rubble.CODEC.listOf().optionalFieldOf("rubble", List.of()).forGetter(Option::rubble)
+                StrictCodecs.optional(Side.CODEC, "open").forGetter(Option::open),
+                StrictCodecs.optional(Rubble.CODEC.listOf(), "rubble", List.of()).forGetter(Option::rubble)
         ).apply(i, Option::new));
 
         private boolean fits(Set<Side> flanks) {
@@ -48,11 +48,11 @@ public sealed interface Dressing {
     }
 
     record Layer(List<List<Option>> options, List<Option> first) {
-        private static final Codec<List<Option>> CHOICE = Codec.withAlternative(Option.CODEC.listOf(), Option.CODEC, List::of);
+        private static final Codec<List<Option>> CHOICE = Codec.either(Option.CODEC.listOf(), Option.CODEC).xmap(either -> either.map(options -> options, List::of), Either::left);
 
         public static final Codec<Layer> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(CHOICE.listOf()).fieldOf("options").forGetter(Layer::options),
-                CHOICE.optionalFieldOf("first", List.of()).forGetter(Layer::first)
+                StrictCodecs.optional(CHOICE, "first", List.of()).forGetter(Layer::first)
         ).apply(i, Layer::new));
 
         private Stream<Option> all() {

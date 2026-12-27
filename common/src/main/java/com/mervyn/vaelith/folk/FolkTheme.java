@@ -1,8 +1,10 @@
 package com.mervyn.vaelith.folk;
 
+import com.google.common.collect.Iterables;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
@@ -41,12 +43,12 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("house_names").forGetter(FolkTheme::houseNames),
             ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).fieldOf("given_names").forGetter(FolkTheme::givenNames),
             ExtraCodecs.nonEmptyList(Job.CODEC.listOf()).fieldOf("jobs").forGetter(FolkTheme::jobs),
-            Guest.CODEC.listOf().optionalFieldOf("guests", List.of()).forGetter(FolkTheme::guests),
+            StrictCodecs.optional(Guest.CODEC.listOf(), "guests", List.of()).forGetter(FolkTheme::guests),
             ResourceLocation.CODEC.fieldOf("bedroll").forGetter(FolkTheme::bedroll),
-            Codec.intRange(0, 6).optionalFieldOf("belongings_per_home", 3).forGetter(FolkTheme::belongingsPerHome),
-            Market.CODEC.optionalFieldOf("market").forGetter(FolkTheme::market),
+            StrictCodecs.optional(Codec.intRange(0, 6), "belongings_per_home", 3).forGetter(FolkTheme::belongingsPerHome),
+            StrictCodecs.optional(Market.CODEC, "market").forGetter(FolkTheme::market),
             Codec.unboundedMap(ResourceLocation.CODEC, Site.CODEC).fieldOf("sites").forGetter(FolkTheme::sites),
-            Upkeep.CODEC.optionalFieldOf("works").forGetter(FolkTheme::works)
+            StrictCodecs.optional(Upkeep.CODEC, "works").forGetter(FolkTheme::works)
     ).apply(i, FolkTheme::new));
 
     public enum Where implements StringRepresentable {
@@ -70,19 +72,19 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
     public record Job(String id, int count, boolean perQuarter, boolean liveIn, List<Slot> schedule) {
         public static final Codec<Job> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("id").forGetter(Job::id),
-                Codec.INT.optionalFieldOf("count", 0).forGetter(Job::count),
-                Codec.BOOL.optionalFieldOf("per_quarter", false).forGetter(Job::perQuarter),
-                Codec.BOOL.optionalFieldOf("live_in", false).forGetter(Job::liveIn),
+                StrictCodecs.optional(Codec.INT, "count", 0).forGetter(Job::count),
+                StrictCodecs.optional(Codec.BOOL, "per_quarter", false).forGetter(Job::perQuarter),
+                StrictCodecs.optional(Codec.BOOL, "live_in", false).forGetter(Job::liveIn),
                 ExtraCodecs.nonEmptyList(Slot.CODEC.listOf()).fieldOf("schedule").forGetter(Job::schedule)
         ).apply(i, Job::new));
     }
 
     public Job job(String id) {
-        return jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(jobs.getLast());
+        return jobs.stream().filter(job -> job.id().equals(id)).findFirst().orElse(Iterables.getLast(jobs));
     }
 
     public int shiftStarts() {
-        return jobs.getLast().schedule().stream().filter(slot -> slot.where() == Where.WORK).mapToInt(Slot::at).findFirst().orElse(0);
+        return Iterables.getLast(jobs).schedule().stream().filter(slot -> slot.where() == Where.WORK).mapToInt(Slot::at).findFirst().orElse(0);
     }
 
     public record Guest(String name, String house, String job) {
@@ -97,7 +99,7 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
         public static final Codec<Spot> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Spot::pos),
                 Direction.CODEC.fieldOf("facing").forGetter(Spot::facing),
-                Codec.BOOL.optionalFieldOf("outside", false).forGetter(Spot::outside)
+                StrictCodecs.optional(Codec.BOOL, "outside", false).forGetter(Spot::outside)
         ).apply(i, Spot::new));
     }
 
@@ -121,12 +123,12 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
     public record Site(BlockPos door, List<Spot> homes, Map<String, List<Spot>> work, List<Spot> visit, Map<String, Bench> benches, List<List<Fixture>> furniture, List<Belonging> belongings) {
         public static final Codec<Site> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("door").forGetter(Site::door),
-                Spot.CODEC.listOf().optionalFieldOf("homes", List.of()).forGetter(Site::homes),
-                Codec.unboundedMap(Codec.STRING, Spot.CODEC.listOf()).optionalFieldOf("work", Map.of()).forGetter(Site::work),
-                Spot.CODEC.listOf().optionalFieldOf("visit", List.of()).forGetter(Site::visit),
-                Codec.unboundedMap(Codec.STRING, Bench.CODEC).optionalFieldOf("benches", Map.of()).forGetter(Site::benches),
-                Fixture.CODEC.listOf().listOf().optionalFieldOf("furniture", List.of()).forGetter(Site::furniture),
-                Belonging.CODEC.listOf().optionalFieldOf("belongings", List.of()).forGetter(Site::belongings)
+                StrictCodecs.optional(Spot.CODEC.listOf(), "homes", List.of()).forGetter(Site::homes),
+                StrictCodecs.optional(Codec.unboundedMap(Codec.STRING, Spot.CODEC.listOf()), "work", Map.of()).forGetter(Site::work),
+                StrictCodecs.optional(Spot.CODEC.listOf(), "visit", List.of()).forGetter(Site::visit),
+                StrictCodecs.optional(Codec.unboundedMap(Codec.STRING, Bench.CODEC), "benches", Map.of()).forGetter(Site::benches),
+                StrictCodecs.optional(Fixture.CODEC.listOf().listOf(), "furniture", List.of()).forGetter(Site::furniture),
+                StrictCodecs.optional(Belonging.CODEC.listOf(), "belongings", List.of()).forGetter(Site::belongings)
         ).apply(i, Site::new));
 
         public List<Spot> allSpots() {
@@ -150,9 +152,9 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
         public static final Codec<Belonging> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BlockPos.CODEC.fieldOf("pos").forGetter(Belonging::pos),
                 TagKey.codec(Registries.BLOCK).fieldOf("from").forGetter(Belonging::from),
-                ResourceLocation.CODEC.optionalFieldOf("replaces").forGetter(Belonging::replaces),
-                Direction.CODEC.optionalFieldOf("facing").forGetter(Belonging::facing),
-                Codec.unboundedMap(Codec.STRING, Codec.STRING).optionalFieldOf("state", Map.of()).forGetter(Belonging::state)
+                StrictCodecs.optional(ResourceLocation.CODEC, "replaces").forGetter(Belonging::replaces),
+                StrictCodecs.optional(Direction.CODEC, "facing").forGetter(Belonging::facing),
+                StrictCodecs.optional(Codec.unboundedMap(Codec.STRING, Codec.STRING), "state", Map.of()).forGetter(Belonging::state)
         ).apply(i, Belonging::new));
     }
 
@@ -162,8 +164,8 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
                 Vec3i.CODEC.fieldOf("size").forGetter(Lodge::size),
                 BlockPos.CODEC.fieldOf("door").forGetter(Lodge::door),
                 ExtraCodecs.nonEmptyList(Spot.CODEC.listOf()).fieldOf("spots").forGetter(Lodge::spots),
-                Fixture.CODEC.listOf().listOf().optionalFieldOf("stacks", List.of()).forGetter(Lodge::stacks),
-                Belonging.CODEC.listOf().optionalFieldOf("belongings", List.of()).forGetter(Lodge::belongings)
+                StrictCodecs.optional(Fixture.CODEC.listOf().listOf(), "stacks", List.of()).forGetter(Lodge::stacks),
+                StrictCodecs.optional(Belonging.CODEC.listOf(), "belongings", List.of()).forGetter(Lodge::belongings)
         ).apply(i, Lodge::new));
     }
 
@@ -171,12 +173,12 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
                 Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
-                Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).optionalFieldOf("worn", Map.of()).forGetter(Upkeep::worn),
-                Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.NON_NEGATIVE_INT).optionalFieldOf("loads", Map.of()).forGetter(Upkeep::loads),
-                Fixture.ADDS.optionalFieldOf("adds", Map.of()).forGetter(Upkeep::adds),
-                Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()).optionalFieldOf("builders", Map.of()).forGetter(Upkeep::builders),
-                Codec.unboundedMap(ResourceLocation.CODEC, Codec.unboundedMap(Side.CODEC, Fixture.CODEC.listOf())).optionalFieldOf("flanks", Map.of()).forGetter(Upkeep::flanks),
-                Lodge.CODEC.optionalFieldOf("hut").forGetter(Upkeep::hut)
+                StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC), "worn", Map.of()).forGetter(Upkeep::worn),
+                StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.NON_NEGATIVE_INT), "loads", Map.of()).forGetter(Upkeep::loads),
+                StrictCodecs.optional(Fixture.ADDS, "adds", Map.of()).forGetter(Upkeep::adds),
+                StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()), "builders", Map.of()).forGetter(Upkeep::builders),
+                StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, Codec.unboundedMap(Side.CODEC, Fixture.CODEC.listOf())), "flanks", Map.of()).forGetter(Upkeep::flanks),
+                StrictCodecs.optional(Lodge.CODEC, "hut").forGetter(Upkeep::hut)
         ).apply(i, Upkeep::new));
 
         public List<String> posters(List<Resident> folk) {

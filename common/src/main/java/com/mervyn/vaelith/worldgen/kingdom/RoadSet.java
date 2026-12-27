@@ -1,5 +1,8 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
+import com.google.common.collect.Iterables;
+import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -19,14 +22,14 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
     private static final int WIDEST = 15;
     public record Avenue(List<ResourceLocation> profile) {
         public static final Codec<Avenue> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ResourceLocation.CODEC.listOf().validate(Avenue::check).fieldOf("profile").forGetter(Avenue::profile)
+                ExtraCodecs.validate(ResourceLocation.CODEC.listOf(), Avenue::check).fieldOf("profile").forGetter(Avenue::profile)
         ).apply(i, Avenue::new));
 
         private static DataResult<List<ResourceLocation>> check(List<ResourceLocation> profile) {
             if (profile.size() % 2 == 0 || profile.size() < 3 || profile.size() > WIDEST) {
                 return DataResult.error(() -> "avenue profile needs an odd length from 3 to " + WIDEST + ", got " + profile.size());
             }
-            return profile.equals(profile.reversed())
+            return profile.equals(Lists.reverse(profile))
                     ? DataResult.success(profile)
                     : DataResult.error(() -> "avenue profile has to read the same from both ends: " + profile);
         }
@@ -48,7 +51,7 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
     public record Slab(ResourceLocation block, int weight) {
         public static final Codec<Slab> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("block").forGetter(Slab::block),
-                Codec.intRange(1, 1000).optionalFieldOf("weight", 1).forGetter(Slab::weight)
+                StrictCodecs.optional(Codec.intRange(1, 1000), "weight", 1).forGetter(Slab::weight)
         ).apply(i, Slab::new));
         static final Codec<List<Slab>> MIX = ExtraCodecs.nonEmptyList(CODEC.listOf());
     }
@@ -81,7 +84,7 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
         public static final Codec<Worn> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("from").forGetter(Worn::from),
                 ResourceLocation.CODEC.fieldOf("to").forGetter(Worn::to),
-                Codec.doubleRange(0, 1).listOf(1, KingdomGroundPiece.MARGIN).fieldOf("shares").forGetter(Worn::shares)
+                StrictCodecs.sized(Codec.doubleRange(0, 1), 1, KingdomGroundPiece.MARGIN).fieldOf("shares").forGetter(Worn::shares)
         ).apply(i, Worn::new));
     }
 
@@ -97,8 +100,8 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
                 ResourceLocation.CODEC.fieldOf("rail").forGetter(GardenWall::rail),
                 ResourceLocation.CODEC.fieldOf("post").forGetter(GardenWall::post),
                 Codec.intRange(1, 32).fieldOf("every").forGetter(GardenWall::every),
-                Codec.doubleRange(0, 1).optionalFieldOf("broken", 0.0).forGetter(GardenWall::broken),
-                Hedge.CODEC.optionalFieldOf("hedge").forGetter(GardenWall::hedge)
+                StrictCodecs.optional(Codec.doubleRange(0, 1), "broken", 0.0).forGetter(GardenWall::broken),
+                StrictCodecs.optional(Hedge.CODEC, "hedge").forGetter(GardenWall::hedge)
         ).apply(i, GardenWall::new));
     }
 
@@ -110,13 +113,13 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
             ResourceLocation.CODEC.fieldOf("stair").forGetter(RoadSet::stair),
             ResourceLocation.CODEC.fieldOf("parapet").forGetter(RoadSet::parapet),
             ResourceLocation.CODEC.fieldOf("beam").forGetter(RoadSet::beam),
-            ResourceLocation.CODEC.optionalFieldOf("railing").forGetter(RoadSet::railing),
-            ResourceLocation.CODEC.optionalFieldOf("niche_light").forGetter(RoadSet::nicheLight),
-            Growth.CODEC.optionalFieldOf("growth").forGetter(RoadSet::growth),
-            Quay.CODEC.optionalFieldOf("quay").forGetter(RoadSet::quay),
-            Stone.CODEC.listOf().listOf().optionalFieldOf("headstones", List.of()).forGetter(RoadSet::headstones),
-            Worn.CODEC.optionalFieldOf("worn").forGetter(RoadSet::worn),
-            GardenWall.CODEC.optionalFieldOf("garden_wall").forGetter(RoadSet::gardenWall)
+            StrictCodecs.optional(ResourceLocation.CODEC, "railing").forGetter(RoadSet::railing),
+            StrictCodecs.optional(ResourceLocation.CODEC, "niche_light").forGetter(RoadSet::nicheLight),
+            StrictCodecs.optional(Growth.CODEC, "growth").forGetter(RoadSet::growth),
+            StrictCodecs.optional(Quay.CODEC, "quay").forGetter(RoadSet::quay),
+            StrictCodecs.optional(Stone.CODEC.listOf().listOf(), "headstones", List.of()).forGetter(RoadSet::headstones),
+            StrictCodecs.optional(Worn.CODEC, "worn").forGetter(RoadSet::worn),
+            StrictCodecs.optional(GardenWall.CODEC, "garden_wall").forGetter(RoadSet::gardenWall)
     ).apply(i, RoadSet::new));
 
     public static ResourceLocation pick(List<Slab> mix, double roll) {
@@ -127,11 +130,11 @@ public record RoadSet(Avenue avenue, Plaza plaza, List<Slab> street, List<Slab> 
                 return slab.block;
             }
         }
-        return mix.getLast().block;
+        return Iterables.getLast(mix).block;
     }
 
     private static ResourceLocation named(CompoundTag block) {
-        return ResourceLocation.parse(block.getString("Name"));
+        return new ResourceLocation(block.getString("Name"));
     }
 
     public Stream<ResourceLocation> blocks() {

@@ -10,6 +10,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -51,7 +52,7 @@ public final class StairPlanner {
         ).apply(i, Stairs::new));
 
         public BlockPos gate() {
-            return passage.getFirst();
+            return passage.get(0);
         }
 
         public int drop() {
@@ -280,8 +281,8 @@ public final class StairPlanner {
         int bottom = center.getY() + portal.level();
         int rise = way.spiral().rise();
         int stepUp = median(placed(shaft, site.turns, way.ruin().level()), this::surface) + 1 - bottom;
-        int flights = surface.map(water -> Math.ceilDiv(Math.max(stepUp, water + 2 - bottom), rise))
-                .orElseGet(() -> Math.max(Math.round((float) stepUp / rise), Math.ceilDiv(land.seaLevel() + way.ground().aboveSea() - bottom, rise)));
+        int flights = surface.map(water -> Mth.positiveCeilDiv(Math.max(stepUp, water + 2 - bottom), rise))
+                .orElseGet(() -> Math.max(Math.round((float) stepUp / rise), Mth.positiveCeilDiv(land.seaLevel() + way.ground().aboveSea() - bottom, rise)));
         int top = bottom + flights * rise;
         int floor = top - 1;
         if (flights < 1 || top - bottom > way.ground().deepest() || samples.stream().anyMatch(surface.isPresent() ? this::isTooDeep : at -> floor - ground(at) > way.footings().deepest())) {

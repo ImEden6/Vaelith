@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.StatueBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithStructures;
@@ -7,6 +8,7 @@ import com.mervyn.vaelith.worldgen.kingdom.StairPlanner.Stairs;
 import com.mervyn.vaelith.worldgen.kingdom.WayUp.Lamps;
 import com.mervyn.vaelith.worldgen.kingdom.WayUp.Passage;
 import com.mervyn.vaelith.worldgen.kingdom.WayUp.Spiral;
+import com.google.common.collect.Iterables;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -26,7 +28,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
@@ -70,10 +72,10 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
 
     public KingdomStairPiece(CompoundTag tag) {
         super(VaelithStructures.KINGDOM_STAIR.get(), tag);
-        this.stairs = Stairs.CODEC.parse(NbtOps.INSTANCE, tag.get("Stairs")).getOrThrow();
-        this.spiral = Spiral.CODEC.parse(NbtOps.INSTANCE, tag.get("Spiral")).getOrThrow();
-        this.lamps = Lamps.CODEC.parse(NbtOps.INSTANCE, tag.get("Lamps")).getOrThrow();
-        this.passage = Passage.CODEC.parse(NbtOps.INSTANCE, tag.get("Passage")).getOrThrow();
+        this.stairs = Stairs.CODEC.parse(NbtOps.INSTANCE, tag.get("Stairs")).getOrThrow(false, Constants.LOG::error);
+        this.spiral = Spiral.CODEC.parse(NbtOps.INSTANCE, tag.get("Spiral")).getOrThrow(false, Constants.LOG::error);
+        this.lamps = Lamps.CODEC.parse(NbtOps.INSTANCE, tag.get("Lamps")).getOrThrow(false, Constants.LOG::error);
+        this.passage = Passage.CODEC.parse(NbtOps.INSTANCE, tag.get("Passage")).getOrThrow(false, Constants.LOG::error);
         this.palette = tag.getString("Palette");
         this.wall = spiral.inside() / 2 + 1;
         this.half = spiral.core() / 2;
@@ -114,10 +116,10 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
 
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
-        tag.put("Stairs", Stairs.CODEC.encodeStart(NbtOps.INSTANCE, stairs).getOrThrow());
-        tag.put("Spiral", Spiral.CODEC.encodeStart(NbtOps.INSTANCE, spiral).getOrThrow());
-        tag.put("Lamps", Lamps.CODEC.encodeStart(NbtOps.INSTANCE, lamps).getOrThrow());
-        tag.put("Passage", Passage.CODEC.encodeStart(NbtOps.INSTANCE, passage).getOrThrow());
+        tag.put("Stairs", Stairs.CODEC.encodeStart(NbtOps.INSTANCE, stairs).getOrThrow(false, Constants.LOG::error));
+        tag.put("Spiral", Spiral.CODEC.encodeStart(NbtOps.INSTANCE, spiral).getOrThrow(false, Constants.LOG::error));
+        tag.put("Lamps", Lamps.CODEC.encodeStart(NbtOps.INSTANCE, lamps).getOrThrow(false, Constants.LOG::error));
+        tag.put("Passage", Passage.CODEC.encodeStart(NbtOps.INSTANCE, passage).getOrThrow(false, Constants.LOG::error));
         tag.putString("Palette", palette);
     }
 
@@ -138,7 +140,7 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
             if (at.equals(chunkPos)) {
                 cells.keySet().removeIf(pos -> !box.isInside(pos));
                 place(level, colours, cells);
-            } else if (at.getChessboardDistance(chunkPos) == 1 && level.getChunk(at.x, at.z).getPersistedStatus().isOrAfter(ChunkStatus.FEATURES)) {
+            } else if (at.getChessboardDistance(chunkPos) == 1 && level.getChunk(at.x, at.z).getStatus().isOrAfter(ChunkStatus.FEATURES)) {
                 place(level, colours, cells);
             }
         });
@@ -233,7 +235,7 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
     private void passage(Brush brush) {
         Direction out = facing(stairs.side());
         BlockPos gate = stairs.gate().subtract(stairs.foot());
-        BlockPos end = stairs.passage().getLast().subtract(stairs.foot());
+        BlockPos end = Iterables.getLast(stairs.passage()).subtract(stairs.foot());
         int shift = shift();
         Direction way = way(shift);
         if (shift != 0) {
@@ -245,7 +247,7 @@ public class KingdomStairPiece extends StructurePiece implements Mendable {
     }
 
     private int shift() {
-        return along(stairs.passage().getLast().subtract(stairs.gate()), facing(stairs.side() + 1));
+        return along(Iterables.getLast(stairs.passage()).subtract(stairs.gate()), facing(stairs.side() + 1));
     }
 
     private Direction way(int shift) {

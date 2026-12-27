@@ -4,6 +4,7 @@ import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
+import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.NbtUtils;
@@ -19,7 +20,7 @@ import java.util.List;
 
 public final class Mending {
 
-    public static final TagKey<Block> WEATHERED = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "weathered"));
+    public static final TagKey<Block> WEATHERED = TagKey.create(Registries.BLOCK, new ResourceLocation(Constants.MOD_ID, "weathered"));
     static final int BATCH = 10;
 
     private final KingdomBuildingPiece building;
@@ -61,7 +62,7 @@ public final class Mending {
             BlockPos pos = building.toWorld(fixture.pos());
             BlockState state = building.painted(fixture.pos(), NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK), fixture.block())).rotate(building.getRotation());
             if (state.isAir() || !state.canSurvive(level, pos)) {
-                up.reversed().forEach(placed -> level.setBlockAndUpdate(placed, Blocks.AIR.defaultBlockState()));
+                Lists.reverse(up).forEach(placed -> level.setBlockAndUpdate(placed, Blocks.AIR.defaultBlockState()));
                 return;
             }
             level.setBlockAndUpdate(pos, state);

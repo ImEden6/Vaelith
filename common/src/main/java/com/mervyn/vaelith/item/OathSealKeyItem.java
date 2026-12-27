@@ -9,7 +9,6 @@ import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
 import com.mervyn.vaelith.revival.KingdomRevivalData.QuarterState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -35,31 +34,27 @@ public class OathSealKeyItem extends Item {
     }
 
     public static boolean isAttuned(ItemStack stack) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.copyTag().contains("kingdom_id");
+        return stack.getTag() != null && stack.getTag().contains("kingdom_id");
     }
 
     public static void attune(ItemStack stack, String kingdomId, String quarterId, String districtType, BlockPos anchor) {
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
-            tag.putString("kingdom_id", kingdomId);
-            tag.putString("quarter_id", quarterId);
-            tag.putString("district_type", districtType);
-            tag.putInt("anchor_x", anchor.getX());
-            tag.putInt("anchor_y", anchor.getY());
-            tag.putInt("anchor_z", anchor.getZ());
-        });
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putString("kingdom_id", kingdomId);
+        tag.putString("quarter_id", quarterId);
+        tag.putString("district_type", districtType);
+        tag.putInt("anchor_x", anchor.getX());
+        tag.putInt("anchor_y", anchor.getY());
+        tag.putInt("anchor_z", anchor.getZ());
     }
 
     @Nullable
     public static String kingdomId(ItemStack stack) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null ? data.copyTag().getString("kingdom_id") : null;
+        return stack.getTag() != null ? stack.getTag().getString("kingdom_id") : null;
     }
 
     @Nullable
     public static String quarterId(ItemStack stack) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null ? data.copyTag().getString("quarter_id") : null;
+        return stack.getTag() != null ? stack.getTag().getString("quarter_id") : null;
     }
 
     @Override
@@ -68,14 +63,11 @@ public class OathSealKeyItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data != null) {
-            CompoundTag tag = data.copyTag();
-            if (tag.contains("district_type")) {
-                tooltip.add(Component.translatable("tooltip.vaelith.oath_seal_key.attuned", tag.getString("district_type")).withStyle(ChatFormatting.GOLD));
-                return;
-            }
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        CompoundTag tag = stack.getTag();
+        if (tag != null && tag.contains("district_type")) {
+            tooltip.add(Component.translatable("tooltip.vaelith.oath_seal_key.attuned", tag.getString("district_type")).withStyle(ChatFormatting.GOLD));
+            return;
         }
         tooltip.add(Component.translatable("tooltip.vaelith.oath_seal_key.blank").withStyle(ChatFormatting.GRAY));
     }
@@ -117,7 +109,9 @@ public class OathSealKeyItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        stack.consume(1, player);
+        if (!player.getAbilities().instabuild) {
+            stack.shrink(1);
+        }
         target.addTag(KingdomRevival.TAG_TAMED);
         target.addTag(KingdomRevival.TAG_BOUND_KINGDOM_PREFIX + record.kingdomId());
         target.addTag(KingdomRevival.TAG_BOUND_DISTRICT_PREFIX + quarter.quarterId());

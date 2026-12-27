@@ -1,7 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
@@ -24,7 +24,7 @@ public record TerracesConfig(
 ) implements LayoutConfig {
 
     private static final Codec<Double> CHANCE = Codec.doubleRange(0, 1);
-    private static final List<ResourceLocation> LAKE_BED = List.of(ResourceLocation.withDefaultNamespace("deepslate"), ResourceLocation.withDefaultNamespace("gravel"));
+    private static final List<ResourceLocation> LAKE_BED = List.of(new ResourceLocation("deepslate"), new ResourceLocation("gravel"));
 
     public record Forum(List<Integer> lengths, ResourceLocation arcade) {
         public static final Codec<Forum> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -48,7 +48,7 @@ public record TerracesConfig(
         ).apply(i, Setback::new));
     }
 
-    public static final MapCodec<TerracesConfig> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+    public static final Codec<TerracesConfig> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(-24, 0).fieldOf("town_level").forGetter(TerracesConfig::townLevel),
             Codec.intRange(-32, -2).fieldOf("low_level").forGetter(TerracesConfig::lowLevel),
             Codec.doubleRange(0.6, 0.95).fieldOf("shore").forGetter(TerracesConfig::shore),
@@ -58,8 +58,8 @@ public record TerracesConfig(
             ExtraCodecs.nonEmptyList(Codec.intRange(26, 80).listOf()).fieldOf("lower_reach").forGetter(TerracesConfig::lowerReach),
             Setback.CODEC.fieldOf("setback").forGetter(TerracesConfig::setback),
             ResourceLocation.CODEC.fieldOf("portal").forGetter(TerracesConfig::portal),
-            ExtraCodecs.nonEmptyList(ResourceLocation.CODEC.listOf()).optionalFieldOf("bed", LAKE_BED).forGetter(TerracesConfig::bed),
-            Codec.STRING.listOf().listOf().optionalFieldOf("orders", List.of()).forGetter(TerracesConfig::orders)
+            StrictCodecs.optional(ExtraCodecs.nonEmptyList(ResourceLocation.CODEC.listOf()), "bed", LAKE_BED).forGetter(TerracesConfig::bed),
+            StrictCodecs.optional(Codec.STRING.listOf().listOf(), "orders", List.of()).forGetter(TerracesConfig::orders)
     ).apply(i, TerracesConfig::new));
 
     @Override

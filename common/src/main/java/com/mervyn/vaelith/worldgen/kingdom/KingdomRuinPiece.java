@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
@@ -37,7 +38,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
@@ -65,7 +66,7 @@ import java.util.stream.Stream;
 
 public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable {
 
-    private static final TagKey<Block> CLEARED = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "cleared_for_ruins"));
+    private static final TagKey<Block> CLEARED = TagKey.create(Registries.BLOCK, new ResourceLocation(Constants.MOD_ID, "cleared_for_ruins"));
     private static final int SIZE = SectionPos.SECTION_SIZE;
     private static final int WIDEST_TREE = SIZE / 2;
     private static final int SIDES = 1;
@@ -110,15 +111,15 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
         super(VaelithStructures.KINGDOM_RUIN.get(), tag, context.structureTemplateManager(),
                 id -> settings(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette")));
         this.palette = tag.getString("Palette");
-        this.shaft = Rect.CODEC.parse(NbtOps.INSTANCE, tag.get("Shaft")).getOrThrow();
+        this.shaft = Rect.CODEC.parse(NbtOps.INSTANCE, tag.get("Shaft")).getOrThrow(false, Constants.LOG::error);
         this.entrance = BlockPos.of(tag.getLong("Entrance"));
-        this.ground = Ground.CODEC.parse(NbtOps.INSTANCE, tag.get("Ground")).getOrThrow();
-        this.footings = Footings.CODEC.parse(NbtOps.INSTANCE, tag.get("Footings")).getOrThrow();
-        this.approach = Approach.CODEC.optionalFieldOf("Approach").codec().parse(NbtOps.INSTANCE, tag).getOrThrow();
-        this.steps = Step.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Steps")).getOrThrow();
-        this.fallen = Fallen.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Fallen")).getOrThrow();
+        this.ground = Ground.CODEC.parse(NbtOps.INSTANCE, tag.get("Ground")).getOrThrow(false, Constants.LOG::error);
+        this.footings = Footings.CODEC.parse(NbtOps.INSTANCE, tag.get("Footings")).getOrThrow(false, Constants.LOG::error);
+        this.approach = StrictCodecs.optional(Approach.CODEC, "Approach").codec().parse(NbtOps.INSTANCE, tag).getOrThrow(false, Constants.LOG::error);
+        this.steps = Step.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Steps")).getOrThrow(false, Constants.LOG::error);
+        this.fallen = Fallen.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Fallen")).getOrThrow(false, Constants.LOG::error);
         this.lies = Arrays.stream(tag.getIntArray("Lies")).boxed().toList();
-        this.glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Glows")).getOrThrow();
+        this.glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Glows")).getOrThrow(false, Constants.LOG::error);
         this.surface = tag.contains("Surface") ? Optional.of(tag.getInt("Surface")) : Optional.empty();
         CompoundTag read = tag.getCompound("Grounds");
         read.getAllKeys().forEach(chunk -> grounds.put(new ChunkPos(Long.parseLong(chunk)), read.getIntArray(chunk)));
@@ -195,16 +196,16 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
         super.addAdditionalSaveData(context, tag);
         tag.putString("Rot", placeSettings.getRotation().name());
         tag.putString("Palette", palette);
-        tag.put("Shaft", Rect.CODEC.encodeStart(NbtOps.INSTANCE, shaft).getOrThrow());
+        tag.put("Shaft", Rect.CODEC.encodeStart(NbtOps.INSTANCE, shaft).getOrThrow(false, Constants.LOG::error));
         tag.putLong("Entrance", entrance.asLong());
-        tag.put("Ground", Ground.CODEC.encodeStart(NbtOps.INSTANCE, ground).getOrThrow());
-        tag.put("Footings", Footings.CODEC.encodeStart(NbtOps.INSTANCE, footings).getOrThrow());
-        approach.ifPresent(strip -> tag.put("Approach", Approach.CODEC.encodeStart(NbtOps.INSTANCE, strip).getOrThrow()));
-        tag.put("Steps", Step.CODEC.listOf().encodeStart(NbtOps.INSTANCE, steps).getOrThrow());
-        tag.put("Fallen", Fallen.CODEC.listOf().encodeStart(NbtOps.INSTANCE, fallen).getOrThrow());
+        tag.put("Ground", Ground.CODEC.encodeStart(NbtOps.INSTANCE, ground).getOrThrow(false, Constants.LOG::error));
+        tag.put("Footings", Footings.CODEC.encodeStart(NbtOps.INSTANCE, footings).getOrThrow(false, Constants.LOG::error));
+        approach.ifPresent(strip -> tag.put("Approach", Approach.CODEC.encodeStart(NbtOps.INSTANCE, strip).getOrThrow(false, Constants.LOG::error)));
+        tag.put("Steps", Step.CODEC.listOf().encodeStart(NbtOps.INSTANCE, steps).getOrThrow(false, Constants.LOG::error));
+        tag.put("Fallen", Fallen.CODEC.listOf().encodeStart(NbtOps.INSTANCE, fallen).getOrThrow(false, Constants.LOG::error));
         tag.putIntArray("Lies", lies);
         surface.ifPresent(water -> tag.putInt("Surface", water));
-        tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow());
+        tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow(false, Constants.LOG::error));
         CompoundTag read = new CompoundTag();
         grounds.forEach((chunk, heights) -> read.putIntArray(Long.toString(chunk.toLong()), heights));
         tag.put("Grounds", read);
@@ -229,7 +230,7 @@ public class KingdomRuinPiece extends TemplateStructurePiece implements Mendable
             new Drawing(level, chunk, walls, true).place(box);
         });
         ChunkPos.rangeClosed(chunkPos, 1)
-                .filter(chunk -> !here.contains(chunk) && grounds.containsKey(chunk) && level.getChunk(chunk.x, chunk.z).getPersistedStatus().isOrAfter(ChunkStatus.FEATURES))
+                .filter(chunk -> !here.contains(chunk) && grounds.containsKey(chunk) && level.getChunk(chunk.x, chunk.z).getStatus().isOrAfter(ChunkStatus.FEATURES))
                 .forEach(chunk -> new Drawing(level, chunk, walls, false).place(around(level, chunk)));
     }
 

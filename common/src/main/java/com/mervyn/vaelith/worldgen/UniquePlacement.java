@@ -1,11 +1,12 @@
 package com.mervyn.vaelith.worldgen;
 
+import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithStructures;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Vec3i;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
@@ -22,14 +23,14 @@ public class UniquePlacement extends RandomSpreadStructurePlacement {
 
     private static final int CELL = 32;
 
-    public static final MapCodec<UniquePlacement> CODEC = RecordCodecBuilder.<UniquePlacement>mapCodec(i -> i.group(
+    public static final Codec<UniquePlacement> CODEC = ExtraCodecs.validate(RecordCodecBuilder.<UniquePlacement>mapCodec(i -> i.group(
             Codec.INT.fieldOf("salt").forGetter(p -> p.salt()),
             Codec.intRange(0, 4096).fieldOf("min_distance").forGetter(p -> p.minDistance),
             Codec.intRange(0, 4096).fieldOf("max_distance").forGetter(p -> p.maxDistance),
-            Codec.intRange(1, 32).optionalFieldOf("candidates", 8).forGetter(p -> p.candidates)
-    ).apply(i, UniquePlacement::new)).validate(p -> p.maxDistance >= p.minDistance
+            StrictCodecs.optional(Codec.intRange(1, 32), "candidates", 8).forGetter(p -> p.candidates)
+    ).apply(i, UniquePlacement::new)), p -> p.maxDistance >= p.minDistance
             ? DataResult.success(p)
-            : DataResult.error(() -> "max_distance is below min_distance"));
+            : DataResult.error(() -> "max_distance is below min_distance")).codec();
 
     private final int minDistance;
     private final int maxDistance;
@@ -70,13 +71,8 @@ public class UniquePlacement extends RandomSpreadStructurePlacement {
 
     @Override
     public boolean isStructureChunk(ChunkGeneratorStructureState structureState, int x, int z) {
-        return applyAdditionalChunkRestrictions(x, z, structureState.getLevelSeed());
-    }
-
-    @Override
-    public boolean applyAdditionalChunkRestrictions(int regionX, int regionZ, long levelSeed) {
-        for (ChunkPos c : chunks(levelSeed)) {
-            if (c.x == regionX && c.z == regionZ) {
+        for (ChunkPos c : chunks(structureState.getLevelSeed())) {
+            if (c.x == x && c.z == z) {
                 return true;
             }
         }

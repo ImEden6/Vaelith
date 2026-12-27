@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.revival;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Hut;
@@ -7,7 +8,6 @@ import com.mervyn.vaelith.folk.Resident;
 import com.mervyn.vaelith.worldgen.kingdom.Glow;
 import com.mervyn.vaelith.worldgen.kingdom.Mooring;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -257,8 +257,8 @@ public class KingdomRevivalData extends SavedData {
             tag.putLongArray("DeadLights", deadLights.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putLongArray("DryBasins", dryBasins.stream().mapToLong(BlockPos::asLong).toArray());
             tag.putLongArray("StaysDark", staysDark.stream().mapToLong(BlockPos::asLong).toArray());
-            tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow());
-            tag.put("Moorings", Mooring.CODEC.listOf().encodeStart(NbtOps.INSTANCE, moorings).getOrThrow());
+            tag.put("Glows", Glow.CODEC.listOf().encodeStart(NbtOps.INSTANCE, glows).getOrThrow(false, Constants.LOG::error));
+            tag.put("Moorings", Mooring.CODEC.listOf().encodeStart(NbtOps.INSTANCE, moorings).getOrThrow(false, Constants.LOG::error));
             tag.putInt("RevivalStage", revivalStage);
             tag.putString("Resolution", resolution.name());
             CompoundTag engTag = new CompoundTag();
@@ -281,8 +281,8 @@ public class KingdomRevivalData extends SavedData {
             List<BlockPos> deadLights = Arrays.stream(tag.getLongArray("DeadLights")).mapToObj(BlockPos::of).toList();
             List<BlockPos> dryBasins = Arrays.stream(tag.getLongArray("DryBasins")).mapToObj(BlockPos::of).toList();
             Set<BlockPos> staysDark = Arrays.stream(tag.getLongArray("StaysDark")).mapToObj(BlockPos::of).collect(Collectors.toSet());
-            List<Glow> glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList("Glows", Tag.TAG_COMPOUND)).getOrThrow();
-            List<Mooring> moorings = new ArrayList<>(Mooring.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList("Moorings", Tag.TAG_COMPOUND)).getOrThrow());
+            List<Glow> glows = Glow.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList("Glows", Tag.TAG_COMPOUND)).getOrThrow(false, Constants.LOG::error);
+            List<Mooring> moorings = new ArrayList<>(Mooring.CODEC.listOf().parse(NbtOps.INSTANCE, tag.getList("Moorings", Tag.TAG_COMPOUND)).getOrThrow(false, Constants.LOG::error));
             int stage = tag.getInt("RevivalStage");
             Resolution res = Resolution.valueOf(tag.getString("Resolution"));
             Map<String, EngineProgress> engines = new LinkedHashMap<>();
@@ -683,7 +683,7 @@ public class KingdomRevivalData extends SavedData {
 
     public static KingdomRevivalData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                new Factory<>(KingdomRevivalData::new, KingdomRevivalData::load, null),
+                KingdomRevivalData::load, KingdomRevivalData::new,
                 DATA_NAME
         );
     }
@@ -770,7 +770,7 @@ public class KingdomRevivalData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         ListTag list = new ListTag();
         for (KingdomRecord record : kingdoms.values()) {
             list.add(record.save());
@@ -779,7 +779,7 @@ public class KingdomRevivalData extends SavedData {
         return tag;
     }
 
-    public static KingdomRevivalData load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static KingdomRevivalData load(CompoundTag tag) {
         KingdomRevivalData data = new KingdomRevivalData();
         ListTag list = tag.getList("Kingdoms", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
