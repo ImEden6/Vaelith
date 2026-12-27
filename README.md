@@ -1,6 +1,6 @@
 # Vaelith
 
-Two dead cities lie deep under the Overworld, the Dominion and the Celestial Kingdom. You can find them, fight for them one quarter at a time, and bring them back until people live there again. For Minecraft 1.21.1, on NeoForge and Fabric.
+Two dead cities lie deep under the Overworld, the Dominion and the Celestial Kingdom. You can find them, fight for them one quarter at a time, and bring them back until people live there again. For Minecraft 1.20.1, on Forge and Fabric.
 
 ![The Dominion, a walled city in a cavern](.github/images/dominion.png)
 
@@ -102,8 +102,8 @@ Operators also have `/vaelith kingdom`, for the city you're standing in. `status
 
 ## Requirements
 
-- Minecraft 1.21.1
-- NeoForge 21.1.268 or newer, with [Reactive Music](https://modrinth.com/mod/reactive-music) 1.3.5 or newer on the client
+- Minecraft 1.20.1
+- Forge 47.4.0 or newer, with [Reactive Music](https://modrinth.com/mod/reactive-music) 1.3.5 or newer on the client
 - or Fabric Loader 0.20.1 or newer with [Fabric API](https://modrinth.com/mod/fabric-api). Reactive Music is optional here, but there's no city music without it
 
 On a server, both the server and the players need Vaelith. The server doesn't need Reactive Music.
@@ -112,7 +112,7 @@ Cities only generate in new chunks. If you add Vaelith to an old world and the s
 
 ## Building
 
-You need Java 21. `./gradlew build` puts the jars in `neoforge/build/libs` and `fabric/build/libs`.
+You need Java 17. `./gradlew build` puts the jars in `forge/build/libs` and `fabric/build/libs`.
 
 ## Credits
 

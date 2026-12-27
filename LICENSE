@@ -5,7 +5,7 @@ MIT License below.
 
 The assets, meaning everything under common/src/main/resources/assets/
 (textures, models, lang files, particles), the structure files under
-common/src/main/resources/data/vaelith/structure/, the logo at
+common/src/main/resources/data/vaelith/structures/, the logo at
 common/src/main/resources/icon.png, the pictures in .github/images/ and the
 entity models written in Java, are All Rights Reserved. Don't redistribute or
 reuse them outside this mod without permission. Resource packs that override
