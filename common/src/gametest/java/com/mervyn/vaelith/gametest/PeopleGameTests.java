@@ -30,9 +30,6 @@ public final class PeopleGameTests {
     private static final int FAR_AWAY = 4000;
     private static final int STEPS = 4;
 
-    private PeopleGameTests() {
-    }
-
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
