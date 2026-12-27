@@ -2,7 +2,7 @@
   "elements": [
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:crypt/tier1_burial_chamber",
         "processors": "vaelith:palette/dominion",
         "projection": "rigid"

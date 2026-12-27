@@ -550,8 +550,8 @@
           {"pos": [4, 0, 3], "block": {"Name": "minecraft:allium"}},
           {"pos": [0, 0, 0], "block": {"Name": "minecraft:fern"}},
           {"pos": [1, 0, 0], "block": {"Name": "minecraft:fern"}},
-          {"pos": [3, 0, 1], "block": {"Name": "minecraft:short_grass"}},
-          {"pos": [4, 0, 1], "block": {"Name": "minecraft:short_grass"}},
+          {"pos": [3, 0, 1], "block": {"Name": "minecraft:grass"}},
+          {"pos": [4, 0, 1], "block": {"Name": "minecraft:grass"}},
           {"pos": [0, 0, 3], "block": {"Name": "minecraft:fern"}},
           {"pos": [1, 0, 3], "block": {"Name": "minecraft:fern"}}
         ]
@@ -997,7 +997,7 @@
           {"pos": [0, 0, 2], "block": {"Name": "minecraft:cornflower"}},
           {"pos": [2, 0, 2], "block": {"Name": "minecraft:lily_of_the_valley"}},
           {"pos": [0, 0, 0], "block": {"Name": "minecraft:fern"}},
-          {"pos": [2, 0, 1], "block": {"Name": "minecraft:short_grass"}}
+          {"pos": [2, 0, 1], "block": {"Name": "minecraft:grass"}}
         ]
       }
     ],

@@ -2,19 +2,27 @@
   "elements": [
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/term_alcove",
         "processors": "vaelith:palette/dominion",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/dominion/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/dominion/branches"
+        }
       },
       "weight": 3
     },
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/term_collapsed",
         "processors": "vaelith:palette/dominion",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/dominion/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/dominion/branches"
+        }
       },
       "weight": 2
     }

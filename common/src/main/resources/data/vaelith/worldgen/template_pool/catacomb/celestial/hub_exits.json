@@ -2,37 +2,53 @@
   "elements": [
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/corridor_straight",
         "processors": "vaelith:palette/celestial",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/celestial/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/celestial/branches"
+        }
       },
       "weight": 4
     },
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/corridor_corner",
         "processors": "vaelith:palette/celestial",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/celestial/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/celestial/branches"
+        }
       },
       "weight": 3
     },
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/junction_t",
         "processors": "vaelith:palette/celestial",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/celestial/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/celestial/branches"
+        }
       },
       "weight": 3
     },
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/junction_cross",
         "processors": "vaelith:palette/celestial",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/celestial/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/celestial/branches"
+        }
       },
       "weight": 2
     }

@@ -1,8 +1,6 @@
 {
-  "type": "minecraft:jigsaw",
+  "type": "vaelith:ruin",
   "biomes": "#vaelith:has_structure/shrine",
-  "dimension_padding": 8,
-  "liquid_settings": "ignore_waterlogging",
   "max_distance_from_center": 32,
   "size": 1,
   "spawn_overrides": {},
@@ -16,7 +14,5 @@
     }
   },
   "start_pool": "vaelith:outpost/dominion_start",
-  "step": "underground_structures",
-  "terrain_adaptation": "encapsulate",
-  "use_expansion_hack": false
+  "step": "underground_structures"
 }

@@ -2,10 +2,14 @@
   "elements": [
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:catacomb/hub_rotunda",
         "processors": "vaelith:palette/celestial",
-        "projection": "rigid"
+        "projection": "rigid",
+        "pools": {
+          "vaelith:catacomb/hub_exits": "vaelith:catacomb/celestial/hub_exits",
+          "vaelith:catacomb/branches": "vaelith:catacomb/celestial/branches"
+        }
       },
       "weight": 1
     }

@@ -2,7 +2,7 @@
   "elements": [
     {
       "element": {
-        "element_type": "minecraft:single_pool_element",
+        "element_type": "vaelith:ruin_piece",
         "location": "vaelith:vault/tier1_sealed_vault",
         "processors": "vaelith:palette/celestial",
         "projection": "rigid"
