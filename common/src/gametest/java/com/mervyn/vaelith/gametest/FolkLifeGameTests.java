@@ -63,6 +63,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -1614,6 +1615,8 @@ public class FolkLifeGameTests {
         private Village(GameTestHelper helper, int index, String city, @Nullable String archive, boolean crew) {
             this.helper = helper;
             this.level = helper.getLevel();
+            PlayerList online = level.getServer().getPlayerList();
+            List.copyOf(online.getPlayers()).forEach(online::remove);
             this.palette = Constants.MOD_ID + ":palette/" + city;
             this.corner = helper.absolutePos(BlockPos.ZERO).atY(0).offset(2048 + index * 1024, 0, 0);
             force(-2, archive != null || crew ? 8 : 5, true);

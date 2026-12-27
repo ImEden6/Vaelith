@@ -700,7 +700,7 @@ public class FolkGameTests {
         KingdomFolk folk = helper.spawn(VaelithEntities.KINGDOM_FOLK.get(), outside.above());
         BlockPos[] goal = new BlockPos[1];
         int[] started = new int[1];
-        helper.onEachTick(() -> {
+        helper.startSequence().thenExecuteFor(20000, () -> {
             if (folk.isWalking()) {
                 helper.assertTrue(folk.tickCount - started[0] < 2000, "still at " + folk.position() + " heading for " + goal[0]);
                 return;
