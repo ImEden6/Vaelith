@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -23,7 +24,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +42,30 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KingdomRevivalDataTest {
+
+    @Test
+    void aSaveThatFailsHalfwayKeepsTheOldFile(@TempDir File folder) throws IOException {
+        File file = new File(folder, "vaelith_kingdoms.dat");
+        KingdomRevivalData data = new KingdomRevivalData();
+        data.setDirty();
+        data.save(file);
+        assertFalse(data.isDirty());
+        CompoundTag before = NbtIo.readCompressed(file);
+
+        File inTheWay = new File(folder, file.getName() + ".new");
+        assertTrue(inTheWay.mkdir());
+        QuarterState palace = new QuarterState("landmark", "palace", BlockPos.ZERO, List.of());
+        data.put(new KingdomRecord("dominion:0:0", "dominion", BlockPos.ZERO, new BoundingBox(BlockPos.ZERO), palace, Map.of()));
+        data.setDirty();
+        data.save(file);
+        assertEquals(before, NbtIo.readCompressed(file));
+        assertTrue(data.isDirty(), "a save that failed counts as done");
+
+        assertTrue(inTheWay.delete());
+        data.save(file);
+        assertEquals(1, KingdomRevivalData.load(NbtIo.readCompressed(file).getCompound("data")).all().size());
+        assertFalse(inTheWay.exists());
+    }
 
     @Test
     void kingdomIdIsDeterministic() {

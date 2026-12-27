@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.item;
 
+import com.mervyn.vaelith.SafeSavedData;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomCavernPiece;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -9,13 +10,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.world.level.saveddata.SavedData;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public class VisitedSites extends SavedData {
+public class VisitedSites extends SafeSavedData {
 
     private static final String DATA_NAME = "vaelith_visited_sites";
 

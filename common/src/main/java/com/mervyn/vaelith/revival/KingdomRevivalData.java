@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.revival;
 
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.SafeSavedData;
 import com.mervyn.vaelith.folk.Chart;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.Hut;
@@ -16,7 +17,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -36,7 +36,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class KingdomRevivalData extends SavedData {
+public class KingdomRevivalData extends SafeSavedData {
 
     public static final String DATA_NAME = "vaelith_kingdom_revival";
     public static final int POPULATED = 3;
