@@ -42,6 +42,10 @@ record FolkCity(String name, long seed, FolkTheme theme, KingdomLayout layout) {
     private static final Map<KingdomWear.Kind, Integer> PROPS = Map.of(KingdomWear.Kind.ROADSIDE, 3, KingdomWear.Kind.FALLEN_LAMP, 1, KingdomWear.Kind.LITTER, 2, KingdomWear.Kind.BED, 0, KingdomWear.Kind.SMALL_BED, 0, KingdomWear.Kind.TREE, 0);
     private static final Map<String, List<FolkCity>> PLANNED = new ConcurrentHashMap<>();
 
+    static {
+        CityWorld.start();
+    }
+
     static List<FolkCity> dominion() {
         return PLANNED.computeIfAbsent("dominion", FolkCity::planned);
     }

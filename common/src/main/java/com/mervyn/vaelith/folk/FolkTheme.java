@@ -12,6 +12,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -170,10 +171,12 @@ public record FolkTheme(ResourceLocation biome, ResourceLocation altar, Resource
     }
 
     public record Upkeep(List<List<String>> postedBy, Map<ResourceLocation, ResourceLocation> clean, Map<ResourceLocation, ResourceLocation> worn, Map<ResourceLocation, Integer> loads, Map<ResourceLocation, List<List<Fixture>>> adds, Map<ResourceLocation, List<Spot>> builders, Map<ResourceLocation, Map<Side, List<Fixture>>> flanks, Optional<Lodge> hut) {
+        private static final Codec<ResourceLocation> BLOCK_ID = StrictCodecs.BLOCK.xmap(BuiltInRegistries.BLOCK::getKey, BuiltInRegistries.BLOCK::get);
+        private static final Codec<Map<ResourceLocation, ResourceLocation>> SWAPS = Codec.unboundedMap(BLOCK_ID, BLOCK_ID);
         public static final Codec<Upkeep> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ExtraCodecs.nonEmptyList(ExtraCodecs.nonEmptyList(Codec.STRING.listOf()).listOf()).fieldOf("posted_by").forGetter(Upkeep::postedBy),
-                Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC).fieldOf("clean").forGetter(Upkeep::clean),
-                StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, ResourceLocation.CODEC), "worn", Map.of()).forGetter(Upkeep::worn),
+                SWAPS.fieldOf("clean").forGetter(Upkeep::clean),
+                StrictCodecs.optional(SWAPS, "worn", Map.of()).forGetter(Upkeep::worn),
                 StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, ExtraCodecs.NON_NEGATIVE_INT), "loads", Map.of()).forGetter(Upkeep::loads),
                 StrictCodecs.optional(Fixture.ADDS, "adds", Map.of()).forGetter(Upkeep::adds),
                 StrictCodecs.optional(Codec.unboundedMap(ResourceLocation.CODEC, Spot.CODEC.listOf()), "builders", Map.of()).forGetter(Upkeep::builders),
