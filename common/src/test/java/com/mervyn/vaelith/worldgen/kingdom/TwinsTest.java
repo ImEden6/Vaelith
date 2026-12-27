@@ -207,8 +207,8 @@ class TwinsTest {
             boolean plain = recipe.get("type").getAsString().startsWith("minecraft:crafting") && recipe.toString().contains("\"minecraft:tuff\"");
             if (plain) {
                 crafted.add(file.getFileName().toString());
-                assertEquals("[{\"type\":\"forge:not\",\"value\":{\"type\":\"forge:mod_loaded\",\"modid\":\"vanillabackport\"}}]", "" + recipe.get("conditions"), file.toString());
-                assertEquals("[{\"condition\":\"fabric:not\",\"value\":{\"condition\":\"fabric:all_mods_loaded\",\"values\":[\"vanillabackport\"]}}]", "" + recipe.get("fabric:load_conditions"), file.toString());
+                assertEquals("[{\"type\":\"forge:not\",\"value\":{\"type\":\"forge:mod_loaded\",\"modid\":\"vanillabackport\"}},{\"type\":\"forge:not\",\"value\":{\"type\":\"forge:mod_loaded\",\"modid\":\"quark\"}}]", "" + recipe.get("conditions"), file.toString());
+                assertEquals("[{\"condition\":\"fabric:not\",\"value\":{\"condition\":\"fabric:any_mod_loaded\",\"values\":[\"vanillabackport\",\"quark\"]}}]", "" + recipe.get("fabric:load_conditions"), file.toString());
             } else {
                 assertFalse(recipe.has("conditions") || recipe.has("fabric:load_conditions"), file + " shouldn't depend on a mod");
             }

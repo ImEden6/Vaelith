@@ -6,15 +6,23 @@
         "type": "forge:mod_loaded",
         "modid": "vanillabackport"
       }
+    },
+    {
+      "type": "forge:not",
+      "value": {
+        "type": "forge:mod_loaded",
+        "modid": "quark"
+      }
     }
   ],
   "fabric:load_conditions": [
     {
       "condition": "fabric:not",
       "value": {
-        "condition": "fabric:all_mods_loaded",
+        "condition": "fabric:any_mod_loaded",
         "values": [
-          "vanillabackport"
+          "vanillabackport",
+          "quark"
         ]
       }
     }

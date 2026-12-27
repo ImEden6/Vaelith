@@ -4,6 +4,7 @@ import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.folk.Mending;
+import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround;
@@ -294,13 +295,21 @@ public class TwinGameTests {
 
     private static void oneRecipe(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        String mod = backported() ? "minecraft" : Constants.MOD_ID;
+        Set<String> others = new HashSet<>();
+        if (backported()) {
+            others.add("minecraft");
+        }
+        if (Services.PLATFORM.isModLoaded("quark")) {
+            others.add("quark");
+        }
+        Set<String> makers = others.isEmpty() ? Set.of(Constants.MOD_ID) : others;
         Map<String, List<Integer>> squares = Map.of("polished_tuff", List.of(0, 1, 3, 4), "tuff_slab", List.of(0, 1, 2));
         squares.forEach((name, filled) -> {
             TransientCraftingContainer table = new TransientCraftingContainer(new CraftingMenu(0, GameTestKit.survivor(helper).getInventory()), 3, 3);
             filled.forEach(slot -> table.setItem(slot, new ItemStack(Items.TUFF)));
             List<CraftingRecipe> matches = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, table, level);
-            helper.assertTrue(matches.stream().map(recipe -> BuiltInRegistries.ITEM.getKey(recipe.assemble(table, level.registryAccess()).getItem()).toString()).toList().equals(List.of(mod + ":" + name)),
+            List<String> made = matches.stream().map(recipe -> BuiltInRegistries.ITEM.getKey(recipe.assemble(table, level.registryAccess()).getItem()).toString()).sorted().toList();
+            helper.assertTrue(made.equals(makers.stream().map(mod -> mod + ":" + name).sorted().toList()),
                     name + " comes from " + matches.stream().map(CraftingRecipe::getId).toList());
         });
         helper.succeed();

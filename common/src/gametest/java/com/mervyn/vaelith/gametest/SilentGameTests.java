@@ -217,10 +217,15 @@ public class SilentGameTests {
         ServerLevel level = helper.getLevel();
         Map<ResourceLocation, Resource> written = files(level, "recipes");
         List<String> bad = new ArrayList<>();
+        Set<String> conditional = new HashSet<>();
         written.forEach((id, file) -> {
             var recipe = level.getRecipeManager().byKey(id);
             JsonObject wrote = json(file);
-            if (wrote.has("conditions") && Services.PLATFORM.isModLoaded("vanillabackport")) {
+            Set<String> others = stepsAsideFor(helper, id, wrote);
+            if (!others.isEmpty()) {
+                conditional.add(id.getPath());
+            }
+            if (others.stream().anyMatch(Services.PLATFORM::isModLoaded)) {
                 if (recipe.isPresent()) {
                     bad.add(id + " didn't step aside");
                 }
@@ -236,7 +241,21 @@ public class SilentGameTests {
         });
         helper.assertTrue(bad.isEmpty(), bad.toString());
         helper.assertTrue(written.size() == 27, written.size() + " recipes");
+        helper.assertTrue(conditional.equals(Set.of("polished_tuff", "tuff_slab")), conditional + " depend on another mod");
         helper.succeed();
+    }
+
+    private static Set<String> stepsAsideFor(GameTestHelper helper, ResourceLocation id, JsonObject recipe) {
+        Set<String> forge = new HashSet<>();
+        Set<String> fabric = new HashSet<>();
+        if (recipe.has("conditions")) {
+            recipe.getAsJsonArray("conditions").forEach(not -> forge.add(not.getAsJsonObject().getAsJsonObject("value").get("modid").getAsString()));
+        }
+        if (recipe.has("fabric:load_conditions")) {
+            recipe.getAsJsonArray("fabric:load_conditions").forEach(not -> not.getAsJsonObject().getAsJsonObject("value").getAsJsonArray("values").forEach(mod -> fabric.add(mod.getAsString())));
+        }
+        helper.assertTrue(forge.equals(fabric), id + " steps aside for " + forge + " on Forge and " + fabric + " on Fabric");
+        return forge;
     }
 
     private static void tagsLoad(GameTestHelper helper) {

@@ -33,6 +33,16 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.TransientCraftingContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -58,6 +68,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -89,6 +100,7 @@ public class CompatGameTests {
             Map.entry("mcwlights:iron_low_candle_holder", Set.of("lit")));
     private static final List<String> SHINGLED = List.of("dominion_house_timber", "dominion_house_tuff", "dominion_house_black");
     private static final Set<String> UNDERGROUND_DENIED = Set.of("patch_wild_potatoes", "patch_wild_rice", "patch_wild_tomatoes");
+    private static final List<String> OUR_TUFF = List.of("polished_tuff", "tuff_slab", "tuff_bricks", "tuff_brick_stairs", "tuff_brick_slab", "tuff_brick_wall");
     private static final BlockPos SEAT = new BlockPos(3, 2, 3);
     private static final int OVERHEAD = 40;
     private static final int ROOM = 20;
@@ -99,6 +111,8 @@ public class CompatGameTests {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("compat_ids_exist", FLOOR, 20, CompatGameTests::idsExist));
         tests.add(test("compat_states_exist", FLOOR, 20, CompatGameTests::statesExist));
+        tests.add(test("compat_recipes_are_ours_alone", FLOOR, 20, CompatGameTests::ownRecipes));
+        tests.add(test("compat_tuff_blocks_can_be_made", FLOOR, 20, CompatGameTests::tuffFromTuff));
         for (String city : GameTestKit.PALETTES) {
             String name = "vaelith.compat_nothing_spawns_in_" + city + "_restored";
             tests.add(new TestFunction(name, name, FLOOR, 400, 0, true, helper -> darkRoom(helper, city)));
@@ -185,6 +199,47 @@ public class CompatGameTests {
         if (!id.startsWith("#")) {
             ids.add(new ResourceLocation(id));
         }
+    }
+
+    private static void ownRecipes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CraftingMenu menu = new CraftingMenu(0, GameTestKit.survivor(helper).getInventory());
+        List<CraftingRecipe> ours = level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream().filter(recipe -> recipe.getId().getNamespace().equals(Constants.MOD_ID)).toList();
+        helper.assertTrue(ours.size() >= 10, "only " + ours.size() + " crafting recipes");
+        for (CraftingRecipe recipe : ours) {
+            int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
+            List<Ingredient> wanted = recipe.getIngredients();
+            int choices = wanted.stream().mapToInt(ingredient -> ingredient.getItems().length).max().orElseThrow();
+            for (int choice = 0; choice < choices; choice++) {
+                TransientCraftingContainer table = new TransientCraftingContainer(menu, 3, 3);
+                for (int i = 0; i < wanted.size(); i++) {
+                    ItemStack[] items = wanted.get(i).getItems();
+                    if (items.length > 0) {
+                        table.setItem(i / width * 3 + i % width, items[choice % items.length].copyWithCount(1));
+                    }
+                }
+                List<ResourceLocation> matches = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, table, level).stream().map(CraftingRecipe::getId).toList();
+                helper.assertTrue(matches.equals(List.of(recipe.getId())), recipe.getId() + " shares its place on the table, " + matches);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void tuffFromTuff(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<Recipe<?>> ours = Stream.concat(level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream(), level.getRecipeManager().getAllRecipesFor(RecipeType.STONECUTTING).stream())
+                .filter(recipe -> recipe.getId().getNamespace().equals(Constants.MOD_ID)).collect(Collectors.toList());
+        Set<Item> made = new HashSet<>(Set.of(Items.TUFF));
+        int before;
+        do {
+            before = made.size();
+            ours.stream().filter(recipe -> recipe.getIngredients().stream().allMatch(ingredient -> ingredient.isEmpty() || made.stream().anyMatch(item -> ingredient.test(new ItemStack(item)))))
+                    .forEach(recipe -> made.add(recipe.getResultItem(level.registryAccess()).getItem()));
+        } while (made.size() > before);
+        for (String name : OUR_TUFF) {
+            helper.assertTrue(made.contains(BuiltInRegistries.ITEM.get(new ResourceLocation(Constants.MOD_ID, name))), "tuff doesn't lead to " + name + ", only to " + made);
+        }
+        helper.succeed();
     }
 
     private static void trades(GameTestHelper helper, String mod) {
