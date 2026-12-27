@@ -15,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -62,6 +63,27 @@ public class StrictCodecs {
 
     public static <A> MapCodec<A> optional(Codec<A> codec, String name, A fallback) {
         return optional(codec, name).xmap(value -> value.orElse(fallback), value -> Objects.equals(value, fallback) ? Optional.empty() : Optional.of(value));
+    }
+
+    // 1.20.1's list stops at the first mistake, this one leaves out only the entries that have one
+    public static <A> Codec<List<A>> list(Codec<A> codec) {
+        return new Codec<>() {
+            @Override
+            public <T> DataResult<Pair<List<A>, T>> decode(DynamicOps<T> ops, T input) {
+                return ops.getList(input).flatMap(entries -> {
+                    List<A> read = new ArrayList<>();
+                    List<String> mistakes = new ArrayList<>();
+                    entries.accept(entry -> codec.parse(ops, entry).resultOrPartial(mistakes::add).ifPresent(read::add));
+                    Pair<List<A>, T> all = Pair.of(List.copyOf(read), ops.empty());
+                    return mistakes.isEmpty() ? DataResult.success(all) : DataResult.error(() -> String.join("; ", mistakes), all);
+                });
+            }
+
+            @Override
+            public <T> DataResult<T> encode(List<A> list, DynamicOps<T> ops, T prefix) {
+                return codec.listOf().encode(list, ops, prefix);
+            }
+        };
     }
 
     public static <A> Codec<List<A>> sized(Codec<A> codec, int least, int most) {

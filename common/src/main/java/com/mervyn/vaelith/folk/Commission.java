@@ -39,7 +39,7 @@ public record Commission(Optional<String> title, int loads, List<Want> wants, It
             StrictCodecs.optional(Codec.intRange(0, 1000), "loads", 0).forGetter(Commission::loads),
             StrictCodecs.sized(Want.CODEC, 1, 2).fieldOf("wants").forGetter(Commission::wants),
             TradeCodecs.STACK.fieldOf("pays").forGetter(Commission::pays),
-            StrictCodecs.optional(TradeCodecs.OFFER.listOf(), "wares", List.of()).forGetter(Commission::wares),
+            StrictCodecs.optional(StrictCodecs.list(TradeCodecs.OFFER), "wares", List.of()).forGetter(Commission::wares),
             StrictCodecs.optional(Fixture.ADDS, "adds", Map.of()).forGetter(Commission::adds)
     ).apply(i, Commission::new));
 

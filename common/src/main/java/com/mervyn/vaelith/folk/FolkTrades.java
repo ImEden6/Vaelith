@@ -26,7 +26,7 @@ import java.util.TreeMap;
 public class FolkTrades extends SimpleJsonResourceReloadListener {
 
     public static final FolkTrades INSTANCE = new FolkTrades();
-    private static final Codec<List<MerchantOffer>> CODEC = TradeCodecs.OFFER.listOf().fieldOf("offers").codec();
+    private static final Codec<List<MerchantOffer>> CODEC = StrictCodecs.list(TradeCodecs.OFFER).fieldOf("offers").codec();
     private static final Codec<Optional<Chart>> CHART = StrictCodecs.optional(Chart.CODEC, "chart").codec();
     private SortedMap<String, JsonElement> files = new TreeMap<>();
 
