@@ -146,7 +146,7 @@ class WorksTest {
 
     private static void lightsStayOutOfTheWay(FolkTheme theme) throws IOException {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : theme.works().orElseThrow().adds().entrySet()) {
-            var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
+            var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structures/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
             assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 170 : 24), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
@@ -225,7 +225,7 @@ class WorksTest {
     @Test
     void repairPutsTheRightBrickBack() {
         Set<String> worn = new HashSet<>();
-        FolkCity.json("/data/vaelith/tags/block/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(block.getAsString()));
+        FolkCity.json("/data/vaelith/tags/blocks/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(block.getAsString()));
         THEMES.forEach((city, theme) -> {
             Map<ResourceLocation, ResourceLocation> clean = theme.works().orElseThrow().clean();
             Map<ResourceLocation, ResourceLocation> renewed = theme.works().orElseThrow().worn();
@@ -415,7 +415,7 @@ class WorksTest {
     }
 
     private static CompoundTag template(ResourceLocation id) throws IOException {
-        return NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structure/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
+        return NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structures/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
     }
 
     private static Set<BlockPos> solid(CompoundTag template) {

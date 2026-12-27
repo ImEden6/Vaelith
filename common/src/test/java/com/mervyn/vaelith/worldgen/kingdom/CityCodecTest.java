@@ -175,7 +175,7 @@ class CityCodecTest {
     }
 
     static KingdomPlanner.Template template(ResourceLocation id) throws IOException {
-        try (InputStream in = CityCodecTest.class.getResourceAsStream("/data/" + id.getNamespace() + "/structure/" + id.getPath() + ".nbt")) {
+        try (InputStream in = CityCodecTest.class.getResourceAsStream("/data/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt")) {
             CompoundTag saved = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
             return KingdomPlanner.Template.of(saved);
         }

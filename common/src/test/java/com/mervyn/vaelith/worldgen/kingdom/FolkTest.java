@@ -203,7 +203,7 @@ class FolkTest {
         }
         assertEquals(9, onSale.size());
         for (String name : List.of("lamp_oath", "ledger", "last_entry")) {
-            JsonArray functions = FolkCity.json("/data/vaelith/loot_table/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
+            JsonArray functions = FolkCity.json("/data/vaelith/loot_tables/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
                     .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
             JsonObject cover = functions.get(0).getAsJsonObject();
             assertEquals(functions.get(1).getAsJsonObject().getAsJsonArray("pages").asList().stream().map(page -> page.getAsJsonObject().get("translate").getAsString()).toList(),

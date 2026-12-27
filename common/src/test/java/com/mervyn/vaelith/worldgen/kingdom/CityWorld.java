@@ -163,7 +163,7 @@ final class CityWorld {
     }
 
     static CompoundTag template(ResourceLocation id) {
-        try (InputStream in = CityWorld.class.getResourceAsStream("/data/" + id.getNamespace() + "/structure/" + id.getPath() + ".nbt")) {
+        try (InputStream in = CityWorld.class.getResourceAsStream("/data/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt")) {
             return NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
         } catch (IOException e) {
             throw new UncheckedIOException(e);

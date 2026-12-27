@@ -57,7 +57,7 @@ class BelongingsTest {
     void onlyModBlocksAreInTheTags() {
         TAGS.forEach((tag, ids) -> {
             Set<String> found = new HashSet<>();
-            for (JsonElement value : FolkCity.json("/data/vaelith/tags/block/belongings/" + tag + ".json").getAsJsonArray("values")) {
+            for (JsonElement value : FolkCity.json("/data/vaelith/tags/blocks/belongings/" + tag + ".json").getAsJsonArray("values")) {
                 JsonObject entry = value.getAsJsonObject();
                 assertFalse(entry.get("required").getAsBoolean(), entry.toString());
                 assertTrue(found.add(entry.get("id").getAsString()), entry + " is in " + tag + " twice");

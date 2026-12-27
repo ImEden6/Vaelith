@@ -69,7 +69,7 @@ record FolkCity(String name, long seed, FolkTheme theme, KingdomLayout layout) {
 
     static CompoundTag template(ResourceLocation id) {
         try {
-            return NbtIo.readCompressed(FolkCity.class.getResourceAsStream("/data/vaelith/structure/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
+            return NbtIo.readCompressed(FolkCity.class.getResourceAsStream("/data/vaelith/structures/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

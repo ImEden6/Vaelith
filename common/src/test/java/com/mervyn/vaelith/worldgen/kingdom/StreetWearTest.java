@@ -252,7 +252,7 @@ class StreetWearTest {
     @Test
     void mendedThingsHoldNothingTheSweepWouldTouch() {
         Set<ResourceLocation> worn = new HashSet<>();
-        FolkCity.json("/data/vaelith/tags/block/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(ResourceLocation.parse(block.getAsString())));
+        FolkCity.json("/data/vaelith/tags/blocks/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(ResourceLocation.parse(block.getAsString())));
         Stream.concat(props(), furnished.values().stream().flatMap(List::stream).map(Placed::prop).filter(prop -> !wear.roadsides().contains(prop) && prop.paving().isEmpty())).distinct()
                 .flatMap(prop -> prop.revived().stream()).filter(part -> part.pos().getY() <= 0)
                 .forEach(part -> assertFalse(worn.contains(BuiltInRegistries.BLOCK.getKey(part.block().getBlock())), part.toString()));
