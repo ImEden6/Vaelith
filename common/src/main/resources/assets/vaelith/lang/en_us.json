@@ -273,5 +273,11 @@
   "pack.vaelith.macaws_roofs.description": "Shingles on the Dominion's houses. Those roofs vanish if you remove Macaw's Roofs later.",
   "block.vaelith.celestial_warm_glass_pane": "Celestial Warm Glass Pane",
   "block.vaelith.celestial_blue_tiles": "Celestial Blue Tiles",
-  "block.vaelith.celestial_lake_star": "Celestial Lake Star"
+  "block.vaelith.celestial_lake_star": "Celestial Lake Star",
+  "block.vaelith.polished_tuff": "Polished Tuff",
+  "block.vaelith.tuff_slab": "Tuff Slab",
+  "block.vaelith.tuff_bricks": "Tuff Bricks",
+  "block.vaelith.tuff_brick_stairs": "Tuff Brick Stairs",
+  "block.vaelith.tuff_brick_slab": "Tuff Brick Slab",
+  "block.vaelith.tuff_brick_wall": "Tuff Brick Wall"
 }

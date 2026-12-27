@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "vaelith:tuff_bricks"
+  },
+  "result": "vaelith:tuff_brick_slab",
+  "count": 2
+}

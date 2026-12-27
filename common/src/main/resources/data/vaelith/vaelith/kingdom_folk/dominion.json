@@ -345,7 +345,7 @@
     "worn": {
       "minecraft:dripstone_block": "minecraft:bricks",
       "minecraft:cyan_terracotta": "minecraft:mud_bricks",
-      "minecraft:tuff": "minecraft:tuff_bricks",
+      "minecraft:tuff": "vaelith:tuff_bricks",
       "minecraft:cracked_polished_blackstone_bricks": "minecraft:polished_blackstone_bricks",
       "minecraft:cracked_deepslate_bricks": "minecraft:deepslate_bricks",
       "vaelith:cracked_ancient_stone_bricks": "vaelith:ancient_stone_bricks",

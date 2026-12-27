@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "#": {
+      "item": "minecraft:tuff"
+    }
+  },
+  "pattern": [
+    "###"
+  ],
+  "result": {
+    "item": "vaelith:tuff_slab",
+    "count": 6
+  }
+}

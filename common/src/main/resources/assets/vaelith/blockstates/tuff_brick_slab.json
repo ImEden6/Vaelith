@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "vaelith:block/tuff_brick_slab"
+    },
+    "type=double": {
+      "model": "vaelith:block/tuff_bricks"
+    },
+    "type=top": {
+      "model": "vaelith:block/tuff_brick_slab_top"
+    }
+  }
+}
