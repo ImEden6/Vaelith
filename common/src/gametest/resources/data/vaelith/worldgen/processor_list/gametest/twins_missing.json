@@ -1,0 +1,15 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:twins",
+      "blocks": [
+        { "ours": "vaelith:tuff_bricks", "theirs": "minecraft:end_stone_bricks" },
+        { "ours": "vaelith:tuff_brick_stairs", "theirs": "minecraft:end_stone_brick_stairs" },
+        { "ours": "vaelith:tuff_brick_slab", "theirs": "minecraft:end_stone_brick_slab" },
+        { "ours": "vaelith:tuff_brick_wall", "theirs": "minecraft:end_stone_brick_wall" },
+        { "ours": "vaelith:polished_tuff", "theirs": "minecraft:purpur_block" },
+        { "ours": "vaelith:tuff_slab", "theirs": "minecraft:nobody_has_this_slab" }
+      ]
+    }
+  ]
+}
