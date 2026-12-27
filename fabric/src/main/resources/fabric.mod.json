@@ -7,6 +7,11 @@
     "authors": [
         "${mod_author}"
     ],
+    "contact": {
+        "homepage": "https://github.com/ImEden6/Vaelith",
+        "sources": "https://github.com/ImEden6/Vaelith",
+        "issues": "https://github.com/ImEden6/Vaelith/issues"
+    },
     "license": "${license}",
     "icon": "icon.png",
     "environment": "*",
