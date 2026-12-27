@@ -34,6 +34,9 @@ dependencies {
     implementation jarJar("io.github.llamalad7:mixinextras-forge:${mixinextras_version}")
     compileOnly "maven.modrinth:reactive-music:${reactive_music_version}-forge"
     modClientMods "maven.modrinth:reactive-music:${reactive_music_version}-forge"
+    if (project.hasProperty('withMods')) {
+        modRuntimeOnly fileTree(dir: project.property('withMods'), include: '*.jar')
+    }
 }
 
 mixin {

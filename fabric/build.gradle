@@ -22,6 +22,9 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     // the fabric jar needs a newer loom to remap, the classes the mixin touches are the same in this one
     compileOnly "maven.modrinth:reactive-music:${reactive_music_version}-forge"
+    if (project.hasProperty('withMods')) {
+        modLocalRuntime fileTree(dir: project.property('withMods'), include: '*.jar')
+    }
 }
 
 loom {
