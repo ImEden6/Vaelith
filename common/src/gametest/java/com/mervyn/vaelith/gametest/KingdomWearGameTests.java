@@ -24,6 +24,7 @@ import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -46,6 +47,7 @@ import net.minecraft.world.level.block.CarpetBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
@@ -76,6 +78,7 @@ public class KingdomWearGameTests {
     @GameTestGenerator
     public static Collection<TestFunction> tests() {
         List<TestFunction> tests = new ArrayList<>();
+        tests.add(test("beehives_turn_with_their_garden", FLOOR, 20, KingdomWearGameTests::hivesTurn));
         for (String city : PALETTES) {
             tests.add(test(city + "_wear_fits_its_place", FLOOR, 20, helper -> fitsItsPlace(helper, city)));
             tests.add(test(city + "_props_stand", FLOOR, 20, helper -> propsStand(helper, city)));
@@ -201,6 +204,25 @@ public class KingdomWearGameTests {
                     helper.assertTrue(blocks(helper, prop.paving().map(Paving::mended)).equals(paved), "left some paving");
                 }
             });
+        }
+        clear(helper);
+        helper.succeed();
+    }
+
+    private static void hivesTurn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(4, 2, 4));
+        List<Part> hive = List.of(new Part(BlockPos.ZERO, Blocks.BEEHIVE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH)));
+        for (Rotation rotation : Rotation.values()) {
+            clear(helper);
+            KingdomWearPiece piece = new KingdomWearPiece(at, rotation, "garrison#0", new Prop(hive, hive, hive, Optional.empty()));
+            paint(level, piece, piece.getBoundingBox(), at);
+            for (int stage = KingdomWearPiece.DEAD; stage < KingdomWearPiece.REBUILT; stage++) {
+                Direction facing = level.getBlockState(at).getValue(BlockStateProperties.HORIZONTAL_FACING);
+                helper.assertTrue(facing == rotation.rotate(Direction.SOUTH), "a hive turned by " + rotation + " faces " + facing + " at stage " + stage);
+                helper.assertTrue(piece.dress(level, stage, stage + 1) == stage + 1, "the hive stays at " + stage);
+            }
+            piece.clear(level, KingdomWearPiece.REBUILT);
         }
         clear(helper);
         helper.succeed();

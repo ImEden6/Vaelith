@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
@@ -157,7 +158,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         for (Part part : prop.dead()) {
             BlockPos pos = toWorld(part);
             if (box.isInside(pos)) {
-                level.setBlock(pos, part.block().rotate(rotation), Brush.IN_PLACE);
+                level.setBlock(pos, turned(part.block()), Brush.IN_PLACE);
             }
         }
         if (prop.joins()) {
@@ -169,6 +170,13 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         BoundingBox lot = lot(at, rotation);
         return BlockPos.betweenClosedStream(boundingBox).filter(pos -> pos.getY() == at.getY() - 1)
                 .filter(pos -> lot.isInside(pos.above()) || KingdomCavern.hash01(PAVING_SALT, pos.getX(), pos.getZ()) < RAGGED).map(BlockPos::immutable);
+    }
+
+    // A beehive on Fabric 1.20.1 doesn't know how to turn
+    private BlockState turned(BlockState state) {
+        BlockState turned = state.rotate(rotation);
+        return turned == state && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)
+                ? state.setValue(BlockStateProperties.HORIZONTAL_FACING, rotation.rotate(state.getValue(BlockStateProperties.HORIZONTAL_FACING))) : turned;
     }
 
     private BlockPos toWorld(Part part) {
@@ -197,7 +205,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
             }
             clear(level, stage);
             List<Part> stocked = Crates.stocked(next, at, Crates::kinds);
-            stocked.forEach(part -> level.setBlockAndUpdate(toWorld(part), part.block().rotate(rotation)));
+            stocked.forEach(part -> level.setBlockAndUpdate(toWorld(part), turned(part.block())));
             stocked.stream().filter(part -> !next.contains(part)).map(this::toWorld).forEach(pos -> level.getBlockState(pos).updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS));
             if (prop.joins()) {
                 next.forEach(part -> Brush.join(level, toWorld(part)));
