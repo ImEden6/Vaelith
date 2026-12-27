@@ -17,6 +17,7 @@
             "com.mervyn.vaelith.gametest.RuinGameTests",
             "com.mervyn.vaelith.gametest.SilentGameTests",
             "com.mervyn.vaelith.gametest.TwinGameTests",
+            "com.mervyn.vaelith.gametest.CompatGameTests",
             "com.mervyn.vaelith.gametest.RevivalGameTests",
             "com.mervyn.vaelith.gametest.AltarGameTests",
             "com.mervyn.vaelith.gametest.FolkGameTests",

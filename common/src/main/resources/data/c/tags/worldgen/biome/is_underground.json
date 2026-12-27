@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "vaelith:dominion_kingdom",
+    "vaelith:celestial_kingdom",
+    "vaelith:dominion_kingdom_restored",
+    "vaelith:celestial_kingdom_restored"
+  ]
+}
