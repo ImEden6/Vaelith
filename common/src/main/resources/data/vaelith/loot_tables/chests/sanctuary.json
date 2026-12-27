@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "vaelith:books/lamp_oath",
+          "name": "vaelith:books/lamp_oath",
           "weight": 2
         },
         {
@@ -190,6 +190,7 @@
           "functions": [
             {
               "function": "minecraft:enchant_with_levels",
+              "treasure": true,
               "levels": {
                 "min": 25,
                 "max": 30

@@ -24,12 +24,12 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "vaelith:books/last_entry",
+          "name": "vaelith:books/last_entry",
           "weight": 2
         },
         {
           "type": "minecraft:loot_table",
-          "value": "vaelith:books/lamp_oath",
+          "name": "vaelith:books/lamp_oath",
           "weight": 1
         }
       ]
@@ -154,6 +154,7 @@
           "functions": [
             {
               "function": "minecraft:enchant_with_levels",
+              "treasure": true,
               "levels": {
                 "min": 20,
                 "max": 30
@@ -168,6 +169,7 @@
           "functions": [
             {
               "function": "minecraft:enchant_with_levels",
+              "treasure": true,
               "levels": {
                 "min": 15,
                 "max": 25
@@ -182,6 +184,7 @@
           "functions": [
             {
               "function": "minecraft:enchant_with_levels",
+              "treasure": true,
               "levels": {
                 "min": 20,
                 "max": 30
@@ -196,6 +199,7 @@
           "functions": [
             {
               "function": "minecraft:enchant_with_levels",
+              "treasure": true,
               "levels": {
                 "min": 20,
                 "max": 30

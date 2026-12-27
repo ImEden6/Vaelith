@@ -9,28 +9,8 @@
           "name": "minecraft:written_book",
           "functions": [
             {
-              "function": "minecraft:set_book_cover",
-              "title": "Ledger of Depths, Folio IX",
-              "author": "Meron",
-              "generation": 0
-            },
-            {
-              "function": "minecraft:set_written_book_pages",
-              "mode": "replace_all",
-              "pages": [
-                {
-                  "translate": "book.vaelith.ledger.1"
-                },
-                {
-                  "translate": "book.vaelith.ledger.2"
-                },
-                {
-                  "translate": "book.vaelith.ledger.3"
-                },
-                {
-                  "translate": "book.vaelith.ledger.4"
-                }
-              ]
+              "function": "minecraft:set_nbt",
+              "tag": "{title:\"Ledger of Depths, Folio IX\",author:\"Meron\",generation:0,pages:['{\"translate\":\"book.vaelith.ledger.1\"}','{\"translate\":\"book.vaelith.ledger.2\"}','{\"translate\":\"book.vaelith.ledger.3\"}','{\"translate\":\"book.vaelith.ledger.4\"}']}"
             }
           ]
         }

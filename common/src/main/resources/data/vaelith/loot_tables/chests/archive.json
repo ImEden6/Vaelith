@@ -18,17 +18,17 @@
       "entries": [
         {
           "type": "minecraft:loot_table",
-          "value": "vaelith:books/ledger",
+          "name": "vaelith:books/ledger",
           "weight": 3
         },
         {
           "type": "minecraft:loot_table",
-          "value": "vaelith:books/lamp_oath",
+          "name": "vaelith:books/lamp_oath",
           "weight": 3
         },
         {
           "type": "minecraft:loot_table",
-          "value": "vaelith:books/last_entry",
+          "name": "vaelith:books/last_entry",
           "weight": 2
         }
       ]
