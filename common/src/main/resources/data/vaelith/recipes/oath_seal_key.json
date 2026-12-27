@@ -12,7 +12,7 @@
     "I": { "item": "minecraft:iron_ingot" }
   },
   "result": {
-    "id": "vaelith:oath_seal_key",
+    "item": "vaelith:oath_seal_key",
     "count": 1
   }
 }
