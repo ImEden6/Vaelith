@@ -11,6 +11,8 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Portal;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.Constants;
+import com.mervyn.vaelith.gametest.mixin.GameTestHelperAccessor;
+import com.mervyn.vaelith.gametest.mixin.GameTestInfoAccessor;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
@@ -97,18 +99,22 @@ public final class GameTestKit {
                 return true;
             }
         };
-        Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
-        level.getServer().getPlayerList().placeNewPlayer(connection, player);
+        level.getServer().getPlayerList().placeNewPlayer(connection(), player);
         return player;
     }
 
+    static Connection connection() {
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        return connection;
+    }
+
     private static StructureBlockEntity structureBlock(GameTestHelper helper) {
-        return (StructureBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(BlockPos.ZERO));
+        return ((GameTestInfoAccessor) ((GameTestHelperAccessor) helper).vaelith$test()).vaelith$structureBlock();
     }
 
     static Rotation rotation(GameTestHelper helper) {
-        return structureBlock(helper).getRotation();
+        return ((GameTestHelperAccessor) helper).vaelith$test().getRotation();
     }
 
     static BoundingBox box(GameTestHelper helper) {

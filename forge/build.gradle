@@ -125,4 +125,12 @@ tasks.register('deleteGametestWorld', Delete) {
     delete 'runs/gametest/world'
     onlyIf { !pickedTests.present }
 }
-tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'deleteGametestWorld' }
+// Forge's test server makes its world from server.properties, Fabric's always gets this flat one
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn 'deleteGametestWorld'
+    def properties = file('runs/gametest/server.properties')
+    doFirst {
+        properties.parentFile.mkdirs()
+        properties.text = 'level-type=minecraft\\:flat\ngenerate-structures=false\nlevel-seed=0\ndifficulty=normal\ngamemode=creative\nserver-port=25571\n'
+    }
+}

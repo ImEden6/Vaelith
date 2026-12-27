@@ -4,6 +4,7 @@ import com.mervyn.vaelith.gametest.GameTestKit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -17,6 +18,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 // 1.21.1 boxes a test in, waits till its chunks tick, and only then places the template and starts the clock
 @Mixin(GameTestInfo.class)
@@ -59,10 +61,17 @@ public abstract class GameTestInfoMixin {
             return;
         }
         vaelith$placed = true;
-        structureBlockEntity.loadStructure(level, false);
+        structureBlockEntity.loadStructure(level, false, level.getStructureManager().getOrCreate(new ResourceLocation(testFunction.getStructureName())));
         level.getBlockTicks().clearArea(box);
         level.clearBlockEvents(box);
         startTick = level.getGameTime() + testFunction.getSetupTicks();
+    }
+
+    @Inject(method = "getStructureBlockEntity", at = @At("HEAD"), cancellable = true)
+    private void vaelith$rememberTheBlock(CallbackInfoReturnable<StructureBlockEntity> cir) {
+        if (structureBlockEntity != null) {
+            cir.setReturnValue(structureBlockEntity);
+        }
     }
 
     @Inject(method = "succeed", at = @At("TAIL"))

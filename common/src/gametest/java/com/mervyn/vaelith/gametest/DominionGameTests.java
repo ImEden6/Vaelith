@@ -18,6 +18,7 @@ import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
@@ -248,6 +249,8 @@ public class DominionGameTests {
                 : new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "statue-breaker"));
         if (creative) {
             player.setGameMode(GameType.CREATIVE);
+        } else {
+            new ServerGamePacketListenerImpl(level.getServer(), GameTestKit.connection(), player);
         }
         List<Block> statues = List.of(VaelithBlocks.ANCIENT_STONE_STATUE.get(), VaelithBlocks.PALE_STONE_STATUE.get(), VaelithBlocks.PLACEHOLDER_STATUE.get());
         for (int i = 0; i < statues.size(); i++) {
