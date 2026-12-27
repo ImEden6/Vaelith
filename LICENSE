@@ -5,10 +5,11 @@ MIT License below.
 
 The assets, meaning everything under common/src/main/resources/assets/
 (textures, models, lang files, particles), the structure files under
-common/src/main/resources/data/vaelith/structure/, and the entity models
-written in Java, are All Rights Reserved. Don't redistribute or reuse them
-outside this mod without permission. Resource packs that override them are fine,
-and so is shipping the unmodified jar in a modpack.
+common/src/main/resources/data/vaelith/structure/, the logo at
+common/src/main/resources/icon.png, the pictures in .github/images/ and the
+entity models written in Java, are All Rights Reserved. Don't redistribute or
+reuse them outside this mod without permission. Resource packs that override
+them are fine, and so is shipping the unmodified jar in a modpack.
 
 The music in common/src/main/resources/assets/vaelith/music/ is not mine. It is
 by Scott Buckley under CC BY 4.0, see CREDITS.txt in that folder.
