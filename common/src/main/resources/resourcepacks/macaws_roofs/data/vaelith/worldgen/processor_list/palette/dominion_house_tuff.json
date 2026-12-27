@@ -7,7 +7,7 @@
           "from": "vaelith:placeholder_wall",
           "to": [
             {
-              "block": "minecraft:tuff_bricks",
+              "block": "vaelith:tuff_bricks",
               "weight": 70
             },
             {
@@ -108,7 +108,7 @@
           "from": "vaelith:placeholder_pillar",
           "to": [
             {
-              "block": "minecraft:polished_tuff",
+              "block": "vaelith:polished_tuff",
               "weight": 1
             }
           ]
@@ -117,7 +117,7 @@
           "from": "vaelith:placeholder_stairs",
           "to": [
             {
-              "block": "minecraft:tuff_brick_stairs",
+              "block": "vaelith:tuff_brick_stairs",
               "weight": 1
             }
           ]
@@ -126,7 +126,7 @@
           "from": "vaelith:placeholder_slab",
           "to": [
             {
-              "block": "minecraft:tuff_brick_slab",
+              "block": "vaelith:tuff_brick_slab",
               "weight": 1
             }
           ]
@@ -135,7 +135,7 @@
           "from": "vaelith:placeholder_parapet",
           "to": [
             {
-              "block": "minecraft:tuff_brick_wall",
+              "block": "vaelith:tuff_brick_wall",
               "weight": 1
             }
           ]
@@ -252,7 +252,7 @@
           "from": "vaelith:ancient_stone_brick_slab",
           "to": [
             {
-              "block": "minecraft:tuff_brick_slab",
+              "block": "vaelith:tuff_brick_slab",
               "weight": 1
             }
           ]
