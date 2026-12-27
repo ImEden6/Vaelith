@@ -263,7 +263,12 @@ public class BronzeSentinel extends Monster {
         return 50;
     }
 
-    // Swings like a 1.21.1 mob, 1.20.1's measures from the feet and goes through walls
+    // Reaches as far as a 1.21.1 mob, 1.20.1 measures from the feet. Vanilla Backport asks this instead of the goal
+    @Override
+    public boolean isWithinMeleeAttackRange(LivingEntity target) {
+        return getBoundingBox().inflate(SWING_REACH, 0, SWING_REACH).intersects(target.getBoundingBox());
+    }
+
     class SwingGoal extends MeleeAttackGoal {
 
         SwingGoal() {
@@ -272,7 +277,7 @@ public class BronzeSentinel extends Monster {
 
         @Override
         protected double getAttackReachSqr(LivingEntity target) {
-            return getBoundingBox().inflate(SWING_REACH, 0, SWING_REACH).intersects(target.getBoundingBox()) ? Double.MAX_VALUE : -1;
+            return isWithinMeleeAttackRange(target) ? Double.MAX_VALUE : -1;
         }
 
         @Override
