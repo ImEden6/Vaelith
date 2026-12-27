@@ -297,6 +297,8 @@ public final class KingdomRevival {
                         if (state.getBlock() instanceof VaultSealBlock && !state.getValue(VaultSealBlock.UNLOCKED)) {
                             VaultSealBlock.unlock(level, pos.immutable());
                         } else if (restored && state.is(Blocks.SPAWNER)) {
+                            // In a chunk that hasn't ticked yet the spawner is still waiting to be made, asking for it takes it off that list
+                            chunk.getBlockEntity(pos.immutable());
                             level.removeBlock(pos.immutable(), false);
                         }
                     }

@@ -179,6 +179,28 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
                 return new PathFinder(nodeEvaluator, maxVisitedNodes);
             }
 
+            // Same as vanilla. Forge 1.20.1 puts the middle of a block at 0.8 of it for someone 0.6 wide, so people cut corners going west and north
+            @Override
+            protected void followThePath() {
+                Vec3 at = getTempMobPos();
+                Vec3 middle = Vec3.atBottomCenterOf(path.getNextNodePos());
+                maxDistanceToWaypoint = 0.75f - getBbWidth() / 2;
+                boolean there = Math.abs(getX() - middle.x) <= maxDistanceToWaypoint && Math.abs(getZ() - middle.z) <= maxDistanceToWaypoint && Math.abs(getY() - middle.y) < 1;
+                if (there || canCutCorner(path.getNextNode().type) && isPast(at, middle)) {
+                    path.advance();
+                }
+                doStuckDetection(at);
+            }
+
+            private boolean isPast(Vec3 at, Vec3 middle) {
+                if (path.getNextNodeIndex() + 1 >= path.getNodeCount() || !at.closerThan(middle, 2)) {
+                    return false;
+                }
+                Vec3 back = middle.subtract(at);
+                Vec3 on = Vec3.atBottomCenterOf(path.getNodePos(path.getNextNodeIndex() + 1)).subtract(at);
+                return (on.lengthSqr() < back.lengthSqr() || back.lengthSqr() < 0.5) && on.dot(back) < 0;
+            }
+
             @Override
             public Path createPath(BlockPos pos, int accuracy) {
                 return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) == null ? null : super.createPath(pos, accuracy);
