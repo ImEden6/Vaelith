@@ -157,55 +157,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
 
     @Override
     protected PathNavigation createNavigation(Level level) {
-        return new GroundPathNavigation(this, level) {
-            @Override
-            protected PathFinder createPathFinder(int maxVisitedNodes) {
-                nodeEvaluator = new WalkNodeEvaluator() {
-                    // Vanilla doesn't check the headroom of a diagonal hop, so anything hanging over the last block stops it
-                    @Override
-                    public int getNeighbors(Node[] around, Node from) {
-                        int found = super.getNeighbors(around, from);
-                        int kept = 0;
-                        for (int i = 0; i < found; i++) {
-                            boolean diagonal = around[i].x != from.x && around[i].z != from.z;
-                            if (around[i].y <= from.y || !diagonal && around[i].y <= highest) {
-                                around[kept++] = around[i];
-                            }
-                        }
-                        return kept;
-                    }
-                };
-                nodeEvaluator.setCanPassDoors(true);
-                return new PathFinder(nodeEvaluator, maxVisitedNodes);
-            }
-
-            // Same as vanilla. Forge 1.20.1 puts the middle of a block at 0.8 of it for someone 0.6 wide, so people cut corners going west and north
-            @Override
-            protected void followThePath() {
-                Vec3 at = getTempMobPos();
-                Vec3 middle = Vec3.atBottomCenterOf(path.getNextNodePos());
-                maxDistanceToWaypoint = 0.75f - getBbWidth() / 2;
-                boolean there = Math.abs(getX() - middle.x) <= maxDistanceToWaypoint && Math.abs(getZ() - middle.z) <= maxDistanceToWaypoint && Math.abs(getY() - middle.y) < 1;
-                if (there || canCutCorner(path.getNextNode().type) && isPast(at, middle)) {
-                    path.advance();
-                }
-                doStuckDetection(at);
-            }
-
-            private boolean isPast(Vec3 at, Vec3 middle) {
-                if (path.getNextNodeIndex() + 1 >= path.getNodeCount() || !at.closerThan(middle, 2)) {
-                    return false;
-                }
-                Vec3 back = middle.subtract(at);
-                Vec3 on = Vec3.atBottomCenterOf(path.getNodePos(path.getNextNodeIndex() + 1)).subtract(at);
-                return (on.lengthSqr() < back.lengthSqr() || back.lengthSqr() < 0.5) && on.dot(back) < 0;
-            }
-
-            @Override
-            public Path createPath(BlockPos pos, int accuracy) {
-                return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) == null ? null : super.createPath(pos, accuracy);
-            }
-        };
+        return new FolkNavigation(level);
     }
 
     @Override
@@ -249,12 +201,7 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new PanicGoal(this, 1.5) {
-            @Override
-            protected boolean shouldPanic() {
-                return getLastDamageSource() != null && getLastDamageSource().is(PANIC_CAUSES);
-            }
-        });
+        goalSelector.addGoal(1, new FolkPanicGoal());
         goalSelector.addGoal(2, new WalkGoal());
         goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 6.0f));
         goalSelector.addGoal(4, new RandomLookAroundGoal(this));
@@ -810,6 +757,71 @@ public class KingdomFolk extends PathfinderMob implements Merchant {
     @Override
     public boolean canChangeDimensions() {
         return false;
+    }
+
+    private class FolkNavigation extends GroundPathNavigation {
+        FolkNavigation(Level level) {
+            super(KingdomFolk.this, level);
+        }
+
+        @Override
+        protected PathFinder createPathFinder(int maxVisitedNodes) {
+            nodeEvaluator = new WalkNodeEvaluator() {
+                // Vanilla doesn't check the headroom of a diagonal hop, so anything hanging over the last block stops it
+                @Override
+                public int getNeighbors(Node[] around, Node from) {
+                    int found = super.getNeighbors(around, from);
+                    int kept = 0;
+                    for (int i = 0; i < found; i++) {
+                        boolean diagonal = around[i].x != from.x && around[i].z != from.z;
+                        if (around[i].y <= from.y || !diagonal && around[i].y <= highest) {
+                            around[kept++] = around[i];
+                        }
+                    }
+                    return kept;
+                }
+            };
+            nodeEvaluator.setCanPassDoors(true);
+            return new PathFinder(nodeEvaluator, maxVisitedNodes);
+        }
+
+        // Same as vanilla. Forge 1.20.1 puts the middle of a block at 0.8 of it for someone 0.6 wide, so people cut corners going west and north
+        @Override
+        protected void followThePath() {
+            Vec3 at = getTempMobPos();
+            Vec3 middle = Vec3.atBottomCenterOf(path.getNextNodePos());
+            maxDistanceToWaypoint = 0.75f - getBbWidth() / 2;
+            boolean there = Math.abs(getX() - middle.x) <= maxDistanceToWaypoint && Math.abs(getZ() - middle.z) <= maxDistanceToWaypoint && Math.abs(getY() - middle.y) < 1;
+            if (there || canCutCorner(path.getNextNode().type) && isPast(at, middle)) {
+                path.advance();
+            }
+            doStuckDetection(at);
+        }
+
+        private boolean isPast(Vec3 at, Vec3 middle) {
+            if (path.getNextNodeIndex() + 1 >= path.getNodeCount() || !at.closerThan(middle, 2)) {
+                return false;
+            }
+            Vec3 back = middle.subtract(at);
+            Vec3 on = Vec3.atBottomCenterOf(path.getNodePos(path.getNextNodeIndex() + 1)).subtract(at);
+            return (on.lengthSqr() < back.lengthSqr() || back.lengthSqr() < 0.5) && on.dot(back) < 0;
+        }
+
+        @Override
+        public Path createPath(BlockPos pos, int accuracy) {
+            return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ())) == null ? null : super.createPath(pos, accuracy);
+        }
+    }
+
+    private class FolkPanicGoal extends PanicGoal {
+        FolkPanicGoal() {
+            super(KingdomFolk.this, 1.5);
+        }
+
+        @Override
+        protected boolean shouldPanic() {
+            return getLastDamageSource() != null && getLastDamageSource().is(PANIC_CAUSES);
+        }
     }
 
     class WalkGoal extends Goal {
