@@ -23,5 +23,6 @@
             "com.mervyn.vaelith.gametest.BelongingsGameTests",
             "com.mervyn.vaelith.gametest.BeastwrightGameTests"
         ]
-    }
+    },
+    "mixins": ["vaelith.gametest.mixins.json"]
 }

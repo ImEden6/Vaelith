@@ -106,6 +106,7 @@ legacyForge {
         }
         gameTestServer {
             type = "gameTestServer"
+            programArguments.addAll '--mixin.config', "${mod_id}.gametest.mixins.json"
             gameDirectory = file('runs/gametest')
         }
     }
