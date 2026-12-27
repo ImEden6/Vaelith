@@ -27,6 +27,20 @@ configurations {
 }
 obfuscation.createRemappingConfiguration(configurations.clientMods)
 
+// the remapper only takes modules, so the folder is a repository
+if (project.hasProperty('withMods')) {
+    repositories.exclusiveContent {
+        forRepository {
+            repositories.ivy {
+                url file(project.property('withMods'))
+                patternLayout { artifact '[module].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup 'with.mods' }
+    }
+}
+
 dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     compileOnly "io.github.llamalad7:mixinextras-common:${mixinextras_version}"
@@ -35,7 +49,7 @@ dependencies {
     compileOnly "maven.modrinth:reactive-music:${reactive_music_version}-forge"
     modClientMods "maven.modrinth:reactive-music:${reactive_music_version}-forge"
     if (project.hasProperty('withMods')) {
-        modRuntimeOnly fileTree(dir: project.property('withMods'), include: '*.jar')
+        fileTree(dir: project.property('withMods'), include: '*.jar').each { jar -> modRuntimeOnly "with.mods:${jar.name - '.jar'}:any" }
     }
 }
 

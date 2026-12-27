@@ -23,7 +23,10 @@ dependencies {
     // the fabric jar needs a newer loom to remap, the classes the mixin touches are the same in this one
     compileOnly "maven.modrinth:reactive-music:${reactive_music_version}-forge"
     if (project.hasProperty('withMods')) {
-        modLocalRuntime fileTree(dir: project.property('withMods'), include: '*.jar')
+        // loom drops the jars inside a jar when it remaps, so they go in next to it
+        def jars = fileTree(dir: project.property('withMods'), include: '*.jar')
+        modLocalRuntime jars
+        modLocalRuntime files(jars.collect { zipTree(it).matching { include 'META-INF/jars/*.jar' } })
     }
 }
 
