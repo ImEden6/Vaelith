@@ -300,7 +300,8 @@ public class FolkLifeGameTests {
                 .thenExecuteAfter(60, () -> {
                     helper.assertTrue(life.body(3) == null, "back already");
                     helper.assertTrue(village.bodies().size() == 3, "left are " + village.bodies().stream().map(b -> b.getName().getString() + " at " + b.position().subtract(village.corner.getX(), 0, village.corner.getZ())).toList());
-                    helper.assertTrue(village.level.getEntitiesOfClass(ItemEntity.class, village.area(), item -> !item.getItem().is(VaelithBlocks.BEDROLL.get().asItem())).isEmpty(), "dropped something");
+                    List<ItemEntity> dropped = village.level.getEntitiesOfClass(ItemEntity.class, village.area(), item -> !item.getItem().is(VaelithBlocks.BEDROLL.get().asItem()));
+                    helper.assertTrue(dropped.isEmpty(), "dropped " + dropped.stream().map(item -> item.getItem() + " at " + item.position().subtract(village.corner.getX(), 0, village.corner.getZ()) + " aged " + item.getAge()).toList());
                     village.level.setDayTime(NIGHT + 2 * Rota.DAY);
                 })
                 .thenExecuteAfter(40, () -> {

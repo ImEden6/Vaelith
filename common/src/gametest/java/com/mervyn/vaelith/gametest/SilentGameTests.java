@@ -10,6 +10,7 @@ import com.mervyn.vaelith.block.OathAltarBlock;
 import com.mervyn.vaelith.block.VaultSealBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
+import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
@@ -218,7 +219,14 @@ public class SilentGameTests {
         List<String> bad = new ArrayList<>();
         written.forEach((id, file) -> {
             var recipe = level.getRecipeManager().byKey(id);
-            JsonElement result = json(file).get("result");
+            JsonObject wrote = json(file);
+            if (wrote.has("conditions") && Services.PLATFORM.isModLoaded("vanillabackport")) {
+                if (recipe.isPresent()) {
+                    bad.add(id + " didn't step aside");
+                }
+                return;
+            }
+            JsonElement result = wrote.get("result");
             String wanted = result instanceof JsonObject object ? object.get("item").getAsString() : result == null ? null : result.getAsString();
             if (recipe.isEmpty()) {
                 bad.add(id + " isn't loaded");
