@@ -78,7 +78,7 @@ None of these are required, except Reactive Music on Forge. Quark is Forge only,
 - Create, Quark, Supplementaries, Macaw's Furniture and Macaw's Lights and Lamps. People bring one to three blocks from these along when they move in. Quark also has its own polished tuff and tuff slabs. With it installed the crafting table makes Quark's, and mine come from the stonecutter.
 - Macaw's Roofs. There's a data pack in the mod that puts its shingles on the Dominion's houses. It's off by default, because those roofs vanish if you ever remove Macaw's Roofs. Turn on "Macaw's Roofs for Vaelith" under Data Packs when you create the world. On a server, set `initial-enabled-packs` to `vanilla,mod:vaelith,mod/vaelith:resourcepacks/macaws_roofs` first, or to `vanilla,fabric,vaelith:macaws_roofs` on Fabric. Keep that order, or the pack does nothing.
 - Vanilla Backport. New Dominion cities use its tuff blocks instead of mine when it's installed. A city that already stands keeps the blocks it was built with. If you take the mod out again, the cities built with it have holes where those blocks were.
-- Sodium and Iris. With Complementary Reimagined the water in the Celestial Kingdom is dark instead of cyan. The shader's lamplight has little blue in it, and you see the dark lake floor through its water.
+- Sodium and Iris on Fabric, Embeddium and Oculus on Forge. With Complementary Reimagined the water in the Celestial Kingdom is dark instead of cyan. The shader's lamplight has little blue in it, and you see the dark lake floor through its water.
 
 Homes get those blocks when people move in, so adding a mod later doesn't change a home that's already furnished.
 
