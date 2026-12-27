@@ -38,7 +38,8 @@ public final class GameTestRegistry {
             SilentGameTests.class,
             TwinGameTests.class,
             CompatGameTests.class,
-            BeastwrightGameTests.class
+            BeastwrightGameTests.class,
+            ReachGameTests.class
     );
 
     @SubscribeEvent
