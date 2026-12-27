@@ -4,13 +4,17 @@ Two dead cities lie deep under the Overworld, the Dominion and the Celestial Kin
 
 ![The Dominion, a walled city in a cavern](.github/images/dominion.png)
 
+The pictures here were taken with the Complementary Reimagined shaders.
+
 ## Finding a city
 
 Every world has one of each, both in the Overworld. The Dominion is roughly 750 to 1,550 blocks from 0, 0 and the Celestial Kingdom roughly 1,800 to 2,800. Each fills a cavern about 200 blocks wide.
 
 On the surface above, a ruin marks the way in. It's a fallen gatehouse for the Dominion and a cracked observatory for the Celestial Kingdom, on land, on a shore or standing in the sea. A spiral stair inside goes all the way down to the city. Now and then the ground is too steep for a ruin, and then you have to dig.
 
-![The two ruins on the surface](.github/images/ruins.png)
+![The Dominion's fallen gatehouse](.github/images/gatehouse.png)
+
+![The Celestial Kingdom's cracked observatory](.github/images/observatory.png)
 
 There are three ways to get there:
 
@@ -37,7 +41,9 @@ Chests in a city can also hold a keepsake of the quarter they're in, like a Bell
 
 Monsters keep spawning in the city until the last altar is done. After that they stop, and the spawners in its buildings are gone. Anything already inside stays until you deal with it, and an Enderman can still teleport in.
 
-![The same street dead and rebuilt](.github/images/rebuilt.png)
+![A street in the dead Dominion](.github/images/dead_street.png)
+
+![The same street, rebuilt](.github/images/rebuilt_street.png)
 
 ## Living there
 
@@ -71,7 +77,7 @@ None of these are required, except Reactive Music on NeoForge. I've tried them o
 - Farmer's Delight (Refabricated on Fabric), Crate Delight, Croptopia and Crate Delight: Croptopia. Crates turn up on the Dominion's food stalls. With Farmer's Delight or Croptopia the provisioner also trades some of their food, and old chests can hold their seeds.
 - Create, Quark, Supplementaries, Macaw's Furniture and Macaw's Lights and Lamps. People bring one to three blocks from these along when they move in.
 - Macaw's Roofs. There's a data pack in the mod that puts its shingles on the Dominion's houses. It's off by default, because those roofs vanish if you ever remove Macaw's Roofs. Turn on "Macaw's Roofs for Vaelith" under Data Packs when you create the world. On a server, add `mod/vaelith:resourcepacks/macaws_roofs` to `initial-enabled-packs` first, or `vaelith:macaws_roofs` on Fabric.
-- Sodium and Iris. With Complementary Reimagined the water in the Celestial Kingdom is dark instead of cyan, because the shader draws its own.
+- Sodium and Iris. With Complementary Reimagined the water in the Celestial Kingdom is dark instead of cyan. The shader's lamplight has little blue in it, and you see the dark lake floor through its water.
 
 Homes get those blocks when people move in, so adding a mod later doesn't change a home that's already furnished.
 
