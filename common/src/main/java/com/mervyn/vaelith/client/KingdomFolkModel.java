@@ -5,6 +5,8 @@ import com.mervyn.vaelith.client.Wardrobe.Look;
 import com.mervyn.vaelith.entity.HammerSwing;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.entity.Whetting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -389,6 +391,11 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
     }
 
     @Override
+    public void renderToBuffer(PoseStack poses, VertexConsumer buffer, int light, int overlay, float red, float green, float blue, float alpha) {
+        super.renderToBuffer(poses, new UnitNormals(buffer), light, overlay, red, green, blue, alpha);
+    }
+
+    @Override
     public void setupAnim(KingdomFolk entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         root.getAllParts().forEach(ModelPart::resetPose);
         boolean lying = entity.isLyingDown();
@@ -442,7 +449,7 @@ public class KingdomFolkModel extends HierarchicalModel<KingdomFolk> {
 
         body.xRot = 0.1f * gait;
         body.yRot = Mth.cos(limbSwing) * 0.1f * gait;
-        head.yRot = Mth.clamp(netHeadYaw * Mth.DEG_TO_RAD, -0.87f, 0.87f) - body.yRot;
+        head.yRot = Mth.clamp(Mth.wrapDegrees(netHeadYaw) * Mth.DEG_TO_RAD, -0.87f, 0.87f) - body.yRot;
         head.xRot = headPitch * Mth.DEG_TO_RAD - body.xRot;
         rightArm.xRot = -stride * 0.7f + breath * 0.02f;
         leftArm.xRot = stride * 0.7f - breath * 0.02f;
