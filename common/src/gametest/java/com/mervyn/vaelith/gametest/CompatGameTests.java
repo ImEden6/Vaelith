@@ -13,6 +13,7 @@ import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomBuildingPiece;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -21,6 +22,7 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackResources;
@@ -36,6 +38,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
@@ -186,9 +189,11 @@ public class CompatGameTests {
         List<Biome> ours = biomes.stream().filter(biome -> biomes.getKey(biome).getNamespace().equals(Constants.MOD_ID)).toList();
         helper.assertTrue(ours.size() == 4, ours.size() + " biomes");
         for (Biome biome : ours) {
-            List<String> crops = biome.getGenerationSettings().features().stream().flatMap(HolderSet::stream).map(feature -> feature.unwrapKey().orElseThrow().location())
+            List<Holder<PlacedFeature>> features = biome.getGenerationSettings().features().stream().flatMap(HolderSet::stream).toList();
+            List<String> crops = features.stream().flatMap(feature -> feature.unwrapKey().stream()).map(ResourceKey::location)
                     .filter(id -> id.getNamespace().equals("farmersdelight")).map(ResourceLocation::getPath).toList();
-            Constants.LOG.info("COMPAT {} grows {}", biomes.getKey(biome), crops);
+            Constants.LOG.info("COMPAT {} grows {}, without a name {}", biomes.getKey(biome), crops,
+                    features.stream().filter(feature -> feature.unwrapKey().isEmpty()).map(feature -> feature.value().feature().value().feature().getClass().getName()).toList());
             helper.assertTrue(crops.stream().noneMatch(UNDERGROUND_DENIED::contains), biomes.getKey(biome) + " grows " + crops);
         }
         helper.succeed();

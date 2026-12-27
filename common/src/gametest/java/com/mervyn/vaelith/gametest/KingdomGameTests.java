@@ -1,5 +1,7 @@
 package com.mervyn.vaelith.gametest;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.client.KingdomMusic;
@@ -61,6 +63,9 @@ import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -305,8 +310,9 @@ public class KingdomGameTests {
             underground.forEach(tag -> helper.assertTrue(biome.is(tag), name + " isn't in " + tag.location()));
             helper.assertTrue(biome.is(noSky), name + " shows the sky inside the cavern");
             helper.assertFalse(biome.is(shrine), name + " lets shrines start inside it");
-            helper.assertTrue(biome.value().getGenerationSettings().features().stream().flatMap(HolderSet::stream).map(feature -> feature.unwrapKey().orElseThrow().location())
-                    .noneMatch(id -> Set.of("minecraft", Constants.MOD_ID).contains(id.getNamespace())), name + " has features");
+            helper.assertTrue(written(helper, name).getAsJsonArray("features").isEmpty(), name + " lists features");
+            helper.assertTrue(biome.value().getGenerationSettings().features().stream().flatMap(HolderSet::stream).flatMap(feature -> feature.unwrapKey().stream())
+                    .noneMatch(feature -> Set.of("minecraft", Constants.MOD_ID).contains(feature.location().getNamespace())), name + " has features");
             SimpleParticleType particle = entry.getValue().get();
             helper.assertTrue(BuiltInRegistries.PARTICLE_TYPE.getKey(particle) != null, name + " particle isn't registered");
             helper.assertTrue(biome.value().getAmbientParticle().filter(p -> p.getOptions() == particle).isPresent(), name + " doesn't drift its particle");
@@ -315,6 +321,14 @@ public class KingdomGameTests {
             }
         }
         helper.succeed();
+    }
+
+    private static JsonObject written(GameTestHelper helper, String biome) {
+        try (Reader in = helper.getLevel().getServer().getResourceManager().openAsReader(new ResourceLocation(Constants.MOD_ID, "worldgen/biome/" + biome + ".json"))) {
+            return JsonParser.parseReader(in).getAsJsonObject();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static void kingdomMusic(GameTestHelper helper) {
