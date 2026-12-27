@@ -77,6 +77,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.IntStream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -290,7 +291,7 @@ public class KingdomGameTests {
 
     private static void kingdomBiomes(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
-        TagKey<Biome> underground = TagKey.create(Registries.BIOME, new ResourceLocation("c", "is_underground"));
+        List<TagKey<Biome>> underground = Stream.of("c:underground", "forge:is_underground").map(id -> TagKey.create(Registries.BIOME, new ResourceLocation(id))).toList();
         TagKey<Biome> noSky = TagKey.create(Registries.BIOME, new ResourceLocation(Constants.MOD_ID, "no_sky"));
         TagKey<Biome> shrine = TagKey.create(Registries.BIOME, new ResourceLocation(Constants.MOD_ID, "has_structure/shrine"));
         for (var entry : Map.of(
@@ -301,7 +302,7 @@ public class KingdomGameTests {
             String name = entry.getKey();
             var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, new ResourceLocation(Constants.MOD_ID, name)));
             helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
-            helper.assertTrue(biome.is(underground), name + " isn't in c:is_underground");
+            underground.forEach(tag -> helper.assertTrue(biome.is(tag), name + " isn't in " + tag.location()));
             helper.assertTrue(biome.is(noSky), name + " shows the sky inside the cavern");
             helper.assertFalse(biome.is(shrine), name + " lets shrines start inside it");
             helper.assertTrue(biome.value().getGenerationSettings().features().stream().flatMap(HolderSet::stream).map(feature -> feature.unwrapKey().orElseThrow().location())
