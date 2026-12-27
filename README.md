@@ -77,6 +77,7 @@ None of these are required, except Reactive Music on NeoForge. I've tried them o
 - Farmer's Delight (Refabricated on Fabric), Crate Delight, Croptopia and Crate Delight: Croptopia. Crates turn up on the Dominion's food stalls. With Farmer's Delight or Croptopia the provisioner also trades some of their food, and old chests can hold their seeds.
 - Create, Quark, Supplementaries, Macaw's Furniture and Macaw's Lights and Lamps. People bring one to three blocks from these along when they move in.
 - Macaw's Roofs. There's a data pack in the mod that puts its shingles on the Dominion's houses. It's off by default, because those roofs vanish if you ever remove Macaw's Roofs. Turn on "Macaw's Roofs for Vaelith" under Data Packs when you create the world. On a server, add `mod/vaelith:resourcepacks/macaws_roofs` to `initial-enabled-packs` first, or `vaelith:macaws_roofs` on Fabric.
+- Vanilla Backport. New Dominion cities use its tuff blocks instead of mine when it's installed. A city that already stands keeps the blocks it was built with. If you take the mod out again, the cities built with it have holes where those blocks were.
 - Sodium and Iris. With Complementary Reimagined the water in the Celestial Kingdom is dark instead of cyan. The shader's lamplight has little blue in it, and you see the dark lake floor through its water.
 
 Homes get those blocks when people move in, so adding a mod later doesn't change a home that's already furnished.
