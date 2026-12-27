@@ -72,7 +72,7 @@ final class Repair {
         if (!old.is(Mending.WEATHERED) || !piece.paintedAs(level.registryAccess(), placeholder).contains(old.getBlock())) {
             return false;
         }
-        level.setBlock(pos, worn.getOrDefault(old.getBlock(), clean.get(placeholder)).defaultBlockState(), IN_PLACE);
+        level.setBlock(pos, piece.fresh(level, pos, worn.getOrDefault(old.getBlock(), clean.get(placeholder))), IN_PLACE);
         if (dusty) {
             level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(old));
         }
@@ -82,7 +82,7 @@ final class Repair {
     private BlockState whole(ServerLevel level, BlockPos pos, Gap gap) {
         BlockState whole = piece.whole(level, pos, gap);
         Block mended = clean.get(gap.placeholder().getBlock());
-        return whole.is(Mending.WEATHERED) && mended != null ? worn.getOrDefault(whole.getBlock(), mended).defaultBlockState() : whole;
+        return whole.is(Mending.WEATHERED) && mended != null ? piece.fresh(level, pos, worn.getOrDefault(whole.getBlock(), mended)) : whole;
     }
 
     private static boolean isOpen(ServerLevel level, BlockPos pos, Gap gap, BlockState whole) {

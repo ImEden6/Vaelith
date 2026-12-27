@@ -13,6 +13,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -45,13 +46,19 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     private final Rotation rotation;
     private final String quarter;
     private final Prop prop;
+    private final String twins;
 
     public KingdomWearPiece(BlockPos at, Rotation rotation, String quarter, Prop prop) {
+        this(at, rotation, quarter, prop, "");
+    }
+
+    public KingdomWearPiece(BlockPos at, Rotation rotation, String quarter, Prop prop, String twins) {
         super(VaelithStructures.KINGDOM_WEAR.get(), 2, around(at, rotation, prop));
         this.at = at;
         this.rotation = rotation;
         this.quarter = quarter;
         this.prop = prop;
+        this.twins = twins;
     }
 
     public KingdomWearPiece(CompoundTag tag) {
@@ -60,6 +67,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         this.rotation = Rotation.valueOf(tag.getString("Rot"));
         this.quarter = tag.getString("Quarter");
         this.prop = Prop.CODEC.parse(NbtOps.INSTANCE, tag.get("Prop")).getOrThrow(false, Constants.LOG::error);
+        this.twins = tag.getString("Twins");
     }
 
     private static BoundingBox around(BlockPos at, Rotation rotation, Prop prop) {
@@ -83,6 +91,16 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     @Override
     public String quarter() {
         return quarter;
+    }
+
+    @Override
+    public String twins() {
+        return twins;
+    }
+
+    private Prop prop(LevelReader level) {
+        KingdomPalette pairs = KingdomPalette.resolve(level.registryAccess(), twins);
+        return prop.painted(state -> pairs.paint(level, at, state));
     }
 
     public Set<BlockPos> cells() {
@@ -113,6 +131,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
         tag.putString("Rot", rotation.name());
         tag.putString("Quarter", quarter);
         tag.put("Prop", Prop.CODEC.encodeStart(NbtOps.INSTANCE, prop).getOrThrow(false, Constants.LOG::error));
+        tag.putString("Twins", twins);
     }
 
     @Override
@@ -125,6 +144,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
             ChunkPos chunkPos,
             BlockPos pivot
     ) {
+        Prop prop = prop(level);
         prop.paving().ifPresent(paving -> slabs().filter(box::isInside).forEach(slab -> {
             level.setBlock(slab, paving.worn().defaultBlockState(), Brush.IN_PLACE);
             for (int up = 1; up <= HEADROOM; up++) {
@@ -160,6 +180,7 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     }
 
     public int dress(ServerLevel level, int from, int to) {
+        Prop prop = prop(level);
         for (int stage = from; stage < to; stage++) {
             List<Part> old = prop.at(stage);
             List<Part> next = prop.at(stage + 1);
@@ -190,11 +211,11 @@ public class KingdomWearPiece extends StructurePiece implements Mendable {
     }
 
     public Set<BlockPos> standing(ServerLevel level, int stage) {
-        return prop.at(stage).stream().filter(part -> stands(level, part)).map(this::toWorld).collect(Collectors.toSet());
+        return prop(level).at(stage).stream().filter(part -> stands(level, part)).map(this::toWorld).collect(Collectors.toSet());
     }
 
     public void clear(ServerLevel level, int stage) {
-        Lists.reverse(prop.at(stage)).stream().filter(part -> stands(level, part))
+        Lists.reverse(prop(level).at(stage)).stream().filter(part -> stands(level, part))
                 .forEach(part -> level.setBlock(toWorld(part), Blocks.AIR.defaultBlockState(), Brush.IN_PLACE));
     }
 

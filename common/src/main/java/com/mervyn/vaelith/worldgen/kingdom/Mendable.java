@@ -25,8 +25,12 @@ public interface Mendable {
         return "";
     }
 
+    default String twins() {
+        return "";
+    }
+
     default Set<Block> paintedAs(RegistryAccess access, Block placeholder) {
-        return KingdomPalette.resolve(access, palette()).results(placeholder);
+        return KingdomPalette.resolve(access, palette(), twins()).results(placeholder);
     }
 
     default List<BlockPos> dryBasins() {
@@ -38,7 +42,11 @@ public interface Mendable {
     }
 
     default BlockState whole(ServerLevel level, BlockPos pos, Gap gap) {
-        return KingdomPalette.resolve(level.registryAccess(), palette()).paint(level, pos, gap.placeholder());
+        return KingdomPalette.resolve(level.registryAccess(), palette(), twins()).paint(level, pos, gap.placeholder());
+    }
+
+    default BlockState fresh(ServerLevel level, BlockPos pos, Block block) {
+        return KingdomPalette.resolve(level.registryAccess(), twins()).paint(level, pos, block.defaultBlockState());
     }
 
     default List<BlockPos> staysDark() {

@@ -55,6 +55,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     private final Set<Side> flanks;
     private final List<ResourceLocation> outfits;
     private final List<ResourceLocation> wounds;
+    private final String twins;
 
     public KingdomBuildingPiece(
             StructureTemplateManager templates,
@@ -93,23 +94,41 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
             List<ResourceLocation> outfits,
             List<ResourceLocation> wounds
     ) {
+        this(templates, access, template, pos, rotation, palette, district, flanks, outfits, wounds, "");
+    }
+
+    public KingdomBuildingPiece(
+            StructureTemplateManager templates,
+            RegistryAccess access,
+            ResourceLocation template,
+            BlockPos pos,
+            Rotation rotation,
+            String palette,
+            String district,
+            Set<Side> flanks,
+            List<ResourceLocation> outfits,
+            List<ResourceLocation> wounds,
+            String twins
+    ) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), 2, templates, template, template.toString(),
-                dressed(access, template, rotation, palette, outfits, wounds), pos);
+                dressed(access, template, rotation, outfits, wounds, palette, twins), pos);
         this.palette = palette;
         this.district = district;
         this.flanks = flanks;
         this.outfits = outfits;
         this.wounds = wounds;
+        this.twins = twins;
     }
 
     public KingdomBuildingPiece(StructurePieceSerializationContext context, CompoundTag tag) {
         super(VaelithStructures.KINGDOM_BUILDING.get(), tag, context.structureTemplateManager(),
-                id -> dressed(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), tag.getString("Palette"), lists(tag, "Outfits"), wounds(tag)));
+                id -> dressed(context.registryAccess(), id, Rotation.valueOf(tag.getString("Rot")), lists(tag, "Outfits"), wounds(tag), tag.getString("Palette"), tag.getString("Twins")));
         this.palette = tag.getString("Palette");
         this.district = tag.getString("District");
         this.flanks = Set.copyOf(Side.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("Flanks")).getOrThrow(false, Constants.LOG::error));
         this.outfits = lists(tag, "Outfits");
         this.wounds = wounds(tag);
+        this.twins = tag.getString("Twins");
     }
 
     private static List<ResourceLocation> lists(CompoundTag tag, String name) {
@@ -122,15 +141,15 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     }
 
     static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, String palette) {
-        return settings(access, rotation, palette, List.of());
+        return settings(access, rotation, List.of(), palette);
     }
 
-    private static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, String palette, List<ResourceLocation> outfits) {
+    private static StructurePlaceSettings settings(RegistryAccess access, Rotation rotation, List<ResourceLocation> outfits, String... palettes) {
         StructurePlaceSettings settings = new StructurePlaceSettings()
                 .setRotation(rotation)
                 .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK);
         addAll(settings, access, outfits);
-        for (var p : KingdomPalette.resolve(access, palette).processors()) {
+        for (var p : KingdomPalette.resolve(access, palettes).processors()) {
             settings.addProcessor(p);
         }
         return settings;
@@ -141,11 +160,11 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     }
 
     static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette) {
-        return dead(access, template, rotation, palette, List.of());
+        return dead(access, template, rotation, List.of(), palette);
     }
 
-    private static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, List<ResourceLocation> outfits) {
-        StructurePlaceSettings settings = settings(access, rotation, palette, outfits);
+    private static StructurePlaceSettings dead(RegistryAccess access, ResourceLocation template, Rotation rotation, List<ResourceLocation> outfits, String... palettes) {
+        StructurePlaceSettings settings = settings(access, rotation, outfits, palettes);
         List<BlockPos> lit = settings.getProcessors().stream().filter(OutfitProcessor.class::isInstance).map(OutfitProcessor.class::cast).flatMap(outfit -> outfit.lit().stream()).toList();
         access.registryOrThrow(Registries.PROCESSOR_LIST)
                 .getOptional(template.withPrefix("lights_out/"))
@@ -155,8 +174,8 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         return settings;
     }
 
-    private static StructurePlaceSettings dressed(RegistryAccess access, ResourceLocation template, Rotation rotation, String palette, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
-        StructurePlaceSettings settings = dead(access, template, rotation, palette, outfits);
+    private static StructurePlaceSettings dressed(RegistryAccess access, ResourceLocation template, Rotation rotation, List<ResourceLocation> outfits, List<ResourceLocation> wounds, String... palettes) {
+        StructurePlaceSettings settings = dead(access, template, rotation, outfits, palettes);
         addAll(settings, access, wounds);
         return settings;
     }
@@ -199,6 +218,11 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
     @Override
     public String palette() {
         return palette;
+    }
+
+    @Override
+    public String twins() {
+        return twins;
     }
 
     public List<ResourceLocation> outfits() {
@@ -338,7 +362,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
             BlockPos pivot
     ) {
         super.postProcess(level, structureManager, generator, random, box, chunkPos, pivot);
-        KingdomPalette colours = KingdomPalette.resolve(level.registryAccess(), palette);
+        KingdomPalette colours = KingdomPalette.resolve(level.registryAccess(), palette, twins);
         Set<BlockPos> worn = worn().keySet();
         addedAndLeft().forEach((inTemplate, state) -> {
             BlockPos pos = toWorld(inTemplate);
@@ -371,6 +395,7 @@ public class KingdomBuildingPiece extends TemplateStructurePiece implements Mend
         super.addAdditionalSaveData(context, tag);
         tag.putString("Rot", placeSettings.getRotation().name());
         tag.putString("Palette", palette);
+        tag.putString("Twins", twins);
         tag.putString("District", district);
         tag.put("Flanks", Side.CODEC.listOf().encodeStart(NbtOps.INSTANCE, flanks.stream().sorted().toList()).getOrThrow(false, Constants.LOG::error));
         tag.put("Outfits", ResourceLocation.CODEC.listOf().encodeStart(NbtOps.INSTANCE, outfits).getOrThrow(false, Constants.LOG::error));

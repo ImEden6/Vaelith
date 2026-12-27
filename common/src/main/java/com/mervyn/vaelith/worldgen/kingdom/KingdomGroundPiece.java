@@ -179,8 +179,13 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     private final Contents contents;
     private final Style style;
     private final String palette;
+    private final String twins;
 
     public KingdomGroundPiece(BlockPos origin, int district, String quarter, KingdomGround ground, Contents contents, Style style, String palette) {
+        this(origin, district, quarter, ground, contents, style, palette, "");
+    }
+
+    public KingdomGroundPiece(BlockPos origin, int district, String quarter, KingdomGround ground, Contents contents, Style style, String palette, String twins) {
         super(VaelithStructures.KINGDOM_GROUND.get(), 1, box(origin, ground, contents));
         this.origin = origin;
         this.district = district;
@@ -189,6 +194,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         this.contents = contents;
         this.style = style;
         this.palette = palette;
+        this.twins = twins;
     }
 
     public KingdomGroundPiece(CompoundTag tag) {
@@ -200,11 +206,16 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         this.contents = Contents.CODEC.parse(NbtOps.INSTANCE, tag.get("Contents")).getOrThrow(false, Constants.LOG::error);
         this.style = Style.CODEC.parse(NbtOps.INSTANCE, tag.get("Style")).getOrThrow(false, Constants.LOG::error);
         this.palette = tag.getString("Palette");
+        this.twins = tag.getString("Twins");
     }
 
     public static KingdomGroundPiece of(BlockPos origin, KingdomLayout layout, Details details, int district, Style style, String palette) {
+        return of(origin, layout, details, district, style, palette, "");
+    }
+
+    static KingdomGroundPiece of(BlockPos origin, KingdomLayout layout, Details details, int district, Style style, String palette, String twins) {
         Rect bounds = layout.ground().bounds(district).inflate(MARGIN);
-        return new KingdomGroundPiece(origin, district, layout.quarter(district), layout.ground().crop(bounds), Contents.of(layout, details, district), style, palette);
+        return new KingdomGroundPiece(origin, district, layout.quarter(district), layout.ground().crop(bounds), Contents.of(layout, details, district), style, palette, twins);
     }
 
     private static BoundingBox box(BlockPos origin, KingdomGround ground, Contents contents) {
@@ -234,6 +245,11 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
     @Override
     public String palette() {
         return palette;
+    }
+
+    @Override
+    public String twins() {
+        return twins;
     }
 
     public boolean owns(int x, int z) {
@@ -298,6 +314,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
         tag.put("Contents", Contents.CODEC.encodeStart(NbtOps.INSTANCE, contents).getOrThrow(false, Constants.LOG::error));
         tag.put("Style", Style.CODEC.encodeStart(NbtOps.INSTANCE, style).getOrThrow(false, Constants.LOG::error));
         tag.putString("Palette", palette);
+        tag.putString("Twins", twins);
     }
 
     @Override
@@ -311,7 +328,7 @@ public class KingdomGroundPiece extends StructurePiece implements Mendable {
             BlockPos pivot
     ) {
         Rect area = new Rect(box.minX() - origin.getX(), box.minZ() - origin.getZ(), box.maxX() - origin.getX(), box.maxZ() - origin.getZ());
-        draw(area, Brush.onto(level, origin, box, palette));
+        draw(area, Brush.onto(level, origin, box, palette, twins));
     }
 
     private void draw(Rect area, Brush brush) {

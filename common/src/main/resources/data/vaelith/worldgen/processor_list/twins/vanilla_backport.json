@@ -1,0 +1,15 @@
+{
+  "processors": [
+    {
+      "processor_type": "vaelith:twins",
+      "blocks": [
+        { "ours": "vaelith:tuff_bricks", "theirs": "minecraft:tuff_bricks" },
+        { "ours": "vaelith:tuff_brick_stairs", "theirs": "minecraft:tuff_brick_stairs" },
+        { "ours": "vaelith:tuff_brick_slab", "theirs": "minecraft:tuff_brick_slab" },
+        { "ours": "vaelith:tuff_brick_wall", "theirs": "minecraft:tuff_brick_wall" },
+        { "ours": "vaelith:polished_tuff", "theirs": "minecraft:polished_tuff" },
+        { "ours": "vaelith:tuff_slab", "theirs": "minecraft:tuff_slab" }
+      ]
+    }
+  ]
+}

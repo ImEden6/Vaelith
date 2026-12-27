@@ -3,6 +3,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.StrictCodecs;
 import com.mervyn.vaelith.registry.VaelithStructures;
+import com.mervyn.vaelith.worldgen.TwinProcessor;
 import com.mervyn.vaelith.worldgen.UniquePlacement;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings.DistrictEntry;
 import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
@@ -76,7 +77,8 @@ public class KingdomStructure extends Structure {
             StrictCodecs.optional(WearSet.CODEC, "wear").forGetter(s -> s.wear),
             StrictCodecs.optional(Dressing.CODEC, "outfits", Dressing.NONE).forGetter(s -> s.outfits),
             StrictCodecs.optional(Dressing.CODEC, "wounds", Dressing.NONE).forGetter(s -> s.wounds),
-            StrictCodecs.optional(WayUp.CODEC, "way_up").forGetter(s -> s.wayUp)
+            StrictCodecs.optional(WayUp.CODEC, "way_up").forGetter(s -> s.wayUp),
+            StrictCodecs.optional(StructureProcessorType.LIST_CODEC, "twins").forGetter(s -> s.twins)
     ).apply(i, KingdomStructure::new)), s -> Stream.of(s.city.blocks(), s.wear.stream().flatMap(WearSet::blocks), s.wayUp.stream().flatMap(WayUp::blocks)).flatMap(ids -> ids)
             .filter(id -> !BuiltInRegistries.BLOCK.containsKey(id))
             .findFirst()
@@ -92,6 +94,7 @@ public class KingdomStructure extends Structure {
     private final Dressing outfits;
     private final Dressing wounds;
     private final Optional<WayUp> wayUp;
+    private final Optional<Holder<StructureProcessorList>> twins;
     private final Map<RandomState, Optional<ChunkPos>> chosen = Collections.synchronizedMap(new WeakHashMap<>());
 
     public KingdomStructure(
@@ -104,7 +107,8 @@ public class KingdomStructure extends Structure {
             Optional<WearSet> wear,
             Dressing outfits,
             Dressing wounds,
-            Optional<WayUp> wayUp
+            Optional<WayUp> wayUp,
+            Optional<Holder<StructureProcessorList>> twins
     ) {
         super(settings);
         this.palette = palette;
@@ -116,6 +120,7 @@ public class KingdomStructure extends Structure {
         this.outfits = outfits;
         this.wounds = wounds;
         this.wayUp = wayUp;
+        this.twins = twins;
     }
 
     private static DataResult<KingdomStructure> rubbleIsListed(KingdomStructure s) {
@@ -287,6 +292,7 @@ public class KingdomStructure extends Structure {
         BlockPos c = plan.center();
         StructureTemplateManager manager = context.structureTemplateManager();
         String paletteId = palette.unwrapKey().orElseThrow(() -> new IllegalStateException("kingdom palette must be a registered processor list")).location().toString();
+        String twinsId = twins.filter(list -> TwinProcessor.areAround(list.value())).flatMap(Holder::unwrapKey).map(key -> key.location().toString()).orElse("");
         ResourceLocation biomeId = biome.flatMap(Holder::unwrapKey).map(ResourceKey::location).orElse(null);
         builder.addPiece(new KingdomCavernPiece(c, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), paletteId, biomeId));
 
@@ -294,7 +300,7 @@ public class KingdomStructure extends Structure {
         KingdomGroundPiece.Style style = new KingdomGroundPiece.Style(city.roads(), city.cavern().ground(), city.layout().bed(), lamp);
         KingdomGroundPiece.Details details = KingdomGroundPiece.Details.plan(layout, city.roads(), lights.stars());
         for (int district = KingdomGround.LANDMARK; district < layout.districts().size(); district++) {
-            builder.addPiece(KingdomGroundPiece.of(c, layout, details, district, style, paletteId));
+            builder.addPiece(KingdomGroundPiece.of(c, layout, details, district, style, paletteId, twinsId));
         }
         layout.walls().forEach(wall -> builder.addPiece(new KingdomWallPiece(c, wall, paletteId)));
         Map<Lot, Look> worn = outfits.choose(layout);
@@ -305,7 +311,7 @@ public class KingdomStructure extends Structure {
             KingdomBuildingPiece building = new KingdomBuildingPiece(
                     manager, context.registryAccess(), lot.template(), anchor(manager, lot.template(), c, lot.rect(), lot.turns(), lot.level()), rotation(lot.turns()),
                     lot.palette().map(ResourceLocation::toString).orElse(paletteId), layout.quarter(lot.district()), lot.flanks(),
-                    worn.getOrDefault(lot, Look.PLAIN).apply(), torn.getOrDefault(lot, Look.PLAIN).apply());
+                    worn.getOrDefault(lot, Look.PLAIN).apply(), torn.getOrDefault(lot, Look.PLAIN).apply(), twinsId);
             builder.addPiece(building);
             glows.computeIfAbsent(building.quarter(), quarter -> new ArrayList<>()).addAll(building.ownGlows());
         });
@@ -315,7 +321,7 @@ public class KingdomStructure extends Structure {
                     paletteId, layout.quarter(fixture.district()), fixture.lit(), fixture.landing()));
         }
         for (Placed placed : furnish(layout, manager, worn, torn)) {
-            KingdomWearPiece piece = new KingdomWearPiece(c.offset(placed.at()), rotation(placed.turns()), layout.quarter(placed.district()), placed.prop());
+            KingdomWearPiece piece = new KingdomWearPiece(c.offset(placed.at()), rotation(placed.turns()), layout.quarter(placed.district()), placed.prop(), twinsId);
             builder.addPiece(piece);
             used.addAll(piece.cells());
             glows.computeIfAbsent(piece.quarter(), quarter -> new ArrayList<>()).addAll(piece.ownGlows());

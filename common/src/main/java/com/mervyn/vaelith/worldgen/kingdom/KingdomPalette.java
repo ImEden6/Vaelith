@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.mervyn.vaelith.worldgen.PaletteSwapProcessor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -19,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 record KingdomPalette(List<StructureProcessor> processors) {
 
@@ -28,11 +30,9 @@ record KingdomPalette(List<StructureProcessor> processors) {
         return ResourceKey.create(Registries.PROCESSOR_LIST, new ResourceLocation(id));
     }
 
-    static KingdomPalette resolve(RegistryAccess access, String id) {
-        return new KingdomPalette(access.registryOrThrow(Registries.PROCESSOR_LIST)
-                .getHolder(key(id))
-                .map(h -> h.value().list())
-                .orElse(List.of()));
+    static KingdomPalette resolve(RegistryAccess access, String... ids) {
+        Registry<StructureProcessorList> lists = access.registryOrThrow(Registries.PROCESSOR_LIST);
+        return new KingdomPalette(Stream.of(ids).flatMap(id -> lists.getOptional(key(id)).stream()).flatMap(list -> list.list().stream()).toList());
     }
 
     Set<Block> results(Block placeholder) {

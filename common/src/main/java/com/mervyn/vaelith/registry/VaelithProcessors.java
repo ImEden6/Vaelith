@@ -4,6 +4,7 @@ import com.mervyn.vaelith.platform.Services;
 import com.mervyn.vaelith.worldgen.LightsOutProcessor;
 import com.mervyn.vaelith.worldgen.OutfitProcessor;
 import com.mervyn.vaelith.worldgen.PaletteSwapProcessor;
+import com.mervyn.vaelith.worldgen.TwinProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 
@@ -15,6 +16,11 @@ public class VaelithProcessors {
             Services.REGISTRY.registerStructureProcessor(
                     "palette_swap",
                     () -> () -> PaletteSwapProcessor.CODEC
+            );
+    public static final Supplier<StructureProcessorType<TwinProcessor>> TWINS =
+            Services.REGISTRY.registerStructureProcessor(
+                    "twins",
+                    () -> () -> TwinProcessor.CODEC
             );
     public static final Supplier<StructureProcessorType<LightsOutProcessor>> LIGHTS_OUT =
             Services.REGISTRY.registerStructureProcessor(

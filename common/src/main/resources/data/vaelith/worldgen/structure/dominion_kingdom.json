@@ -5,6 +5,7 @@
   "step": "top_layer_modification",
   "terrain_adaptation": "none",
   "palette": "vaelith:palette/dominion",
+  "twins": "vaelith:twins/vanilla_backport",
   "floor_height": {
     "type": "minecraft:uniform",
     "min_inclusive": {

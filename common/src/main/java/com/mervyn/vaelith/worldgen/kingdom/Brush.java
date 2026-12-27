@@ -52,8 +52,8 @@ interface Brush {
         }
     }
 
-    static Brush onto(WorldGenLevel level, BlockPos origin, BoundingBox box, String palette) {
-        return new Onto(level, origin, box, KingdomPalette.resolve(level.registryAccess(), palette));
+    static Brush onto(WorldGenLevel level, BlockPos origin, BoundingBox box, String... palettes) {
+        return new Onto(level, origin, box, KingdomPalette.resolve(level.registryAccess(), palettes));
     }
 
     static void join(WorldGenLevel level, BlockPos pos) {

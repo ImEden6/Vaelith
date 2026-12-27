@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -63,6 +64,15 @@ public record WearSet(Block paving, Block mendedPaving, List<Prop> roadsides, Pr
 
         public Prop(List<Part> dead, List<Part> revived, List<Part> rebuilt, Optional<Paving> paving) {
             this(dead, revived, rebuilt, paving, List.of(), false);
+        }
+
+        Prop painted(UnaryOperator<BlockState> paint) {
+            return new Prop(painted(dead, paint), painted(revived, paint), painted(rebuilt, paint),
+                    paving.map(old -> new Paving(paint.apply(old.worn.defaultBlockState()).getBlock(), paint.apply(old.mended.defaultBlockState()).getBlock())), glows, joins);
+        }
+
+        private static List<Part> painted(List<Part> parts, UnaryOperator<BlockState> paint) {
+            return parts.stream().map(part -> new Part(part.pos, paint.apply(part.block), part.from)).toList();
         }
 
         List<Part> at(int stage) {
