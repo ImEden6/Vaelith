@@ -137,10 +137,8 @@ legacyForge {
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-def pickedTests = providers.environmentVariable('VAELITH_TESTS').orElse(providers.environmentVariable('VAELITH_TEST_NAME'))
 tasks.register('deleteGametestWorld', Delete) {
     delete 'runs/gametest/world'
-    onlyIf { !pickedTests.present }
 }
 // Forge's test server makes its world from server.properties, Fabric's always gets this flat one
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
