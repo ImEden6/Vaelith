@@ -3,6 +3,7 @@
     "id": "vaelith_gametest",
     "version": "1",
     "entrypoints": {
+        "main": ["com.mervyn.vaelith.gametest.Intruders"],
         "fabric-gametest": [
             "com.mervyn.vaelith.gametest.TemplateGameTests",
             "com.mervyn.vaelith.gametest.DominionGameTests",

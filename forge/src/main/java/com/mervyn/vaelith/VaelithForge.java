@@ -15,6 +15,7 @@ import com.mervyn.vaelith.registry.VaelithAttributes;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
+import com.mojang.serialization.Codec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
@@ -27,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.world.BiomeModifier;
 import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -40,6 +42,8 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.resource.PathPackResources;
 
 import java.nio.file.Path;
@@ -51,6 +55,9 @@ public class VaelithForge {
         IEventBus eventBus = FMLJavaModLoadingContext.get().getModEventBus();
         Vaelith.init();
         ForgeRegistryHelper.register(eventBus);
+        DeferredRegister<Codec<? extends BiomeModifier>> modifiers = DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, Constants.MOD_ID);
+        modifiers.register("clear_spawns", () -> ClearSpawns.CODEC);
+        modifiers.register(eventBus);
         eventBus.addListener((EntityAttributeCreationEvent e) -> {
             e.put(VaelithEntities.BRONZE_SENTINEL.get(), BronzeSentinel.createAttributes().build());
             e.put(VaelithEntities.KINGDOM_FOLK.get(), KingdomFolk.createAttributes().build());

@@ -25,13 +25,17 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -53,6 +57,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -86,6 +91,7 @@ public class CompatGameTests {
     private static final Set<String> UNDERGROUND_DENIED = Set.of("patch_wild_potatoes", "patch_wild_rice", "patch_wild_tomatoes");
     private static final BlockPos SEAT = new BlockPos(3, 2, 3);
     private static final int OVERHEAD = 40;
+    private static final int ROOM = 20;
     private static final String ROOF_PACK = Services.PLATFORM.getPlatformName().equals("Fabric") ? Constants.MOD_ID + ":" + RoofPack.NAME : "mod/" + Constants.MOD_ID + ":resourcepacks/" + RoofPack.NAME;
 
     @GameTestGenerator
@@ -93,6 +99,10 @@ public class CompatGameTests {
         List<TestFunction> tests = new ArrayList<>();
         tests.add(test("compat_ids_exist", FLOOR, 20, CompatGameTests::idsExist));
         tests.add(test("compat_states_exist", FLOOR, 20, CompatGameTests::statesExist));
+        for (String city : GameTestKit.PALETTES) {
+            String name = "vaelith.compat_nothing_spawns_in_" + city + "_restored";
+            tests.add(new TestFunction(name, name, FLOOR, 400, 0, true, helper -> darkRoom(helper, city)));
+        }
         for (String mod : List.of("farmersdelight", "croptopia")) {
             if (Services.PLATFORM.isModLoaded(mod)) {
                 tests.add(test("compat_trades_" + mod, FLOOR, 20, helper -> trades(helper, mod)));
@@ -197,6 +207,45 @@ public class CompatGameTests {
             helper.assertTrue(crops.stream().noneMatch(UNDERGROUND_DENIED::contains), biomes.getKey(biome) + " grows " + crops);
         }
         helper.succeed();
+    }
+
+    private static void darkRoom(GameTestHelper helper, String city) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = helper.absolutePos(new BlockPos(0, 1, 0));
+        BoundingBox room = BoundingBox.fromCorners(corner, corner.offset(ROOM, 5, ROOM));
+        BoundingBox inside = room.inflatedBy(-1);
+        BlockPos.betweenClosedStream(room).forEach(pos -> level.setBlock(pos, inside.isInside(pos) ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS));
+        BlockPos middle = corner.offset(ROOM / 2, 1, ROOM / 2);
+        ServerPlayer player = GameTestKit.mockPlayer(helper);
+        player.moveTo(middle.getX() + ROOM * 2, middle.getY(), middle.getZ());
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(level.getRawBrightness(middle, 0) == 0, "still light in there"))
+                .thenExecute(() -> {
+                    Map<EntityType<?>, Integer> dead = spawns(level, room, middle, city + "_kingdom");
+                    Map<EntityType<?>, Integer> restored = spawns(level, room, middle, city + "_kingdom_restored");
+                    fillBiome(level, room, Biomes.PLAINS.location());
+                    level.getServer().getPlayerList().remove(player);
+                    BlockPos.betweenClosedStream(room).forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS));
+                    Constants.LOG.info("COMPAT {} spawns {} dead and {} restored", city, dead, restored);
+                    helper.assertFalse(dead.isEmpty(), "nothing spawns in the dead city either");
+                    helper.assertTrue(restored.isEmpty(), "the restored city spawns " + restored);
+                }).thenSucceed();
+    }
+
+    private static Map<EntityType<?>, Integer> spawns(ServerLevel level, BoundingBox room, BlockPos middle, String biome) {
+        fillBiome(level, room, new ResourceLocation(Constants.MOD_ID, biome));
+        Map<EntityType<?>, Integer> spawned = new HashMap<>();
+        for (int i = 0; i < 500; i++) {
+            NaturalSpawner.spawnCategoryForPosition(MobCategory.MONSTER, level, level.getChunk(middle), middle, (type, pos, chunk) -> true, (mob, chunk) -> {
+                spawned.merge(mob.getType(), 1, Integer::sum);
+                mob.discard();
+            });
+        }
+        return spawned;
+    }
+
+    private static void fillBiome(ServerLevel level, BoundingBox box, ResourceLocation biome) {
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level),
+                String.format("fillbiome %d %d %d %d %d %d %s", box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(), biome));
     }
 
     private static void seats(GameTestHelper helper) {
