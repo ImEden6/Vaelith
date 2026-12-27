@@ -5,12 +5,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings.BuildingEntry;
 import com.mervyn.vaelith.worldgen.kingdom.CitySettings.DistrictEntry;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
@@ -89,7 +90,7 @@ class CityCodecTest {
     void bothCitiesParse() {
         for (String name : CITIES) {
             CitySettings city = city(name);
-            assertEquals(city, CitySettings.CODEC.codec().parse(NbtOps.INSTANCE, CitySettings.CODEC.codec().encodeStart(NbtOps.INSTANCE, city).getOrThrow()).getOrThrow());
+            assertEquals(city, CitySettings.CODEC.codec().parse(NbtOps.INSTANCE, CitySettings.CODEC.codec().encodeStart(NbtOps.INSTANCE, city).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
             assertEquals(4, city.layout().orders().size());
             assertTrue(city.districts().stream().anyMatch(DistrictEntry::required));
             assertTrue(city.templates().toList().containsAll(List.of(city.landmark(), city.altarCourt())));
@@ -121,7 +122,7 @@ class CityCodecTest {
                 }
                 assertEquals(avenue.block(across, width), avenue.block(width - 1 - across, width));
             }
-            assertEquals(avenue.profile().getFirst(), avenue.block(0, width));
+            assertEquals(avenue.profile().get(0), avenue.block(0, width));
         }
     }
 
@@ -159,7 +160,7 @@ class CityCodecTest {
                 KingdomCavern cavern = KingdomCavern.draw(shape, 4, random);
                 assertTrue(cavern.radiusX() >= shape.radius().minInclusive() && cavern.radiusX() <= shape.radius().maxInclusive());
                 assertTrue(cavern.radiusZ() <= cavern.radiusX() && cavern.radiusZ() >= cavern.radiusX() * shape.squash().minInclusive() - 1);
-                assertEquals(cavern, KingdomCavern.CODEC.parse(NbtOps.INSTANCE, KingdomCavern.CODEC.encodeStart(NbtOps.INSTANCE, cavern).getOrThrow()).getOrThrow());
+                assertEquals(cavern, KingdomCavern.CODEC.parse(NbtOps.INSTANCE, KingdomCavern.CODEC.encodeStart(NbtOps.INSTANCE, cavern).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
             }
         }
     }
@@ -176,7 +177,7 @@ class CityCodecTest {
 
     static KingdomPlanner.Template template(ResourceLocation id) throws IOException {
         try (InputStream in = CityCodecTest.class.getResourceAsStream("/data/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt")) {
-            CompoundTag saved = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+            CompoundTag saved = NbtIo.readCompressed(in);
             return KingdomPlanner.Template.of(saved);
         }
     }
@@ -189,12 +190,12 @@ class CityCodecTest {
 
     static CitySettings parse(JsonObject json) {
         CityWorld.start();
-        return CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, json).getOrThrow();
+        return Util.getOrThrow(CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, json), IllegalStateException::new);
     }
 
     private static <T> T survives(Codec<T> codec, JsonElement json) {
-        T value = codec.parse(JsonOps.INSTANCE, json).getOrThrow();
-        assertEquals(value, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow()).getOrThrow());
+        T value = codec.parse(JsonOps.INSTANCE, json).getOrThrow(false, Constants.LOG::error);
+        assertEquals(value, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
         return value;
     }
 

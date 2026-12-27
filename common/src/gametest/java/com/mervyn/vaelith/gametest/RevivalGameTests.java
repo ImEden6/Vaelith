@@ -29,9 +29,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -49,7 +47,6 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.block.Block;
@@ -69,6 +66,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
@@ -150,10 +148,10 @@ public class RevivalGameTests {
         helper.setBlock(candlePos, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.LIT, false));
         helper.setBlock(campfirePos, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, false));
 
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VaelithItems.BELL_CLAPPER_RELIC.get()));
         BlockPos altarAbs = record.quarter("necropolis#0").anchorPos();
-        level.getBlockState(altarAbs).useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND,
+        level.getBlockState(altarAbs).use(level, player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(altarAbs), net.minecraft.core.Direction.UP, altarAbs, false));
 
         helper.assertTrue(record.quarter("necropolis#0").isRevived(), "quarter should be revived");
@@ -175,18 +173,18 @@ public class RevivalGameTests {
         helper.assertTrue(level.getBlockState(necroAltar).is(altar) && level.getBlockState(palaceAltar).is(altar), "both anchors should hold the celestial altar");
         helper.assertTrue(level.getBlockState(palaceAltar).getValue(OathAltarBlock.SEALED), "palace altar should start sealed");
 
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         ItemStack key = new ItemStack(VaelithItems.OATH_SEAL_KEY.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, key);
-        level.getBlockState(palaceAltar).useItemOn(key, level, player, InteractionHand.MAIN_HAND,
+        level.getBlockState(palaceAltar).use(level, player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(palaceAltar), Direction.UP, palaceAltar, false));
         helper.assertFalse(OathSealKeyItem.isAttuned(key), "sealed altar should leave the key unattuned");
-        level.getBlockState(necroAltar).useItemOn(key, level, player, InteractionHand.MAIN_HAND,
+        level.getBlockState(necroAltar).use(level, player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(necroAltar), Direction.UP, necroAltar, false));
         helper.assertTrue(OathSealKeyItem.isAttuned(key), "key should be attuned");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(VaelithItems.BELL_CLAPPER_RELIC.get()));
-        level.getBlockState(necroAltar).useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND,
+        level.getBlockState(necroAltar).use(level, player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(necroAltar), Direction.UP, necroAltar, false));
         helper.assertTrue(necro.isRevived(), "quarter should be revived");
         helper.assertTrue(level.getBlockEntity(necroAltar) instanceof OathAltarBlockEntity entity && entity.placedRelics().size() == 1, "altar should hold the relic");
@@ -202,10 +200,10 @@ public class RevivalGameTests {
         QuarterState necro = record.quarter("necropolis#0");
         BlockPos altarAbs = necro.anchorPos();
 
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         ItemStack key = new ItemStack(VaelithItems.OATH_SEAL_KEY.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, key);
-        level.getBlockState(altarAbs).useItemOn(key, level, player, InteractionHand.MAIN_HAND,
+        level.getBlockState(altarAbs).use(level, player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(altarAbs), net.minecraft.core.Direction.UP, altarAbs, false));
         helper.assertTrue(OathSealKeyItem.isAttuned(key), "key should be attuned");
 
@@ -227,7 +225,7 @@ public class RevivalGameTests {
     private static void untameableEngineRefusesKey(GameTestHelper helper) {
         KingdomRecord record = setupTestKingdom(helper, "dominion", "untameable_test");
         QuarterState necro = record.quarter("necropolis#0");
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         ItemStack key = attunedKey(record, necro);
         BronzeSentinel sentinel = weakSentinel(helper);
         sentinel.addTag(KingdomRevival.TAG_ENGINE_ID_PREFIX + "necropolis_guardian");
@@ -255,7 +253,7 @@ public class RevivalGameTests {
 
     private static void withNecropolisEngine(TagKey<Structure> site, boolean tameable, Runnable body) {
         EngineRegistry.DistrictEngines shipped = EngineRegistry.INSTANCE.get("dominion", "necropolis");
-        EngineRegistry.EngineEntry entry = shipped.engines().getFirst();
+        EngineRegistry.EngineEntry entry = shipped.engines().get(0);
         EngineRegistry.INSTANCE.put(new EngineRegistry.DistrictEngines(shipped.district(), shipped.theme(), shipped.focusItemTag(),
                 List.of(new EngineRegistry.EngineEntry(entry.id(), entry.entityType(), entry.displayName(), site, entry.relicItem(), tameable)), false));
         try {
@@ -267,7 +265,7 @@ public class RevivalGameTests {
 
     private static void withTwinEngines(Runnable body) {
         EngineRegistry.DistrictEngines shipped = EngineRegistry.INSTANCE.get("dominion", "necropolis");
-        EngineRegistry.EngineEntry old = shipped.engines().getFirst();
+        EngineRegistry.EngineEntry old = shipped.engines().get(0);
         EngineRegistry.INSTANCE.put(new EngineRegistry.DistrictEngines(shipped.district(), shipped.theme(), shipped.focusItemTag(),
                 Stream.of("first_twin", "second_twin").map(id -> new EngineRegistry.EngineEntry(id, old.entityType(), old.displayName(), null, old.relicItem(), true)).toList(), false));
         try {
@@ -307,14 +305,14 @@ public class RevivalGameTests {
         ServerLevel level = helper.getLevel();
         QuarterState necro = setupTestKingdom(helper, "dominion", "guardian_death_test").quarter("necropolis#0");
         BlockPos altar = necro.anchorPos();
-        level.getBlockState(altar).useWithoutItem(level, helper.makeMockPlayer(GameType.SURVIVAL),
+        level.getBlockState(altar).use(level, helper.makeMockSurvivalPlayer(), InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(altar), Direction.UP, altar, false));
         UUID summoned = necro.engines().get("necropolis_guardian").boundEntityUuid();
         helper.assertTrue(summoned != null, "altar should summon the guardian");
 
         level.getEntity(summoned).kill();
         List<ItemStack> relics = relicsAround(helper, altar);
-        helper.assertTrue(relics.size() == 1 && relics.getFirst().is(VaelithItems.BELL_CLAPPER_RELIC.get()),
+        helper.assertTrue(relics.size() == 1 && relics.get(0).is(VaelithItems.BELL_CLAPPER_RELIC.get()),
                 "guardian should drop one bell clapper, dropped " + relics);
         helper.succeed();
     }
@@ -331,16 +329,16 @@ public class RevivalGameTests {
     private static void siteEngineMatchesByType(GameTestHelper helper) {
         KingdomRecord record = setupTestKingdom(helper, "dominion", "site_engine_test");
         QuarterState necro = record.quarter("necropolis#0");
-        TagKey<Structure> site = TagKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "major_sites"));
+        TagKey<Structure> site = TagKey.create(Registries.STRUCTURE, new ResourceLocation(Constants.MOD_ID, "major_sites"));
         withNecropolisEngine(site, true, () -> {
             BronzeSentinel killed = weakSentinel(helper);
             killed.kill();
             List<ItemStack> relics = relicsAround(helper, killed.blockPosition());
-            helper.assertTrue(relics.size() == 1 && relics.getFirst().is(VaelithItems.BELL_CLAPPER_RELIC.get()),
+            helper.assertTrue(relics.size() == 1 && relics.get(0).is(VaelithItems.BELL_CLAPPER_RELIC.get()),
                     "untagged site engine should drop one bell clapper, dropped " + relics);
 
             ItemStack key = attunedKey(record, necro);
-            key.interactLivingEntity(helper.makeMockPlayer(GameType.SURVIVAL), weakSentinel(helper), InteractionHand.MAIN_HAND);
+            key.interactLivingEntity(helper.makeMockSurvivalPlayer(), weakSentinel(helper), InteractionHand.MAIN_HAND);
             helper.assertTrue(necro.resolution() == Resolution.TAMED, "untagged site engine should bind");
         });
         helper.succeed();
@@ -351,7 +349,7 @@ public class RevivalGameTests {
         QuarterState necro = record.quarter("necropolis#0");
         ItemStack key = attunedKey(record, necro);
         BronzeSentinel sentinel = weakSentinel(helper);
-        key.interactLivingEntity(helper.makeMockPlayer(GameType.SURVIVAL), sentinel, InteractionHand.MAIN_HAND);
+        key.interactLivingEntity(helper.makeMockSurvivalPlayer(), sentinel, InteractionHand.MAIN_HAND);
         assertRefused(helper, key, necro, "ordinary sentinel");
         helper.assertTrue(sentinel.getTags().isEmpty(), "ordinary sentinel picked up tags " + sentinel.getTags());
         sentinel.discard();
@@ -372,11 +370,11 @@ public class RevivalGameTests {
     }
 
     private static void assertGuardianRefused(GameTestHelper helper, ItemStack key, QuarterState attuned, KingdomRecord owner, QuarterState home, String what) {
-        EngineRegistry.EngineEntry entry = EngineRegistry.INSTANCE.get("dominion", home.districtType()).engines().getFirst();
+        EngineRegistry.EngineEntry entry = EngineRegistry.INSTANCE.get("dominion", home.districtType()).engines().get(0);
         LivingEntity guardian = (LivingEntity) KingdomRevival.spawnFallbackGuardian(helper.getLevel(), owner, home, entry);
         guardian.setHealth(guardian.getMaxHealth() * 0.2f);
         Set<String> tags = Set.copyOf(guardian.getTags());
-        key.interactLivingEntity(helper.makeMockPlayer(GameType.SURVIVAL), guardian, InteractionHand.MAIN_HAND);
+        key.interactLivingEntity(helper.makeMockSurvivalPlayer(), guardian, InteractionHand.MAIN_HAND);
         assertRefused(helper, key, attuned, what);
         helper.assertTrue(guardian.getTags().equals(tags), what + " tags changed to " + guardian.getTags());
         guardian.discard();
@@ -412,7 +410,7 @@ public class RevivalGameTests {
         helper.assertTrue(record.isRestored(), "kingdom should be restored");
 
         var biome = level.getNoiseBiome(QuartPos.fromBlock(palaceAltar.getX()), QuartPos.fromBlock(palaceAltar.getY()), QuartPos.fromBlock(palaceAltar.getZ()));
-        helper.assertTrue(biome.is(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom_restored")),
+        helper.assertTrue(biome.is(new ResourceLocation(Constants.MOD_ID, "dominion_kingdom_restored")),
                 "biome should swap to dominion_kingdom_restored, was " + biome);
         var rock = level.getNoiseBiome(QuartPos.fromBlock(cavern.minX()), QuartPos.fromBlock(palaceAltar.getY()), QuartPos.fromBlock(cavern.minZ()));
         helper.assertTrue(rock.is(Biomes.PLAINS), "rock outside the cavern should keep its biome, was " + rock);
@@ -584,16 +582,19 @@ public class RevivalGameTests {
     }
 
     private static void fillBiome(ServerLevel level, BoundingBox box, String biome) {
-        FillBiomeCommand.fill(level, new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ()),
-                level.registryAccess().registryOrThrow(Registries.BIOME)
-                        .getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, biome))));
+        fillBiome(level, box, new ResourceLocation(Constants.MOD_ID, biome));
+    }
+
+    private static void fillBiome(ServerLevel level, BoundingBox box, ResourceLocation biome) {
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level),
+                "fillbiome " + Stream.of(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ(), biome).map(String::valueOf).collect(Collectors.joining(" ")));
     }
 
     private static void staleChunkCatchesUpOnce(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         KingdomRecord record = setupTestKingdom(helper, "dominion", "stale_chunk_test");
         QuarterState necro = record.quarter("necropolis#0");
-        BoundingBox box = necro.pieceBounds().getFirst();
+        BoundingBox box = necro.pieceBounds().get(0);
         BlockPos brazierPos = new BlockPos(5, 2, 5);
         BlockPos sealPos = new BlockPos(6, 2, 3);
         helper.setBlock(brazierPos, VaelithBlocks.PLACEHOLDER_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
@@ -622,9 +623,9 @@ public class RevivalGameTests {
     private static void staleChunkSwapsBiomeOnce(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         KingdomRecord record = setupTestKingdom(helper, "dominion", "stale_biome_test");
-        BoundingBox box = record.quarter("necropolis#0").pieceBounds().getFirst();
-        ResourceLocation dead = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom");
-        ResourceLocation restored = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom_restored");
+        BoundingBox box = record.quarter("necropolis#0").pieceBounds().get(0);
+        ResourceLocation dead = new ResourceLocation(Constants.MOD_ID, "dominion_kingdom");
+        ResourceLocation restored = new ResourceLocation(Constants.MOD_ID, "dominion_kingdom_restored");
         BlockPos pos = helper.absolutePos(new BlockPos(5, 3, 5));
 
         fillBiome(level, record.cavernBounds(), "dominion_kingdom");
@@ -658,9 +659,9 @@ public class RevivalGameTests {
         record.setRestored(true);
         record.incrementRevision();
         loadChunks(level, rock);
-        ResourceLocation restored = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom_restored");
+        ResourceLocation restored = new ResourceLocation(Constants.MOD_ID, "dominion_kingdom_restored");
         var biome = level.getNoiseBiome(QuartPos.fromBlock(edge.getX()), QuartPos.fromBlock(edge.getY()), QuartPos.fromBlock(edge.getZ()));
-        FillBiomeCommand.fill(level, edge, edge.offset(3, 3, 3), level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.PLAINS));
+        fillBiome(level, rock, Biomes.PLAINS.location());
         helper.assertTrue(biome.is(restored), "rock past the cavern should swap too, was " + biome);
         helper.succeed();
     }
@@ -709,9 +710,9 @@ public class RevivalGameTests {
         helper.setBlock(tabletRel, VaelithBlocks.ANCIENT_STONE_BRICKS.get());
         BlockPos tabletPos = new BlockPos(2, 1, 3);
         helper.setBlock(tabletPos, VaelithBlocks.INSCRIBED_TABLET.get());
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         BlockPos abs = helper.absolutePos(tabletPos);
-        var result = level.getBlockState(abs).useWithoutItem(level, player,
+        var result = level.getBlockState(abs).use(level, player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(abs), net.minecraft.core.Direction.SOUTH, abs, false));
         helper.assertTrue(result.consumesAction(), "tablet should respond inside kingdom quarter");
         helper.succeed();

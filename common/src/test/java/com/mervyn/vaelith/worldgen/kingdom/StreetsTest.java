@@ -55,8 +55,8 @@ class StreetsTest {
                     List<BlockPos> route = town.streets().route(from, pos);
                     String ctx = city + ", " + what + " at " + pos + " from " + from;
                     assertFalse(route.isEmpty(), ctx + " is cut off");
-                    assertTrue(isAt(route.getFirst(), from), ctx + " starts at " + route.getFirst());
-                    assertTrue(isAt(route.getLast(), pos), ctx + " ends at " + route.getLast());
+                    assertTrue(isAt(route.get(0), from), ctx + " starts at " + route.get(0));
+                    assertTrue(isAt(route.get(route.size() - 1), pos), ctx + " ends at " + route.get(route.size() - 1));
                     for (int i = 1; i < route.size(); i++) {
                         checkStep(city, route.get(i - 1), route.get(i), ctx);
                     }
@@ -147,11 +147,11 @@ class StreetsTest {
         Streets streets = new Streets(ground, BlockPos.ZERO);
         streets.close(List.of(new BoundingBox(10, 0, 0, 10, 0, 3)));
         List<BlockPos> route = streets.route(new BlockPos(0, 5, 2), new BlockPos(20, 5, 2));
-        assertEquals(new BlockPos(0, 5, 2), route.getFirst());
-        assertEquals(new BlockPos(20, 5, 2), route.getLast());
+        assertEquals(new BlockPos(0, 5, 2), route.get(0));
+        assertEquals(new BlockPos(20, 5, 2), route.get(route.size() - 1));
         assertTrue(route.contains(new BlockPos(10, 5, 4)));
         streets.close(List.of(new BoundingBox(9, 0, 4, 9, 0, 4)));
-        assertEquals(new BlockPos(10, 5, 4), streets.route(new BlockPos(20, 5, 2), new BlockPos(0, 5, 2)).getLast());
+        assertEquals(new BlockPos(10, 5, 4), streets.route(new BlockPos(20, 5, 2), new BlockPos(0, 5, 2)).get(streets.route(new BlockPos(20, 5, 2), new BlockPos(0, 5, 2)).size() - 1));
     }
 
     @Test
@@ -165,7 +165,7 @@ class StreetsTest {
         Streets streets = new Streets(ground, new BlockPos(100, 40, 100));
         List<BlockPos> route = streets.route(new BlockPos(102, 40, 102), new BlockPos(118, 43, 102));
         assertEquals(List.of(40, 41, 42), route.stream().filter(pos -> pos.getX() >= 110 && pos.getX() <= 112 && pos.getZ() >= 118).map(BlockPos::getY).distinct().toList());
-        assertEquals(new BlockPos(118, 43, 102), route.getLast());
+        assertEquals(new BlockPos(118, 43, 102), route.get(route.size() - 1));
         for (int i = 1; i < route.size(); i++) {
             assertTrue(Math.abs(route.get(i).getY() - route.get(i - 1).getY()) <= 1);
         }

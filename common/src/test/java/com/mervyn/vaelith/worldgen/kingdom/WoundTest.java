@@ -1,6 +1,7 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.google.gson.JsonObject;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTheme.Belonging;
 import com.mervyn.vaelith.folk.FolkTheme.Fixture;
@@ -10,10 +11,9 @@ import com.mervyn.vaelith.folk.FolkTheme.Upkeep;
 import com.mervyn.vaelith.worldgen.OutfitProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lot;
-import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -84,17 +84,17 @@ class WoundTest {
 
     private static Dressing dressing(String city, String key) {
         JsonObject structure = FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json");
-        return structure.has(key) ? Dressing.CODEC.parse(JsonOps.INSTANCE, structure.get(key)).getOrThrow() : Dressing.NONE;
+        return structure.has(key) ? Dressing.CODEC.parse(JsonOps.INSTANCE, structure.get(key)).getOrThrow(false, Constants.LOG::error) : Dressing.NONE;
     }
 
     private static Dressing.ByRank ranks(String city, String key) {
         return (Dressing.ByRank) dressing(city, key);
     }
 
-    private static <T> T processor(ResourceLocation id, MapCodec<T> codec) {
+    private static <T> T processor(ResourceLocation id, Codec<T> codec) {
         JsonObject list = FolkCity.json("/data/" + id.getNamespace() + "/worldgen/processor_list/" + id.getPath() + ".json");
         assertEquals(1, list.getAsJsonArray("processors").size(), id.toString());
-        return codec.codec().parse(JsonOps.INSTANCE, list.getAsJsonArray("processors").get(0)).getOrThrow();
+        return codec.parse(JsonOps.INSTANCE, list.getAsJsonArray("processors").get(0)).getOrThrow(false, Constants.LOG::error);
     }
 
     private static WoundProcessor wound(ResourceLocation id) {
@@ -142,7 +142,7 @@ class WoundTest {
     }
 
     private static List<OutfitProcessor> worn(List<Dressing.Option> options) {
-        return options.stream().map(option -> option.apply().isEmpty() ? new OutfitProcessor(List.of(), List.of(), List.of(), List.of()) : processor(option.apply().getFirst(), OutfitProcessor.CODEC)).toList();
+        return options.stream().map(option -> option.apply().isEmpty() ? new OutfitProcessor(List.of(), List.of(), List.of(), List.of()) : processor(option.apply().get(0), OutfitProcessor.CODEC)).toList();
     }
 
     private static List<List<OutfitProcessor>> mixes(List<List<OutfitProcessor>> layers) {
@@ -189,7 +189,7 @@ class WoundTest {
     @Test
     void rubbleLiesInFrontOfTheHome() {
         for (String city : CITIES) {
-            List<List<WearSet.Prop>> rubble = WearSet.CODEC.parse(JsonOps.INSTANCE, FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").get("wear")).getOrThrow().rubble();
+            List<List<WearSet.Prop>> rubble = WearSet.CODEC.parse(JsonOps.INSTANCE, FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").get("wear")).getOrThrow(false, Constants.LOG::error).rubble();
             dressing(city, "wounds").looks().forEach((template, looks) -> {
                 Home home = home(city, template);
                 Set<BlockPos> taken = taken(home);
@@ -215,10 +215,10 @@ class WoundTest {
 
     @Test
     void theLastStarIsWhole() {
-        ResourceLocation domed = ResourceLocation.parse("vaelith:kingdom/home_domed");
+        ResourceLocation domed = new ResourceLocation("vaelith:kingdom/home_domed");
         List<Dressing.Option> stars = ranks("celestial", "outfits").templates().get(domed).stream().flatMap(layer -> layer.first().stream()).toList();
         assertEquals(1, stars.size());
-        Set<BlockPos> lit = Set.copyOf(processor(stars.getFirst().apply().getFirst(), OutfitProcessor.CODEC).lit());
+        Set<BlockPos> lit = Set.copyOf(processor(stars.get(0).apply().get(0), OutfitProcessor.CODEC).lit());
         assertTrue(lit.size() > 50, "only " + lit.size() + " lit");
         ranks("celestial", "wounds").templates().get(domed).stream().flatMap(layer -> layer.first().stream()).flatMap(option -> option.apply().stream())
                 .forEach(id -> assertTrue(Collections.disjoint(lit, wound(id).left().keySet()), id + " breaks the star"));
@@ -322,7 +322,7 @@ class WoundTest {
                 outfits.forEach(outfit -> after.putAll(outfit.worn()));
                 after.putAll(wound.left());
                 after.forEach((pos, state) -> assertFalse(state.getBlock() instanceof LeavesBlock || state.getBlock() instanceof BushBlock && !state.is(Blocks.DEAD_BUSH) || name(state).contains("warm"), id + " has " + state + " at " + pos));
-                after.forEach((pos, state) -> assertFalse(state.getBlock() instanceof FlowerPotBlock pot && pot.getPotted() != Blocks.AIR && pot.getPotted() != Blocks.DEAD_BUSH, id + " has " + state + " at " + pos));
+                after.forEach((pos, state) -> assertFalse(state.getBlock() instanceof FlowerPotBlock pot && pot.getContent() != Blocks.AIR && pot.getContent() != Blocks.DEAD_BUSH, id + " has " + state + " at " + pos));
             }
         });
     }
@@ -404,7 +404,7 @@ class WoundTest {
                 return;
             }
             Map<BlockPos, BlockState> after = new HashMap<>(home.blocks);
-            mixes(home, id).getFirst().forEach(outfit -> after.putAll(outfit.worn()));
+            mixes(home, id).get(0).forEach(outfit -> after.putAll(outfit.worn()));
             after.putAll(wound(id).left());
             after.values().removeIf(BlockState::isAir);
             Set<BlockPos> put = wound(id).parts().stream().map(WearSet.Part::pos).filter(after::containsKey).collect(Collectors.toSet());
@@ -488,7 +488,7 @@ class WoundTest {
         reached(site.door(), full).stream().filter(pos -> pos.getY() <= site.door().getY()).forEach(pos -> clear.addAll(List.of(pos.below(), pos, pos.above())));
         JsonObject structure = FolkCity.json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json");
         List<List<OutfitProcessor>> outfits = !structure.has("outfits") || !structure.getAsJsonObject("outfits").has(id.toString()) ? List.of() : structure.getAsJsonObject("outfits").getAsJsonArray(id.toString()).asList().stream()
-                .map(layer -> Dressing.Layer.CODEC.parse(JsonOps.INSTANCE, layer).getOrThrow())
+                .map(layer -> Dressing.Layer.CODEC.parse(JsonOps.INSTANCE, layer).getOrThrow(false, Constants.LOG::error))
                 .map(layer -> Stream.concat(layer.options().stream(), Stream.of(layer.first())).flatMap(options -> worn(options).stream()).toList()).toList();
         return new Home(city, id, blocks, clear, outfits);
     }

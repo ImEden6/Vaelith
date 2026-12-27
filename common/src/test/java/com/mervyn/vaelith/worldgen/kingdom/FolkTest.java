@@ -83,7 +83,7 @@ class FolkTest {
             FolkTheme.Upkeep works = city.theme().works().orElseThrow();
             List<String> posters = works.posters(folk);
             assertTrue(!posters.isEmpty() && folk.stream().map(Resident::job).toList().containsAll(posters), city + " is missing one of " + posters);
-            assertEquals(works.postedBy().getLast(), works.posters(settle(city, fewer(town, 0))), city + " without homes");
+            assertEquals(works.postedBy().get(works.postedBy().size() - 1), works.posters(settle(city, fewer(town, 0))), city + " without homes");
         });
     }
 
@@ -181,7 +181,7 @@ class FolkTest {
         }
         for (FolkTheme theme : THEMES) {
             for (int line = 0; line < 4; line++) {
-                assertTrue(lang.has("folk.vaelith.hut." + theme.jobs().getLast().id() + "." + line), "the hut of " + theme.jobs().getLast().id() + " has no line " + line);
+                assertTrue(lang.has("folk.vaelith.hut." + theme.jobs().get(theme.jobs().size() - 1).id() + "." + line), "the hut of " + theme.jobs().get(theme.jobs().size() - 1).id() + " has no line " + line);
             }
         }
         for (String seller : List.of("dominion/archivist", "celestial/astronomer")) {
@@ -244,8 +244,8 @@ class FolkTest {
             List<Resident> folk = settle(city, town);
             Rota rota = new Rota(town, THEME, folk);
             List<List<Stop>> rounds = town.rounds("lampkeeper");
-            assertEquals(18, rounds.getFirst().size(), "seed " + seed);
-            assertTrue(rounds.getFirst().stream().filter(stop -> stop.door() == null).allMatch(stop -> town.streets().isOpen(stop.spot())), "seed " + seed + " a stop is off the plaza");
+            assertEquals(18, rounds.get(0).size(), "seed " + seed);
+            assertTrue(rounds.get(0).stream().filter(stop -> stop.door() == null).allMatch(stop -> town.streets().isOpen(stop.spot())), "seed " + seed + " a stop is off the plaza");
             List<Integer> keepers = IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals("lampkeeper")).boxed().toList();
             for (int i = 0; i < keepers.size(); i++) {
                 Set<Stop> reached = new HashSet<>();
@@ -256,7 +256,7 @@ class FolkTest {
                             reached.add(leg.to());
                         }
                     }
-                    assertTrue(i > 0 || reached.containsAll(rounds.getFirst()), "seed " + seed + " didn't finish the palace");
+                    assertTrue(i > 0 || reached.containsAll(rounds.get(0)), "seed " + seed + " didn't finish the palace");
                 }
                 assertTrue(reached.containsAll(rounds.get(i)), "seed " + seed + " round " + i + " missed " + rounds.get(i).stream().filter(stop -> !reached.contains(stop)).count());
             }
@@ -301,7 +301,7 @@ class FolkTest {
                     if (last != null && leg.leaves() != last.leaves()) {
                         String ctx = city + " person " + who + " at " + time;
                         legs++;
-                        assertEquals(last.to().spot(), leg.trip().points().getFirst(), ctx);
+                        assertEquals(last.to().spot(), leg.trip().points().get(0), ctx);
                         assertTrue(leg.leaves() >= last.arrives(), ctx + " left before they got there");
                         assertTrue(leg.leaves() <= time, ctx);
                     }
@@ -416,7 +416,7 @@ class FolkTest {
                     String ctx = city + " " + folk.get(who).job() + " " + who + " at " + time;
                     Leg leg = running.legAt(who, time);
                     assertTrue(same(leg, opened.legAt(who, time)), ctx + " a kingdom that was just opened says something else");
-                    assertTrue(last[who] == null || leg.leaves() == last[who].leaves() || last[who].to().spot().equals(leg.trip().points().getFirst()), ctx + " sets off from somewhere else");
+                    assertTrue(last[who] == null || leg.leaves() == last[who].leaves() || last[who].to().spot().equals(leg.trip().points().get(0)), ctx + " sets off from somewhere else");
                     last[who] = leg;
                 }
             }
@@ -455,7 +455,7 @@ class FolkTest {
                         assertTrue(same(leg, opened.legAt(who, time)), ctx + " a kingdom that was just opened says something else");
                         assertTrue(time >= done || same(leg, plain.legAt(who, time)), ctx + " the plan changed before the wall was done");
                         if (last != null && leg.leaves() != last.leaves()) {
-                            assertEquals(last.to().spot(), leg.trip().points().getFirst(), ctx);
+                            assertEquals(last.to().spot(), leg.trip().points().get(0), ctx);
                             assertTrue(leg.leaves() >= last.arrives(), ctx + " left before they got there");
                         }
                         if (rest != null && last.to().equals(seats.get(i)) && !leg.to().equals(seats.get(i))) {
@@ -488,7 +488,7 @@ class FolkTest {
                 long halfway = day * DAY + city.theme().shiftStarts() + 5000;
                 List<Integer> inside = IntStream.range(0, folk.size()).filter(who -> seats.contains(rota.legAt(who, halfway).to())).boxed().toList();
                 assertEquals(builders.stream().skip(day - 6).limit(1).toList(), inside, ctx);
-                assertTrue(inside.isEmpty() || rota.legAt(inside.getFirst(), halfway).to().equals(seats.getFirst()), ctx);
+                assertTrue(inside.isEmpty() || rota.legAt(inside.get(0), halfway).to().equals(seats.get(0)), ctx);
             }
         });
     }
@@ -498,7 +498,7 @@ class FolkTest {
     }
 
     private static List<Integer> builders(List<Resident> folk, FolkTheme theme) {
-        return IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals(theme.jobs().getLast().id())).limit(3).boxed().toList();
+        return IntStream.range(0, folk.size()).filter(who -> folk.get(who).job().equals(theme.jobs().get(theme.jobs().size() - 1).id())).limit(3).boxed().toList();
     }
 
     private static List<List<Stop>> fronts(FolkCity city) {

@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.LampBlock;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
@@ -264,7 +265,7 @@ class CelestialWaterTest {
         loaded.palace().setRevivalStage(2);
         assertEquals(record.save().getCompound("Palace").getAllKeys(), loaded.save().getCompound("Palace").getAllKeys());
 
-        KingdomLayout city = bare.getFirst();
+        KingdomLayout city = bare.get(0);
         CitySettings before = CityCodecTest.cityWithout("celestial", "lamps", "glow", "water");
         for (StructurePiece piece : CityWorld.pieces(city, "celestial", before)) {
             if (piece instanceof KingdomGroundPiece ground) {
@@ -277,7 +278,7 @@ class CelestialWaterTest {
 
     @Test
     void theSettingsSurvive() {
-        CitySettings again = CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, CitySettings.CODEC.codec().encodeStart(JsonOps.INSTANCE, CITY).getOrThrow()).getOrThrow();
+        CitySettings again = CitySettings.CODEC.codec().parse(JsonOps.INSTANCE, CitySettings.CODEC.codec().encodeStart(JsonOps.INSTANCE, CITY).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error);
         assertEquals(CITY, again);
     }
 }

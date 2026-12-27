@@ -110,7 +110,7 @@ public class KingdomGameTests {
     private static void kingdomRoadData(GameTestHelper helper) {
         var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
         for (String name : List.of("dominion_kingdom", "celestial_kingdom")) {
-            var key = ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name));
+            var key = ResourceKey.create(Registries.STRUCTURE, new ResourceLocation(Constants.MOD_ID, name));
             RoadSet style = ((KingdomStructure) structures.getOrThrow(key)).roads();
             ResourceLocation floor = style.plaza().floor();
             helper.assertFalse(floor.getPath().startsWith("placeholder_"), name + " plaza floor rolls variants");
@@ -167,7 +167,7 @@ public class KingdomGameTests {
         KingdomRevivalData.get(level).all().removeIf(old -> old.kingdomId().equals(KingdomRevivalData.kingdomId(city, chunk)));
         KingdomRecord record = KingdomRevival.registerFromStructureStart(level, loaded);
         helper.assertTrue(record != null, "the city isn't a kingdom");
-        KingdomCavernPiece cavern = (KingdomCavernPiece) loaded.getPieces().getFirst();
+        KingdomCavernPiece cavern = (KingdomCavernPiece) loaded.getPieces().get(0);
         Set<String> quarters = loaded.getPieces().stream().filter(KingdomGroundPiece.class::isInstance).map(piece -> ((KingdomGroundPiece) piece).quarter()).collect(Collectors.toSet());
         helper.assertTrue(record.allQuarters().stream().map(QuarterState::quarterId).collect(Collectors.toSet()).equals(quarters), "quarters with an altar are " + record.quarters().keySet() + " of " + quarters);
 
@@ -290,16 +290,16 @@ public class KingdomGameTests {
 
     private static void kingdomBiomes(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
-        TagKey<Biome> underground = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("c", "is_underground"));
-        TagKey<Biome> noSky = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "no_sky"));
-        TagKey<Biome> shrine = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "has_structure/shrine"));
+        TagKey<Biome> underground = TagKey.create(Registries.BIOME, new ResourceLocation("c", "is_underground"));
+        TagKey<Biome> noSky = TagKey.create(Registries.BIOME, new ResourceLocation(Constants.MOD_ID, "no_sky"));
+        TagKey<Biome> shrine = TagKey.create(Registries.BIOME, new ResourceLocation(Constants.MOD_ID, "has_structure/shrine"));
         for (var entry : Map.of(
                 "dominion_kingdom", VaelithParticles.EMBER,
                 "celestial_kingdom", VaelithParticles.MOTE,
                 "dominion_kingdom_restored", VaelithParticles.EMBER,
                 "celestial_kingdom_restored", VaelithParticles.MOTE).entrySet()) {
             String name = entry.getKey();
-            var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
+            var biome = biomes.getHolderOrThrow(ResourceKey.create(Registries.BIOME, new ResourceLocation(Constants.MOD_ID, name)));
             helper.assertTrue(biome.is(BiomeTags.IS_OVERWORLD), name + " isn't in is_overworld");
             helper.assertTrue(biome.is(underground), name + " isn't in c:is_underground");
             helper.assertTrue(biome.is(noSky), name + " shows the sky inside the cavern");
@@ -319,7 +319,7 @@ public class KingdomGameTests {
     private static void kingdomMusic(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         KingdomMusic.TRACKS.forEach((biome, songs) -> {
-            helper.assertTrue(biomes.containsKey(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, biome.replace("_restored", ""))), "no kingdom for " + biome);
+            helper.assertTrue(biomes.containsKey(new ResourceLocation(Constants.MOD_ID, biome.replace("_restored", ""))), "no kingdom for " + biome);
             for (String song : songs) {
                 helper.assertTrue(KingdomMusic.class.getResource("/assets/vaelith/music/" + song + ".mp3") != null, "no track " + song);
             }
@@ -330,7 +330,7 @@ public class KingdomGameTests {
     private static void cavernStampsBiome(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos min = helper.absolutePos(new BlockPos(3, 1, 3));
-        ResourceLocation biome = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_kingdom");
+        ResourceLocation biome = new ResourceLocation(Constants.MOD_ID, "dominion_kingdom");
         BlockPos corner = new BlockPos(min.getX() & ~15, min.getY(), min.getZ() & ~15);
         KingdomCavernPiece piece = GameTestKit.cavern(level, "dominion", corner, 4, 4);
         paintReloaded(helper, piece, new BoundingBox(min), min);
@@ -350,26 +350,27 @@ public class KingdomGameTests {
         ServerLevel level = helper.getLevel();
         ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
         var sets = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
-        HolderSet.Named<StructureSet> kingdoms = sets.getTag(TagKey.create(Registries.STRUCTURE_SET, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdoms"))).orElseThrow();
+        HolderSet.Named<StructureSet> kingdoms = sets.getTag(TagKey.create(Registries.STRUCTURE_SET, new ResourceLocation(Constants.MOD_ID, "kingdoms"))).orElseThrow();
         helper.assertTrue(kingdoms.size() == 2, "kingdoms tag has " + kingdoms.size() + " sets");
         List<ChunkPos> found = new ArrayList<>();
         for (var set : kingdoms) {
-            helper.assertTrue(set.value().placement() instanceof UniquePlacement, set.getRegisteredName() + " isn't placed once per world");
-            helper.assertTrue(set.value().structures().size() == 1, set.getRegisteredName() + " holds more than one kingdom");
+            String name = set.unwrapKey().orElseThrow().location().toString();
+            helper.assertTrue(set.value().placement() instanceof UniquePlacement, name + " isn't placed once per world");
+            helper.assertTrue(set.value().structures().size() == 1, name + " holds more than one kingdom");
             UniquePlacement placement = (UniquePlacement) set.value().placement();
             List<ChunkPos> candidates = placement.chunks(state.getLevelSeed());
-            helper.assertTrue(candidates.equals(placement.chunks(state.getLevelSeed())), set.getRegisteredName() + " candidates change between calls");
-            helper.assertTrue(new HashSet<>(candidates).size() == candidates.size(), set.getRegisteredName() + " repeats a candidate: " + candidates);
+            helper.assertTrue(candidates.equals(placement.chunks(state.getLevelSeed())), name + " candidates change between calls");
+            helper.assertTrue(new HashSet<>(candidates).size() == candidates.size(), name + " repeats a candidate: " + candidates);
             int hits = 0;
             for (int x = -200; x <= 200; x++) {
                 for (int z = -200; z <= 200; z++) {
                     if (placement.isStructureChunk(state, x, z)) {
-                        helper.assertTrue(candidates.contains(new ChunkPos(x, z)), set.getRegisteredName() + " starts at " + x + "," + z + ", not a candidate");
+                        helper.assertTrue(candidates.contains(new ChunkPos(x, z)), name + " starts at " + x + "," + z + ", not a candidate");
                         hits++;
                     }
                 }
             }
-            helper.assertTrue(hits == candidates.size(), set.getRegisteredName() + " has " + hits + " start chunks for " + candidates.size() + " candidates");
+            helper.assertTrue(hits == candidates.size(), name + " has " + hits + " start chunks for " + candidates.size() + " candidates");
             for (ChunkPos c : candidates) {
                 helper.assertTrue(placement.getPotentialStructureChunk(state.getLevelSeed(), c.x, c.z).equals(c), "locate can't find candidate " + c);
             }
@@ -381,7 +382,7 @@ public class KingdomGameTests {
             }
         }
         for (String name : List.of("shrine", "catacomb")) {
-            StructureSet set = sets.getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name)));
+            StructureSet set = sets.getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, new ResourceLocation(Constants.MOD_ID, name)));
             helper.assertTrue(set.placement() instanceof SpreadPlacement, name + " doesn't avoid kingdoms");
             for (ChunkPos k : found) {
                 for (int x = k.x - 9; x <= k.x + 9; x++) {

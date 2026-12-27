@@ -13,7 +13,6 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomFixturePiece;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Side;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
@@ -49,7 +48,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.PALETTES;
@@ -102,7 +100,7 @@ public class TemplateGameTests {
     private record Placed(String template, String palette) {
 
         ResourceLocation id() {
-            return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/" + template);
+            return new ResourceLocation(Constants.MOD_ID, "kingdom/" + template);
         }
     }
 
@@ -284,7 +282,7 @@ public class TemplateGameTests {
         Map<BlockPos, BlockState> before = drawn(level, unhurt, whole);
         piece.gaps().forEach((pos, gap) -> helper.assertTrue(!gap.left().isAir() || gap.placeholder().isAir() || before.containsKey(pos), "an old save is torn at " + pos.subtract(piece.templatePosition())));
 
-        old.putString("Wound", piece.wounds().getFirst().toString());
+        old.putString("Wound", piece.wounds().get(0).toString());
         KingdomBuildingPiece hurt = (KingdomBuildingPiece) piece.getType().load(context, old);
         helper.assertTrue(hurt.wounds().equals(piece.wounds().subList(0, 1)) && !hurt.gaps().isEmpty(), "an old save lost its wound, " + hurt.wounds());
     }
@@ -305,7 +303,7 @@ public class TemplateGameTests {
     }
 
     private static void stallHoldsTogether(GameTestHelper helper, String stall, String city, Rotation rotation) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/stall_" + stall);
+        ResourceLocation id = new ResourceLocation(Constants.MOD_ID, "kingdom/stall_" + stall);
         ServerLevel level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 2, 1));
         BoundingBox box = BoundingBox.fromCorners(corner, corner.offset(4, 4, 4));
@@ -330,7 +328,7 @@ public class TemplateGameTests {
 
     static void lightUp(ServerLevel level, BlockPos pos) {
         ThreadedLevelLightEngine light = level.getChunkSource().getLightEngine();
-        CompletableFuture<?> done = light.waitForPendingTasks(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        CompletableFuture<?> done = light.lightChunk(level.getChunkAt(pos), true);
         while (!done.isDone()) {
             light.tryScheduleUpdate();
             Thread.yield();

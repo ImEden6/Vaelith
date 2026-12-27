@@ -31,7 +31,6 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -76,7 +75,7 @@ public class BeastwrightGameTests {
     private static List<DistrictEngines> quarters(GameTestHelper helper, String theme) {
         var structures = helper.getLevel().registryAccess().registryOrThrow(Registries.STRUCTURE);
         KingdomStructure kingdom = (KingdomStructure) structures.getOrThrow(ResourceKey.create(Registries.STRUCTURE,
-                ResourceLocation.fromNamespaceAndPath("vaelith", theme + "_kingdom")));
+                new ResourceLocation("vaelith", theme + "_kingdom")));
         List<DistrictEngines> quarters = new ArrayList<>();
         kingdom.districts().forEach(district -> quarters.add(EngineRegistry.INSTANCE.get(theme, district.name())));
         quarters.add(EngineRegistry.INSTANCE.get(theme, "palace"));
@@ -127,18 +126,19 @@ public class BeastwrightGameTests {
 
     private static void relicsRevive(GameTestHelper helper, String theme) {
         ServerLevel level = helper.getLevel();
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         for (DistrictEngines mapping : quarters(helper, theme)) {
             QuarterState quarter = kingdom(helper, theme, mapping).quarter(mapping.district() + "#0");
             BlockPos altar = quarter.anchorPos();
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(altar), Direction.UP, altar, false);
-            level.getBlockState(altar).useWithoutItem(level, player, hit);
+            level.getBlockState(altar).use(level, player, InteractionHand.MAIN_HAND, hit);
             helper.assertTrue(quarter.engines().values().stream().allMatch(progress -> progress.boundEntityUuid() == null),
                     theme + " " + mapping.district() + " altar summoned a guardian although the boss has a lair");
             for (EngineEntry entry : mapping.engines()) {
                 helper.assertFalse(quarter.isRevived(), theme + " " + mapping.district() + " revived before its last relic");
                 ItemStack relic = new ItemStack(BuiltInRegistries.ITEM.get(entry.relicItem()));
-                level.getBlockState(altar).useItemOn(relic, level, player, InteractionHand.MAIN_HAND, hit);
+                player.setItemInHand(InteractionHand.MAIN_HAND, relic);
+                level.getBlockState(altar).use(level, player, InteractionHand.MAIN_HAND, hit);
             }
             helper.assertTrue(quarter.isRevived(), theme + " " + mapping.district() + " didn't revive");
         }
@@ -147,7 +147,7 @@ public class BeastwrightGameTests {
 
     private static Mob boss(GameTestHelper helper, String boss) {
         ServerLevel level = helper.getLevel();
-        Mob mob = (Mob) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath(BEASTWRIGHT, boss)).create(level);
+        Mob mob = (Mob) BuiltInRegistries.ENTITY_TYPE.get(new ResourceLocation(BEASTWRIGHT, boss)).create(level);
         mob.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(5, 2, 5))));
         mob.setPersistenceRequired();
         level.addFreshEntity(mob);
@@ -169,8 +169,8 @@ public class BeastwrightGameTests {
                     .filter(stack -> EngineRegistry.INSTANCE.findByRelic(stack) != null).toList();
             level.getEntitiesOfClass(Entity.class, around, entity -> !(entity instanceof Player)).forEach(Entity::discard);
             EngineEntry entry = entry(helper, boss);
-            helper.assertTrue(relics.size() == 1 && relics.getFirst().getCount() == 1
-                    && BuiltInRegistries.ITEM.getKey(relics.getFirst().getItem()).equals(entry.relicItem()), boss + " dropped " + relics);
+            helper.assertTrue(relics.size() == 1 && relics.get(0).getCount() == 1
+                    && BuiltInRegistries.ITEM.getKey(relics.get(0).getItem()).equals(entry.relicItem()), boss + " dropped " + relics);
             helper.succeed();
         });
     }

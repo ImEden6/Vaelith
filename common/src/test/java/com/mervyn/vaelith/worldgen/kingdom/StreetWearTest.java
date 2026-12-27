@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
 import com.mervyn.vaelith.worldgen.kingdom.Dressing.Rubble;
@@ -60,7 +61,7 @@ class StreetWearTest {
     private record City(String name, WearSet wear, Map<ResourceLocation, Template> templates, Map<KingdomLayout, List<Placed>> furnished) {
 
         private static City of(String name) {
-            WearSet wear = WearSet.CODEC.parse(JsonOps.INSTANCE, FolkCity.json("/data/vaelith/worldgen/structure/" + name + "_kingdom.json").get("wear")).getOrThrow();
+            WearSet wear = WearSet.CODEC.parse(JsonOps.INSTANCE, FolkCity.json("/data/vaelith/worldgen/structure/" + name + "_kingdom.json").get("wear")).getOrThrow(false, Constants.LOG::error);
             Map<ResourceLocation, Template> templates = CityCodecTest.city(name).templates().distinct().collect(Collectors.toMap(Function.identity(), id -> Template.of(CityWorld.template(id), wear.heights())));
             return new City(name, wear, templates, KingdomPlannerTest.plans(name).parallelStream().collect(Collectors.toMap(Function.identity(), city -> KingdomPlanner.furnish(city, templates, wear, List.of(heaps(city, wear))))));
         }
@@ -131,7 +132,7 @@ class StreetWearTest {
     }
 
     private static Set<Point> reached(KingdomLayout city, Set<Point> closed) {
-        return reached(city, city.doors().getFirst(), closed);
+        return reached(city, city.doors().get(0), closed);
     }
 
     private static Set<Point> reached(KingdomLayout city, Point start, Set<Point> closed) {
@@ -252,7 +253,7 @@ class StreetWearTest {
     @Test
     void mendedThingsHoldNothingTheSweepWouldTouch() {
         Set<ResourceLocation> worn = new HashSet<>();
-        FolkCity.json("/data/vaelith/tags/blocks/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(ResourceLocation.parse(block.getAsString())));
+        FolkCity.json("/data/vaelith/tags/blocks/weathered.json").getAsJsonArray("values").forEach(block -> worn.add(new ResourceLocation(block.getAsString())));
         Stream.concat(props(), furnished.values().stream().flatMap(List::stream).map(Placed::prop).filter(prop -> !wear.roadsides().contains(prop) && prop.paving().isEmpty())).distinct()
                 .flatMap(prop -> prop.revived().stream()).filter(part -> part.pos().getY() <= 0)
                 .forEach(part -> assertFalse(worn.contains(BuiltInRegistries.BLOCK.getKey(part.block().getBlock())), part.toString()));
@@ -334,7 +335,7 @@ class StreetWearTest {
 
     @Test
     void archesRestOnStoneAndNeverOnAWindow() {
-        Map<ResourceLocation, Map<BlockPos, String>> homes = celestial.wear.spans().getFirst().rests().keySet().stream().collect(Collectors.toMap(Function.identity(), StreetWearTest::blocks));
+        Map<ResourceLocation, Map<BlockPos, String>> homes = celestial.wear.spans().get(0).rests().keySet().stream().collect(Collectors.toMap(Function.identity(), StreetWearTest::blocks));
         Set<String> notStone = Set.of("minecraft:air", "minecraft:cave_air", "minecraft:structure_void");
         int arches = 0;
         int refused = 0;
@@ -447,7 +448,7 @@ class StreetWearTest {
             List<Point> square = List.of(at, new Point(at.x() + 1, at.z()), new Point(at.x(), at.z() + 1), new Point(at.x() + 1, at.z() + 1));
             return square.stream().allMatch(one -> ground.walkable(one.x(), one.z()) && !closed.contains(one) && Math.abs(ground.level(one.x(), one.z()) - ground.level(at.x(), at.z())) <= 1);
         };
-        Point start = city.doors().getFirst();
+        Point start = city.doors().get(0);
         new KingdomLayout.Rect(start.x() - 1, start.z() - 1, start.x(), start.z()).inflate(2).cells().filter(open).filter(reached::add).forEach(next::add);
         while (!next.isEmpty()) {
             Point here = next.poll();

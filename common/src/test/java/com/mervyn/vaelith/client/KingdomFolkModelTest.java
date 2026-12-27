@@ -164,7 +164,7 @@ class KingdomFolkModelTest {
                             for (int tick = 0; tick <= 9; tick++) {
                                 float seat = smooth((tick - partial) / 8);
                                 sitInAMantle(height, posture, down ? seat : 1 - seat, tick, mirrored);
-                                Box body = boxes(path -> path.equals("/body#0")).getFirst();
+                                Box body = boxes(path -> path.equals("/body#0")).get(0);
                                 List<Vector3f> now = boxes(path -> path.contains("mantle")).stream().flatMap(box -> box.points(2).stream()).toList();
                                 List<Vector3f> onBody = now.stream().map(body::local).toList();
                                 for (int i = 0; i < before.size(); i++) {
@@ -288,10 +288,10 @@ class KingdomFolkModelTest {
     @Test
     void theLowerCapeHangsWhereItDidBeforeTheSplit() {
         stand(1, "mantle");
-        Box upper = boxes(path -> path.equals("/body/body_mantle_4#0")).getFirst();
-        List<Vector3f> lower = boxes(path -> path.contains("body_mantle_8")).getFirst().points(2).stream().map(upper::local).toList();
-        assertEquals(0, lower.getFirst().distance(-8, 8, 0), 0.001f);
-        assertEquals(0, lower.getLast().distance(8, 17, 2), 0.001f);
+        Box upper = boxes(path -> path.equals("/body/body_mantle_4#0")).get(0);
+        List<Vector3f> lower = boxes(path -> path.contains("body_mantle_8")).get(0).points(2).stream().map(upper::local).toList();
+        assertEquals(0, lower.get(0).distance(-8, 8, 0), 0.001f);
+        assertEquals(0, lower.get(lower.size() - 1).distance(8, 17, 2), 0.001f);
     }
 
     @Test
@@ -371,7 +371,7 @@ class KingdomFolkModelTest {
 
     private void assertStaysOutside(String when, double arm) {
         assertBelow(FLOOR + 0.01, worst(path -> path.contains("mantle"), point -> point.y), "mantle under the floor " + when);
-        Box cape = boxes(path -> path.equals("/body/body_mantle_4#0")).getFirst();
+        Box cape = boxes(path -> path.equals("/body/body_mantle_4#0")).get(0);
         assertBelow(arm, worst(KingdomFolkModelTest::isArm, point -> {
             Vector3f at = cape.local(point);
             return Math.abs(at.x) < 6 && at.y > 0 && at.y < 8 ? at.z - 1 : 0;
@@ -411,7 +411,7 @@ class KingdomFolkModelTest {
     }
 
     private double legsOutOfTheFront() {
-        Box front = boxes(path -> path.equals("/body/body_mantle#0")).getFirst();
+        Box front = boxes(path -> path.equals("/body/body_mantle#0")).get(0);
         return worst(path -> path.contains("leg"), point -> {
             Vector3f at = front.local(point);
             return Math.abs(at.x) < 5 && at.y > 0 && at.y < 9 ? -0.5f - at.z : 0;
@@ -419,7 +419,7 @@ class KingdomFolkModelTest {
     }
 
     private double legsPastTheSides() {
-        Box front = boxes(path -> path.equals("/body/body_mantle#0")).getFirst();
+        Box front = boxes(path -> path.equals("/body/body_mantle#0")).get(0);
         return worst(path -> path.contains("leg"), point -> {
             Vector3f at = front.local(point);
             return at.y > 0 && at.y < 9 ? Math.abs(at.x) - 5 : -5;
@@ -427,7 +427,7 @@ class KingdomFolkModelTest {
     }
 
     private double armsInTheLap() {
-        Box front = boxes(path -> path.equals("/body/body_mantle#0")).getFirst();
+        Box front = boxes(path -> path.equals("/body/body_mantle#0")).get(0);
         return worst(path -> isArm(path) && !path.contains("mantle"), front::depth);
     }
 
@@ -446,7 +446,7 @@ class KingdomFolkModelTest {
     }
 
     private double veilPastTheSleeves() {
-        Box body = boxes(path -> path.equals("/body#0")).getFirst();
+        Box body = boxes(path -> path.equals("/body#0")).get(0);
         double right = worst(path -> path.contains("right_arm/body_mantle"), point -> -body.local(point).x);
         double left = worst(path -> path.contains("left_arm/body_mantle"), point -> body.local(point).x);
         return worst(path -> path.contains("head_veil_2"), point -> Math.max(-body.local(point).x - right, body.local(point).x - left));

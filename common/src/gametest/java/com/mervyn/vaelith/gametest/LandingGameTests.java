@@ -72,7 +72,7 @@ public class LandingGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos corner = helper.absolutePos(new BlockPos(1, 2, 1));
         blocks.forEach((at, state) -> level.setBlock(corner.offset(at), state, IN_PLACE));
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "gametest/" + name);
+        ResourceLocation id = new ResourceLocation(Constants.MOD_ID, "gametest/" + name);
         level.getStructureManager().getOrCreate(id).fillFromWorld(level, corner, SIZE, false, Blocks.AIR);
         blocks.keySet().forEach(at -> level.setBlock(corner.offset(at), Blocks.AIR.defaultBlockState(), IN_PLACE));
         return id;
@@ -120,10 +120,10 @@ public class LandingGameTests {
         quarter.setRevivalStage(KingdomRevivalData.REBUILT);
         pass(level, quarter);
         List<Boat> boats = boats(level, box);
-        Mooring berth = piece.moorings().getFirst();
-        helper.assertTrue(boats.size() == 1 && boats.getFirst().getVariant() == Boat.Type.BIRCH && boats.getFirst().blockPosition().equals(berth.pos()), "boats " + boats + " at " + berth);
-        helper.assertTrue(Direction.fromYRot(boats.getFirst().getYRot()) == rotation.rotate(Direction.SOUTH), "the boat points to " + boats.getFirst().getYRot());
-        boats.getFirst().discard();
+        Mooring berth = piece.moorings().get(0);
+        helper.assertTrue(boats.size() == 1 && boats.get(0).getVariant() == Boat.Type.BIRCH && boats.get(0).blockPosition().equals(berth.pos()), "boats " + boats + " at " + berth);
+        helper.assertTrue(Direction.fromYRot(boats.get(0).getYRot()) == rotation.rotate(Direction.SOUTH), "the boat points to " + boats.get(0).getYRot());
+        boats.get(0).discard();
         QuarterState again = QuarterState.load(quarter.save());
         pass(level, again);
         helper.assertTrue(boats(level, box).isEmpty(), "a second boat came");
@@ -157,17 +157,17 @@ public class LandingGameTests {
         List<BlockState> whole = blocks(level, box);
         List<BlockState> lanterns = whole.stream().filter(state -> state.hasProperty(BlockStateProperties.LIT)).toList();
         long built = level.getStructureManager().getOrCreate(set.template()).save(new CompoundTag()).getList("blocks", Tag.TAG_COMPOUND).size();
-        helper.assertTrue(sweep.isDone() && lanterns.size() == 1 && lanterns.getFirst().getValue(BlockStateProperties.LIT), "lanterns " + lanterns + ", done " + sweep.isDone());
+        helper.assertTrue(sweep.isDone() && lanterns.size() == 1 && lanterns.get(0).getValue(BlockStateProperties.LIT), "lanterns " + lanterns + ", done " + sweep.isDone());
         helper.assertTrue(whole.stream().filter(state -> !state.isAir() && !state.is(Blocks.WATER)).count() == built, built + " blocks in the template, stands as " + whole);
 
         quarter.setRevivalStage(KingdomRevivalData.REBUILT);
         pass(level, quarter);
         List<Boat> boats = boats(level, box);
-        helper.assertTrue(boats.size() == 1 && isClear(level, box, boats.getFirst().getBoundingBox().inflate(AROUND_THE_BOAT, 0, AROUND_THE_BOAT)), "boats " + boats);
+        helper.assertTrue(boats.size() == 1 && isClear(level, box, boats.get(0).getBoundingBox().inflate(AROUND_THE_BOAT, 0, AROUND_THE_BOAT)), "boats " + boats);
         QuarterState again = QuarterState.load(quarter.save());
         pass(level, again);
         helper.assertTrue(boats(level, box).equals(boats), "after a reload there are " + boats(level, box));
-        boats.getFirst().discard();
+        boats.get(0).discard();
         pass(level, QuarterState.load(again.save()));
         helper.assertTrue(boats(level, box).isEmpty(), "a second boat came");
         BlockPos.betweenClosedStream(box.inflatedBy(2)).filter(at -> at.getY() >= box.minY()).forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), IN_PLACE));

@@ -34,7 +34,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.StructureUtils;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
@@ -133,7 +132,7 @@ public class AltarGameTests {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
+        return new ResourceLocation(Constants.MOD_ID, path);
     }
 
     private static KingdomBuildingPiece building(ServerLevel level, String template, BlockPos pos, Rotation rotation, String district) {
@@ -143,7 +142,7 @@ public class AltarGameTests {
     private static KingdomBuildingPiece clippedPiece(GameTestHelper helper, String template) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
-        KingdomBuildingPiece piece = building(level, template, origin, helper.getTestRotation(), "gametest#0");
+        KingdomBuildingPiece piece = building(level, template, origin, GameTestKit.rotation(helper), "gametest#0");
         BlockPos altar = piece.altarPos();
         piece.postProcess(level, level.structureManager(), level.getChunkSource().getGenerator(), level.getRandom(),
                 new BoundingBox(origin), new ChunkPos(origin), origin);
@@ -290,7 +289,7 @@ public class AltarGameTests {
         }
         GameTestKit.draw(level, piece);
         level.setBlock(altar, VaelithBlocks.OATH_ALTAR.get().defaultBlockState(), Block.UPDATE_CLIENTS);
-        BronzeSentinel sentinel = VaelithEntities.BRONZE_SENTINEL.get().create(level, null, altar.above(), MobSpawnType.EVENT, true, false);
+        BronzeSentinel sentinel = VaelithEntities.BRONZE_SENTINEL.get().create(level, null, null, altar.above(), MobSpawnType.EVENT, true, false);
         sentinel.setPersistenceRequired();
         level.addFreshEntity(sentinel);
         Vec3 goal = Vec3.atBottomCenterOf(altar.relative(front, 8).atY(piece.level()));
@@ -312,8 +311,8 @@ public class AltarGameTests {
 
     private static void assertGuardianFits(GameTestHelper helper, BlockPos altar, String template) {
         ServerLevel level = helper.getLevel();
-        StructureUtils.removeBarriers(helper.getBounds(), level);
-        AABB guardian = VaelithEntities.BRONZE_SENTINEL.get().getSpawnAABB(altar.getX() + 0.5, altar.getY() + 1, altar.getZ() + 0.5);
+        GameTestKit.removeBarriers(GameTestKit.box(helper), level);
+        AABB guardian = VaelithEntities.BRONZE_SENTINEL.get().getAABB(altar.getX() + 0.5, altar.getY() + 1, altar.getZ() + 0.5);
         helper.assertTrue(level.noCollision(guardian), template + " altar has no headroom for a sentinel");
         helper.assertTrue(Direction.Plane.HORIZONTAL.stream()
                 .anyMatch(side -> level.noCollision(guardian.expandTowards(side.getStepX() * 2, 0, side.getStepZ() * 2))),
@@ -427,7 +426,7 @@ public class AltarGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = new BlockPos(3, 2, 3);
         helper.setBlock(pos, VaelithBlocks.OATH_ALTAR.get());
-        OathAltarBlockEntity altar = helper.getBlockEntity(pos);
+        OathAltarBlockEntity altar = (OathAltarBlockEntity) helper.getBlockEntity(pos);
         altar.addRelic(new ItemStack(VaelithItems.BELL_CLAPPER_RELIC.get()));
         QuarterState palace = quarter("landmark", helper.absolutePos(pos));
         KingdomRecord record = new KingdomRecord("dominion:kept_altar", "dominion", palace.anchorPos(), new BoundingBox(palace.anchorPos()),
@@ -481,7 +480,7 @@ public class AltarGameTests {
                     quarter("landmark", helper.absolutePos(new BlockPos(2, 2, 5))), Map.of("residential#0", outer));
             KingdomRevival.ensureAltar(level, record, outer);
             helper.assertBlockPresent(themeAltar(theme), pos);
-            OathAltarBlockEntity altar = helper.getBlockEntity(pos);
+            OathAltarBlockEntity altar = (OathAltarBlockEntity) helper.getBlockEntity(pos);
             helper.assertTrue(altar.kingdomId().equals(record.kingdomId()) && altar.quarterId().equals("residential#0"), theme + " quarter altar isn't bound");
         }
         helper.succeed();
@@ -495,7 +494,7 @@ public class AltarGameTests {
             helper.setBlock(pos, block);
             List<ItemStack> drops = Block.getDrops(helper.getBlockState(pos), level, helper.absolutePos(pos),
                     level.getBlockEntity(helper.absolutePos(pos)), null, new ItemStack(Items.IRON_PICKAXE));
-            helper.assertTrue(drops.size() == 1 && drops.getFirst().is(block.asItem()), theme + " altar dropped " + drops);
+            helper.assertTrue(drops.size() == 1 && drops.get(0).is(block.asItem()), theme + " altar dropped " + drops);
         }
         helper.succeed();
     }

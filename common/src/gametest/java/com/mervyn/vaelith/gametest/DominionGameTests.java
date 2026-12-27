@@ -8,35 +8,35 @@ import com.mervyn.vaelith.registry.VaelithItems;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.item.armortrim.ArmorTrim;
-import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -89,12 +89,12 @@ public class DominionGameTests {
             }
         });
         helper.assertTrue(spawners.size() == 2, "palace has " + spawners.size() + " spawners, wanted 2 honour guards");
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestKit.mockPlayer(helper);
         Vec3 stand = helper.absoluteVec(new Vec3(17.5, 2, 12.5));
         player.moveTo(stand.x, stand.y, stand.z);
         helper.startSequence()
                 .thenWaitUntil(() -> {
-                    long guards = helper.getEntities(EntityType.SKELETON).stream()
+                    long guards = GameTestKit.entities(helper, EntityType.SKELETON).stream()
                             .filter(s -> s.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE))
                             .count();
                     if (guards < 2) {
@@ -107,15 +107,15 @@ public class DominionGameTests {
 
     private static void treasuryHoldsTrim(GameTestHelper helper) {
         place(helper, PALACE, "dominion");
-        ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/palace_treasury"));
+        ResourceLocation key = new ResourceLocation(Constants.MOD_ID, "chests/palace_treasury");
         List<BlockPos> chests = new ArrayList<>();
         helper.forEveryBlockInStructure(pos -> {
-            if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof RandomizableContainer chest && key.equals(chest.getLootTable())) {
+            if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof RandomizableContainerBlockEntity chest && key.toString().equals(GameTestKit.lootTable(chest))) {
                 chests.add(pos.immutable());
             }
         });
         helper.assertTrue(chests.size() == 1, "palace has " + chests.size() + " palace_treasury chests");
-        LootTable table = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
+        LootTable table = helper.getLevel().getServer().getLootData().getLootTable(key);
         LootParams params = new LootParams.Builder(helper.getLevel())
                 .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.atCenterOf(chests.get(0))))
                 .create(LootContextParamSets.CHEST);
@@ -145,13 +145,13 @@ public class DominionGameTests {
 
     private static void trimApplies(GameTestHelper helper, Item template, String pattern) {
         ServerLevel level = helper.getLevel();
-        SmithingRecipeInput input = new SmithingRecipeInput(
+        SimpleContainer input = new SimpleContainer(
                 new ItemStack(template), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.GOLD_INGOT));
         ItemStack out = level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, input, level)
                 .orElseThrow(() -> new GameTestAssertException("no smithing recipe for the " + pattern + " trim"))
-                .value().assemble(input, level.registryAccess());
-        ArmorTrim trim = out.get(DataComponents.TRIM);
-        helper.assertTrue(trim != null && trim.pattern().is(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, pattern)),
+                .assemble(input, level.registryAccess());
+        ArmorTrim trim = ArmorTrim.getTrim(level.registryAccess(), out).orElse(null);
+        helper.assertTrue(trim != null && trim.pattern().is(new ResourceLocation(Constants.MOD_ID, pattern)),
                 "chestplate came out with trim " + trim);
         helper.succeed();
     }
@@ -161,12 +161,16 @@ public class DominionGameTests {
         ItemStack d = new ItemStack(Items.DIAMOND);
         ItemStack t = new ItemStack(template);
         ItemStack c = new ItemStack(brick);
-        CraftingInput input = CraftingInput.of(3, 3, List.of(d, t, d, d, c, d, d, d, d));
+        CraftingContainer input = table(List.of(d, t, d, d, c, d, d, d, d));
         ItemStack out = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
                 .orElseThrow(() -> new GameTestAssertException("no copy recipe for " + template))
-                .value().assemble(input, level.registryAccess());
+                .assemble(input, level.registryAccess());
         helper.assertTrue(out.is(t.getItem()) && out.getCount() == 2, "copy recipe gave " + out);
         helper.succeed();
+    }
+
+    private static CraftingContainer table(List<ItemStack> grid) {
+        return new TransientCraftingContainer(null, 3, 3, NonNullList.of(ItemStack.EMPTY, grid.toArray(ItemStack[]::new)));
     }
 
     private static void celestialBlocksCanBeMade(GameTestHelper helper) {
@@ -181,14 +185,14 @@ public class DominionGameTests {
 
     private static void crafts(GameTestHelper helper, List<ItemStack> grid, Block wanted, int count) {
         ServerLevel level = helper.getLevel();
-        CraftingInput input = CraftingInput.of(3, 3, grid);
+        CraftingContainer input = table(grid);
         ItemStack out = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
                 .orElseThrow(() -> new GameTestAssertException("no recipe for " + wanted))
-                .value().assemble(input, level.registryAccess());
+                .assemble(input, level.registryAccess());
         helper.assertTrue(out.is(wanted.asItem()) && out.getCount() == count, wanted + " recipe gave " + out);
         BlockState state = wanted.defaultBlockState();
         List<ItemStack> drops = Block.getDrops(state, level, helper.absolutePos(BlockPos.ZERO), null, null, new ItemStack(Items.IRON_PICKAXE));
-        helper.assertTrue(drops.size() == 1 && drops.getFirst().is(wanted.asItem()) && state.is(BlockTags.MINEABLE_WITH_PICKAXE), wanted + " mined with a pickaxe gave " + drops);
+        helper.assertTrue(drops.size() == 1 && drops.get(0).is(wanted.asItem()) && state.is(BlockTags.MINEABLE_WITH_PICKAXE), wanted + " mined with a pickaxe gave " + drops);
     }
 
     private static void booksHavePages(GameTestHelper helper) {
@@ -196,11 +200,11 @@ public class DominionGameTests {
                 .withParameter(LootContextParams.ORIGIN, helper.absoluteVec(Vec3.ZERO))
                 .create(LootContextParamSets.CHEST);
         for (String book : BOOKS) {
-            ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "books/" + book));
-            List<ItemStack> items = helper.getLevel().getServer().reloadableRegistries().getLootTable(key).getRandomItems(params, 0L);
+            ResourceLocation key = new ResourceLocation(Constants.MOD_ID, "books/" + book);
+            List<ItemStack> items = helper.getLevel().getServer().getLootData().getLootTable(key).getRandomItems(params, 0L);
             helper.assertTrue(items.size() == 1 && items.get(0).is(Items.WRITTEN_BOOK), book + " rolled " + items);
-            WrittenBookContent content = items.get(0).get(DataComponents.WRITTEN_BOOK_CONTENT);
-            helper.assertTrue(content != null && !content.pages().isEmpty() && !content.title().raw().isBlank(), book + " has no pages or title");
+            CompoundTag content = items.get(0).getTag();
+            helper.assertTrue(content != null && !content.getList(WrittenBookItem.TAG_PAGES, Tag.TAG_STRING).isEmpty() && !content.getString(WrittenBookItem.TAG_TITLE).isBlank(), book + " has no pages or title");
         }
         helper.succeed();
     }
@@ -240,8 +244,8 @@ public class DominionGameTests {
     private static void statueBreaksWhole(GameTestHelper helper, boolean creative) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = creative
-                ? helper.makeMockServerPlayerInLevel()
-                : new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "statue-breaker"), ClientInformation.createDefault());
+                ? GameTestKit.mockPlayer(helper)
+                : new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "statue-breaker"));
         if (creative) {
             player.setGameMode(GameType.CREATIVE);
         }

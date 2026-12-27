@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ProtoChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import org.junit.jupiter.api.Test;
 
@@ -158,7 +158,7 @@ class KingdomCavernTest {
         KingdomLayout layout = HandMadeCity.LAYOUT;
         List<StructurePiece> pieces = CityWorld.pieces(layout, "dominion");
         CityWorld world = new CityWorld(at -> Blocks.STONE.defaultBlockState()).draw(pieces, CityWorld.chunks(pieces));
-        Point house = layout.lots().getFirst().rect().middle();
+        Point house = layout.lots().get(0).rect().middle();
         Point street = new Point(layout.portal().at().x(), layout.portal().at().z());
         for (Point at : List.of(house, street)) {
             BlockPos pos = CityWorld.CENTRE.offset(at.x(), layout.ground().level(at.x(), at.z()) + 1, at.z());
@@ -174,7 +174,7 @@ class KingdomCavernTest {
         KingdomCavernPiece piece = new KingdomCavernPiece(CityWorld.CENTRE, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), "dominion", CityWorld.KINGDOM.location());
         CityWorld world = new CityWorld(at -> Blocks.STONE.defaultBlockState());
         ProtoChunk decorated = (ProtoChunk) world.level.getChunk(0, 1);
-        decorated.setPersistedStatus(ChunkStatus.FEATURES);
+        decorated.setStatus(ChunkStatus.FEATURES);
         world.draw(List.of(piece), List.of(ChunkPos.ZERO));
         assertTrue(biomeInTheHall(world, 0, 0).is(CityWorld.KINGDOM));
         assertTrue(biomeInTheHall(world, 1, 0).is(CityWorld.KINGDOM), "geodes of the next chunk would reach into the hall");
@@ -189,7 +189,7 @@ class KingdomCavernTest {
     void crownsHangUnlitFromTheCeiling() {
         KingdomLayout layout = HandMadeCity.LAYOUT;
         CityWorld world = CityWorld.drawn(layout, "dominion", Blocks.STONE);
-        KingdomCavernPiece piece = (KingdomCavernPiece) CityWorld.pieces(layout, "dominion").getFirst();
+        KingdomCavernPiece piece = (KingdomCavernPiece) CityWorld.pieces(layout, "dominion").get(0);
         assertEquals(4 * layout.crowns().size(), piece.deadLights().size());
         piece.deadLights().forEach(at -> assertFalse(world.block(at).getValue(BlockStateProperties.LIT), "lit at " + at));
         for (Point crown : layout.crowns()) {
@@ -319,7 +319,7 @@ class KingdomCavernTest {
         assertFalse(beds.isEmpty());
         beds.forEach(bed -> world.level.setBlock(bed, Blocks.LAVA.defaultBlockState(), 2));
         beds.forEach(bed -> world.level.setBlock(bed.above(3), Blocks.LAVA.defaultBlockState(), 2));
-        ChunkPos here = new ChunkPos(beds.getFirst());
+        ChunkPos here = new ChunkPos(beds.get(0));
         world.draw(cavern, List.of(new ChunkPos(here.x + 1, here.z)));
         for (BlockPos bed : beds) {
             if (new ChunkPos(bed).equals(here)) {

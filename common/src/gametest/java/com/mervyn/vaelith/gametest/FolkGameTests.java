@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.gametest;
 
+import com.google.common.collect.Lists;
 import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.block.BedrollBlock;
 import com.mervyn.vaelith.entity.KingdomFolk;
@@ -33,7 +34,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -200,8 +200,7 @@ public class FolkGameTests {
             commission.wares().forEach(ware -> costs.merge(ware.getResult().getItem(), (double) worth(ware.getCostA()) / ware.getResult().getCount(), Math::min));
         }
         for (int step = 0; step < 4; step++) {
-            for (var holder : level.getRecipeManager().getRecipes()) {
-                Recipe<?> recipe = holder.value();
+            for (Recipe<?> recipe : level.getRecipeManager().getRecipes()) {
                 ItemStack made = recipe.getResultItem(level.registryAccess());
                 List<Ingredient> needs = recipe.getIngredients().stream().filter(i -> !i.isEmpty()).toList();
                 if (!made.isEmpty() && !needs.isEmpty()) {
@@ -230,7 +229,7 @@ public class FolkGameTests {
         for (String mod : List.of("farmersdelight", "croptopia")) {
             helper.assertTrue(FolkTrades.INSTANCE.names().contains("dominion/provisioner/" + mod) == Services.PLATFORM.isModLoaded(mod), mod + " trades are wrong");
         }
-        MerchantOffer first = FolkTrades.INSTANCE.get("dominion", "provisioner", helper.getLevel().registryAccess()).getFirst();
+        MerchantOffer first = FolkTrades.INSTANCE.get("dominion", "provisioner", helper.getLevel().registryAccess()).get(0);
         helper.assertTrue(first.getCostA().is(Items.WHEAT), "the normal trades don't come first");
         helper.succeed();
     }
@@ -324,7 +323,7 @@ public class FolkGameTests {
             }
             float turned = Mth.degreesDifferenceAbs(folk.getYRot(), yaw[0]);
             helper.assertTrue(!there[0] || folk.tickCount > 60 || turned < 21, "turned by " + turned + " in one tick");
-            there[0] = folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.2;
+            there[0] = folk.position().distanceTo(Vec3.atBottomCenterOf(seat.spot())) < 0.2;
             yaw[0] = folk.getYRot();
             sitting[0] = folk.isSitting() ? sitting[0] + 1 : 0;
             float off = Mth.degreesDifferenceAbs(folk.getYRot(), seat.facing().toYRot());
@@ -341,7 +340,7 @@ public class FolkGameTests {
         });
         Runnable seated = () -> {
             helper.assertTrue(folk.isSitting(), "doesn't sit, stands at " + folk.position());
-            helper.assertTrue(folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.01, "sits at " + folk.position());
+            helper.assertTrue(folk.position().distanceTo(Vec3.atBottomCenterOf(seat.spot())) < 0.01, "sits at " + folk.position());
         };
         helper.startSequence()
                 .thenWaitUntil(seated)
@@ -425,8 +424,8 @@ public class FolkGameTests {
                     folk.walk(new Trip(List.of(seat.spot(), seat.spot().south(3))));
                 })
                 .thenExecuteAfter(1, () -> helper.assertTrue(folk.hasPose(Pose.STANDING), "walks off sitting"))
-                .thenExecuteAfter(5, () -> helper.assertTrue(folk.position().distanceTo(seat.spot().getBottomCenter()) < 0.01, "left before getting up"))
-                .thenExecuteAfter(24, () -> helper.assertTrue(folk.position().distanceTo(seat.spot().getBottomCenter()) > 0.5, "didn't leave"))
+                .thenExecuteAfter(5, () -> helper.assertTrue(folk.position().distanceTo(Vec3.atBottomCenterOf(seat.spot())) < 0.01, "left before getting up"))
+                .thenExecuteAfter(24, () -> helper.assertTrue(folk.position().distanceTo(Vec3.atBottomCenterOf(seat.spot())) > 0.5, "didn't leave"))
                 .thenSucceed();
     }
 
@@ -443,7 +442,7 @@ public class FolkGameTests {
                 .thenWaitUntil(atWork)
                 .thenExecute(() -> {
                     helper.assertTrue(folk.tickCount <= 60, "took " + folk.tickCount + " ticks to step up");
-                    helper.assertTrue(folk.position().distanceTo(stop.spot().getBottomCenter()) < 0.01, "stands at " + folk.position());
+                    helper.assertTrue(folk.position().distanceTo(Vec3.atBottomCenterOf(stop.spot())) < 0.01, "stands at " + folk.position());
                     helper.assertTrue(folk.hasHammer() && folk.getDirection() == Direction.SOUTH && folk.hasPose(Pose.STANDING), "hammer " + folk.hasHammer() + ", faces " + folk.getDirection() + ", " + folk.getPose());
                     folk.interact(GameTestKit.listener(helper), InteractionHand.MAIN_HAND);
                 })
@@ -474,7 +473,7 @@ public class FolkGameTests {
         folk.build(null);
         folk.restAt(seat, true);
         helper.assertTrue(said(helper, folk).startsWith(usual), "says " + said(helper, folk) + " before setting off");
-        folk.moveTo(seat.spot().getBottomCenter());
+        folk.moveTo(Vec3.atBottomCenterOf(seat.spot()));
         folk.walk(new Trip(List.of(seat.spot())));
         helper.assertTrue(said(helper, folk).startsWith(usual), "says " + said(helper, folk) + " on the way");
         helper.startSequence()
@@ -490,13 +489,13 @@ public class FolkGameTests {
     private static String said(GameTestHelper helper, KingdomFolk folk) {
         List<Component> heard = new ArrayList<>();
         ServerLevel level = helper.getLevel();
-        folk.interact(new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "ear"), ClientInformation.createDefault()) {
+        folk.interact(new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "ear")) {
             @Override
             public void displayClientMessage(Component message, boolean actionBar) {
                 heard.add(message);
             }
         }, InteractionHand.MAIN_HAND);
-        Component line = (Component) ((TranslatableContents) heard.getFirst().getContents()).getArgs()[1];
+        Component line = (Component) ((TranslatableContents) heard.get(0).getContents()).getArgs()[1];
         return ((TranslatableContents) line.getContents()).getKey();
     }
 
@@ -538,7 +537,7 @@ public class FolkGameTests {
             }
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 boolean inTheWay = Shapes.joinIsNotEmpty(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO), walker, BooleanOp.AND);
-                helper.assertFalse(inTheWay && state.isPathfindable(PathComputationType.LAND), "mobs try to walk through " + state);
+                helper.assertFalse(inTheWay && state.isPathfindable(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, PathComputationType.LAND), "mobs try to walk through " + state);
             }
         }
         helper.succeed();
@@ -558,14 +557,14 @@ public class FolkGameTests {
         site.benches().values().forEach(bench -> {
             BoundingBox box = BoundingBox.fromCorners(world(helper, bench.from()), world(helper, bench.to()));
             helper.assertTrue(BlockPos.betweenClosedStream(box).allMatch(pos -> helper.getLevel().getBlockState(pos).isAir()), "no room for " + bench.template());
-            KingdomBuildingPiece.put(helper.getLevel(), bench.template(), box, helper.getTestRotation(), Constants.MOD_ID + ":palette/" + theme);
+            KingdomBuildingPiece.put(helper.getLevel(), bench.template(), box, GameTestKit.rotation(helper), Constants.MOD_ID + ":palette/" + theme);
         });
         List<List<Fixture>> put = new ArrayList<>(site.furniture());
         folk.works().ifPresent(works -> put.addAll(works.adds().getOrDefault(id(template), List.of())));
         put.forEach(group -> group.forEach(fixture ->
-                helper.getLevel().setBlockAndUpdate(world(helper, fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(helper.getTestRotation()))));
+                helper.getLevel().setBlockAndUpdate(world(helper, fixture.pos()), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(GameTestKit.rotation(helper)))));
         site.homes().forEach(home -> helper.getLevel().setBlockAndUpdate(world(helper, home.pos()),
-                BuiltInRegistries.BLOCK.get(folk.bedroll()).defaultBlockState().setValue(BedrollBlock.FACING, helper.getTestRotation().rotate(home.facing()))));
+                BuiltInRegistries.BLOCK.get(folk.bedroll()).defaultBlockState().setValue(BedrollBlock.FACING, GameTestKit.rotation(helper).rotate(home.facing()))));
         ChunkPos.rangeClosed(new ChunkPos(world(helper, new BlockPos(0, 0, 0))), new ChunkPos(world(helper, new BlockPos(size.getX() - 1, 0, front + 2))))
                 .forEach(chunk -> helper.getLevel().setChunkForced(chunk.x, chunk.z, true));
         Deque<Trip> trips = new ArrayDeque<>();
@@ -575,16 +574,16 @@ public class FolkGameTests {
             }
             List<BlockPos> in = List.of(world(helper, outside), world(helper, site.door()), world(helper, spot.pos()));
             trips.add(new Trip(in));
-            trips.add(new Trip(in.reversed()));
+            trips.add(new Trip(Lists.reverse(in)));
         }
         FolkTheme.Loader.INSTANCE.get(theme).works().ifPresent(works -> works.builders().getOrDefault(id(template), List.of()).forEach(spot -> {
             List<BlockPos> along = List.of(world(helper, outside), world(helper, spot.pos()));
             trips.add(new Trip(along));
-            trips.add(new Trip(along.reversed()));
+            trips.add(new Trip(Lists.reverse(along)));
         }));
         if (!site.homes().isEmpty() && !site.work().isEmpty()) {
-            BlockPos bed = world(helper, site.homes().getFirst().pos());
-            BlockPos work = world(helper, site.work().values().iterator().next().getLast().pos());
+            BlockPos bed = world(helper, site.homes().get(0).pos());
+            BlockPos work = world(helper, site.work().values().iterator().next().get(site.work().values().iterator().next().size() - 1).pos());
             trips.add(new Trip(List.of(world(helper, outside), world(helper, site.door()), bed)));
             trips.add(new Trip(List.of(bed, work)));
             trips.add(new Trip(List.of(work, bed)));
@@ -593,7 +592,7 @@ public class FolkGameTests {
             Stream.concat(Stream.of(site.door()), site.allSpots().stream().map(FolkTheme.Spot::pos)).forEach(pos -> {
                 List<BlockPos> in = List.of(world(helper, outside), world(helper, pos));
                 trips.add(new Trip(in));
-                trips.add(new Trip(in.reversed()));
+                trips.add(new Trip(Lists.reverse(in)));
             });
         }
         walkAll(helper, outside, trips);
@@ -629,7 +628,7 @@ public class FolkGameTests {
                 return;
             }
             Stop goal = back[0] ? stand : customer;
-            helper.assertTrue(trader.distanceToSqr(goal.spot().getBottomCenter()) < 4, "stopped short of " + goal.spot());
+            helper.assertTrue(trader.distanceToSqr(Vec3.atBottomCenterOf(goal.spot())) < 4, "stopped short of " + goal.spot());
             if (back[0]) {
                 helper.succeed();
                 return;
@@ -647,7 +646,7 @@ public class FolkGameTests {
         for (FolkTheme.Spot spot : lodge.spots()) {
             List<BlockPos> in = List.of(world(helper, outside), hut.toWorld(lodge.door()), hut.toWorld(spot.pos()));
             trips.add(new Trip(in));
-            trips.add(new Trip(in.reversed()));
+            trips.add(new Trip(Lists.reverse(in)));
         }
         walkAll(helper, outside, trips);
     }
@@ -682,7 +681,7 @@ public class FolkGameTests {
         for (BlockPos pos : BlockPos.betweenClosed(-1, 0, -1, size.getX(), size.getY(), size.getZ() + 2)) {
             helper.setBlock(pos, pos.getY() == 0 ? Blocks.STONE : Blocks.AIR);
         }
-        Hut hut = new Hut(BoundingBox.fromCorners(world(helper, BlockPos.ZERO), world(helper, new BlockPos(size.getX() - 1, size.getY() - 1, size.getZ() - 1))), helper.getTestRotation());
+        Hut hut = new Hut(BoundingBox.fromCorners(world(helper, BlockPos.ZERO), world(helper, new BlockPos(size.getX() - 1, size.getY() - 1, size.getZ() - 1))), GameTestKit.rotation(helper));
         KingdomBuildingPiece.put(helper.getLevel(), lodge.template(), hut.box(), hut.rotation(), Constants.MOD_ID + ":palette/" + theme);
         helper.assertTrue(hut.toWorld(lodge.door()).equals(world(helper, lodge.door())), "the way in is at " + hut.toWorld(lodge.door()));
         helper.assertTrue(helper.getLevel().getBlockState(hut.toWorld(new BlockPos(5, 0, 4))).is(Blocks.GRINDSTONE), "no grindstone");
@@ -706,12 +705,12 @@ public class FolkGameTests {
                 return;
             }
             helper.assertTrue(folk.stuckAt().isEmpty(), "stuck at " + folk.stuckAt() + " heading for " + goal[0]);
-            helper.assertTrue(goal[0] == null || folk.distanceToSqr(goal[0].getBottomCenter()) < 4, "stopped short of " + goal[0]);
+            helper.assertTrue(goal[0] == null || folk.distanceToSqr(Vec3.atBottomCenterOf(goal[0])) < 4, "stopped short of " + goal[0]);
             if (trips.isEmpty()) {
                 helper.succeed();
                 return;
             }
-            goal[0] = trips.peek().points().getLast();
+            goal[0] = trips.peek().points().get(trips.peek().points().size() - 1);
             started[0] = folk.tickCount;
             folk.walk(trips.poll());
         });
@@ -722,6 +721,6 @@ public class FolkGameTests {
     }
 
     private static ResourceLocation id(String template) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, template);
+        return new ResourceLocation(Constants.MOD_ID, template);
     }
 }

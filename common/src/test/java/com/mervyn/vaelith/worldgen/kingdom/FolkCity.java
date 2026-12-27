@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.folk.FolkTheme;
 import com.mervyn.vaelith.folk.FolkTheme.Spot;
 import com.mervyn.vaelith.folk.Hut;
@@ -16,7 +17,6 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
@@ -69,14 +69,14 @@ record FolkCity(String name, long seed, FolkTheme theme, KingdomLayout layout) {
 
     static CompoundTag template(ResourceLocation id) {
         try {
-            return NbtIo.readCompressed(FolkCity.class.getResourceAsStream("/data/vaelith/structures/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
+            return NbtIo.readCompressed(FolkCity.class.getResourceAsStream("/data/vaelith/structures/" + id.getPath() + ".nbt"));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
     static FolkTheme theme(String name) {
-        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, json("/data/vaelith/vaelith/kingdom_folk/" + name + ".json")).getOrThrow();
+        return FolkTheme.CODEC.parse(JsonOps.INSTANCE, json("/data/vaelith/vaelith/kingdom_folk/" + name + ".json")).getOrThrow(false, Constants.LOG::error);
     }
 
     static JsonObject json(String path) {
@@ -97,7 +97,7 @@ record FolkCity(String name, long seed, FolkTheme theme, KingdomLayout layout) {
             }
             BlockPos door = inWorld(lot, site.door());
             site.benches().forEach((job, bench) -> stalls.add(new Stall(job, bench.template(), BoundingBox.fromCorners(inWorld(lot, bench.from()), inWorld(lot, bench.to())),
-                    Rotation.values()[lot.turns()], stops(lot, door, List.of(bench.stand())).getFirst(), true)));
+                    Rotation.values()[lot.turns()], stops(lot, door, List.of(bench.stand())).get(0), true)));
             Map<String, List<Stop>> work = new LinkedHashMap<>();
             site.work().forEach((job, spots) -> work.put(job, stops(lot, door, spots)));
             places.add(new Place(layout.quarter(lot.district()), door, stops(lot, door, site.homes()), work, stops(lot, door, site.visit())));

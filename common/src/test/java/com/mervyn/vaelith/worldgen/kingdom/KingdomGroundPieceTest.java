@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.worldgen.kingdom;
 
+import com.google.common.collect.Lists;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Lamp;
@@ -8,6 +9,7 @@ import it.unimi.dsi.fastutil.shorts.ShortList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -56,7 +58,7 @@ class KingdomGroundPieceTest {
         List<StructurePiece> pieces = CityWorld.pieces(layout, city);
         List<ChunkPos> order = new ArrayList<>(CityWorld.chunks(pieces));
         CityWorld first = drawn(pieces, order);
-        CityWorld backwards = drawn(pieces, order.reversed());
+        CityWorld backwards = drawn(pieces, Lists.reverse(order));
         Collections.shuffle(order, new Random(7));
         CityWorld reloaded = drawn(pieces.stream().map(KingdomGroundPieceTest::reloaded).toList(), order);
         BoundingBox all = BoundingBox.encapsulatingBoxes(pieces.stream().map(StructurePiece::getBoundingBox).toList()).orElseThrow();
@@ -72,11 +74,8 @@ class KingdomGroundPieceTest {
     }
 
     private static StructurePiece reloaded(StructurePiece piece) {
-        return switch (piece) {
-            case KingdomCavernPiece cavern -> new KingdomCavernPiece(cavern.createTag(null));
-            case KingdomWallPiece wall -> new KingdomWallPiece(wall.createTag(null));
-            default -> new KingdomGroundPiece(piece.createTag(null));
-        };
+        CompoundTag saved = piece.createTag(null);
+        return piece instanceof KingdomCavernPiece ? new KingdomCavernPiece(saved) : piece instanceof KingdomWallPiece ? new KingdomWallPiece(saved) : new KingdomGroundPiece(saved);
     }
 
     @Test
@@ -490,7 +489,7 @@ class KingdomGroundPieceTest {
         int[] all = new int[3];
         KingdomCavernTest.everywhere(layout.cavern(), (x, z) -> {
             BlockState floor = world.at(x, ground.level(x, z) - 1, z);
-            boolean tuff = floor.is(Blocks.TUFF_BRICKS);
+            boolean tuff = floor.is(VaelithBlocks.TUFF_BRICKS.get());
             if (ground.kind(x, z).is(KingdomGround.Trait.WALKABLE) && (tuff || floor.is(VaelithBlocks.ANCIENT_STONE_TILES.get()))) {
                 int in = IntStream.of(1, 2).filter(far -> near(x, z, far).anyMatch(at -> !ground.kind(at.x(), at.z()).is(KingdomGround.Trait.WALKABLE))).findFirst().orElse(3) - 1;
                 all[in]++;

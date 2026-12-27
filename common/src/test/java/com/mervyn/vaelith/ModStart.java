@@ -15,6 +15,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,9 +29,10 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElementType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
-import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.world.level.storage.loot.predicates.LootItemConditionType;
 
 import java.io.IOException;
@@ -78,7 +80,7 @@ public class ModStart {
         for (Registry<?> registry : BuiltInRegistries.REGISTRY) {
             thawed.add(registry);
             frozen.set(registry, false);
-            if (List.of(Registries.BLOCK, Registries.ITEM, Registries.ENTITY_TYPE, Registries.BLOCK_ENTITY_TYPE, Registries.FLUID).contains(registry.key())) {
+            if (List.of(Registries.BLOCK, Registries.ITEM, Registries.ENTITY_TYPE, Registries.FLUID).contains(registry.key())) {
                 waiting.set(registry, new IdentityHashMap<>());
             }
         }
@@ -114,7 +116,7 @@ public class ModStart {
     public static final class Registers implements IRegistryHelper {
 
         private static <V, T extends V> Supplier<T> add(Registry<V> registry, String name, T value) {
-            Registry.register(registry, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name), value);
+            Registry.register(registry, new ResourceLocation(Constants.MOD_ID, name), value);
             return () -> value;
         }
 
@@ -159,6 +161,11 @@ public class ModStart {
         }
 
         @Override
+        public <E extends StructurePoolElement> Supplier<StructurePoolElementType<E>> registerPoolElement(String name, Supplier<StructurePoolElementType<E>> type) {
+            return add(BuiltInRegistries.STRUCTURE_POOL_ELEMENT, name, type.get());
+        }
+
+        @Override
         public Supplier<StructurePieceType> registerStructurePiece(String name, Supplier<StructurePieceType> type) {
             return add(BuiltInRegistries.STRUCTURE_PIECE, name, type.get());
         }
@@ -185,8 +192,8 @@ public class ModStart {
         }
 
         @Override
-        public Supplier<MapDecorationType> registerMapDecoration(String name, Supplier<MapDecorationType> type) {
-            return add(BuiltInRegistries.MAP_DECORATION_TYPE, name, type.get());
+        public void registerAttribute(String name, Attribute attribute) {
+            add(BuiltInRegistries.ATTRIBUTE, name, attribute);
         }
 
         @Override

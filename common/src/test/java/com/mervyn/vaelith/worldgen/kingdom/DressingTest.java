@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.worldgen.OutfitProcessor;
 import com.mervyn.vaelith.worldgen.WoundProcessor;
 import com.mervyn.vaelith.worldgen.kingdom.Dressing.Look;
@@ -59,16 +60,16 @@ class DressingTest {
     }
 
     private static <T> T survives(Codec<T> codec, String json) {
-        T value = codec.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
-        assertEquals(value, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow()).getOrThrow());
-        assertEquals(value, codec.parse(JsonOps.INSTANCE, codec.encodeStart(JsonOps.INSTANCE, value).getOrThrow()).getOrThrow());
+        T value = codec.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow(false, Constants.LOG::error);
+        assertEquals(value, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
+        assertEquals(value, codec.parse(JsonOps.INSTANCE, codec.encodeStart(JsonOps.INSTANCE, value).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
         return value;
     }
 
     @Test
     void theNewFieldsParse() {
         assertEquals(new Glow(new BlockPos(4, 3, 13), 0, 15, 15), survives(Glow.CODEC, "{\"pos\": [4, 3, 13], \"revived\": 15, \"rebuilt\": 15}"));
-        assertTrue(Glow.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"pos\": [0, 0, 0], \"dead\": 16}")).isError());
+        assertTrue(Glow.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"pos\": [0, 0, 0], \"dead\": 16}")).error().isPresent());
         GlowSet glow = survives(GlowSet.CODEC, """
                 {"upper_walls": [{"height": 11, "out": 2, "apart": 6}, {"height": 7, "out": 1, "apart": 5}], "yards": [{"height": 12, "apart": 5}],
                  "street_fill": {"steps": 5, "level": 8, "height": 3, "apart": 7}, "lamp_pools": {"rebuilt": 14}}""");
@@ -87,19 +88,19 @@ class DressingTest {
                 {"from": 4, "to": 8, "height": 7, "wide": 5, "apart": 20, "dead_ends": 2,
                  "end": [{"pos": [0, 0, 0], "block": {"Name": "minecraft:stone"}}], "middle": [[{"pos": [0, 0, 0], "block": {"Name": "minecraft:stone_slab"}}]]}""");
         assertEquals(1.0, span.share());
-        assertTrue(WearSet.Span.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"from\": 5, \"to\": 4, \"height\": 7, \"wide\": 1, \"middle\": [[]]}")).isError());
+        assertTrue(WearSet.Span.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"from\": 5, \"to\": 4, \"height\": 7, \"wide\": 1, \"middle\": [[]]}")).error().isPresent());
         survives(WearSet.Yards.CODEC, "{\"least\": 18, \"reach\": 3, \"bed_radius\": 3.5, \"path\": " + COVER + ", \"bed\": " + COVER + ", \"rest\": " + COVER
                 + ", \"tufts\": {\"clumps\": 2, \"reach\": 2, \"thick\": 0.75, \"thinner\": 0.2, \"loose\": 0.08, \"props\": [" + LAMP + "]}, \"purposes\": [[" + LAMP + ", " + LAMP + "]]}");
     }
 
     @Test
     void processorsParse() {
-        OutfitProcessor outfit = OutfitProcessor.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString("""
-                {"parts": [{"pos": [1, 26, 8], "block": {"Name": "minecraft:campfire", "Properties": {"lit": "false"}}}], "dark": [[1, 26, 8]], "glows": [{"pos": [4, 3, 13], "revived": 15}]}""")).getOrThrow();
-        assertTrue(outfit.worn().get(new BlockPos(1, 26, 8)).is(Blocks.CAMPFIRE) && outfit.dark().equals(List.of(new BlockPos(1, 26, 8))) && outfit.glows().getFirst().revived() == 15);
-        WoundProcessor old = WoundProcessor.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString("{\"cut\": [[1, 2, 3]], \"parts\": []}")).getOrThrow();
+        OutfitProcessor outfit = OutfitProcessor.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("""
+                {"parts": [{"pos": [1, 26, 8], "block": {"Name": "minecraft:campfire", "Properties": {"lit": "false"}}}], "dark": [[1, 26, 8]], "glows": [{"pos": [4, 3, 13], "revived": 15}]}""")).getOrThrow(false, Constants.LOG::error);
+        assertTrue(outfit.worn().get(new BlockPos(1, 26, 8)).is(Blocks.CAMPFIRE) && outfit.dark().equals(List.of(new BlockPos(1, 26, 8))) && outfit.glows().get(0).revived() == 15);
+        WoundProcessor old = WoundProcessor.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"cut\": [[1, 2, 3]], \"parts\": []}")).getOrThrow(false, Constants.LOG::error);
         assertTrue(old.glows().isEmpty());
-        assertEquals(7, WoundProcessor.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString("{\"cut\": [[1, 2, 3]], \"parts\": [], \"glows\": [{\"pos\": [1, 2, 3], \"dead\": 7}]}")).getOrThrow().glows().getFirst().dead());
+        assertEquals(7, WoundProcessor.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"cut\": [[1, 2, 3]], \"parts\": [], \"glows\": [{\"pos\": [1, 2, 3], \"dead\": 7}]}")).getOrThrow(false, Constants.LOG::error).glows().get(0).dead());
     }
 
     @Test
@@ -125,13 +126,13 @@ class DressingTest {
     private static WearSet bareWear() {
         JsonObject wear = structure().getAsJsonObject("wear");
         List.of("rubble", "sites", "spans", "yards").forEach(wear::remove);
-        return WearSet.CODEC.parse(JsonOps.INSTANCE, wear).getOrThrow();
+        return WearSet.CODEC.parse(JsonOps.INSTANCE, wear).getOrThrow(false, Constants.LOG::error);
     }
 
     @Test
     void homesTakeTurnsWithinTheirQuarter() {
         Dressing ranks = survives(Dressing.CODEC, RANKS);
-        ResourceLocation tall = ResourceLocation.parse("vaelith:kingdom/home_tall");
+        ResourceLocation tall = new ResourceLocation("vaelith:kingdom/home_tall");
         assertEquals(List.of(1, 1, 0, 1), ranks.looks().get(tall).stream().map(look -> look.apply().size()).toList());
         Set<Look> seen = new HashSet<>();
         for (KingdomLayout layout : KingdomPlannerTest.plans("dominion").subList(0, 8)) {
@@ -177,13 +178,13 @@ class DressingTest {
     void theFirstOfItsKindInEveryQuarterIsPutAside() {
         Dressing ranks = survives(Dressing.CODEC, """
                 {"vaelith:kingdom/home_domed": [{"first": {"apply": ["vaelith:outfit/star"]}, "options": [{"apply": ["vaelith:outfit/one"]}, {"apply": ["vaelith:outfit/two"]}]}]}""");
-        ResourceLocation domed = ResourceLocation.parse("vaelith:kingdom/home_domed");
+        ResourceLocation domed = new ResourceLocation("vaelith:kingdom/home_domed");
         assertEquals(3, ranks.looks().get(domed).size());
         for (KingdomLayout layout : KingdomPlannerTest.plans("celestial").subList(0, 8)) {
             Map<Lot, Look> chosen = ranks.choose(layout);
             Set<Integer> seen = new HashSet<>();
             layout.lots().stream().filter(lot -> lot.template().equals(domed))
-                    .forEach(lot -> assertEquals(seen.add(lot.district()), chosen.get(lot).apply().equals(List.of(ResourceLocation.parse("vaelith:outfit/star"))), lot.toString()));
+                    .forEach(lot -> assertEquals(seen.add(lot.district()), chosen.get(lot).apply().equals(List.of(new ResourceLocation("vaelith:outfit/star"))), lot.toString()));
             assertFalse(seen.isEmpty());
         }
     }
@@ -229,7 +230,7 @@ class DressingTest {
 
     @Test
     void templatesKnowWhatIsSolidAtAHeight() {
-        CompoundTag saved = CityWorld.template(ResourceLocation.parse("vaelith:kingdom/home_gabled"));
+        CompoundTag saved = CityWorld.template(new ResourceLocation("vaelith:kingdom/home_gabled"));
         Template template = Template.of(saved, Set.of(7));
         assertEquals(Set.of(7), template.solid().keySet());
         assertTrue(template.solid().get(7).contains(new Point(0, 2)) && !template.solid().get(7).contains(new Point(4, 6)));

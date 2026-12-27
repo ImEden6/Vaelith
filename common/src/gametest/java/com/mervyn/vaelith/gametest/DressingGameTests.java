@@ -86,7 +86,7 @@ public class DressingGameTests {
     }
 
     private static ResourceLocation list(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "gametest/" + name);
+        return new ResourceLocation(Constants.MOD_ID, "gametest/" + name);
     }
 
     private static KingdomBuildingPiece home(GameTestHelper helper, Rotation rotation, List<ResourceLocation> wounds) {
@@ -95,7 +95,7 @@ public class DressingGameTests {
 
     private static KingdomBuildingPiece home(GameTestHelper helper, Rotation rotation, List<ResourceLocation> outfits, List<ResourceLocation> wounds) {
         ServerLevel level = helper.getLevel();
-        ResourceLocation template = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/home_gabled");
+        ResourceLocation template = new ResourceLocation(Constants.MOD_ID, "kingdom/home_gabled");
         BlockPos corner = helper.absolutePos(new BlockPos(4, 1, 4));
         BlockPos pos = KingdomBuildingPiece.anchor(level.getStructureManager(), template, rotation, corner.getX(), corner.getY(), corner.getZ());
         return new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), template, pos, rotation, Constants.MOD_ID + ":palette/dominion", QUARTER, Set.of(), outfits, wounds);
@@ -214,9 +214,9 @@ public class DressingGameTests {
         GameTestKit.draw(level, glows);
         assertLight(helper, under, 14);
         helper.assertTrue(level.getFluidState(under).isSource() && level.isEmptyBlock(dry), "a wet light hangs in the air");
-        KingdomGlowPiece.turn(level, glows.glows().getFirst(), KingdomWearPiece.REVIVED);
+        KingdomGlowPiece.turn(level, glows.glows().get(0), KingdomWearPiece.REVIVED);
         assertLight(helper, under, 9);
-        KingdomGlowPiece.turn(level, glows.glows().getFirst(), KingdomWearPiece.REBUILT);
+        KingdomGlowPiece.turn(level, glows.glows().get(0), KingdomWearPiece.REBUILT);
         helper.assertTrue(level.getBlockState(under).is(Blocks.WATER) && level.getFluidState(under).isSource(), "left " + level.getBlockState(under));
         level.setBlock(under, Blocks.AIR.defaultBlockState(), IN_PLACE);
         helper.succeed();
@@ -323,7 +323,7 @@ public class DressingGameTests {
         KingdomRecord record = new KingdomRecord("dominion:glowing_works", "dominion", home.getBoundingBox().getCenter(), home.getBoundingBox(),
                 new QuarterState("landmark", "palace", home.getBoundingBox().getCenter(), List.of()), Map.of(QUARTER, quarter));
         Works works = new Works(level, record, FolkTheme.Loader.INSTANCE.get("dominion"), List.of(home, glows), Commission.Loader.INSTANCE);
-        works.handInFree(works.quarters().getFirst().loads());
+        works.handInFree(works.quarters().get(0).loads());
         for (int i = 0; i < PATIENCE && quarter.revivalStage() < KingdomRevivalData.REBUILT; i++) {
             works.mend(level);
         }
@@ -364,7 +364,7 @@ public class DressingGameTests {
         level.setBlockAndUpdate(rail.get(2), Blocks.COBBLESTONE_SLAB.defaultBlockState());
         level.setBlockAndUpdate(rail.get(3), Blocks.LIGHT.defaultBlockState());
         level.setBlockAndUpdate(rail.get(4), Blocks.OAK_PLANKS.defaultBlockState());
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestKit.mockPlayer(helper);
         player.moveTo(Vec3.atBottomCenterOf(stood));
         Sweep sweep = new Sweep(new Rail(Map.of(rail.get(1), fallen, rail.get(2), broken, rail.get(3), fallen, rail.get(4), fallen, stood, fallen)), upkeep());
         for (int i = 0; i < PATIENCE; i++) {

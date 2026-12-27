@@ -8,6 +8,7 @@ import com.mervyn.vaelith.item.DepthAstrolabeItem;
 import com.mervyn.vaelith.item.DominionHalberdItem;
 import com.mervyn.vaelith.item.VisitedSites;
 import com.mervyn.vaelith.item.WardensLanternItem;
+import com.mervyn.vaelith.registry.VaelithAttributes;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
@@ -27,13 +28,11 @@ import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -52,6 +51,7 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -92,6 +92,7 @@ public class ArtefactGameTests {
     private record FocusDrop(String table, String quarter, Supplier<Item> item, double chance) {
     }
 
+    private static final double BARE_REACH = 3;
     private static final List<FocusDrop> FOCUS_DROPS = List.of(
             new FocusDrop("burial_chamber", "necropolis", VaelithItems.BELL_SHARD, 1),
             new FocusDrop("archive", "scholars", VaelithItems.STAR_PRISM, 1),
@@ -147,7 +148,7 @@ public class ArtefactGameTests {
 
     private static void sentinelDropsKey(GameTestHelper helper) {
         BronzeSentinel sentinel = helper.spawn(VaelithEntities.BRONZE_SENTINEL.get(), new BlockPos(3, 2, 3));
-        LootTable table = helper.getLevel().getServer().reloadableRegistries().getLootTable(sentinel.getLootTable());
+        LootTable table = helper.getLevel().getServer().getLootData().getLootTable(sentinel.getLootTable());
         LootParams params = new LootParams.Builder(helper.getLevel())
                 .withParameter(LootContextParams.THIS_ENTITY, sentinel)
                 .withParameter(LootContextParams.ORIGIN, sentinel.position())
@@ -198,8 +199,8 @@ public class ArtefactGameTests {
         BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
         placed.moveTo(Vec3.atBottomCenterOf(pos));
         wandering.moveTo(Vec3.atBottomCenterOf(pos));
-        placed.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
-        wandering.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null);
+        placed.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null, null);
+        wandering.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.SPAWN_EGG, null, null);
         helper.assertTrue(placed.isPersistenceRequired(), "structure sentinel can despawn");
         helper.assertTrue(!wandering.isPersistenceRequired(), "egg sentinel marked persistent");
         helper.succeed();
@@ -307,8 +308,8 @@ public class ArtefactGameTests {
         ServerPlayer player = survivor(helper);
         ItemStack halberd = new ItemStack(VaelithItems.DOMINION_HALBERD.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, halberd);
-        halberd.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> player.getAttribute(attribute).addTransientModifier(modifier));
-        double reach = player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+        player.getAttributes().addTransientAttributeModifiers(halberd.getAttributeModifiers(EquipmentSlot.MAINHAND));
+        double reach = BARE_REACH + player.getAttributeValue(VaelithAttributes.ENTITY_INTERACTION_RANGE);
         helper.assertTrue(Math.abs(reach - 3.75) < 1e-6, "reach with halberd " + reach);
         double damage = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
         helper.assertTrue(damage == 8, "halberd damage " + damage);
@@ -341,8 +342,8 @@ public class ArtefactGameTests {
     }
 
     private static List<List<ItemStack>> rolls(GameTestHelper helper, String table, int count, Vec3 origin) {
-        ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/" + table));
-        LootTable loot = helper.getLevel().getServer().reloadableRegistries().getLootTable(key);
+        ResourceLocation key = new ResourceLocation(Constants.MOD_ID, "chests/" + table);
+        LootTable loot = helper.getLevel().getServer().getLootData().getLootTable(key);
         helper.assertTrue(loot != LootTable.EMPTY, "no loot table " + table);
         LootParams params = new LootParams.Builder(helper.getLevel())
                 .withParameter(LootContextParams.ORIGIN, origin)
@@ -355,9 +356,9 @@ public class ArtefactGameTests {
     }
 
     private static void seedsInTheRuins(GameTestHelper helper) {
-        TagKey<Item> seeds = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "old_seeds"));
+        TagKey<Item> seeds = TagKey.create(Registries.ITEM, new ResourceLocation(Constants.MOD_ID, "old_seeds"));
         for (List<ItemStack> roll : rolls(helper, "old_seeds", 64)) {
-            helper.assertTrue(roll.size() == 1 && roll.getFirst().is(seeds) && roll.getFirst().getCount() <= 3, "seeds rolled " + roll);
+            helper.assertTrue(roll.size() == 1 && roll.get(0).is(seeds) && roll.get(0).getCount() <= 3, "seeds rolled " + roll);
         }
         for (String table : List.of("dwelling", "outpost")) {
             helper.assertTrue(rolls(helper, table, 256).stream().anyMatch(roll -> roll.stream().anyMatch(stack -> stack.is(seeds))), "no seeds in " + table);
@@ -452,15 +453,15 @@ public class ArtefactGameTests {
         ServerLevel level = helper.getLevel();
         List<BlockPos> chests = new ArrayList<>();
         helper.forEveryBlockInStructure(pos -> {
-            if (level.getBlockEntity(helper.absolutePos(pos)) instanceof RandomizableContainer) {
+            if (level.getBlockEntity(helper.absolutePos(pos)) instanceof RandomizableContainerBlockEntity) {
                 chests.add(pos.immutable());
             }
         });
         BlockPos corner = new BlockPos(2, 2, 2);
         helper.assertTrue(chests.equals(List.of(corner)), "dwelling row has chests at " + chests);
         BlockPos abs = helper.absolutePos(corner);
-        ResourceKey<LootTable> key = ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "chests/dwelling"));
-        ResourceKey<LootTable> table = ((RandomizableContainer) level.getBlockEntity(abs)).getLootTable();
+        String key = Constants.MOD_ID + ":chests/dwelling";
+        String table = GameTestKit.lootTable(level.getBlockEntity(abs));
         helper.assertTrue(key.equals(table), "dwelling chest rolls " + table);
         helper.assertTrue(!ChestBlock.isChestBlockedAt(level, abs), "dwelling chest can't open");
         helper.succeed();
@@ -514,7 +515,7 @@ public class ArtefactGameTests {
                     for (StructureSearch.Candidate c : StructureSearch.candidates(nether, StructureTags.RUINED_PORTAL, from)) {
                         double distance = Math.sqrt(c.chunk().getWorldPosition().atY(0).distSqr(from.atY(0)));
                         boolean here = c.structures().stream().anyMatch(s ->
-                                nether.structureManager().checkStructurePresence(c.chunk(), s.value(), c.placement(), false) != StructureCheckResult.START_NOT_PRESENT);
+                                nether.structureManager().checkStructurePresence(c.chunk(), s.value(), false) != StructureCheckResult.START_NOT_PRESENT);
                         if (c.chunk().equals(found.chunk())) {
                             helper.assertTrue(here, "vanilla has no portal at " + c.chunk());
                             break;
@@ -536,8 +537,8 @@ public class ArtefactGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(search.isDone(), "still searching"))
                 .thenExecute(() -> {
-                    ChunkPos near = search.join().getFirst().chunk();
-                    ChunkPos next = search.join().getLast().chunk();
+                    ChunkPos near = search.join().get(0).chunk();
+                    ChunkPos next = search.join().get(search.join().size() - 1).chunk();
                     helper.assertFalse(next.equals(near), "visited " + near + " and got it again");
                     helper.assertTrue(next.getWorldPosition().atY(0).distSqr(from.atY(0)) >= near.getWorldPosition().atY(0).distSqr(from.atY(0)),
                             next + " is nearer than the first answer " + near);
@@ -580,7 +581,7 @@ public class ArtefactGameTests {
         BlockPos inside = helper.absolutePos(new BlockPos(1, 2, 1));
         LevelChunk chunk = level.getChunkAt(inside);
         Structure catacomb = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .get(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "dominion_catacomb"));
+                .get(new ResourceLocation(Constants.MOD_ID, "dominion_catacomb"));
         chunk.setStartForStructure(catacomb, new StructureStart(catacomb, chunk.getPos(), 0,
                 new PiecesContainer(List.of(new BuriedTreasurePieces.BuriedTreasurePiece(inside)))));
         chunk.addReferenceForStructure(catacomb, chunk.getPos().toLong());
@@ -597,7 +598,7 @@ public class ArtefactGameTests {
 
         helper.assertTrue(sites.of(visitor).equals(LongSet.of(chunk.getPos().toLong())), "visitor has been to " + sites.of(visitor));
         helper.assertTrue(sites.of(passerby).isEmpty(), "standing above counted as a visit");
-        VisitedSites loaded = VisitedSites.load(sites.save(new CompoundTag(), level.registryAccess()), level.registryAccess());
+        VisitedSites loaded = VisitedSites.load(sites.save(new CompoundTag()));
         helper.assertTrue(loaded.of(visitor).equals(sites.of(visitor)), "forgotten after a restart: " + loaded.of(visitor));
         helper.succeed();
     }

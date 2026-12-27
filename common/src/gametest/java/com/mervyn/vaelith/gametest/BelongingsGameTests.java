@@ -104,13 +104,13 @@ public class BelongingsGameTests {
             });
         }
         helper.assertTrue(BuiltInRegistries.BLOCK.getTag(KingdomCavernPiece.SWEPT).isPresent(), KingdomCavernPiece.SWEPT + " didn't load");
-        TagKey<EntityType<?>> ignoresSeats = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("create", "ignore_seat"));
+        TagKey<EntityType<?>> ignoresSeats = TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation("create", "ignore_seat"));
         helper.assertTrue(VaelithEntities.KINGDOM_FOLK.get().is(ignoresSeats), "folk get caught by a seat");
         helper.succeed();
     }
 
     private static void drawsAreEven(GameTestHelper helper) {
-        List<Belonging> spots = site(standIns(helper, "dominion"), HOMES.getFirst()).belongings();
+        List<Belonging> spots = site(standIns(helper, "dominion"), HOMES.get(0)).belongings();
         Map<Integer, Integer> sizes = new HashMap<>();
         Map<Belonging, Integer> used = new HashMap<>();
         for (int i = 0; i < DRAWS; i++) {
@@ -145,10 +145,10 @@ public class BelongingsGameTests {
         FolkTheme real = FolkTheme.Loader.INSTANCE.get(home.city());
         FolkTheme theme = standIns(helper, home.city());
         Site site = site(theme, home);
-        BlockPos first = piece.toWorld(site.homes().getFirst().pos());
+        BlockPos first = piece.toWorld(site.homes().get(0).pos());
 
         Map<BlockPos, BlockState> plain = furnished(level, home, piece, bare, first);
-        for (Fixture fixture : site.furniture().getFirst()) {
+        for (Fixture fixture : site.furniture().get(0)) {
             BlockState wanted = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), fixture.block()).rotate(rotation);
             helper.assertTrue(plain.get(piece.toWorld(fixture.pos())) == wanted, "no " + wanted + " at " + fixture.pos());
         }
@@ -161,8 +161,8 @@ public class BelongingsGameTests {
         check(helper, choices, piece, plain, brought);
         helper.assertTrue(furnished(level, home, piece, theme, first).equals(brought), "other things the second time");
 
-        works(level, home, piece, theme).furnish(level, theme, piece.toWorld(site.homes().getLast().pos()));
-        Set<BlockPos> second = site.furniture().getLast().stream().map(fixture -> piece.toWorld(fixture.pos())).collect(Collectors.toSet());
+        works(level, home, piece, theme).furnish(level, theme, piece.toWorld(site.homes().get(site.homes().size() - 1).pos()));
+        Set<BlockPos> second = site.furniture().get(site.furniture().size() - 1).stream().map(fixture -> piece.toWorld(fixture.pos())).collect(Collectors.toSet());
         states(level, piece.getBoundingBox()).forEach((pos, state) -> helper.assertTrue(second.contains(pos) != (state == brought.get(pos)), "the second bed left " + state + " for " + brought.get(pos)));
 
         furnished(level, home, piece, bare, first);
@@ -219,7 +219,7 @@ public class BelongingsGameTests {
         helper.assertTrue(walls.stream().noneMatch(wall -> level.getBlockState(wall).is(Mending.WEATHERED)), "still weathered");
         brought.forEach((pos, state) -> helper.assertTrue(level.getBlockState(pos) == state, state + " became " + level.getBlockState(pos)));
         theme.works().orElseThrow().adds().get(id(home)).stream().flatMap(List::stream).forEach(fixture -> {
-            Block wanted = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(fixture.block().getString("Name")));
+            Block wanted = BuiltInRegistries.BLOCK.get(new ResourceLocation(fixture.block().getString("Name")));
             helper.assertTrue(level.getBlockState(piece.toWorld(fixture.pos())).is(wanted), "no " + wanted + " at " + fixture.pos());
         });
         clear(level, piece.getBoundingBox());
@@ -228,12 +228,12 @@ public class BelongingsGameTests {
 
     private static void spareThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        Home home = HOMES.getFirst();
+        Home home = HOMES.get(0);
         KingdomBuildingPiece piece = piece(helper, home, Rotation.NONE, RAW);
         FolkTheme bare = bare(helper, home.city());
         Site site = site(FolkTheme.Loader.INSTANCE.get(home.city()), home);
         List<Belonging> spots = site.belongings();
-        BlockPos bed = piece.toWorld(site.homes().getFirst().pos());
+        BlockPos bed = piece.toWorld(site.homes().get(0).pos());
         List<BlockState> own = Stream.of(Blocks.CHEST, Blocks.AIR, Blocks.POTTED_POPPY, Blocks.AIR, Blocks.TORCH, Blocks.WATER).map(Block::defaultBlockState).toList();
         List<Choice> stones = spots.stream().map(spot -> new Choice(spot, Blocks.STONE)).toList();
 
@@ -252,8 +252,8 @@ public class BelongingsGameTests {
         spots.forEach(spot -> helper.assertTrue(level.getBlockState(piece.toWorld(spot.pos())).is(Blocks.STONE), "no stone at " + spot));
 
         furnished(level, home, piece, bare, bed);
-        BlockPos seat = piece.toWorld(spots.getFirst().pos());
-        Belongings.put(level, List.of(new Choice(spots.getFirst(), Blocks.LILY_PAD)), piece::toWorld, Rotation.NONE);
+        BlockPos seat = piece.toWorld(spots.get(0).pos());
+        Belongings.put(level, List.of(new Choice(spots.get(0), Blocks.LILY_PAD)), piece::toWorld, Rotation.NONE);
         helper.assertTrue(level.getBlockState(seat).isAir(), "a lily pad lies on the floor");
         BlockPos candle = piece.toWorld(spots.get(3).pos());
         Belongings.put(level, List.of(new Choice(spots.get(3), Blocks.WHITE_CANDLE)), piece::toWorld, Rotation.NONE);
@@ -279,11 +279,11 @@ public class BelongingsGameTests {
         helper.assertTrue(states(level, hut.box()).equals(plain), "a hut without belongings isn't what it was");
 
         new Works(level, record, standIns(helper, city), List.of(), Commission.Loader.INSTANCE).furnish(level, hut);
-        BlockPos notes = hut.toWorld(lodge.belongings().getFirst().pos());
-        BlockPos candle = hut.toWorld(lodge.belongings().getLast().pos());
+        BlockPos notes = hut.toWorld(lodge.belongings().get(0).pos());
+        BlockPos candle = hut.toWorld(lodge.belongings().get(lodge.belongings().size() - 1).pos());
         states(level, hut.box()).forEach((pos, now) -> {
             if (pos.equals(notes)) {
-                helper.assertTrue(now.is(TagKey.create(Registries.BLOCK, ResourceLocation.withDefaultNamespace("buttons"))) && now.getValue(BlockStateProperties.ATTACH_FACE) == AttachFace.WALL
+                helper.assertTrue(now.is(TagKey.create(Registries.BLOCK, new ResourceLocation("buttons"))) && now.getValue(BlockStateProperties.ATTACH_FACE) == AttachFace.WALL
                         && now.getValue(BlockStateProperties.HORIZONTAL_FACING) == rotation.rotate(Direction.SOUTH), "the notes are " + now);
             } else if (pos.equals(candle)) {
                 helper.assertTrue(now.hasProperty(BlockStateProperties.CANDLES) && now.getValue(BlockStateProperties.LIT), "the candle is " + now);
@@ -303,7 +303,7 @@ public class BelongingsGameTests {
 
     private static void lay(ServerLevel level, KingdomBuildingPiece piece, String palette) {
         clear(level, piece.getBoundingBox());
-        KingdomBuildingPiece.put(level, ResourceLocation.parse(piece.templateName()), piece.getBoundingBox(), piece.getRotation(), palette);
+        KingdomBuildingPiece.put(level, new ResourceLocation(piece.templateName()), piece.getBoundingBox(), piece.getRotation(), palette);
     }
 
     private static Works works(ServerLevel level, Home home, KingdomBuildingPiece piece, FolkTheme theme) {
@@ -342,10 +342,10 @@ public class BelongingsGameTests {
     }
 
     private static FolkTheme parse(GameTestHelper helper, String city, Function<String, String> change) {
-        ResourceLocation file = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "vaelith/kingdom_folk/" + city + ".json");
+        ResourceLocation file = new ResourceLocation(Constants.MOD_ID, "vaelith/kingdom_folk/" + city + ".json");
         try (BufferedReader in = helper.getLevel().getServer().getResourceManager().openAsReader(file)) {
             String json = change.apply(in.lines().collect(Collectors.joining("\n")));
-            return FolkTheme.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
+            return FolkTheme.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow(false, Constants.LOG::error);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -368,6 +368,6 @@ public class BelongingsGameTests {
     }
 
     private static ResourceLocation id(Home home) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "kingdom/" + home.name());
+        return new ResourceLocation(Constants.MOD_ID, "kingdom/" + home.name());
     }
 }

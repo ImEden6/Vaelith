@@ -1,7 +1,9 @@
 package com.mervyn.vaelith.client;
 
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.Constants;
 import com.mojang.serialization.JsonOps;
+import net.minecraft.util.Mth;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
@@ -16,7 +18,7 @@ class HazeTest {
     private static final Haze WARM = new Haze(-20, 300, 0x504030, 1);
 
     private static float fog(Haze haze, float distance) {
-        float t = Math.clamp((distance - haze.start()) / (haze.end() - haze.start()), 0, 1);
+        float t = Mth.clamp((distance - haze.start()) / (haze.end() - haze.start()), 0, 1);
         return t * t * (3 - 2 * t);
     }
 
@@ -25,7 +27,7 @@ class HazeTest {
         for (String biome : new String[]{"dominion_kingdom", "dominion_kingdom_restored", "celestial_kingdom", "celestial_kingdom_restored"}) {
             assertNotNull(HazeTest.class.getResource("/data/vaelith/worldgen/biome/" + biome + ".json"), "no biome " + biome);
             var file = new InputStreamReader(HazeTest.class.getResourceAsStream("/assets/vaelith/biome_haze/" + biome + ".json"));
-            Haze haze = Haze.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(file)).getOrThrow();
+            Haze haze = Haze.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(file)).getOrThrow(false, Constants.LOG::error);
             assertTrue(haze.start() < haze.end() && haze.strength() == 1, biome);
         }
     }

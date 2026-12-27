@@ -12,24 +12,37 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomStructure;
 import com.mervyn.vaelith.Constants;
 import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.entity.StructureBlockEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,8 +51,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
-final class GameTestKit {
+public final class GameTestKit {
 
     static final String FLOOR = "vaelith:gametest/floor";
     static final String PALACE = "kingdom/palace";
@@ -61,13 +75,76 @@ final class GameTestKit {
 
     static ServerPlayer survivor(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "vault-breaker"), ClientInformation.createDefault());
+        return new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "vault-breaker"));
     }
 
     static ServerPlayer listener(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = mockPlayer(helper);
         player.setGameMode(GameType.SURVIVAL);
         return player;
+    }
+
+    static ServerPlayer mockPlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "test-mock-player")) {
+            @Override
+            public boolean isSpectator() {
+                return false;
+            }
+
+            @Override
+            public boolean isCreative() {
+                return true;
+            }
+        };
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, player);
+        return player;
+    }
+
+    private static StructureBlockEntity structureBlock(GameTestHelper helper) {
+        return (StructureBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(BlockPos.ZERO));
+    }
+
+    static Rotation rotation(GameTestHelper helper) {
+        return structureBlock(helper).getRotation();
+    }
+
+    static BoundingBox box(GameTestHelper helper) {
+        return box(structureBlock(helper));
+    }
+
+    public static BoundingBox box(StructureBlockEntity block) {
+        BlockPos origin = block.getBlockPos().offset(block.getStructurePos());
+        BlockPos corner = StructureTemplate.transform(origin.offset(block.getStructureSize()).offset(-1, -1, -1), Mirror.NONE, block.getRotation(), origin);
+        return BoundingBox.fromCorners(origin, corner);
+    }
+
+    public static Stream<ChunkPos> chunks(BoundingBox box) {
+        return ChunkPos.rangeClosed(new ChunkPos(SectionPos.blockToSectionCoord(box.minX()), SectionPos.blockToSectionCoord(box.minZ())),
+                new ChunkPos(SectionPos.blockToSectionCoord(box.maxX()), SectionPos.blockToSectionCoord(box.maxZ())));
+    }
+
+    static String lootTable(BlockEntity container) {
+        return container.saveWithoutMetadata().getString(RandomizableContainerBlockEntity.LOOT_TABLE_TAG);
+    }
+
+    static <T extends Entity> List<? extends T> entities(GameTestHelper helper, EntityType<T> type) {
+        return helper.getLevel().getEntities(type, AABB.of(box(helper)), Entity::isAlive);
+    }
+
+    public static void addBarriers(BoundingBox box, ServerLevel level) {
+        barriers(box).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.BARRIER.defaultBlockState()));
+    }
+
+    static void removeBarriers(BoundingBox box, ServerLevel level) {
+        barriers(box).filter(pos -> level.getBlockState(pos).is(Blocks.BARRIER)).forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+    }
+
+    private static Stream<BlockPos> barriers(BoundingBox box) {
+        return BlockPos.betweenClosedStream(box.minX() - 1, box.minY(), box.minZ() - 1, box.maxX() + 1, box.maxY() + 1, box.maxZ() + 1)
+                .filter(pos -> !box.isInside(pos));
     }
 
     static BlockHitResult hit(GameTestHelper helper, BlockPos pos) {
@@ -81,7 +158,7 @@ final class GameTestKit {
 
     static void lightUp(ServerLevel level, ChunkPos chunk) {
         ThreadedLevelLightEngine light = level.getChunkSource().getLightEngine();
-        CompletableFuture<?> done = light.waitForPendingTasks(chunk.x, chunk.z);
+        CompletableFuture<?> done = light.lightChunk(level.getChunk(chunk.x, chunk.z), true);
         while (!done.isDone()) {
             light.tryScheduleUpdate();
             Thread.yield();
@@ -90,11 +167,11 @@ final class GameTestKit {
 
     static List<ResourceLocation> outfit(ServerLevel level, String city, ResourceLocation home, int rank) {
         return kingdom(level, city).outfits() instanceof Dressing.ByRank ranks
-                ? ranks.templates().getOrDefault(home, List.of()).stream().flatMap(layer -> layer.options().get(rank % layer.options().size()).getFirst().apply().stream()).toList() : List.of();
+                ? ranks.templates().getOrDefault(home, List.of()).stream().flatMap(layer -> layer.options().get(rank % layer.options().size()).get(0).apply().stream()).toList() : List.of();
     }
 
     private static ResourceLocation kingdomId(String city) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, city + "_kingdom");
+        return new ResourceLocation(Constants.MOD_ID, city + "_kingdom");
     }
 
     static KingdomCavernPiece cavern(ServerLevel level, String city, BlockPos origin, int radiusX, int radiusZ) {
@@ -128,12 +205,13 @@ final class GameTestKit {
 
     static void place(GameTestHelper helper, String template, String palette) {
         ServerLevel level = helper.getLevel();
-        StructureTemplate structure = level.getStructureManager().getOrCreate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, template));
+        StructureTemplate structure = level.getStructureManager().getOrCreate(new ResourceLocation(Constants.MOD_ID, template));
         StructureProcessorList processors = level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST)
-                .getOrThrow(ResourceKey.create(Registries.PROCESSOR_LIST, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "palette/" + palette)));
+                .getOrThrow(ResourceKey.create(Registries.PROCESSOR_LIST, new ResourceLocation(Constants.MOD_ID, "palette/" + palette)));
         StructurePlaceSettings settings = new StructurePlaceSettings();
         processors.list().forEach(settings::addProcessor);
-        BlockPos origin = BlockPos.containing(helper.getBounds().minX, helper.getBounds().minY, helper.getBounds().minZ);
+        BoundingBox box = box(helper);
+        BlockPos origin = new BlockPos(box.minX(), box.minY(), box.minZ());
         structure.placeInWorld(level, origin, origin, settings, level.getRandom(), Block.UPDATE_CLIENTS);
     }
 }

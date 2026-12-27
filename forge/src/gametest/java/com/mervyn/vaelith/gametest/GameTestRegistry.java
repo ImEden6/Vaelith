@@ -3,9 +3,9 @@ package com.mervyn.vaelith.gametest;
 import com.mervyn.vaelith.Constants;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.TestFunction;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.event.RegisterGameTestsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
-@EventBusSubscriber(modid = Constants.MOD_ID, bus = EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid = Constants.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class GameTestRegistry {
 
     private static final List<Class<?>> ALL = List.of(
@@ -38,7 +38,7 @@ public final class GameTestRegistry {
     );
 
     @SubscribeEvent
-    static void register(RegisterGameTestsEvent e) {
+    public static void register(RegisterGameTestsEvent e) {
         if (System.getenv("VAELITH_TEST_NAME") != null) {
             e.register(GameTestRegistry.class);
             return;
@@ -64,7 +64,7 @@ public final class GameTestRegistry {
         for (Class<?> tests : ALL) {
             for (Method method : tests.getDeclaredMethods()) {
                 if (method.isAnnotationPresent(GameTestGenerator.class)) {
-                    ((Collection<?>) method.invoke(null)).stream().map(TestFunction.class::cast).filter(test -> test.testName().contains(part)).forEach(named::add);
+                    ((Collection<?>) method.invoke(null)).stream().map(TestFunction.class::cast).filter(test -> test.getTestName().contains(part)).forEach(named::add);
                 }
             }
         }

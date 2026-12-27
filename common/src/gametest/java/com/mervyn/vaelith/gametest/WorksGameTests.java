@@ -126,7 +126,7 @@ public class WorksGameTests {
             add(tests, city + "_bench_loses_its_lichen", helper -> spareThePlants(helper, city, 0, (level, corner, palette) ->
                     new KingdomFixturePiece(level.getStructureManager(), level.registryAccess(), id("kingdom/bench_gardener"), corner, Rotation.NONE, palette, "residential#0", false)));
             add(tests, city + "_home_keeps_a_players_plants", helper -> spareThePlants(helper, city, 3, (level, corner, palette) ->
-                    new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(HOMES.get(city).getFirst()), corner, Rotation.NONE, palette, "residential#0")));
+                    new KingdomBuildingPiece(level.getStructureManager(), level.registryAccess(), id(HOMES.get(city).get(0)), corner, Rotation.NONE, palette, "residential#0")));
         }
         for (String palette : SHUTTERS.keySet()) {
             add(tests, palette + "_keeps_its_style", helper -> {
@@ -292,8 +292,8 @@ public class WorksGameTests {
             rebuilt.add(states(level, box));
             clear(level, box);
         }
-        Map<BlockPos, BlockState> wanted = rebuilt.getFirst();
-        Map<BlockPos, BlockState> mended = rebuilt.getLast();
+        Map<BlockPos, BlockState> wanted = rebuilt.get(0);
+        Map<BlockPos, BlockState> mended = rebuilt.get(rebuilt.size() - 1);
         long ruined = dead.entrySet().stream().filter(cell -> cell.getValue() != mended.get(cell.getKey())).count();
         helper.assertTrue(ruined > 50, torn + " was hardly broken, only " + ruined);
         mended.forEach((pos, now) -> helper.assertTrue(now == wanted.get(pos) || dark.contains(pos) && now.is(wanted.get(pos).getBlock()), torn + " has " + now + " at " + pos.subtract(corner) + " when it's rebuilt, wanted " + wanted.get(pos)));
@@ -347,8 +347,8 @@ public class WorksGameTests {
         }
         Set<Block> styled = blocks(Stream.concat(upkeep.worn().keySet().stream(), upkeep.worn().values().stream()).filter(id -> id.getNamespace().equals("minecraft")).toList());
         styled.add(Blocks.DARK_OAK_TRAPDOOR);
-        mended.getLast().forEach((pos, now) -> helper.assertTrue(now == mended.getFirst().get(pos) && !styled.contains(now.getBlock()),
-                torn + " " + rotation + " got " + now + " at " + pos.subtract(corner) + ", it was " + mended.getFirst().get(pos)));
+        mended.get(mended.size() - 1).forEach((pos, now) -> helper.assertTrue(now == mended.get(0).get(pos) && !styled.contains(now.getBlock()),
+                torn + " " + rotation + " got " + now + " at " + pos.subtract(corner) + ", it was " + mended.get(0).get(pos)));
         clear(level, box);
     }
 
@@ -383,15 +383,15 @@ public class WorksGameTests {
         KingdomBuildingPiece piece = home(level, torn, Rotation.NONE, corner, false);
         drawLit(level, piece);
         List<BlockPos> open = toClose(piece).stream().filter(pos -> level.getBlockState(pos).isAir()).sorted().toList();
-        BlockPos planks = open.getFirst();
-        BlockPos chest = open.getLast();
+        BlockPos planks = open.get(0);
+        BlockPos chest = open.get(open.size() - 1);
         level.setBlock(planks, Blocks.OAK_PLANKS.defaultBlockState(), IN_PLACE);
         level.setBlock(chest, Blocks.CHEST.defaultBlockState(), IN_PLACE);
         ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(3, VaelithBlocks.DOMINION_BANNER.get().asItem().getDefaultInstance());
-        Tag inside = level.getBlockEntity(chest).saveWithFullMetadata(level.registryAccess());
+        Tag inside = level.getBlockEntity(chest).saveWithFullMetadata();
         mendAll(helper, piece, torn.city());
         helper.assertTrue(level.getBlockState(planks) == Blocks.OAK_PLANKS.defaultBlockState(), torn + " put " + level.getBlockState(planks) + " over a player's planks");
-        helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST) && inside.equals(level.getBlockEntity(chest).saveWithFullMetadata(level.registryAccess())), torn + " touched a player's chest");
+        helper.assertTrue(level.getBlockState(chest).is(Blocks.CHEST) && inside.equals(level.getBlockEntity(chest).saveWithFullMetadata()), torn + " touched a player's chest");
         open.stream().filter(pos -> !pos.equals(planks) && !pos.equals(chest)).forEach(pos ->
                 helper.assertTrue(!level.getBlockState(pos).isAir(), torn + " still has a hole at " + pos.subtract(corner)));
         clear(level, withGarden(piece));
@@ -435,13 +435,13 @@ public class WorksGameTests {
 
     private static void waitForThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ResourceLocation home = id(HOMES.get("dominion").getFirst());
-        List<ResourceLocation> wounds = GameTestKit.kingdom(level, "dominion").wounds().looks().get(home).getFirst().apply();
+        ResourceLocation home = id(HOMES.get("dominion").get(0));
+        List<ResourceLocation> wounds = GameTestKit.kingdom(level, "dominion").wounds().looks().get(home).get(0).apply();
         KingdomBuildingPiece piece = home(level, new Torn("dominion", "dominion", home, List.of(), wounds), Rotation.NONE, helper.absolutePos(new BlockPos(4, 1, 4)), false);
         drawLit(level, piece);
         List<BlockPos> open = toClose(piece).stream().filter(pos -> level.getBlockState(pos).isAir()).sorted().toList();
         BlockPos stand = open.get(open.size() / 2);
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestKit.mockPlayer(helper);
         player.moveTo(Vec3.atBottomCenterOf(stand));
         Mending mending = new Mending(piece, upkeep("dominion"));
         for (int i = 0; i < PATIENCE; i++) {
@@ -479,17 +479,17 @@ public class WorksGameTests {
         List<List<Fixture>> groups = upkeep.adds().getOrDefault(template, List.of());
         Set<BlockPos> hangs = groups.stream().flatMap(List::stream).map(fixture -> piece.toWorld(fixture.pos())).collect(Collectors.toSet());
         List<BlockPos> bare = worn.stream().filter(wall -> Direction.stream().noneMatch(side -> hangs.contains(wall.relative(side)))).toList();
-        BlockPos hole = bare.getFirst();
+        BlockPos hole = bare.get(0);
         BlockPos door = bare.get(bare.size() / 2);
-        BlockPos chest = bare.getLast();
-        BlockPos own = empty.getLast();
+        BlockPos chest = bare.get(bare.size() - 1);
+        BlockPos own = empty.get(empty.size() - 1);
         level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2);
         level.setBlock(door, Blocks.OAK_PLANKS.defaultBlockState(), 2);
         level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
         ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(3, VaelithBlocks.DOMINION_BANNER.get().asItem().getDefaultInstance());
         level.setBlock(own, VaelithBlocks.CRACKED_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2);
 
-        BlockPos taken = groups.isEmpty() ? null : piece.toWorld(groups.get(rotation.ordinal() % groups.size()).getFirst().pos());
+        BlockPos taken = groups.isEmpty() ? null : piece.toWorld(groups.get(rotation.ordinal() % groups.size()).get(0).pos());
         if (taken != null) {
             level.setBlock(taken, Blocks.GLASS.defaultBlockState(), 2);
         }
@@ -498,7 +498,7 @@ public class WorksGameTests {
         BlockPos.betweenClosedStream(box).map(BlockPos::immutable).forEach(spot -> {
             before.put(spot, level.getBlockState(spot));
             if (level.getBlockEntity(spot) != null) {
-                contents.put(spot, level.getBlockEntity(spot).saveWithFullMetadata(level.registryAccess()));
+                contents.put(spot, level.getBlockEntity(spot).saveWithFullMetadata());
             }
         });
 
@@ -529,7 +529,7 @@ public class WorksGameTests {
                 helper.assertTrue(now == was || now.is(was.getBlock()) && hung.keySet().stream().anyMatch(light -> light.distManhattan(spot) == 1), ctx);
             }
         });
-        contents.forEach((spot, was) -> helper.assertTrue(was.equals(level.getBlockEntity(spot).saveWithFullMetadata(level.registryAccess())), "touched what's in " + spot.subtract(corner)));
+        contents.forEach((spot, was) -> helper.assertTrue(was.equals(level.getBlockEntity(spot).saveWithFullMetadata()), "touched what's in " + spot.subtract(corner)));
         helper.assertTrue(level.getBlockState(own).is(Mending.WEATHERED), "cleaned a brick that isn't the city's");
         BlockPos.betweenClosedStream(box).forEach(spot -> {
             level.setBlock(spot, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -538,6 +538,6 @@ public class WorksGameTests {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
+        return new ResourceLocation(Constants.MOD_ID, path);
     }
 }

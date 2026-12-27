@@ -2,6 +2,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Point;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.StairPlanner.Land;
@@ -45,7 +46,7 @@ class StairPlannerTest {
     private static final int LAND = 80;
     private static final int CITIES_TRIED = 20;
     private static final int HEADROOM = 5;
-    private static final Map<String, WayUp> WAYS = KingdomPlannerTest.CITIES.stream().collect(Collectors.toMap(city -> city, city -> WayUp.CODEC.parse(JsonOps.INSTANCE, json(city)).getOrThrow()));
+    private static final Map<String, WayUp> WAYS = KingdomPlannerTest.CITIES.stream().collect(Collectors.toMap(city -> city, city -> WayUp.CODEC.parse(JsonOps.INSTANCE, json(city)).getOrThrow(false, Constants.LOG::error)));
 
     private interface Check {
         void of(String city, WayUp way, KingdomLayout layout, String ctx);
@@ -58,7 +59,7 @@ class StairPlannerTest {
     private static WayUp changed(String city, Consumer<JsonObject> change) {
         JsonObject json = json(city);
         change.accept(json);
-        return WayUp.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+        return WayUp.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow(false, Constants.LOG::error);
     }
 
     private static void everyCity(Check check) {
@@ -96,8 +97,8 @@ class StairPlannerTest {
     @Test
     void settingsReadBackAsTheyWere() {
         WAYS.values().forEach(way -> {
-            assertEquals(way, WayUp.CODEC.parse(JsonOps.INSTANCE, WayUp.CODEC.encodeStart(JsonOps.INSTANCE, way).getOrThrow()).getOrThrow());
-            assertEquals(way, WayUp.CODEC.parse(NbtOps.INSTANCE, WayUp.CODEC.encodeStart(NbtOps.INSTANCE, way).getOrThrow()).getOrThrow());
+            assertEquals(way, WayUp.CODEC.parse(JsonOps.INSTANCE, WayUp.CODEC.encodeStart(JsonOps.INSTANCE, way).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
+            assertEquals(way, WayUp.CODEC.parse(NbtOps.INSTANCE, WayUp.CODEC.encodeStart(NbtOps.INSTANCE, way).getOrThrow(false, Constants.LOG::error)).getOrThrow(false, Constants.LOG::error));
         });
     }
 
@@ -111,7 +112,7 @@ class StairPlannerTest {
         wrong.forEach(change -> {
             JsonObject json = json("dominion");
             change.accept(json);
-            assertTrue(WayUp.CODEC.parse(JsonOps.INSTANCE, json).isError(), json.toString());
+            assertTrue(WayUp.CODEC.parse(JsonOps.INSTANCE, json).error().isPresent(), json.toString());
         });
     }
 
@@ -129,7 +130,7 @@ class StairPlannerTest {
             int flights = stairs.drop() / way.spiral().rise();
             Corner out = stairs.landingAfter(flights);
             assertTrue(reached.containsAll(corner(way, stairs, out, stairs.top())), ctx + " doesn't come out at " + height + ": " + spot);
-            assertEquals(way.ruin().landings().getFirst().turned(spot.turns()), out, ctx);
+            assertEquals(way.ruin().landings().get(0).turned(spot.turns()), out, ctx);
             assertTrue(Math.abs(stairs.top() - 1 - height) <= way.spiral().rise() / 2, ctx + " floor " + stairs.top() + " on land " + height);
             hands.add(stairs.clockwise());
             sides.add(stairs.side());
@@ -224,7 +225,7 @@ class StairPlannerTest {
             Point foot = new Point(stairs.foot().getX() - CENTRE.getX(), stairs.foot().getZ() - CENTRE.getZ());
             Rect walls = Rect.centered(foot.x(), foot.z(), way.spiral().inside(), way.spiral().inside()).inflate(1);
             assertTrue(walls.cells().allMatch(at -> !layout.cavern().inside(at.x(), at.z()) && reach.contains(at.x(), at.z())), ctx);
-            assertTrue(feet(way, stairs).stream().filter(at -> !stairs.passage().getFirst().closerThan(at, 2))
+            assertTrue(feet(way, stairs).stream().filter(at -> !stairs.passage().get(0).closerThan(at, 2))
                     .allMatch(at -> Direction.Plane.HORIZONTAL.stream().map(at::relative).noneMatch(beside -> layout.cavern().inside(beside.getX() - CENTRE.getX(), beside.getZ() - CENTRE.getZ()))), ctx);
             assertTrue(spot.ruin().cells().allMatch(at -> reach.contains(at.x(), at.z())), ctx);
             assertTrue(spot.ruin().contains(walls.minX(), walls.minZ()) && spot.ruin().contains(walls.maxX(), walls.maxZ()), ctx + " stairs come up beside " + spot);

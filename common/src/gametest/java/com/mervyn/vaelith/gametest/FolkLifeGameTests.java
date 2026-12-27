@@ -1,5 +1,6 @@
 package com.mervyn.vaelith.gametest;
 
+import com.google.common.collect.Lists;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mervyn.vaelith.Constants;
@@ -8,6 +9,7 @@ import com.mervyn.vaelith.block.BrazierBlock;
 import com.mervyn.vaelith.entity.BronzeSentinel;
 import com.mervyn.vaelith.entity.KingdomFolk;
 import com.mervyn.vaelith.folk.Chart;
+import com.mervyn.vaelith.folk.ChartMarker;
 import com.mervyn.vaelith.folk.Commission;
 import com.mervyn.vaelith.folk.FolkLife;
 import com.mervyn.vaelith.folk.FolkTheme;
@@ -24,7 +26,6 @@ import com.mervyn.vaelith.folk.Works;
 import com.mervyn.vaelith.registry.VaelithBlocks;
 import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.registry.VaelithItems;
-import com.mervyn.vaelith.registry.VaelithMapDecorations;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import com.mervyn.vaelith.revival.KingdomRevivalData;
 import com.mervyn.vaelith.revival.KingdomRevivalData.KingdomRecord;
@@ -50,14 +51,15 @@ import com.mervyn.vaelith.worldgen.kingdom.WearSet.Paving;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Prop;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -91,6 +93,7 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -109,6 +112,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import static com.mervyn.vaelith.gametest.GameTestKit.FLOOR;
 import static com.mervyn.vaelith.gametest.GameTestKit.listener;
@@ -231,7 +235,7 @@ public class FolkLifeGameTests {
     private static void appearNearPlayers(GameTestHelper helper, Village village) {
         village.level.setDayTime(NOON);
         FolkLife life = village.restore();
-        Stop blocked = village.record.folk().getFirst().home();
+        Stop blocked = village.record.folk().get(0).home();
         village.level.setBlockAndUpdate(blocked.spot(), Blocks.CRAFTING_TABLE.defaultBlockState());
         helper.startSequence()
                 .thenExecuteAfter(40, () -> helper.assertTrue(village.bodies().isEmpty(), "folk without a player about"))
@@ -266,7 +270,7 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(village.bodies().size() == 4, "folk didn't come back"))
                 .thenExecute(() -> {
                     village.level.setDayTime(NIGHT);
-                    village.level.setBlockAndUpdate(village.record.folk().getLast().home().spot(), Blocks.CRAFTING_TABLE.defaultBlockState());
+                    village.level.setBlockAndUpdate(village.record.folk().get(village.record.folk().size() - 1).home().spot(), Blocks.CRAFTING_TABLE.defaultBlockState());
                 })
                 .thenExecuteAfter(1200, () -> {
                     helper.assertTrue(life.body(3) != null && !life.body(3).isLyingDown(), "lay down inside a crafting table");
@@ -280,7 +284,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NIGHT);
         FolkLife life = village.restore();
         village.bringPlayer();
-        Resident sleeper = village.record.folk().getLast();
+        Resident sleeper = village.record.folk().get(village.record.folk().size() - 1);
         String name = sleeper.name();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(life.body(3) != null && life.body(3).isLyingDown(), "nobody in bed"))
@@ -358,7 +362,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON * 2 + 1200);
         KingdomBuildingPiece archive = village.piece("kingdom/archive");
         FolkLife life = village.restore();
-        List<Stop> round = life.town().rounds("lampkeeper").stream().filter(stops -> stops.contains(village.courtStops().getFirst())).findFirst().orElse(List.of());
+        List<Stop> round = life.town().rounds("lampkeeper").stream().filter(stops -> stops.contains(village.courtStops().get(0))).findFirst().orElse(List.of());
         helper.assertTrue(round.containsAll(village.courtStops()), "the round misses the altar court, " + round);
         List<BlockPos> braziers = BlockPos.betweenClosedStream(archive.getBoundingBox()).filter(pos -> village.level.getBlockState(pos).getBlock() instanceof BrazierBlock).map(BlockPos::immutable).toList();
         helper.assertTrue(braziers.size() == 6, braziers.size() + " braziers in the archive");
@@ -383,8 +387,8 @@ public class FolkLifeGameTests {
         List<BlockPos> street = village.street.placeholders(bricks).keySet().stream().sorted().toList();
         helper.assertTrue(wall.size() > 50 && street.size() == 9, wall.size() + " bricks in the wall, " + street.size() + " along the street");
         Stream.concat(wall.stream(), street.stream()).forEach(pos -> village.level.setBlock(pos, VaelithBlocks.CRACKED_ANCIENT_STONE_BRICKS.get().defaultBlockState(), 2));
-        BlockPos hole = wall.getFirst();
-        BlockPos chest = wall.getLast();
+        BlockPos hole = wall.get(0);
+        BlockPos chest = wall.get(wall.size() - 1);
         BlockPos own = village.wall.getBoundingBox().getCenter().atY(village.wall.getBoundingBox().maxY() + 1);
         village.level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2);
         village.level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
@@ -467,7 +471,7 @@ public class FolkLifeGameTests {
         FolkTheme.Site site = FolkTheme.Loader.INSTANCE.get(city).sites().get(id(template));
         Streets streets = new Streets(ground, origin);
         Stop market = new Stop(origin.offset(0, 0, 4), null);
-        Stop bed = new Stop(home.toWorld(site.homes().getFirst().pos()), home.toWorld(site.door()));
+        Stop bed = new Stop(home.toWorld(site.homes().get(0).pos()), home.toWorld(site.door()));
         Stop arch = new Stop(origin.offset(0, PORTAL_LEVEL, 38), null);
         Deque<Trip> trips = new ArrayDeque<>();
         for (Stop[] way : new Stop[][]{{market, bed}, {bed, arch}, {arch, market}}) {
@@ -476,16 +480,16 @@ public class FolkLifeGameTests {
             trips.add(trip);
         }
         KingdomFolk folk = VaelithEntities.KINGDOM_FOLK.get().create(level);
-        folk.moveTo(market.spot().getBottomCenter());
+        folk.moveTo(Vec3.atBottomCenterOf(market.spot()));
         level.addFreshEntity(folk);
         BlockPos[] goal = {market.spot()};
         helper.succeedWhen(() -> {
-            helper.assertFalse(folk.isWalking(), "at " + folk.position().subtract(origin.getBottomCenter()) + " heading for " + goal[0].subtract(origin));
-            if (!folk.stuckAt().isEmpty() || folk.distanceToSqr(goal[0].getBottomCenter()) >= 4) {
-                helper.fail("stopped at " + folk.position().subtract(origin.getBottomCenter()) + " heading for " + goal[0].subtract(origin) + ", stuck at " + folk.stuckAt());
+            helper.assertFalse(folk.isWalking(), "at " + folk.position().subtract(Vec3.atBottomCenterOf(origin)) + " heading for " + goal[0].subtract(origin));
+            if (!folk.stuckAt().isEmpty() || folk.distanceToSqr(Vec3.atBottomCenterOf(goal[0])) >= 4) {
+                helper.fail("stopped at " + folk.position().subtract(Vec3.atBottomCenterOf(origin)) + " heading for " + goal[0].subtract(origin) + ", stuck at " + folk.stuckAt());
             }
             if (!trips.isEmpty()) {
-                goal[0] = trips.peek().points().getLast();
+                goal[0] = trips.peek().points().get(trips.peek().points().size() - 1);
                 folk.walk(trips.poll());
             }
             helper.assertTrue(trips.isEmpty() && !folk.isWalking(), trips.size() + " trips to go");
@@ -547,7 +551,7 @@ public class FolkLifeGameTests {
         FolkLife life = village.restore();
         List<Stall> stalls = life.town().stalls();
         helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("provisioner", "chandler", "stonecutter")), "stalls are " + stalls);
-        BoundingBox broken = stalls.getFirst().box();
+        BoundingBox broken = stalls.get(0).box();
         stalls.forEach(stall -> helper.assertTrue(village.remains(stall.box()) > 4 && village.blocksIn(stall.box()) == village.remains(stall.box()), "no remains of the " + stall.job() + "'s old stall"));
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(village.record.stalls().size() == 3, village.record.stalls().size() + " stalls up"))
@@ -633,7 +637,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON);
         FolkLife life = village.restore();
         ServerPlayer player = village.bringPlayer();
-        Resident baker = village.record.folk().getFirst();
+        Resident baker = village.record.folk().get(0);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(life.body(0) != null && life.body(0).onGround(), "no provisioner"))
                 .thenExecute(() -> {
@@ -649,7 +653,7 @@ public class FolkLifeGameTests {
                     player.closeContainer();
                     helper.assertTrue(player.getInventory().countItem(Items.GOLD_NUGGET) == 2, player.getInventory().countItem(Items.GOLD_NUGGET) + " nuggets left");
                     helper.assertTrue(life.body(0).isTalking() && life.body(0).getTradingPlayer() == null, "no word after a trade");
-                    helper.assertTrue(KingdomRecord.load(village.record.save()).folk().getFirst().used(bread, 0) == 1, "a reload restocks");
+                    helper.assertTrue(KingdomRecord.load(village.record.save()).folk().get(0).used(bread, 0) == 1, "a reload restocks");
                     helper.assertTrue(life.offers(village.level, 0).get(bread).getUses() == 1, "opening it again restocks");
                     village.level.setDayTime(Rota.DAY + NOON);
                     helper.assertTrue(life.offers(village.level, 0).get(bread).getUses() == 0, "no fresh bread the next day");
@@ -674,7 +678,7 @@ public class FolkLifeGameTests {
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(life.body(3) != null && life.body(3).blockPosition().equals(life.rota().legAt(3, NOON).to().spot()), "no stonecutter at work"))
                 .thenExecute(() -> village.level.setDayTime(14500))
-                .thenWaitUntil(() -> helper.assertTrue(life.body(3).isWalking() && !life.town().stalls().getLast().box().isInside(life.body(3).blockPosition()), "hasn't set off"))
+                .thenWaitUntil(() -> helper.assertTrue(life.body(3).isWalking() && !life.town().stalls().get(life.town().stalls().size() - 1).box().isInside(life.body(3).blockPosition()), "hasn't set off"))
                 .thenExecute(() -> {
                     helper.assertTrue(village.opensTrades(life.body(3)), "won't trade in the street");
                     stopped[0] = life.body(3).blockPosition();
@@ -749,17 +753,19 @@ public class FolkLifeGameTests {
                     ItemStack chart = player.getInventory().items.stream().filter(stack -> stack.is(Items.FILLED_MAP)).findFirst().orElseThrow();
                     MapItemSavedData map = MapItem.getSavedData(chart, village.level);
                     helper.assertTrue(map != null && map.scale == 2, "nothing on the chart");
-                    var mark = chart.get(DataComponents.MAP_DECORATIONS).decorations().get("+");
-                    helper.assertTrue(mark.type().value() == VaelithMapDecorations.PALE_KINGDOM.get() && mark.x() == target.getX() && mark.z() == target.getZ(), "marked " + mark);
+                    CompoundTag mark = chart.getTag().getList("Decorations", Tag.TAG_COMPOUND).getCompound(0);
+                    map.tickCarriedBy(player, chart);
+                    List<ChartMarker> shown = StreamSupport.stream(map.getDecorations().spliterator(), false).map(ChartMarker::of).filter(Objects::nonNull).toList();
+                    helper.assertTrue(shown.equals(List.of(ChartMarker.PALE_KINGDOM)) && mark.getDouble("x") == target.getX() && mark.getDouble("z") == target.getZ(), "marked " + mark + ", shows " + shown);
                     helper.assertTrue(life.offers(village.level, 4).get(1).isOutOfStock(), "sells a second one the same day");
                     village.level.setDayTime(Rota.DAY + NOON);
                     MerchantOffer tomorrow = life.offers(village.level, 4).get(1);
-                    helper.assertTrue(!tomorrow.isOutOfStock() && ItemStack.isSameItemSameComponents(tomorrow.getResult(), chart), "a different chart the next day");
+                    helper.assertTrue(!tomorrow.isOutOfStock() && ItemStack.isSameItemSameTags(tomorrow.getResult(), chart), "a different chart the next day");
                     KingdomRecord loaded = KingdomRecord.load(village.record.save());
                     helper.assertTrue(loaded.isCharted() && village.record.chart().equals(loaded.chart()), "a reload lost the chart");
                     FolkLife again = FolkLife.open(village.level, loaded);
                     loaded.folk().get(4).moveIn("Edda", 1);
-                    helper.assertTrue(ItemStack.isSameItemSameComponents(again.offers(village.level, 4).get(1).getResult(), chart), "a new archivist draws a new chart");
+                    helper.assertTrue(ItemStack.isSameItemSameTags(again.offers(village.level, 4).get(1).getResult(), chart), "a new archivist draws a new chart");
                     village.sendPlayerAway();
                 })
                 .thenSucceed();
@@ -772,14 +778,14 @@ public class FolkLifeGameTests {
         helper.assertTrue(folk.stream().map(Resident::job).toList().equals(List.of("glassblower", "mason", "gardener", "watcher", "astronomer")),
                 "jobs are " + folk.stream().map(Resident::job).toList());
         KingdomRecord older = KingdomRecord.load(village.record.save());
-        older.folk().removeLast();
+        older.folk().remove(older.folk().size() - 1);
         older.folk().forEach(resident -> resident.takeJob("watcher"));
         FolkLife.open(village.level, older);
         helper.assertTrue(older.folk().stream().map(r -> r.fullName() + r.job()).toList().equals(folk.stream().map(r -> r.fullName() + r.job()).toList()), "an older save got other folk");
         village.bringPlayer();
         helper.startSequence()
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(life.body(0) != null && life.body(0).blockPosition().closerThan(life.town().work("glassblower").getFirst().spot(), 2), "nobody at the furnace");
+                    helper.assertTrue(life.body(0) != null && life.body(0).blockPosition().closerThan(life.town().work("glassblower").get(0).spot(), 2), "nobody at the furnace");
                     for (int who = 1; who < 5; who++) {
                         helper.assertTrue(life.body(who) != null && life.body(who).isLyingDown(), folk.get(who).job() + " is up at noon");
                     }
@@ -805,7 +811,7 @@ public class FolkLifeGameTests {
         village.level.setDayTime(NOON);
         List<Stall> stalls = village.restore().town().stalls();
         helper.assertTrue(stalls.stream().map(Stall::job).toList().equals(List.of("glassblower", "mason", "gardener")), "stalls are " + stalls);
-        Stall blocked = stalls.getLast();
+        Stall blocked = stalls.get(stalls.size() - 1);
         BlockPos table = blocked.stand().spot();
         village.level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
         long remains = village.remains(blocked.box());
@@ -870,7 +876,7 @@ public class FolkLifeGameTests {
         village.restore();
         List<Resident> folk = village.record.folk();
         int who = folk.size();
-        Resident joss = new Resident("Brask", folk.getFirst().home(), "Joss", "debtor", 1);
+        Resident joss = new Resident("Brask", folk.get(0).home(), "Joss", "debtor", 1);
         folk.add(joss);
         KingdomRevivalData.get(village.level).closeLife(village.record);
         village.bringPlayer();
@@ -908,7 +914,7 @@ public class FolkLifeGameTests {
                     player.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64));
                     helper.assertTrue(village.opensTrades(life.body(who)), "no trade screen");
                     MerchantMenu menu = (MerchantMenu) player.containerMenu;
-                    MerchantOffer row = menu.getOffers().getFirst();
+                    MerchantOffer row = menu.getOffers().get(0);
                     helper.assertTrue(row.getCostA().is(Items.POLISHED_DEEPSLATE) && row.getCostB().is(Items.SPRUCE_PLANKS) && row.getMaxUses() == 2, "the first row is " + row.getCostA() + " and " + row.getCostB() + " " + row.getMaxUses() + " times");
                     menu.setSelectionHint(0);
                     menu.tryMoveItems(0);
@@ -918,7 +924,7 @@ public class FolkLifeGameTests {
                     player.closeContainer();
                     helper.assertTrue(player.getInventory().countItem(Items.POLISHED_DEEPSLATE) == 64 && player.getInventory().countItem(Items.SPRUCE_PLANKS) == 48, "took too much");
                     helper.assertTrue(KingdomRecord.load(record.save()).commission("residential#0", "dominion/residential").loads() == 2, "a reload forgets the loads");
-                    MerchantOffer next = life.offers(village.level, who).getFirst();
+                    MerchantOffer next = life.offers(village.level, who).get(0);
                     helper.assertTrue(next.getCostB().is(Items.GLASS) && next.getMaxUses() == 5, "after the houses it's " + next.getCostB() + " " + next.getMaxUses() + " times");
                     helper.assertTrue(life.offers(village.level, who).size() == trades + 1, "wares before the work is done");
                     stonecutter.use(1, Math.floorDiv(village.level.getDayTime(), Rota.DAY));
@@ -927,8 +933,8 @@ public class FolkLifeGameTests {
                 .thenWaitUntil(() -> helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "the houses aren't done"))
                 .thenExecute(() -> {
                     List<MerchantOffer> offers = life.offers(village.level, who);
-                    helper.assertTrue(offers.size() == trades + 2 && offers.getLast().getResult().is(VaelithBlocks.DOMINION_BANNER.get().asItem()), "no banners for sale");
-                    helper.assertTrue(offers.get(2).getUses() == 1 && offers.getLast().getUses() == 0, "the new ware moved the daily uses");
+                    helper.assertTrue(offers.size() == trades + 2 && offers.get(offers.size() - 1).getResult().is(VaelithBlocks.DOMINION_BANNER.get().asItem()), "no banners for sale");
+                    helper.assertTrue(offers.get(2).getUses() == 1 && offers.get(offers.size() - 1).getUses() == 0, "the new ware moved the daily uses");
                     helper.assertTrue(record.palace().revivalStage() == KingdomRevivalData.POPULATED, "the palace is done already");
                     helper.assertTrue(village.opensTrades(life.body(who)), "won't trade again");
                     MerchantMenu menu = (MerchantMenu) player.containerMenu;
@@ -960,7 +966,7 @@ public class FolkLifeGameTests {
                     player.getInventory().add(new ItemStack(Items.WHITE_WOOL, 16));
                     helper.assertTrue(altarSays(village, "residential#0").equals("message.vaelith.altar.works.mason_glassblower"), "the altar says " + altarSays(village, "residential#0"));
                     helper.assertTrue(village.opensTrades(life.body(glassblower)), "the glassblower won't trade");
-                    helper.assertTrue(life.isAtDesk(glassblower) && isLoad(life.body(glassblower).getOffers().getFirst(), Items.WHITE_WOOL, 2), "the glassblower takes no loads");
+                    helper.assertTrue(life.isAtDesk(glassblower) && isLoad(life.body(glassblower).getOffers().get(0), Items.WHITE_WOOL, 2), "the glassblower takes no loads");
                     List<MerchantOffer> beside = life.offers(village.level, mason);
                     helper.assertTrue(!life.isAtDesk(mason) && beside.stream().noneMatch(offer -> offer.getCostA().is(Items.POLISHED_DIORITE)), "the works are open twice");
                     life.sold(village.level, mason, 0);
@@ -968,7 +974,7 @@ public class FolkLifeGameTests {
                     handInOne(player);
                     helper.assertTrue(record.commission("residential#0", "celestial/residential").loads() == 1, "the glassblower's load is gone");
                     player.closeContainer();
-                    helper.assertTrue(isLoad(life.offers(village.level, mason).getFirst(), Items.WHITE_WOOL, 1), "the works stay closed after the customer left");
+                    helper.assertTrue(isLoad(life.offers(village.level, mason).get(0), Items.WHITE_WOOL, 1), "the works stay closed after the customer left");
                     village.level.setDayTime(NIGHT);
                 })
                 .thenWaitUntil(() -> village.isAtWork(mason, "mason"))
@@ -978,21 +984,21 @@ public class FolkLifeGameTests {
                     helper.assertTrue(record.commission("residential#0", "celestial/residential").loads() == 2, "the mason's load went somewhere else");
                     helper.assertTrue(player.getInventory().countItem(Items.GOLD_NUGGET) == 12, player.getInventory().countItem(Items.GOLD_NUGGET) + " nuggets for two loads");
                     player.closeContainer();
-                    helper.assertTrue(isLoad(life.offers(village.level, mason).getFirst(), Items.GLASS, 8), "the citadel isn't next");
+                    helper.assertTrue(isLoad(life.offers(village.level, mason).get(0), Items.GLASS, 8), "the citadel isn't next");
                     helper.assertTrue(life.works().title().getString().equals("Citadel works, 0 of 8"), life.works().title().getString());
                 })
                 .thenWaitUntil(() -> helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "the houses aren't done"))
                 .thenExecute(() -> {
                     List<MerchantOffer> masons = life.offers(village.level, mason);
-                    helper.assertTrue(masons.getLast().getResult().is(VaelithBlocks.PALE_STONE_RELIEF.get().asItem()), "the mason sells no reliefs");
+                    helper.assertTrue(masons.get(masons.size() - 1).getResult().is(VaelithBlocks.PALE_STONE_RELIEF.get().asItem()), "the mason sells no reliefs");
                     life.sold(village.level, mason, masons.size() - 1);
-                    helper.assertTrue(life.offers(village.level, mason).getLast().getUses() == 1, "the relief didn't count");
-                    MerchantOffer other = life.offers(village.level, glassblower).getLast();
+                    helper.assertTrue(life.offers(village.level, mason).get(life.offers(village.level, mason).size() - 1).getUses() == 1, "the relief didn't count");
+                    MerchantOffer other = life.offers(village.level, glassblower).get(life.offers(village.level, glassblower).size() - 1);
                     helper.assertTrue(other.getResult().is(VaelithBlocks.PALE_STONE_RELIEF.get().asItem()) && other.getUses() == 0, "the glassblower's reliefs are the mason's");
                     village.finishEverything();
                     helper.assertTrue(life.works().title() == null && village.weathered().isEmpty(), village.weathered().size() + " blocks still weathered");
                     helper.assertTrue(record.allQuarters().stream().allMatch(quarter -> quarter.revivalStage() == KingdomRevivalData.REBUILT), "a quarter isn't rebuilt");
-                    MerchantOffer trim = life.offers(village.level, mason).getLast();
+                    MerchantOffer trim = life.offers(village.level, mason).get(life.offers(village.level, mason).size() - 1);
                     helper.assertTrue(trim.getResult().is(VaelithItems.CELESTIAL_ARMOR_TRIM_SMITHING_TEMPLATE.get()) && trim.getCostA().is(Items.GOLD_INGOT) && trim.getCostA().getCount() == 16, "the mason's last offer sells " + trim.getResult() + " for " + trim.getCostA());
                     village.sendPlayerAway();
                 })
@@ -1024,7 +1030,7 @@ public class FolkLifeGameTests {
         folk.stream().filter(resident -> resident.job().equals("mason")).forEach(resident -> resident.takeJob("watcher"));
         helper.assertFalse(life.posts(astronomer), "the astronomer takes loads in a city with a glassblower");
         folk.stream().filter(resident -> resident.job().equals("glassblower")).forEach(resident -> resident.takeJob("watcher"));
-        helper.assertTrue(life.posts(astronomer) && isLoad(life.offers(village.level, astronomer).getFirst(), Items.WHITE_WOOL, 2), "nobody takes loads in a city without homes");
+        helper.assertTrue(life.posts(astronomer) && isLoad(life.offers(village.level, astronomer).get(0), Items.WHITE_WOOL, 2), "nobody takes loads in a city without homes");
         helper.assertTrue(altarSays(village, "residential#0").equals("message.vaelith.altar.works.astronomer"), "the altar says " + altarSays(village, "residential#0"));
         helper.succeed();
     }
@@ -1032,7 +1038,7 @@ public class FolkLifeGameTests {
     private static void rebuild(GameTestHelper helper, Village village) {
         FolkLife life = village.restore();
         KingdomRecord record = village.record;
-        BlockPos hole = village.weathered().getFirst();
+        BlockPos hole = village.weathered().get(0);
         village.level.setBlock(hole, Blocks.AIR.defaultBlockState(), 2);
         helper.assertTrue(life.works().quarters().stream().map(Works.Quarter::id).toList().equals(List.of("residential#0", "scholars#1", "landmark")), "the order is " + life.works().quarters());
         helper.assertTrue(life.works().handInFree(7) == 7, "didn't take seven loads");
@@ -1054,7 +1060,7 @@ public class FolkLifeGameTests {
             works.mend(village.level);
         }
         KingdomBuildingPiece palace = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece b && b.templateName().equals("vaelith:kingdom/palace")).map(piece -> (KingdomBuildingPiece) piece).findFirst().orElseThrow();
-        List<BlockPos> lights = FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().adds().get(id("kingdom/palace")).stream().map(List::getFirst).map(Fixture::pos).map(palace::toWorld).toList();
+        List<BlockPos> lights = FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow().adds().get(id("kingdom/palace")).stream().map(list -> list.get(0)).map(Fixture::pos).map(palace::toWorld).toList();
         int up = lights.size() / 8;
         helper.assertTrue(up > 0 && lights.stream().limit(up).noneMatch(pos -> village.level.getBlockState(pos).isAir()), "one load didn't hang " + up + " lights");
         helper.assertTrue(lights.stream().skip(up).allMatch(pos -> village.level.getBlockState(pos).isAir()), "the later lights are up after one load");
@@ -1113,25 +1119,25 @@ public class FolkLifeGameTests {
         files.put(id("dominion/residential/minecraft"), JsonParser.parseString(extra.formatted("vaelith:nothing_at_all")));
         files.put(id("dominion/residential/not_a_mod"), JsonParser.parseString(extra.formatted("minecraft:planks")));
         Works works = new Works(village.level, record, FolkTheme.Loader.INSTANCE.get("dominion"), village.pieces, new Commission.Loader(files));
-        helper.assertTrue(works.post().size() == 1 && works.post().getFirst().getMaxUses() == 2, "an extra before its quarter is done");
+        helper.assertTrue(works.post().size() == 1 && works.post().get(0).getMaxUses() == 2, "an extra before its quarter is done");
         works.handInFree(2);
         for (int i = 0; i < 500; i++) {
             works.mend(village.level);
         }
         List<MerchantOffer> rows = works.post();
-        helper.assertTrue(rows.size() == 4 && rows.getFirst().getMaxUses() == 5, "posted " + rows.size() + " rows");
+        helper.assertTrue(rows.size() == 4 && rows.get(0).getMaxUses() == 5, "posted " + rows.size() + " rows");
         helper.assertTrue(rows.stream().skip(1).map(row -> row.getCostA().getItem()).toList().containsAll(List.of(Items.COBBLESTONE, Items.BLACKSTONE, Items.COBBLED_DEEPSLATE)), "wants " + rows.get(1).getCostA());
         KingdomBuildingPiece row = village.pieces.stream().filter(piece -> piece instanceof KingdomBuildingPiece b && b.templateName().endsWith("dwelling_row")).map(piece -> (KingdomBuildingPiece) piece).findFirst().orElseThrow();
         village.level.setBlockAndUpdate(row.toWorld(porch), Blocks.AIR.defaultBlockState());
         village.level.setBlockAndUpdate(row.toWorld(taken), Blocks.GLASS.defaultBlockState());
-        helper.assertTrue(works.handIn(2) && rows.get(1).getUses() == 1 && rows.get(3).getUses() == 1 && rows.getFirst().getUses() == 0, "the three rows don't share a count");
+        helper.assertTrue(works.handIn(2) && rows.get(1).getUses() == 1 && rows.get(3).getUses() == 1 && rows.get(0).getUses() == 0, "the three rows don't share a count");
         works.mend(village.level);
         helper.assertTrue(village.level.getBlockState(row.toWorld(porch)).isAir() && works.post().get(1).getMaxUses() == 1, "went up with a load missing");
         works.handIn(1);
         works.mend(village.level);
         helper.assertTrue(village.level.getBlockState(row.toWorld(porch)).is(Blocks.SPRUCE_PLANKS) && village.level.getBlockState(row.toWorld(taken)).is(Blocks.GLASS), "the extra didn't go up right");
-        helper.assertTrue(works.post().size() == 1 && works.wares().size() == 1 && works.wares().getFirst().getResult().is(Items.BELL), "sells " + works.wares().size() + " things");
-        helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT && works.quarters().getFirst().loads() == 2, "an extra counts towards the city");
+        helper.assertTrue(works.post().size() == 1 && works.wares().size() == 1 && works.wares().get(0).getResult().is(Items.BELL), "sells " + works.wares().size() + " things");
+        helper.assertTrue(record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT && works.quarters().get(0).loads() == 2, "an extra counts towards the city");
         helper.succeed();
     }
 
@@ -1309,28 +1315,28 @@ public class FolkLifeGameTests {
         List<Integer> crew = village.crew();
         village.bringPlayer();
         helper.assertTrue(life.works().handInFree(2) == 2, "didn't take two loads");
-        List<BoundingBox> paid = life.works().quarters().getFirst().buildings().stream().limit(2).map(Works.Building::box).toList();
+        List<BoundingBox> paid = life.works().quarters().get(0).buildings().stream().limit(2).map(Works.Building::box).toList();
         long[] first = new long[1];
         List<Long> worn = new ArrayList<>();
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(record.sites().containsKey(0L), "no building picked"))
                 .thenExecute(() -> {
-                    helper.assertTrue(record.sites().get(0L).equals("residential#0/" + life.works().quarters().getFirst().buildings().getFirst().place()), "picked " + record.sites());
+                    helper.assertTrue(record.sites().get(0L).equals("residential#0/" + life.works().quarters().get(0).buildings().get(0).place()), "picked " + record.sites());
                     first[0] = crew.stream().mapToLong(who -> life.rota().legAt(who, shift + Rota.LATEST_START).arrives()).min().orElseThrow();
                     paid.forEach(box -> worn.add(village.wornIn(box)));
-                    helper.assertTrue(worn.getFirst() > 0 && village.level.getDayTime() < first[0] - 50, "nothing to wait for, " + worn + " blocks, somebody arrives at " + first[0]);
+                    helper.assertTrue(worn.get(0) > 0 && village.level.getDayTime() < first[0] - 50, "nothing to wait for, " + worn + " blocks, somebody arrives at " + first[0]);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(village.level.getDayTime() >= first[0] - 10, "still on the way"))
                 .thenExecute(() -> {
-                    helper.assertTrue(village.wornIn(paid.getFirst()) == worn.getFirst(), "worked on the wall with nobody there, " + village.wornIn(paid.getFirst()) + " of " + worn.getFirst() + " blocks left");
-                    helper.assertTrue(village.wornIn(paid.getLast()) < worn.getLast(), "the other building waited too");
+                    helper.assertTrue(village.wornIn(paid.get(0)) == worn.get(0), "worked on the wall with nobody there, " + village.wornIn(paid.get(0)) + " of " + worn.get(0) + " blocks left");
+                    helper.assertTrue(village.wornIn(paid.get(paid.size() - 1)) < worn.get(worn.size() - 1), "the other building waited too");
                     helper.assertTrue(record.doneAt().isEmpty() && record.quarter("residential#0").revivalStage() == KingdomRevivalData.POPULATED, "done with nobody there");
                 })
                 .thenWaitUntil(() -> helper.assertTrue(crew.stream().anyMatch(who -> life.body(who) != null && life.body(who).isHammering()), "nobody hammers"))
                 .thenWaitUntil(() -> helper.assertTrue(record.doneAt().containsKey(0L), "the building isn't done"))
                 .thenExecute(() -> {
                     helper.assertTrue(record.doneAt().get(0L) >= first[0], "done at " + record.doneAt().get(0L) + ", the first got there at " + first[0]);
-                    helper.assertTrue(village.wornIn(paid.getFirst()) == 0, village.wornIn(paid.getFirst()) + " blocks still weathered");
+                    helper.assertTrue(village.wornIn(paid.get(0)) == 0, village.wornIn(paid.get(0)) + " blocks still weathered");
                     village.sendPlayerAway();
                 })
                 .thenSucceed();
@@ -1437,7 +1443,7 @@ public class FolkLifeGameTests {
                 .thenExecute(() -> village.level.setDayTime(Rota.DAY + shift + 5000))
                 .thenWaitUntil(() -> village.isInTheHut(crew.get(1), 0))
                 .thenExecute(() -> {
-                    for (int who : List.of(crew.getFirst(), crew.getLast())) {
+                    for (int who : List.of(crew.get(0), crew.get(crew.size() - 1))) {
                         Stop to = life.rota().legAt(who, Rota.DAY + shift + 5000).to();
                         helper.assertTrue(!record.hut().orElseThrow().box().isInside(to.spot()), "builder " + who + " minds the hut too");
                     }
@@ -1482,17 +1488,17 @@ public class FolkLifeGameTests {
                     helper.assertTrue(village.record.quarter("residential#0").revivalStage() == KingdomRevivalData.REBUILT, "gone before the houses were done");
                     helper.assertTrue(village.left(stacks.get(0)) == 0 && village.left(stacks.get(1)) == 0, "planks or deepslate left");
                     helper.assertTrue(village.hutBlocks() == 119, "more than two piles went, " + village.hutBlocks() + " blocks");
-                    stacks.getFirst().reversed().forEach(village::putBack);
+                    Lists.reverse(stacks.get(0)).forEach(village::putBack);
                     data.closeLife(village.record);
                     data.life(village.level, village.record);
                 })
                 .thenExecuteAfter(40, () -> {
-                    helper.assertTrue(village.left(stacks.getFirst()) == 3, "took a pile that was put back");
+                    helper.assertTrue(village.left(stacks.get(0)) == 3, "took a pile that was put back");
                     village.finishEverything();
                 })
                 .thenExecuteAfter(40, () -> {
                     BoundingBox box = village.record.hut().orElseThrow().box();
-                    helper.assertTrue(village.left(stacks.getFirst()) == 3, "took a pile that was put back when the city was done");
+                    helper.assertTrue(village.left(stacks.get(0)) == 3, "took a pile that was put back when the city was done");
                     helper.assertTrue(stacks.stream().skip(1).allMatch(stack -> village.left(stack) == 0) && village.hutBlocks() == 114, village.hutBlocks() + " blocks in a finished city");
                     helper.assertTrue(BlockPos.betweenClosedStream(box).filter(pos -> village.level.getBlockState(pos).is(Blocks.SCAFFOLDING)).count() == 5, "the scaffolding went too");
                     village.nothingFell(box);
@@ -1735,7 +1741,7 @@ public class FolkLifeGameTests {
 
         private List<Stop> courtStops() {
             KingdomBuildingPiece court = piece(COURT + record.theme());
-            return theme().sites().get(ResourceLocation.parse(court.templateName())).work().get("lampkeeper").stream()
+            return theme().sites().get(new ResourceLocation(court.templateName())).work().get("lampkeeper").stream()
                     .map(spot -> new Stop(court.toWorld(spot.pos()), null, court.getRotation().rotate(spot.facing()))).toList();
         }
 
@@ -1789,7 +1795,7 @@ public class FolkLifeGameTests {
         private void isAtWork(int who, String job) {
             helper.assertTrue(life() != null, "nobody is about");
             KingdomFolk body = life().body(who);
-            helper.assertTrue(body != null && !body.isWalking() && body.blockPosition().closerThan(life().town().work(job).getFirst().spot(), 1.5), "the " + job + " isn't at work");
+            helper.assertTrue(body != null && !body.isWalking() && body.blockPosition().closerThan(life().town().work(job).get(0).spot(), 1.5), "the " + job + " isn't at work");
         }
 
         private List<BlockPos> weathered() {
@@ -1833,7 +1839,7 @@ public class FolkLifeGameTests {
         }
 
         private List<Integer> crew() {
-            return IntStream.range(0, record.folk().size()).filter(who -> record.folk().get(who).job().equals(theme().jobs().getLast().id())).limit(3).boxed().toList();
+            return IntStream.range(0, record.folk().size()).filter(who -> record.folk().get(who).job().equals(theme().jobs().get(theme().jobs().size() - 1).id())).limit(3).boxed().toList();
         }
 
         private void isInTheHut(int who, int spot) {
@@ -1877,6 +1883,6 @@ public class FolkLifeGameTests {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
+        return new ResourceLocation(Constants.MOD_ID, path);
     }
 }

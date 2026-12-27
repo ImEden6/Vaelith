@@ -26,9 +26,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
@@ -301,7 +302,7 @@ public class WayUpGameTests {
     private static void lit(GameTestHelper helper, KingdomStairPiece stair, List<ChunkPos> chunks) {
         ServerLevel level = helper.getLevel();
         Set<BlockPos> open = open(helper, stair);
-        List<BlockPos> standable = open.stream().filter(pos -> SpawnPlacementTypes.ON_GROUND.isSpawnPositionOk(level, pos, EntityType.ZOMBIE)).sorted().toList();
+        List<BlockPos> standable = open.stream().filter(pos -> NaturalSpawner.isSpawnPositionOk(SpawnPlacements.Type.ON_GROUND, level, pos, EntityType.ZOMBIE)).sorted().toList();
         helper.assertTrue(standable.size() > stair.stairs().drop() / 3, "only " + standable.size() + " places to stand");
         open.forEach(pos -> level.getLightEngine().checkBlock(pos));
         helper.startSequence().thenWaitUntil(() -> {

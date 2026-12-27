@@ -16,7 +16,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -55,7 +54,7 @@ class WorksTest {
     void theOrderIsSmallestFirstAndThePalaceLast() {
         for (List<FolkCity> cities : List.of(FolkCity.dominion(), FolkCity.celestial())) {
             int[] loads = cities.stream().mapToInt(WorksTest::loadsInOrder).sorted().toArray();
-            System.out.println(cities.getFirst().name() + " loads per city " + loads[0] + " to " + loads[loads.length - 1] + ", median " + loads[loads.length / 2]);
+            System.out.println(cities.get(0).name() + " loads per city " + loads[0] + " to " + loads[loads.length - 1] + ", median " + loads[loads.length / 2]);
             assertTrue(loads[0] >= 15 && loads[loads.length - 1] <= 60, loads[0] + " to " + loads[loads.length - 1]);
         }
     }
@@ -63,8 +62,8 @@ class WorksTest {
     private static int loadsInOrder(FolkCity city) {
         List<Quarter> plan = plan(city);
         assertEquals(plan, plan(city), city.toString());
-        assertEquals("landmark", plan.getLast().id(), city.toString());
-        assertEquals(8, plan.getLast().loads(), city.toString());
+        assertEquals("landmark", plan.get(plan.size() - 1).id(), city.toString());
+        assertEquals(8, plan.get(plan.size() - 1).loads(), city.toString());
         for (int i = 0; i + 1 < plan.size(); i++) {
             Quarter quarter = plan.get(i);
             assertTrue(i == 0 || quarter.loads() >= plan.get(i - 1).loads(), city.toString());
@@ -85,7 +84,7 @@ class WorksTest {
     @Test
     void aQuarterOfHomesStillWantsOneLoad() {
         BoundingBox box = new BoundingBox(BlockPos.ZERO);
-        ResourceLocation home = ResourceLocation.withDefaultNamespace("home");
+        ResourceLocation home = new ResourceLocation("home");
         assertEquals(1, new Quarter("residential#0", List.of(new Building(home, box, 0, 0), new Building(home, box, 1, 0))).loads());
         assertEquals(3, new Quarter("residential#0", List.of(new Building(home, box, 0, 0), new Building(home, box, 1, 3))).loads());
     }
@@ -100,7 +99,7 @@ class WorksTest {
         Set<String> quarters = new HashSet<>(Set.of("palace"));
         json("/data/vaelith/worldgen/structure/" + city + "_kingdom.json").getAsJsonArray("districts").forEach(d -> quarters.add(d.getAsJsonObject().get("name").getAsString()));
         String palette = Stream.concat(Stream.of("vaelith:palette/" + city), CityCodecTest.city(city).houseStyles().stream().map(ResourceLocation::toString))
-                .map(id -> json("/data/vaelith/worldgen/processor_list/" + ResourceLocation.parse(id).getPath() + ".json").toString()).collect(Collectors.joining());
+                .map(id -> json("/data/vaelith/worldgen/processor_list/" + new ResourceLocation(id).getPath() + ".json").toString()).collect(Collectors.joining());
         for (String quarter : quarters) {
             JsonObject commission = json("/data/vaelith/vaelith/commissions/" + city + "/" + quarter + ".json");
             String title = commission.has("title") ? commission.get("title").getAsString() : "commission.vaelith." + quarter;
@@ -146,7 +145,7 @@ class WorksTest {
 
     private static void lightsStayOutOfTheWay(FolkTheme theme) throws IOException {
         for (Map.Entry<ResourceLocation, List<List<Fixture>>> adds : theme.works().orElseThrow().adds().entrySet()) {
-            var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structures/" + adds.getKey().getPath() + ".nbt"), NbtAccounter.unlimitedHeap()).getList("size", 3);
+            var size = NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structures/" + adds.getKey().getPath() + ".nbt")).getList("size", 3);
             List<BlockPos> spots = adds.getValue().stream().flatMap(List::stream).map(Fixture::pos).toList();
             assertTrue(spots.size() <= (LANDMARKS.contains(adds.getKey().toString()) ? 170 : 24), adds.getKey() + " has " + spots.size());
             assertEquals(spots.size(), new HashSet<>(spots).size(), adds.getKey() + " uses a spot twice");
@@ -234,11 +233,11 @@ class WorksTest {
             for (String palette : city.equals("dominion") ? List.of("dominion", "dominion_scholars", "dominion_garrison", "dominion_homes", "dominion_scholars_homes", "dominion_garrison_homes",
                     "dominion_house_brick", "dominion_house_timber", "dominion_house_tuff", "dominion_house_black") : List.of("celestial", "celestial_pale_roof")) {
                 for (JsonElement rule : FolkCity.json("/data/vaelith/worldgen/processor_list/palette/" + palette + ".json").getAsJsonArray("processors").get(0).getAsJsonObject().getAsJsonArray("rules")) {
-                    ResourceLocation from = ResourceLocation.parse(rule.getAsJsonObject().get("from").getAsString());
+                    ResourceLocation from = new ResourceLocation(rule.getAsJsonObject().get("from").getAsString());
                     List<String> blocks = rule.getAsJsonObject().getAsJsonArray("to").asList().stream().map(to -> to.getAsJsonObject().get("block").getAsString()).toList();
                     List<String> whole = blocks.stream().filter(block -> !worn.contains(block)).toList();
                     for (String block : blocks) {
-                        ResourceLocation back = renewed.getOrDefault(ResourceLocation.parse(block), clean.get(from));
+                        ResourceLocation back = renewed.getOrDefault(new ResourceLocation(block), clean.get(from));
                         assertTrue(!worn.contains(block) || clean.containsKey(from) && whole.contains(back.toString()), palette + " " + from + " " + block);
                         assertTrue(!worn.contains(block) || !palette.startsWith("dominion_house") || whole.equals(List.of(back.toString())), palette + " " + from + " has " + whole);
                     }
@@ -352,7 +351,7 @@ class WorksTest {
         for (Spot spot : lodge.spots().subList(1, 3)) {
             assertTrue(solid.contains(spot.pos().relative(spot.facing().getOpposite())), "no bench behind " + spot.pos());
         }
-        assertTrue(solid.contains(lodge.spots().getFirst().pos().relative(lodge.spots().getFirst().facing())), "no grindstone in front of the first");
+        assertTrue(solid.contains(lodge.spots().get(0).pos().relative(lodge.spots().get(0).facing())), "no grindstone in front of the first");
     }
 
     @Test
@@ -411,11 +410,11 @@ class WorksTest {
     }
 
     private static CompoundTag kingdom(String name) throws IOException {
-        return template(ResourceLocation.fromNamespaceAndPath("vaelith", "kingdom/" + name));
+        return template(new ResourceLocation("vaelith", "kingdom/" + name));
     }
 
     private static CompoundTag template(ResourceLocation id) throws IOException {
-        return NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structures/" + id.getPath() + ".nbt"), NbtAccounter.unlimitedHeap());
+        return NbtIo.readCompressed(WorksTest.class.getResourceAsStream("/data/vaelith/structures/" + id.getPath() + ".nbt"));
     }
 
     private static Set<BlockPos> solid(CompoundTag template) {

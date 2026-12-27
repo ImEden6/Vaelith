@@ -1,7 +1,9 @@
 package com.mervyn.vaelith.client;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.client.Wardrobe.Look;
 import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.Test;
@@ -85,14 +87,15 @@ class WardrobeTest {
     @Test
     void buildersHaveAHammer() {
         for (String city : List.of("dominion", "celestial")) {
-            String builder = JsonParser.parseReader(new InputStreamReader(WardrobeTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/" + city + ".json"),
-                    StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("jobs").asList().getLast().getAsJsonObject().get("id").getAsString();
+            JsonArray jobs = JsonParser.parseReader(new InputStreamReader(WardrobeTest.class.getResourceAsStream("/data/vaelith/vaelith/kingdom_folk/" + city + ".json"),
+                    StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("jobs");
+            String builder = jobs.get(jobs.size() - 1).getAsJsonObject().get("id").getAsString();
             assertTrue(wardrobe(city).pick(builder, 0, 1).wears("extra_hammer"), "the " + builder + " hammers with bare hands");
         }
     }
 
     private static Wardrobe wardrobe(String city) {
-        return Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(new InputStreamReader(open("kingdom_folk/" + city + ".json"), StandardCharsets.UTF_8))).getOrThrow();
+        return Wardrobe.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(new InputStreamReader(open("kingdom_folk/" + city + ".json"), StandardCharsets.UTF_8))).getOrThrow(false, Constants.LOG::error);
     }
 
     private static InputStream open(String file) {

@@ -115,12 +115,12 @@ public class SealGameTests {
         helper.assertTrue(helper.getBlockState(pos).getLightEmission() == 15, "lit brazier gives light " + helper.getBlockState(pos).getLightEmission());
         ItemStack shovel = new ItemStack(Items.IRON_SHOVEL);
         player.setItemInHand(InteractionHand.MAIN_HAND, shovel);
-        helper.getBlockState(pos).useItemOn(shovel, level, player, InteractionHand.MAIN_HAND, hit(helper, pos));
+        helper.getBlockState(pos).use(level, player, InteractionHand.MAIN_HAND, hit(helper, pos));
         helper.assertBlockProperty(pos, BrazierBlock.LIT, false);
         helper.assertTrue(helper.getBlockState(pos).getLightEmission() == 0, "cold brazier gives light " + helper.getBlockState(pos).getLightEmission());
         ItemStack flint = new ItemStack(Items.FLINT_AND_STEEL);
         player.setItemInHand(InteractionHand.MAIN_HAND, flint);
-        helper.getBlockState(pos).useItemOn(flint, level, player, InteractionHand.MAIN_HAND, hit(helper, pos));
+        helper.getBlockState(pos).use(level, player, InteractionHand.MAIN_HAND, hit(helper, pos));
         helper.assertBlockProperty(pos, BrazierBlock.LIT, true);
         helper.assertTrue(flint.getDamageValue() == 1, "flint and steel took " + flint.getDamageValue() + " damage");
         helper.succeed();
@@ -140,7 +140,7 @@ public class SealGameTests {
         List<Block> braziers = List.of(VaelithBlocks.ANCIENT_METAL_BRAZIER.get(), VaelithBlocks.PALE_STONE_BRAZIER.get());
         for (int i = 0; i < PALETTES.size(); i++) {
             StructureProcessorList processors = level.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST)
-                    .getOrThrow(ResourceKey.create(Registries.PROCESSOR_LIST, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "palette/" + PALETTES.get(i))));
+                    .getOrThrow(ResourceKey.create(Registries.PROCESSOR_LIST, new ResourceLocation(Constants.MOD_ID, "palette/" + PALETTES.get(i))));
             StructurePlaceSettings settings = new StructurePlaceSettings();
             processors.list().forEach(settings::addProcessor);
             BlockPos at = new BlockPos(1, 2, 3 + i * 2);
@@ -168,14 +168,15 @@ public class SealGameTests {
         BlockPos loose = new BlockPos(6, 2, 2);
         gate.forEach(p -> helper.setBlock(p, VaelithBlocks.SEAL_GRATE.get()));
         helper.setBlock(loose, VaelithBlocks.SEAL_GRATE.get());
-        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         ItemStack stick = new ItemStack(Items.STICK);
-        helper.getBlockState(seal).useItemOn(stick, level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
+        player.setItemInHand(InteractionHand.MAIN_HAND, stick);
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
         gate.forEach(p -> helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), p));
         ItemStack key = new ItemStack(VaelithItems.DOMINION_SEAL_KEY.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, key);
-        helper.getBlockState(seal).useItemOn(key, level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
         gate.forEach(p -> helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), p));
         helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), loose);
@@ -194,12 +195,12 @@ public class SealGameTests {
         helper.setBlock(seal, VaelithBlocks.VAULT_SEAL.get().defaultBlockState().setValue(VaultSealBlock.MODE, VaultSealBlock.Mode.OATH));
         helper.setBlock(grate, VaelithBlocks.SEAL_GRATE.get());
         helper.setBlock(west, VaelithBlocks.ANCIENT_METAL_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
-        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         helper.assertTrue(VaultSealBlock.coldLamps(level, helper.absolutePos(seal)) == 2, "one cold lamp should leave 2 to light");
         BrazierBlock.light(level, helper.absolutePos(west), player);
         helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
         helper.setBlock(east, VaelithBlocks.PALE_STONE_BRAZIER.get().defaultBlockState().setValue(BrazierBlock.LIT, false));
-        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, false);
         helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), grate);
         BrazierBlock.light(level, helper.absolutePos(east), player);
@@ -254,12 +255,12 @@ public class SealGameTests {
     private static void guardSpawns(GameTestHelper helper, Guard guard) {
         place(helper, guard.template(), "dominion");
         helper.assertBlockPresent(Blocks.SPAWNER, guard.spawner());
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestKit.mockPlayer(helper);
         Vec3 stand = helper.absoluteVec(Vec3.atBottomCenterOf(guard.spawner().above()));
         player.moveTo(stand.x, stand.y, stand.z);
         helper.startSequence()
                 .thenWaitUntil(() -> {
-                    long armoured = helper.getEntities(guard.mob()).stream()
+                    long armoured = GameTestKit.entities(helper, guard.mob()).stream()
                             .filter(m -> !m.getItemBySlot(EquipmentSlot.CHEST).isEmpty())
                             .count();
                     if (armoured < 1) {
@@ -286,7 +287,7 @@ public class SealGameTests {
                 seals.add(state.getValue(VaultSealBlock.MODE) + (state.getValue(VaultSealBlock.UNLOCKED) ? " open" : ""));
             }
         });
-        StructureTemplate structure = helper.getLevel().getStructureManager().getOrCreate(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, encounter.template()));
+        StructureTemplate structure = helper.getLevel().getStructureManager().getOrCreate(new ResourceLocation(Constants.MOD_ID, encounter.template()));
         String sentinelId = BuiltInRegistries.ENTITY_TYPE.getKey(VaelithEntities.BRONZE_SENTINEL.get()).toString();
         for (Tag entity : structure.save(new CompoundTag()).getList("entities", Tag.TAG_COMPOUND)) {
             if (((CompoundTag) entity).getCompound("nbt").getString("id").equals(sentinelId)) {
@@ -325,15 +326,15 @@ public class SealGameTests {
         ServerPlayer player = listener(helper);
         BlockPos seal = new BlockPos(11, 3, 10);
         List<BlockPos> gate = List.of(new BlockPos(12, 2, 10), new BlockPos(12, 3, 10), new BlockPos(12, 4, 10));
-        helper.getBlockState(seal).useWithoutItem(level, player, hit(helper, seal));
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         gate.forEach(p -> helper.assertBlockPresent(VaelithBlocks.SEAL_GRATE.get(), p));
         helper.assertTrue(helper.getBlockState(new BlockPos(22, 2, 9)).isSolid(), "east treasury door is still open");
         ItemStack key = new ItemStack(VaelithItems.DOMINION_SEAL_KEY.get());
         player.setItemInHand(InteractionHand.MAIN_HAND, key);
-        helper.getBlockState(seal).useItemOn(key, level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
+        helper.getBlockState(seal).use(level, player, InteractionHand.MAIN_HAND, hit(helper, seal));
         helper.assertBlockProperty(seal, VaultSealBlock.UNLOCKED, true);
         gate.forEach(p -> helper.assertBlockNotPresent(VaelithBlocks.SEAL_GRATE.get(), p));
-        helper.assertTrue(!helper.getEntities(VaelithEntities.BRONZE_SENTINEL.get()).isEmpty(), "no sentinel guarding the treasury");
+        helper.assertTrue(!GameTestKit.entities(helper, VaelithEntities.BRONZE_SENTINEL.get()).isEmpty(), "no sentinel guarding the treasury");
         level.getServer().getPlayerList().remove(player);
         helper.succeed();
     }

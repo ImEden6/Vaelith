@@ -239,7 +239,7 @@ public class RuinGameTests {
     private static void lay(Site site) {
         ServerLevel level = site.level;
         List<ChunkPos> chunks = site.chunks();
-        ChunkPos.rangeClosed(new ChunkPos(chunks.getFirst().x - 1, chunks.getFirst().z - 1), new ChunkPos(chunks.getLast().x + 1, chunks.getLast().z + 1)).forEach(at -> {
+        ChunkPos.rangeClosed(new ChunkPos(chunks.get(0).x - 1, chunks.get(0).z - 1), new ChunkPos(chunks.get(chunks.size() - 1).x + 1, chunks.get(chunks.size() - 1).z + 1)).forEach(at -> {
             LevelChunk chunk = level.getChunk(at.x, at.z);
             chunk.clearAllBlockEntities();
             for (int i = 0; i < chunk.getSections().length; i++) {
@@ -271,7 +271,7 @@ public class RuinGameTests {
         }
         boolean isWet = site.shape.isWet && top < SEA;
         if (y > top) {
-            return isWet && y <= SEA ? WATER : !isWet && y == top + 1 && Math.floorMod(x * 7 + z * 13, 5) == 0 ? Blocks.SHORT_GRASS.defaultBlockState() : Blocks.AIR.defaultBlockState();
+            return isWet && y <= SEA ? WATER : !isWet && y == top + 1 && Math.floorMod(x * 7 + z * 13, 5) == 0 ? Blocks.GRASS.defaultBlockState() : Blocks.AIR.defaultBlockState();
         }
         return (y < top - 3 ? Blocks.STONE : isWet ? Blocks.SAND : y == top ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState();
     }
@@ -327,7 +327,7 @@ public class RuinGameTests {
         KingdomRuinPiece loaded = site.loaded(saved);
         helper.assertTrue(loaded.createTag(context).equals(saved) && loaded.deadLights().equals(site.piece.deadLights()) && loaded.glows().equals(site.piece.glows()), "the ruin changed in a save");
         lay(site);
-        Collections.shuffle(chunks, new Random(chunks.getFirst().toLong()));
+        Collections.shuffle(chunks, new Random(chunks.get(0).toLong()));
         draw(site, site.loaded(site.undrawn), chunks);
         Map<BlockPos, BlockState> shuffled = states(site);
         List<BlockPos> changed = Stream.concat(world.keySet().stream(), shuffled.keySet().stream()).distinct().filter(pos -> world.get(pos) != shuffled.get(pos)).toList();

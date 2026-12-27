@@ -41,13 +41,13 @@ class KingdomWallPieceTest {
                     }
                 }
             }
-            Direction back = Direction.from2DDataValue(wall.buttresses().getFirst().side()).getOpposite();
+            Direction back = Direction.from2DDataValue(wall.buttresses().get(0).side()).getOpposite();
             assertEquals(back, at(world, 0, walk - 3, 34, turns).getValue(StairBlock.FACING));
             for (Fire fire : wall.fires()) {
                 assertEquals(fire.lit(), world.at(fire.at().x(), fire.y() + 1, fire.at().z()).getValue(BlockStateProperties.LIT));
                 assertFalse(world.at(fire.at().x(), fire.y(), fire.at().z()).isAir());
             }
-            Fire out = wall.fires().getLast();
+            Fire out = wall.fires().get(wall.fires().size() - 1);
             assertEquals(List.of(CityWorld.CENTRE.offset(out.at().x(), out.y() + 1, out.at().z())), piece.deadLights());
         }
     }

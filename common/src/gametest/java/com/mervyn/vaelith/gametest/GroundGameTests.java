@@ -67,7 +67,7 @@ public class GroundGameTests {
         List<BlockPos> hedges = gaps.keySet().stream().filter(pos -> gaps.get(pos).left().is(Blocks.DARK_OAK_FENCE)).sorted().toList();
         List<BlockPos> feet = gaps.keySet().stream().filter(pos -> gaps.get(pos).left().getBlock() instanceof StairBlock).sorted().toList();
         helper.assertTrue(rails.size() > 4 && !feet.isEmpty(), "only " + rails.size() + " rails and " + feet.size() + " feet are broken");
-        Map<BlockPos, Block> own = Map.of(rails.getFirst(), Blocks.OAK_PLANKS, feet.getLast(), Blocks.CHEST);
+        Map<BlockPos, Block> own = Map.of(rails.get(0), Blocks.OAK_PLANKS, feet.get(feet.size() - 1), Blocks.CHEST);
         own.forEach((pos, block) -> level.setBlock(pos, block.defaultBlockState(), IN_PLACE));
 
         Sweep sweep = new Sweep(garden, FolkTheme.Loader.INSTANCE.get("dominion").works().orElseThrow());

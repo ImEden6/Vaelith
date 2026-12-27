@@ -97,7 +97,7 @@ class KingdomRevivalDataTest {
         resident.use(2, 6);
         record.settle(List.of(resident));
         KingdomRecord loaded = KingdomRecord.load(record.save());
-        Resident back = loaded.folk().getFirst();
+        Resident back = loaded.folk().get(0);
         assertEquals(resident.save(), back.save());
         assertEquals(home, back.home());
         assertEquals("Edda Hald", back.fullName());
@@ -154,9 +154,9 @@ class KingdomRevivalDataTest {
         record.doneAt().put(4L, 104200L);
         KingdomRecord loaded = KingdomRecord.load(record.save());
         assertEquals(List.of("dominion/scholars", "dominion/residential"), loaded.commissions().stream().map(WorkOrder::file).toList(), "the finished one goes first");
-        assertEquals(second.save(), loaded.commissions().getFirst().save());
+        assertEquals(second.save(), loaded.commissions().get(0).save());
         assertEquals(1, loaded.commission("residential#0", "dominion/residential").loads());
-        assertTrue(loaded.commissions().getFirst().isFinished() && !loaded.commissions().getLast().isFinished());
+        assertTrue(loaded.commissions().get(0).isFinished() && !loaded.commissions().get(loaded.commissions().size() - 1).isFinished());
         assertEquals(record.sites(), loaded.sites());
         assertEquals(Map.of(4L, 104200L), loaded.doneAt());
     }
@@ -241,8 +241,8 @@ class KingdomRevivalDataTest {
 
     @Test
     void registryKeepsThemesApart() {
-        EngineRegistry.EngineEntry bell = new EngineRegistry.EngineEntry("bell", ResourceLocation.parse("vaelith:bronze_sentinel"), "bell", null, ResourceLocation.parse("vaelith:bell_clapper_relic"), true);
-        TagKey<Item> focus = TagKey.create(Registries.ITEM, ResourceLocation.parse("vaelith:quarter_focus/necropolis"));
+        EngineRegistry.EngineEntry bell = new EngineRegistry.EngineEntry("bell", new ResourceLocation("vaelith:bronze_sentinel"), "bell", null, new ResourceLocation("vaelith:bell_clapper_relic"), true);
+        TagKey<Item> focus = TagKey.create(Registries.ITEM, new ResourceLocation("vaelith:quarter_focus/necropolis"));
         EngineRegistry.DistrictEngines dominion = new EngineRegistry.DistrictEngines("necropolis", "dominion", focus, List.of(bell), false);
         EngineRegistry.DistrictEngines celestial = new EngineRegistry.DistrictEngines("necropolis", "celestial", focus, List.of(bell), false);
         EngineRegistry registry = new EngineRegistry();
@@ -267,11 +267,11 @@ class KingdomRevivalDataTest {
         JsonElement theirs = JsonParser.parseString(mapping.formatted(false, "theirs"));
         for (List<JsonElement> order : List.of(List.of(ours, theirs), List.of(theirs, ours))) {
             Map<ResourceLocation, JsonElement> files = new LinkedHashMap<>();
-            order.forEach(file -> files.put(ResourceLocation.parse("vaelith:" + files.size()), file));
+            order.forEach(file -> files.put(new ResourceLocation("vaelith:" + files.size()), file));
             EngineRegistry registry = new EngineRegistry();
             registry.apply(files, null, null);
-            assertEquals("theirs", registry.get("dominion", "necropolis").engines().getFirst().id());
-            assertEquals("theirs", registry.get("celestial", "necropolis").engines().getFirst().id());
+            assertEquals("theirs", registry.get("dominion", "necropolis").engines().get(0).id());
+            assertEquals("theirs", registry.get("celestial", "necropolis").engines().get(0).id());
         }
     }
 

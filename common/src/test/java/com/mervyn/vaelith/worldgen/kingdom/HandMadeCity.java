@@ -52,7 +52,7 @@ public final class HandMadeCity {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("vaelith", path);
+        return new ResourceLocation("vaelith", path);
     }
 
     private static KingdomLayout build() {

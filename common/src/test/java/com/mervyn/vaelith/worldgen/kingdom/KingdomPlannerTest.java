@@ -12,6 +12,7 @@ import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Wall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -408,7 +409,7 @@ class KingdomPlannerTest {
                 for (int side = 0; side < 2; side++) {
                     int one = clear(ground, endOfRow(ground, at, side), side);
                     int other = clear(ground, endOfRow(ground, at, side + 2), side + 2);
-                    assertTrue(Math.max(one, other) >= Math.clamp(one + other, 2, 3), ctx + " leaves " + one + " and " + other + " beside the lamp at " + at);
+                    assertTrue(Math.max(one, other) >= Mth.clamp(one + other, 2, 3), ctx + " leaves " + one + " and " + other + " beside the lamp at " + at);
                 }
             });
         });
@@ -550,7 +551,7 @@ class KingdomPlannerTest {
     void citiesFaceEveryWay() {
         for (String name : CITIES) {
             assertEquals(Set.of(0, 1, 2, 3), plans(name).stream().map(city -> city.landmark().turns()).collect(Collectors.toSet()));
-            KingdomLayout city = plans(name).getFirst();
+            KingdomLayout city = plans(name).get(0);
             KingdomLayout again = city;
             for (int i = 0; i < 4; i++) {
                 again = again.turned(1);

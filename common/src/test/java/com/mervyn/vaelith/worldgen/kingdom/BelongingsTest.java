@@ -14,6 +14,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -93,7 +94,7 @@ class BelongingsTest {
     void everySpotIsFreeOrHoldsWhatItReplaces() {
         THEMES.values().forEach(theme -> homes(theme).forEach((home, site) -> {
             Map<BlockPos, String> blocks = blocks(home);
-            Map<BlockPos, String> first = names(site.furniture().getFirst());
+            Map<BlockPos, String> first = names(site.furniture().get(0));
             Set<BlockPos> later = new HashSet<>(names(site.furniture().stream().skip(1).flatMap(List::stream).toList()).keySet());
             later.addAll(names(theme.works().orElseThrow().adds().get(home).stream().flatMap(List::stream).toList()).keySet());
             later.addAll(names(theme.works().orElseThrow().flanks().get(home).values().stream().flatMap(List::stream).toList()).keySet());
@@ -147,8 +148,8 @@ class BelongingsTest {
         THEMES.forEach((city, theme) -> {
             Lodge lodge = hut(theme);
             Map<BlockPos, String> blocks = blocks(lodge.template());
-            Belonging notes = lodge.belongings().getFirst();
-            Belonging candle = lodge.belongings().getLast();
+            Belonging notes = lodge.belongings().get(0);
+            Belonging candle = lodge.belongings().get(lodge.belongings().size() - 1);
             Set<BlockPos> kept = new HashSet<>(names(lodge.stacks().stream().flatMap(List::stream).toList()).keySet());
             Stream.concat(Stream.of(lodge.door()), lodge.spots().stream().map(Spot::pos)).forEach(pos -> kept.addAll(List.of(pos, pos.above())));
             for (Belonging spot : lodge.belongings()) {
@@ -182,7 +183,7 @@ class BelongingsTest {
     private static double fromTheWay(BlockPos seat, BlockPos door, BlockPos bed) {
         Vec3 way = Vec3.atLowerCornerOf(bed.subtract(door)).multiply(1, 0, 1);
         Vec3 off = Vec3.atLowerCornerOf(seat.subtract(door)).multiply(1, 0, 1);
-        double along = Math.clamp(off.dot(way) / way.lengthSqr(), 0, 1);
+        double along = Mth.clamp(off.dot(way) / way.lengthSqr(), 0, 1);
         return off.distanceTo(way.scale(along));
     }
 

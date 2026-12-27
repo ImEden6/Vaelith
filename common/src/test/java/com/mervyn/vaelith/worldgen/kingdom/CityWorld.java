@@ -3,6 +3,7 @@ package com.mervyn.vaelith.worldgen.kingdom;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mervyn.vaelith.Constants;
 import com.mervyn.vaelith.ModStart;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomPlanner.Template;
 import com.mervyn.vaelith.worldgen.kingdom.WearSet.Part;
@@ -10,12 +11,10 @@ import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Lifecycle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.MappedRegistry;
-import net.minecraft.core.RegistrationInfo;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -34,7 +33,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
@@ -50,7 +49,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -63,7 +61,7 @@ import java.util.stream.Collectors;
 final class CityWorld {
 
     static final BlockPos CENTRE = new BlockPos(8, -20, 8);
-    static final ResourceKey<Biome> KINGDOM = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("vaelith", "dominion_kingdom"));
+    static final ResourceKey<Biome> KINGDOM = ResourceKey.create(Registries.BIOME, new ResourceLocation("vaelith", "dominion_kingdom"));
     private static final LevelHeightAccessor HEIGHT = LevelHeightAccessor.create(-64, 384);
     private static final RegistryAccess REGISTRIES = started();
 
@@ -114,7 +112,7 @@ final class CityWorld {
                     new PalettedContainer<>(Block.BLOCK_STATE_REGISTRY, filling.apply(at), PalettedContainer.Strategy.SECTION_STATES),
                     new PalettedContainer<>(biomes.asHolderIdMap(), biomes.getHolderOrThrow(Biomes.PLAINS), PalettedContainer.Strategy.SECTION_BIOMES)));
             ProtoChunk chunk = new ProtoChunk(at, UpgradeData.EMPTY, sections, new ProtoChunkTicks<>(), new ProtoChunkTicks<>(), HEIGHT, biomes, null);
-            chunk.setPersistedStatus(ChunkStatus.CARVERS);
+            chunk.setStatus(ChunkStatus.CARVERS);
             return chunk;
         });
     }
@@ -143,7 +141,7 @@ final class CityWorld {
 
     static List<StructurePiece> pieces(KingdomLayout layout, String city, CitySettings settings) {
         JsonObject structure = json("worldgen/structure/" + city + "_kingdom.json").getAsJsonObject();
-        List<Part> lamp = Part.CODEC.listOf().parse(JsonOps.INSTANCE, structure.get("lamp")).getOrThrow();
+        List<Part> lamp = Part.CODEC.listOf().parse(JsonOps.INSTANCE, structure.get("lamp")).getOrThrow(false, Constants.LOG::error);
         String palette = structure.get("palette").getAsString();
         List<StructurePiece> pieces = new ArrayList<>();
         pieces.add(new KingdomCavernPiece(CENTRE, layout.cavern(), layout.ground(), layout.portal(), layout.crowns(), palette, null));
@@ -164,7 +162,7 @@ final class CityWorld {
 
     static CompoundTag template(ResourceLocation id) {
         try (InputStream in = CityWorld.class.getResourceAsStream("/data/" + id.getNamespace() + "/structures/" + id.getPath() + ".nbt")) {
-            return NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap());
+            return NbtIo.readCompressed(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -191,12 +189,12 @@ final class CityWorld {
         for (ResourceKey<Biome> biome : List.of(Biomes.PLAINS, KINGDOM)) {
             biomes.register(biome, new Biome.BiomeBuilder().hasPrecipitation(false).temperature(0).downfall(0)
                     .specialEffects(new BiomeSpecialEffects.Builder().fogColor(0).waterColor(0).waterFogColor(0).skyColor(0).build())
-                    .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build(), RegistrationInfo.BUILT_IN);
+                    .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY).build(), Lifecycle.stable());
         }
         MappedRegistry<StructureProcessorList> palettes = new MappedRegistry<>(Registries.PROCESSOR_LIST, Lifecycle.stable());
         for (String city : List.of("dominion", "celestial")) {
-            palettes.register(ResourceKey.create(Registries.PROCESSOR_LIST, ResourceLocation.fromNamespaceAndPath("vaelith", "palette/" + city)),
-                    StructureProcessorType.DIRECT_CODEC.parse(JsonOps.INSTANCE, json("worldgen/processor_list/palette/" + city + ".json")).getOrThrow(), RegistrationInfo.BUILT_IN);
+            palettes.register(ResourceKey.create(Registries.PROCESSOR_LIST, new ResourceLocation("vaelith", "palette/" + city)),
+                    StructureProcessorType.DIRECT_CODEC.parse(JsonOps.INSTANCE, json("worldgen/processor_list/palette/" + city + ".json")).getOrThrow(false, Constants.LOG::error), Lifecycle.stable());
         }
         return new RegistryAccess.ImmutableRegistryAccess(List.of(biomes.freeze(), palettes.freeze())).freeze();
     }

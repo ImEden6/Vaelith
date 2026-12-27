@@ -104,7 +104,7 @@ public class KingdomWearGameTests {
 
     static KingdomStructure kingdom(ServerLevel level, String city) {
         return (KingdomStructure) level.registryAccess().registryOrThrow(Registries.STRUCTURE)
-                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, city + "_kingdom")));
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, new ResourceLocation(Constants.MOD_ID, city + "_kingdom")));
     }
 
     static List<Prop> roadsides(ServerLevel level, String city) {
@@ -405,7 +405,7 @@ public class KingdomWearGameTests {
     }
 
     private static TagKey<Block> crates(String name) {
-        return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "gametest/" + name));
+        return TagKey.create(Registries.BLOCK, new ResourceLocation(Constants.MOD_ID, "gametest/" + name));
     }
 
     private static List<Prop> stalls(GameTestHelper helper) {
@@ -475,8 +475,8 @@ public class KingdomWearGameTests {
                     before.forEach((pos, state) -> helper.assertTrue(bins.contains(pos) || after.get(pos) == state || state.getBlock() instanceof FenceBlock && after.get(pos).is(state.getBlock()),
                             rotation + " turned " + state + " into " + after.get(pos)));
                 }
-                stocked.getLast().forEach((pos, state) -> helper.assertTrue(!(state.getBlock() instanceof FenceBlock) || Block.updateFromNeighbourShapes(state, level, pos) == state, rotation + " has a loose " + state));
-                bins(helper, rotation, prop.revived()).forEach(pos -> helper.assertTrue(stocked.get(KingdomWearPiece.REVIVED).get(pos) == stocked.getLast().get(pos), rotation + " swaps its crates when it's rebuilt"));
+                stocked.get(stocked.size() - 1).forEach((pos, state) -> helper.assertTrue(!(state.getBlock() instanceof FenceBlock) || Block.updateFromNeighbourShapes(state, level, pos) == state, rotation + " has a loose " + state));
+                bins(helper, rotation, prop.revived()).forEach(pos -> helper.assertTrue(stocked.get(KingdomWearPiece.REVIVED).get(pos) == stocked.get(stocked.size() - 1).get(pos), rotation + " swaps its crates when it's rebuilt"));
                 helper.assertTrue(build(helper, rotation, from(prop, Optional.of(CRATES))).equals(stocked), rotation + " has different crates the second time");
             }
         }
@@ -515,7 +515,7 @@ public class KingdomWearGameTests {
             for (Rotation rotation : Rotation.values()) {
                 for (TagKey<Block> first : mods) {
                     for (TagKey<Block> then : mods) {
-                        Map<BlockPos, BlockState> wanted = build(helper, rotation, from(prop, Optional.of(then))).getLast();
+                        Map<BlockPos, BlockState> wanted = build(helper, rotation, from(prop, Optional.of(then))).get(build(helper, rotation, from(prop, Optional.of(then))).size() - 1);
                         clear(helper);
                         KingdomWearPiece piece = piece(helper, rotation, prop, first);
                         paint(level, piece, piece.getBoundingBox(), piece.at());
@@ -549,7 +549,7 @@ public class KingdomWearGameTests {
     private static void oldStallsStayPlain(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         for (Prop prop : stalls(helper)) {
-            Map<BlockPos, BlockState> plain = build(helper, Rotation.NONE, from(prop, Optional.empty())).getLast();
+            Map<BlockPos, BlockState> plain = build(helper, Rotation.NONE, from(prop, Optional.empty())).get(build(helper, Rotation.NONE, from(prop, Optional.empty())).size() - 1);
             clear(helper);
             CompoundTag saved = piece(helper, Rotation.NONE, prop, CRATES).createTag(StructurePieceSerializationContext.fromLevel(level));
             for (String stage : List.of("revived", "rebuilt")) {
@@ -569,7 +569,7 @@ public class KingdomWearGameTests {
     private static void stallsSpareThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         for (Prop prop : stalls(helper)) {
-            BlockPos bin = bins(helper, Rotation.NONE, prop.revived()).getFirst();
+            BlockPos bin = bins(helper, Rotation.NONE, prop.revived()).get(0);
             Prop stall = from(prop, Optional.of(CRATES));
             BlockPos at = helper.absolutePos(CORNERS.get(Rotation.NONE));
             clear(helper);

@@ -115,7 +115,7 @@ class HouseStylesTest {
     @Test
     void blocksKeepTheirShape() {
         CityWorld.start();
-        List<JsonElement> before = rules(ResourceLocation.parse("vaelith:palette/dominion_homes"));
+        List<JsonElement> before = rules(new ResourceLocation("vaelith:palette/dominion_homes"));
         for (ResourceLocation style : DOMINION.houseStyles()) {
             for (JsonElement entry : rules(style).stream().filter(rule -> !before.contains(rule)).toList()) {
                 JsonObject rule = entry.getAsJsonObject();
@@ -136,6 +136,6 @@ class HouseStylesTest {
     }
 
     private static Block block(JsonElement id) {
-        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(id.getAsString())).orElseThrow(() -> new AssertionError("no block " + id));
+        return BuiltInRegistries.BLOCK.getOptional(new ResourceLocation(id.getAsString())).orElseThrow(() -> new AssertionError("no block " + id));
     }
 }
