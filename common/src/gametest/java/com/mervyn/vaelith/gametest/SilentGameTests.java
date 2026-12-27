@@ -477,6 +477,7 @@ public class SilentGameTests {
         }
         sentinel.moveTo(stand.x, stand.y, stand.z);
         sentinel.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        sentinel.setPersistenceRequired();
         target.moveTo(spot.x, spot.y, spot.z);
         target.setNoAi(true);
         level.addFreshEntity(target);
@@ -486,7 +487,7 @@ public class SilentGameTests {
             helper.succeedWhen(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(), "not hit from " + gap));
         } else {
             helper.runAfterDelay(80, () -> {
-                helper.assertTrue(sentinel.getTarget() == target, "the sentinel gave up");
+                helper.assertTrue(sentinel.isAlive() && sentinel.getTarget() == target, "the sentinel gave up");
                 helper.assertTrue(target.getHealth() == target.getMaxHealth(), "hit from " + gap + (bars ? " through bars" : ""));
                 helper.succeed();
             });
