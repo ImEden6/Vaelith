@@ -21,11 +21,14 @@ import com.mervyn.vaelith.folk.Town.Place;
 import com.mervyn.vaelith.folk.Town.Stall;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomGround.Kind;
 import com.mervyn.vaelith.worldgen.kingdom.KingdomLayout.Rect;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.jupiter.api.Test;
@@ -170,7 +173,7 @@ class FolkTest {
     }
 
     @Test
-    void everythingSaidAndWrittenHasText() {
+    void everythingSaidAndWrittenHasText() throws CommandSyntaxException {
         JsonObject lang = FolkCity.json("/assets/vaelith/lang/en_us.json");
         List<String> jobs = THEMES.stream().flatMap(theme -> theme.jobs().stream()).map(FolkTheme.Job::id).toList();
         assertEquals(jobs.size(), new HashSet<>(jobs).size(), "two cities use the same job name");
@@ -192,22 +195,21 @@ class FolkTest {
         for (String seller : List.of("dominion/copyist", "celestial/astronomer")) {
             for (JsonElement offer : FolkCity.json(TRADES + seller + ".json").getAsJsonArray("offers")) {
                 JsonObject sell = offer.getAsJsonObject().getAsJsonObject("sell");
-                if (sell.has("components")) {
-                    JsonObject book = sell.getAsJsonObject("components").getAsJsonObject("minecraft:written_book_content");
+                if (sell.has("tag")) {
+                    JsonObject book = sell.getAsJsonObject("tag");
                     List<String> pages = book.getAsJsonArray("pages").asList().stream()
                             .map(page -> JsonParser.parseString(page.getAsString()).getAsJsonObject().get("translate").getAsString()).toList();
                     pages.forEach(page -> assertTrue(lang.has(page) && lang.get(page).getAsString().length() < 256, page));
-                    onSale.put(book.getAsJsonObject("title").get("raw").getAsString() + " by " + book.get("author").getAsString(), pages);
+                    onSale.put(book.get("title").getAsString() + " by " + book.get("author").getAsString(), pages);
                 }
             }
         }
         assertEquals(9, onSale.size());
         for (String name : List.of("lamp_oath", "ledger", "last_entry")) {
-            JsonArray functions = FolkCity.json("/data/vaelith/loot_tables/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
-                    .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
-            JsonObject cover = functions.get(0).getAsJsonObject();
-            assertEquals(functions.get(1).getAsJsonObject().getAsJsonArray("pages").asList().stream().map(page -> page.getAsJsonObject().get("translate").getAsString()).toList(),
-                    onSale.get(cover.get("title").getAsString() + " by " + cover.get("author").getAsString()), name + " differs from the one in the chests");
+            CompoundTag book = TagParser.parseTag(FolkCity.json("/data/vaelith/loot_tables/books/" + name + ".json").getAsJsonArray("pools").get(0).getAsJsonObject()
+                    .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions").get(0).getAsJsonObject().get("tag").getAsString());
+            assertEquals(book.getList("pages", Tag.TAG_STRING).stream().map(page -> JsonParser.parseString(page.getAsString()).getAsJsonObject().get("translate").getAsString()).toList(),
+                    onSale.get(book.getString("title") + " by " + book.getString("author")), name + " differs from the one in the chests");
         }
     }
 
