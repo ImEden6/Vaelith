@@ -225,6 +225,8 @@
   "item.vaelith.hearth_token": "Hearth Token",
   "item.vaelith.warden_crest": "Warden Crest",
   "item.vaelith.quarter_focus.hint": "Hold it in your other hand and turn a Depth Astrolabe.",
+  "attribute.name.vaelith.entity_interaction_range": "Entity Interaction Range",
+  "attribute.name.vaelith.sweeping_damage_ratio": "Sweeping Damage Ratio",
   "tooltip.vaelith.oath_seal_key.blank": "Use on an Oath Altar to attune.",
   "tooltip.vaelith.oath_seal_key.attuned": "Attuned to %s quarter.",
   "message.vaelith.altar.sealed": "The Palace altar remains sealed until all outer quarters wake.",
