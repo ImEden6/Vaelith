@@ -29,6 +29,7 @@ public final class GameTestRegistry {
             AltarGameTests.class,
             FolkGameTests.class,
             FolkLifeGameTests.class,
+            PeopleGameTests.class,
             WorksGameTests.class,
             BelongingsGameTests.class,
             GroundGameTests.class,
