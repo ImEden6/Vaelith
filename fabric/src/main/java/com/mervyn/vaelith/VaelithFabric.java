@@ -12,6 +12,9 @@ import com.mervyn.vaelith.registry.VaelithEntities;
 import com.mervyn.vaelith.revival.EngineRegistry;
 import com.mervyn.vaelith.revival.KingdomRevival;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.fabricmc.fabric.api.biome.v1.ModificationPhase;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
@@ -21,11 +24,14 @@ import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.MobCategory;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -46,6 +52,8 @@ public class VaelithFabric implements ModInitializer {
             ResourceManagerHelper.registerBuiltinResourcePack(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, RoofPack.NAME),
                     FabricLoader.getInstance().getModContainer(Constants.MOD_ID).orElseThrow(), RoofPack.TITLE, ResourcePackActivationType.NORMAL);
         }
+        BiomeModifications.create(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "restored_cities_stay_safe")).add(ModificationPhase.REMOVALS,
+                BiomeSelectors.tag(TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "restored_cities"))), biome -> biome.getSpawnSettings().clearSpawns(MobCategory.MONSTER));
         ServerChunkEvents.CHUNK_LOAD.register(KingdomRevival::queueChunk);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> KingdomRevival.onEntityDeath(entity, source));
         ServerTickEvents.END_WORLD_TICK.register(KingdomRevival::onLevelTick);

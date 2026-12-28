@@ -1,0 +1,5 @@
+{
+  "type": "vaelith:clear_spawns",
+  "biomes": "#vaelith:restored_cities",
+  "category": "monster"
+}

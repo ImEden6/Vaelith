@@ -1,0 +1,5 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#vaelith:restored_cities",
+  "spawners": { "type": "minecraft:zombie_villager", "weight": 100, "minCount": 4, "maxCount": 4 }
+}

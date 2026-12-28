@@ -31,6 +31,7 @@ public final class GameTestRegistry {
             FolkLifeGameTests.class,
             WorksGameTests.class,
             BelongingsGameTests.class,
+            CompatGameTests.class,
             GroundGameTests.class,
             WayUpGameTests.class,
             RuinGameTests.class,
