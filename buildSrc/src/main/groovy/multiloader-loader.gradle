@@ -66,7 +66,7 @@ publishMods {
         accessToken = providers.environmentVariable('MODRINTH_TOKEN')
         projectId = modrinth_id
         minecraftVersions.add(minecraft_version)
-        optional 'crate-delight', 'crate-delight-croptopia', 'macaws-furniture', 'macaws-lights-and-lamps', 'macaws-roofs', 'supplementaries', 'vanillabackport'
+        optional 'beastwright', 'crate-delight', 'crate-delight-croptopia', 'macaws-furniture', 'macaws-lights-and-lamps', 'macaws-roofs', 'supplementaries', 'vanillabackport'
     }
 
     curseforge {
@@ -76,6 +76,6 @@ publishMods {
         javaVersions.add(JavaVersion.toVersion(java_version))
         clientRequired = true
         serverRequired = true
-        optional 'crate-delight-croptopia', 'croptopia', 'macaws-furniture', 'macaws-lights-and-lamps', 'macaws-roofs', 'supplementaries', 'vanillabackport'
+        optional 'beastwright', 'crate-delight-croptopia', 'croptopia', 'macaws-furniture', 'macaws-lights-and-lamps', 'macaws-roofs', 'supplementaries', 'vanillabackport'
     }
 }
