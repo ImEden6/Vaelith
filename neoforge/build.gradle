@@ -86,3 +86,15 @@ tasks.register('deleteGametestWorld', Delete) {
     onlyIf { !pickedTests.present }
 }
 tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'deleteGametestWorld' }
+
+publishMods {
+    file = tasks.named('jar').flatMap { it.archiveFile }
+    modrinth {
+        requires 'reactive-music'
+        optional 'crate-delight-croptopia', 'create', 'farmers-delight', 'quark'
+    }
+    curseforge {
+        requires 'reactive-music'
+        optional 'crate-delight-croptopia', 'crate-delight-forge', 'create', 'croptopia', 'farmers-delight', 'quark'
+    }
+}

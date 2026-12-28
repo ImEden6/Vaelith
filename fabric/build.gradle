@@ -68,3 +68,15 @@ tasks.register('deleteGametestWorld', Delete) {
     delete 'runs/gametest/world'
 }
 tasks.matching { it.name == 'runGametest' }.configureEach { dependsOn 'deleteGametestWorld' }
+
+publishMods {
+    file = remapJar.archiveFile
+    modrinth {
+        requires 'fabric-api'
+        optional 'farmers-delight-refabricated', 'reactive-music'
+    }
+    curseforge {
+        requires 'fabric-api'
+        optional 'crate-delight-fabric', 'farmers-delight-refabricated', 'reactive-music'
+    }
+}
