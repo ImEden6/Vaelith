@@ -118,6 +118,7 @@ public class ArtefactGameTests {
         tests.add(test("fuel_and_repair_come_from_tags", FLOOR, 20, ArtefactGameTests::itemTags));
         tests.add(test("halberd_reaches_further", FLOOR, 20, ArtefactGameTests::halberdBasics));
         tests.add(test("halberd_burns_only_on_charged_crit", FLOOR, 20, ArtefactGameTests::halberdCritNeedsCharge));
+        tests.add(test("halberd_and_lantern_take_enchantments", FLOOR, 20, ArtefactGameTests::enchantments));
         tests.add(test("loot_guarantees", FLOOR, 20, ArtefactGameTests::lootGuarantees));
         tests.add(test("loot_odds", FLOOR, 20, ArtefactGameTests::lootOdds));
         tests.add(test("focus_loot_stays_in_its_quarter", FLOOR, 20, ArtefactGameTests::focusLootStaysInItsQuarter));
@@ -314,6 +315,27 @@ public class ArtefactGameTests {
         helper.assertTrue(damage == 8, "halberd damage " + damage);
         helper.assertTrue(halberd.getItem().isValidRepairItem(halberd, new ItemStack(Items.GOLD_INGOT)), "halberd won't take gold");
         helper.succeed();
+    }
+
+    private static void enchantments(GameTestHelper helper) {
+        takesTheSame(helper, VaelithItems.DOMINION_HALBERD.get(), Items.IRON_SWORD);
+        takesTheSame(helper, VaelithItems.WARDENS_LANTERN.get(), Items.FLINT_AND_STEEL);
+        helper.succeed();
+    }
+
+    private static void takesTheSame(GameTestHelper helper, Item ours, Item vanilla) {
+        helper.assertTrue(ours.getEnchantmentValue() > 0 == vanilla.getEnchantmentValue() > 0, ours + " and " + vanilla + " don't both go in the enchanting table");
+        List<String> expected = enchantmentsOn(helper, vanilla);
+        List<String> taken = enchantmentsOn(helper, ours);
+        helper.assertTrue(!expected.isEmpty() && taken.equals(expected), ours + " takes " + taken + " and not " + expected);
+    }
+
+    private static List<String> enchantmentsOn(GameTestHelper helper, Item item) {
+        ItemStack stack = new ItemStack(item);
+        return helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders()
+                .filter(enchantment -> enchantment.value().isSupportedItem(stack))
+                .map(enchantment -> enchantment.getRegisteredName() + (enchantment.value().isPrimaryItem(stack) ? " (primary)" : ""))
+                .sorted().toList();
     }
 
     private static void halberdCritNeedsCharge(GameTestHelper helper) {
